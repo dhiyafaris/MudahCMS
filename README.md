@@ -1,5 +1,7 @@
 # Mudah CMS
 
+**Language / Bahasa:** **English** · [Bahasa Melayu](README.ms.md)
+
 **Mudah CMS** is a lightweight, crash-proof **Laravel + SQLite** Content Management System designed for client websites, freelancers, and shared cPanel hosting — with **6 Built-in Website Concepts**, **Zero-PHP Sandboxed Themes & Add-ons**, **Visual Click-to-Edit Inline Editing**, **Auto Version History**, and **Cookie-Free Privacy Analytics**.
 
 Built as a simpler, lighter alternative to traditional PHP CMS platforms — keeping setup effortless, hosting affordable, and everyday editing stress-free.
