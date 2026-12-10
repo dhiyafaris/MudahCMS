@@ -42,6 +42,8 @@ class PackageCpanelCommand extends Command
         $basePath = realpath(base_path());
         $excludePrefixes = [
             '.git/',
+            '.github/',
+            'docs/',
             'node_modules/',
             'tests/',
             'storage/logs/',
@@ -58,6 +60,8 @@ class PackageCpanelCommand extends Command
         );
 
         $fileCount = 0;
+        $addedDirs = [];
+
         foreach ($iterator as $fileInfo) {
             $fullPath = $fileInfo->getRealPath();
             if (! $fullPath || $fullPath === realpath($outputPath)) {
@@ -66,7 +70,7 @@ class PackageCpanelCommand extends Command
 
             $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($basePath))), '/');
 
-            if ($relative === '.git' || str_ends_with($relative, '.zip')) {
+            if ($relative === '.git' || $relative === '.github' || $relative === 'docs' || str_ends_with($relative, '.zip')) {
                 continue;
             }
 
@@ -82,14 +86,21 @@ class PackageCpanelCommand extends Command
             }
 
             if ($fileInfo->isDir()) {
-                $zip->addEmptyDir($relative);
+                $dirEntry = rtrim($relative, '/').'/';
+                if (! isset($addedDirs[$dirEntry])) {
+                    $zip->addEmptyDir($relative);
+                    $zip->setExternalAttributesName($dirEntry, ZipArchive::OPSYS_UNIX, 040755 << 16);
+                    $addedDirs[$dirEntry] = true;
+                }
             } else {
                 $zip->addFile($fullPath, $relative);
+                $unixMode = $relative === 'artisan' ? 0100755 : 0100644;
+                $zip->setExternalAttributesName($relative, ZipArchive::OPSYS_UNIX, $unixMode << 16);
                 $fileCount++;
             }
         }
 
-        // Ensure required writable storage directories exist inside the archive
+        // Ensure required writable storage directories exist with safe 0755 Unix permissions
         foreach ([
             'storage/framework/cache/data',
             'storage/framework/sessions',
@@ -98,7 +109,12 @@ class PackageCpanelCommand extends Command
             'bootstrap/cache',
             'public/uploads',
         ] as $dir) {
-            $zip->addEmptyDir($dir);
+            $dirEntry = rtrim($dir, '/').'/';
+            if (! isset($addedDirs[$dirEntry])) {
+                $zip->addEmptyDir($dir);
+                $addedDirs[$dirEntry] = true;
+            }
+            $zip->setExternalAttributesName($dirEntry, ZipArchive::OPSYS_UNIX, 040755 << 16);
         }
 
         $zip->close();
