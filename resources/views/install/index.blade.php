@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ __('cms.install.title') }} — {{ __('cms.app_name') }}</title>
-    <link rel="stylesheet" href="{{ asset('cms-assets/admin.css') }}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M8 23V9h3.4l4.6 7.4L20.6 9H24v14h-3.1v-8.8L16.8 20h-1.6l-4.1-5.8V23H8z' fill='%23fff'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
     <style>
         .install-wrap { max-width: 920px; margin: 32px auto; padding: 0 18px 48px; }
         .install-header { text-align: center; margin-bottom: 24px; }
@@ -14,7 +15,8 @@
         .mode-card:hover { border-color: #2563eb; transform: translateY(-1px); }
         .mode-card input[type="radio"] { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; accent-color: #2563eb; }
         .mode-card:has(input:checked) { border-color: #2563eb; background: #eff6ff; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12); }
-        .mode-icon { font-size: 1.7rem; line-height: 1; margin-bottom: 8px; }
+        .mode-icon { width: 38px; height: 38px; border-radius: 10px; background: #f1f5f9; color: #0f172a; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+        .mode-card:has(input:checked) .mode-icon { background: #2563eb; color: #fff; }
         .mode-title { font-weight: 800; font-size: 1rem; color: #0f172a; margin-bottom: 4px; padding-right: 26px; }
         .mode-desc { font-size: 0.87rem; color: #475569; line-height: 1.45; margin: 0; }
     </style>
@@ -58,7 +60,7 @@
                     @foreach($modes as $slug => $mode)
                         <label class="mode-card">
                             <input type="radio" name="site_mode" value="{{ $slug }}" {{ $chosenMode === $slug ? 'checked' : '' }} required>
-                            <div class="mode-icon">{{ $mode['icon'] }}</div>
+                            <div class="mode-icon">{!! cms_icon($mode['icon'], 20) !!}</div>
                             <div class="mode-title">{{ __($mode['label_key']) }}</div>
                             <p class="mode-desc">{{ __($mode['desc_key']) }}</p>
                         </label>

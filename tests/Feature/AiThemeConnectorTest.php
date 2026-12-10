@@ -260,4 +260,99 @@ class AiThemeConnectorTest extends TestCase
         $this->actingAs($admin)->delete("/admin/ai-themes/tokens/{$issued['model']->id}")->assertRedirect();
         $this->withToken($bearer)->getJson('/api/ai/v1/themes')->assertUnauthorized();
     }
+
+    public function test_delimited_copypaste_bundle_lenient_json_and_builder_preview(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-bold-gothic';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+
+        // 1. Copy-paste-safe === FILE: ... === format with unescaped HTML quotes + flat CSS-var tokens + list presets
+        $delimited = <<<'BUNDLE'
+```text
+=== THEME_SLUG: ai-bold-gothic ===
+=== FILE: theme.json ===
+{
+  "name": "Bold Gothic",
+  "version": "1.0.0",
+  "author": "Mudah CMS Studio",
+  "description": "Dark bold editorial theme",
+  "tokens": {
+    "--color-bg": "#09080b",
+    "--color-accent": "#c92a42",
+  },
+  "presets": [
+    {
+      "name": "Crimson Cathedral",
+      "tokens": { "--color-bg": "#09080b", "--color-accent": "#c92a42" }
+    }
+  ]
+}
+=== FILE: templates/layout.html ===
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ meta_title }}</title>
+  <link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">
+  {{{ slot.head }}}
+</head>
+<body class="theme-bold">
+  {{{ slot.body_start }}}
+  {{#if show_header}}<header class="site-header">{{ site.title }}</header>{{/if}}
+  <main>{{{ slot.content }}}</main>
+  {{{ slot.footer_top }}}
+  {{#if show_footer}}<footer class="site-footer">{{ site.title }}</footer>{{/if}}
+  {{{ slot.body_end }}}
+</body>
+</html>
+=== FILE: templates/home.html ===
+<section class="bold-hero"><h1>Bold Malaysian Craft</h1></section>
+=== FILE: assets/css/style.css ===
+:root { --color-bg: #09080b; --color-accent: #c92a42; }
+body { background: var(--color-bg); }
+=== END_THEME ===
+```
+BUNDLE;
+
+        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+            'import_author' => 'DhiyaFaris Studio',
+            'bundle_json' => $delimited,
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/ai-themes')->assertSessionHas('ai_preview_slug', $slug);
+
+        $this->assertDirectoryExists(base_path('themes/'.$slug));
+
+        // Flat AI tokens & list presets are automatically normalized for Design & Colors
+        $themeMeta = \App\Support\ThemeManager::find($slug);
+        $this->assertNotNull($themeMeta);
+        $this->assertSame('DhiyaFaris Studio', $themeMeta['author']);
+        $this->assertArrayHasKey('color_bg', $themeMeta['tokens_schema']);
+        $this->assertSame('--color-bg', $themeMeta['tokens_schema']['color_bg']['css_var']);
+        $this->assertSame('color', $themeMeta['tokens_schema']['color_bg']['type']);
+        $this->assertArrayHasKey('crimson-cathedral', $themeMeta['presets']);
+        $this->assertSame('#c92a42', $themeMeta['presets']['crimson-cathedral']['tokens']['color_accent']);
+
+        // 2. Draft Live Preview (?preview_theme=) also works when homepage uses Visual Page Builder
+        \App\Models\Page::query()->create([
+            'title' => 'Home',
+            'slug' => 'home',
+            'is_home' => true,
+            'status' => 'published',
+            'sections_json' => json_encode([
+                ['id' => 'hero-1', 'type' => 'hero', 'data' => ['title' => 'Builder Home']],
+            ]),
+        ]);
+
+        $this->actingAs($admin)->get('/?preview_theme='.$slug)
+            ->assertOk()
+            ->assertSee('theme-bold', false)
+            ->assertSee('data-cms-preview-banner="'.$slug.'"', false);
+
+        // 3. Markdown-corrupted JSON returns a clear helpful error message
+        $corrupted = '{"slug":"bold","files":{"theme.json":"{\n  "name": "Bold"}","templates/layout.html":"<link href=\"[https://fonts.googleapis.com](https://fonts.googleapis.com)\">"}}';
+        $parsedBad = \App\Support\Ai\AiThemeSpec::parseBundleFromText($corrupted);
+        $this->assertFalse($parsedBad['ok']);
+        $this->assertStringContainsString('=== FILE:', (string) ($parsedBad['error'] ?? ''));
+    }
 }

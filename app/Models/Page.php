@@ -22,6 +22,8 @@ class Page extends Model
         'status',
         'show_in_nav',
         'is_home',
+        'hide_header',
+        'hide_footer',
         'nav_order',
         'meta_title',
         'meta_description',
@@ -33,6 +35,8 @@ class Page extends Model
         return [
             'show_in_nav' => 'boolean',
             'is_home' => 'boolean',
+            'hide_header' => 'boolean',
+            'hide_footer' => 'boolean',
             'nav_order' => 'integer',
         ];
     }

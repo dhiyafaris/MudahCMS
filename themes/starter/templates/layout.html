@@ -7,12 +7,14 @@
     {{#if meta_description}}
         <meta name="description" content="{{ meta_description }}">
     {{/if}}
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">
     {{{ slot.head }}}
 </head>
 <body>
 {{{ slot.body_start }}}
 
+{{#if show_header}}
 <header class="site-header">
     <div class="container header-inner">
         <a href="{{ routes.home }}" class="brand">
@@ -51,11 +53,13 @@
         </nav>
     </div>
 </header>
+{{/if}}
 
 <main>
     {{{ slot.content }}}
 </main>
 
+{{#if show_footer}}
 {{{ slot.footer_top }}}
 
 <footer class="site-footer">
@@ -107,10 +111,10 @@
     <div class="footer-bottom">
         <div class="container footer-bottom-inner">
             <span>&copy; {{ year }} {{ site.footer_text }}</span>
-            <a href="{{ routes.admin }}" class="footer-admin-link">Admin</a>
         </div>
     </div>
 </footer>
+{{/if}}
 
 <script src="{{ theme_asset('js/main.js') }}" defer></script>
 {{{ slot.body_end }}}

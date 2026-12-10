@@ -44,13 +44,15 @@ class UserController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        User::create([
+        $created = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
             'password' => $validated['password'],
             'is_active' => $request->boolean('is_active', true),
         ]);
+
+        \App\Models\SecurityLog::record('user_created', 'info', $request->user(), $request->user()?->email, "Created user {$created->email} ({$created->role}).");
 
         return redirect()
             ->route('admin.users.index')
@@ -108,7 +110,10 @@ class UserController extends Controller
             return back()->withErrors(['user' => __('cms.users.cannot_delete_self')]);
         }
 
+        $deletedEmail = $user->email;
         $user->delete();
+
+        \App\Models\SecurityLog::record('user_deleted', 'warning', $request->user(), $request->user()?->email, "Deleted user {$deletedEmail}.");
 
         return redirect()
             ->route('admin.users.index')

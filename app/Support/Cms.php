@@ -200,6 +200,32 @@ class Cms
     }
 
     /**
+     * Check whether an optional All-in-One website module (shop, gallery, bio_links, blog) is enabled.
+     */
+    public static function moduleEnabled(string $module): bool
+    {
+        $valid = ['shop', 'gallery', 'bio_links', 'blog'];
+        if (! in_array($module, $valid, true)) {
+            return true;
+        }
+
+        return self::setting('module_'.$module, '1') !== '0';
+    }
+
+    /**
+     * @return array{shop: bool, gallery: bool, bio_links: bool, blog: bool}
+     */
+    public static function enabledModules(): array
+    {
+        return [
+            'shop' => self::moduleEnabled('shop'),
+            'gallery' => self::moduleEnabled('gallery'),
+            'bio_links' => self::moduleEnabled('bio_links'),
+            'blog' => self::moduleEnabled('blog'),
+        ];
+    }
+
+    /**
      * Discover all valid theme folders in /themes.
      *
      * @return array<string, array<string, mixed>>

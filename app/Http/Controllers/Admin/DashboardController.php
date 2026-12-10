@@ -21,8 +21,6 @@ class DashboardController extends Controller
     public function index(): View
     {
         $analytics = PrivacyAnalytics::summary();
-        $activeMode = SiteMode::current();
-
         return view('admin.dashboard', [
             'stats' => [
                 'posts_published' => Post::where('status', Post::STATUS_PUBLISHED)->count(),
@@ -42,8 +40,7 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get(),
             'activeTheme' => Cms::activeTheme(),
-            'activeMode' => $activeMode,
-            'activeModeDef' => SiteMode::find($activeMode),
+            'modules' => Cms::enabledModules(),
         ]);
     }
 }

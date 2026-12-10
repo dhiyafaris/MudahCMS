@@ -35,7 +35,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="icon">{{ __('cms.bio_links.field_icon') }}</label>
-                        <input id="icon" type="text" name="icon" value="{{ old('icon') }}" class="form-control" placeholder="💬" maxlength="20">
+                        <input id="icon" type="text" name="icon" value="{{ old('icon') }}" class="form-control" placeholder="message, globe, bag, link" maxlength="20">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="button_style">{{ __('cms.bio_links.field_style') }}</label>

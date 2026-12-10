@@ -24,77 +24,44 @@
             <p>{{ __('cms.builder.hero_cta_desc') }}</p>
         </div>
         <a href="{{ route('admin.builder.home') }}" class="btn btn-white">
-            &#9998; {{ __('cms.builder.open_builder_btn') }}
+            {!! cms_icon('edit', 15) !!} {{ __('cms.builder.open_builder_btn') }}
         </a>
     </div>
 
-    <div class="card concept-guide-card">
+    <div class="card">
         <div class="card-header">
-            <h2 class="card-title">
-                {{ $activeModeDef['icon'] }} {{ __('cms.dashboard.concept_guide_title') }}: {{ __($activeModeDef['label_key']) }}
-            </h2>
+            <h2 class="card-title">{{ __('cms.modules.quick_shortcuts_title') }}</h2>
             <span class="badge badge-neutral">themes/{{ $activeTheme }}</span>
         </div>
         <div class="card-body">
-            <p style="margin:0 0 14px;color:var(--text-muted);">
-                {{ __('cms.dashboard.concept_tip_'.$activeMode) }}
-            </p>
             <div class="btn-group">
-                @if($activeMode === \App\Support\SiteMode::MODE_ECOMMERCE)
-                    <a href="{{ route('admin.products.index') }}" class="btn btn-primary btn-sm">
-                        🛍️ {{ __('cms.nav.products') }} ({{ $stats['products_total'] }})
+                <a href="{{ route('admin.builder.home') }}" class="btn btn-primary btn-sm">
+                    {!! cms_icon('edit', 14) !!} {{ __('cms.builder.open_builder_btn') }}
+                </a>
+                <a href="{{ route('admin.design.customize') }}" class="btn btn-secondary btn-sm">
+                    {!! cms_icon('palette', 14) !!} {{ __('cms.nav.design') }}
+                </a>
+                @if($modules['shop'])
+                    <a href="{{ route('admin.products.index') }}" class="btn btn-secondary btn-sm">
+                        {!! cms_icon('bag', 14) !!} {{ __('cms.nav.products') }} ({{ $stats['products_total'] }})
                     </a>
                     <a href="{{ route('admin.orders.index') }}" class="btn btn-secondary btn-sm">
-                        🧾 {{ __('cms.nav.orders') }} ({{ $stats['orders_pending'] }})
-                    </a>
-                    <a href="{{ route('admin.settings.edit') }}#shop-settings" class="btn btn-secondary btn-sm">
-                        💳 {{ __('cms.shop.section_title') }}
-                    </a>
-                @elseif($activeMode === \App\Support\SiteMode::MODE_GALLERY)
-                    <a href="{{ route('admin.gallery.index') }}" class="btn btn-primary btn-sm">
-                        🖼️ {{ __('cms.nav.gallery') }} ({{ $stats['gallery_total'] }})
-                    </a>
-                    <a href="{{ route('admin.media.index') }}" class="btn btn-secondary btn-sm">
-                        {{ __('cms.nav.media') }}
-                    </a>
-                @elseif($activeMode === \App\Support\SiteMode::MODE_LINK_IN_BIO)
-                    <a href="{{ route('admin.bio-links.index') }}" class="btn btn-primary btn-sm">
-                        🔗 {{ __('cms.nav.bio_links') }} ({{ $stats['bio_links_total'] }})
-                    </a>
-                    <a href="{{ route('admin.settings.edit') }}#social-settings" class="btn btn-secondary btn-sm">
-                        {{ __('cms.settings.section_social') }}
-                    </a>
-                @elseif($activeMode === \App\Support\SiteMode::MODE_LANDING)
-                    <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-primary btn-sm">
-                        &#9998; {{ __('cms.nav.edit_website_live') }}
-                    </a>
-                    <a href="{{ route('admin.addons.index') }}" class="btn btn-secondary btn-sm">
-                        {{ __('cms.nav.addons') }}
-                    </a>
-                    <a href="{{ route('admin.submissions.index') }}" class="btn btn-secondary btn-sm">
-                        {{ __('cms.nav.submissions') }}
-                    </a>
-                @elseif($activeMode === \App\Support\SiteMode::MODE_BLOG)
-                    <a href="{{ route('admin.posts.create') }}" class="btn btn-primary btn-sm">
-                        + {{ __('cms.dashboard.new_post_cta') }}
-                    </a>
-                    <a href="{{ route('admin.posts.index') }}" class="btn btn-secondary btn-sm">
-                        {{ __('cms.nav.posts') }}
-                    </a>
-                @else
-                    <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-primary btn-sm">
-                        &#9998; {{ __('cms.nav.edit_website_live') }}
-                    </a>
-                    <a href="{{ route('admin.posts.index') }}" class="btn btn-secondary btn-sm">
-                        {{ __('cms.nav.posts') }}
+                        {!! cms_icon('receipt', 14) !!} {{ __('cms.nav.orders') }} ({{ $stats['orders_pending'] }})
                     </a>
                 @endif
-                <a href="{{ route('admin.design.customize') }}" class="btn btn-secondary btn-sm">
-                    🎨 {{ __('cms.nav.design') }}
-                </a>
+                @if($modules['gallery'])
+                    <a href="{{ route('admin.gallery.index') }}" class="btn btn-secondary btn-sm">
+                        {!! cms_icon('image', 14) !!} {{ __('cms.nav.gallery') }} ({{ $stats['gallery_total'] }})
+                    </a>
+                @endif
+                @if($modules['bio_links'])
+                    <a href="{{ route('admin.bio-links.index') }}" class="btn btn-secondary btn-sm">
+                        {!! cms_icon('link', 14) !!} {{ __('cms.nav.bio_links') }} ({{ $stats['bio_links_total'] }})
+                    </a>
+                @endif
                 @if(auth()->user()->isSuperAdmin())
-                    <a href="{{ route('admin.settings.edit') }}#site-mode-section" class="btn btn-secondary btn-sm">
-                        ⚙️ {{ __('cms.dashboard.switch_concept_btn') }}
+                    <a href="{{ route('admin.settings.edit') }}#modules-section" class="btn btn-secondary btn-sm">
+                        {!! cms_icon('settings', 14) !!} {{ __('cms.modules.manage_btn') }}
                     </a>
                 @endif
             </div>

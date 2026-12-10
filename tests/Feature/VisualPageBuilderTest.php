@@ -275,4 +275,60 @@ class VisualPageBuilderTest extends TestCase
 
         File::delete($zipPath);
     }
+
+    public function test_hide_header_footer_toggles_footer_has_no_admin_link_and_blueprint_enables_modules(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+
+        // Footer on public site must NOT expose an Admin link
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('footer-admin-link', false);
+
+        // Disable shop & gallery modules, then load ecommerce & gallery blueprints -> auto-enables them
+        Cms::setSetting('module_shop', '0', 'modules');
+        Cms::setSetting('module_gallery', '0', 'modules');
+        Cms::flushMemoryCache();
+
+        $this->actingAs($admin)->get('/admin/builder');
+        $homePage = Page::where('is_home', true)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => 'ecommerce'])
+            ->assertOk()
+            ->assertJsonPath('hide_header', false);
+        Cms::flushMemoryCache();
+        $this->assertTrue(Cms::moduleEnabled('shop'));
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => 'gallery'])
+            ->assertOk();
+        Cms::flushMemoryCache();
+        $this->assertTrue(Cms::moduleEnabled('gallery'));
+
+        // Link-in-Bio blueprint recommends hiding header & footer, and saving persists it
+        $bioRes = $this->actingAs($admin)
+            ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => 'link-in-bio'])
+            ->assertOk()
+            ->assertJsonPath('hide_header', true)
+            ->assertJsonPath('hide_footer', true);
+
+        $this->actingAs($admin)
+            ->putJson(route('admin.builder.save', $homePage), [
+                'title' => 'Home',
+                'status' => Page::STATUS_PUBLISHED,
+                'hide_header' => true,
+                'hide_footer' => true,
+                'sections' => $bioRes->json('sections'),
+            ])
+            ->assertOk()
+            ->assertJsonPath('page.hide_header', true)
+            ->assertJsonPath('page.hide_footer', true);
+
+        auth()->logout();
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('<header class="site-header">', false)
+            ->assertDontSee('<footer class="site-footer">', false);
+    }
 }

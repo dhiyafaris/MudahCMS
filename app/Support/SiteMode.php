@@ -26,6 +26,9 @@ class SiteMode
     public const MODE_BLOG = 'blog';
 
     /**
+     * Starter Layouts for First-Run Setup (/install) & 1-Click Visual Builder Blueprints.
+     * Every layout uses the single Universal Theme (starter) + modular Visual Builder sections.
+     *
      * @return array<string, array<string, mixed>>
      */
     public static function all(): array
@@ -34,50 +37,56 @@ class SiteMode
             self::MODE_BUSINESS => [
                 'slug' => self::MODE_BUSINESS,
                 'theme' => 'starter',
-                'icon' => '🏢',
+                'icon' => 'building',
                 'label_key' => 'cms.modes.business_label',
                 'desc_key' => 'cms.modes.business_desc',
                 'modules' => ['posts', 'pages', 'media', 'submissions'],
+                'active_modules' => ['shop' => false, 'gallery' => false, 'bio_links' => false, 'blog' => true],
             ],
             self::MODE_LANDING => [
                 'slug' => self::MODE_LANDING,
-                'theme' => 'landing',
-                'icon' => '🚀',
+                'theme' => 'starter',
+                'icon' => 'rocket',
                 'label_key' => 'cms.modes.landing_label',
                 'desc_key' => 'cms.modes.landing_desc',
                 'modules' => ['pages', 'media', 'submissions'],
+                'active_modules' => ['shop' => false, 'gallery' => false, 'bio_links' => false, 'blog' => false],
             ],
             self::MODE_LINK_IN_BIO => [
                 'slug' => self::MODE_LINK_IN_BIO,
-                'theme' => 'link-in-bio',
-                'icon' => '🔗',
+                'theme' => 'starter',
+                'icon' => 'link',
                 'label_key' => 'cms.modes.link_in_bio_label',
                 'desc_key' => 'cms.modes.link_in_bio_desc',
                 'modules' => ['bio_links', 'media'],
+                'active_modules' => ['shop' => false, 'gallery' => false, 'bio_links' => true, 'blog' => false],
             ],
             self::MODE_GALLERY => [
                 'slug' => self::MODE_GALLERY,
-                'theme' => 'gallery',
-                'icon' => '🖼️',
+                'theme' => 'starter',
+                'icon' => 'image',
                 'label_key' => 'cms.modes.gallery_label',
                 'desc_key' => 'cms.modes.gallery_desc',
                 'modules' => ['gallery', 'media', 'pages'],
+                'active_modules' => ['shop' => false, 'gallery' => true, 'bio_links' => false, 'blog' => false],
             ],
             self::MODE_ECOMMERCE => [
                 'slug' => self::MODE_ECOMMERCE,
-                'theme' => 'shop-basic',
-                'icon' => '🛍️',
+                'theme' => 'starter',
+                'icon' => 'bag',
                 'label_key' => 'cms.modes.ecommerce_label',
                 'desc_key' => 'cms.modes.ecommerce_desc',
                 'modules' => ['products', 'orders', 'media', 'pages'],
+                'active_modules' => ['shop' => true, 'gallery' => false, 'bio_links' => false, 'blog' => false],
             ],
             self::MODE_BLOG => [
                 'slug' => self::MODE_BLOG,
-                'theme' => 'blog',
-                'icon' => '✍️',
+                'theme' => 'starter',
+                'icon' => 'pen',
                 'label_key' => 'cms.modes.blog_label',
                 'desc_key' => 'cms.modes.blog_desc',
                 'modules' => ['posts', 'pages', 'media'],
+                'active_modules' => ['shop' => false, 'gallery' => false, 'bio_links' => false, 'blog' => true],
             ],
         ];
     }
@@ -106,16 +115,10 @@ class SiteMode
     }
 
     /**
-     * Reverse-lookup the built-in website concept mode that owns a given theme slug.
+     * @deprecated Legacy theme-to-mode lookup kept for API compatibility.
      */
     public static function modeForTheme(string $themeSlug): ?string
     {
-        foreach (self::all() as $mode => $def) {
-            if (($def['theme'] ?? '') === $themeSlug) {
-                return $mode;
-            }
-        }
-
         return null;
     }
 
@@ -151,8 +154,8 @@ class SiteMode
     }
 
     /**
-     * Apply a website concept mode: updates site_mode, optionally activates its
-     * built-in Zero-PHP theme, and seeds sample records ONLY if empty.
+     * Apply a Starter Layout: activates Universal Theme (starter), sets active modules,
+     * seeds sample records ONLY if empty, and builds the Visual Page Builder Home page.
      *
      * @return array{ok: bool, mode: string, theme: string, errors: list<string>}
      */
@@ -165,14 +168,31 @@ class SiteMode
         $def = self::find($mode);
         Cms::setSetting('site_mode', $mode, 'technical');
 
+        // Keep all All-in-One modules accessible by default so users can freely add Products, Gallery, Bio Links, or Blog anytime
+        // (Super Admin can still hide any unused module cleanly in Site Settings -> Active Website Modules).
+        foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
+            if (Cms::setting('module_'.$mod, null) === null) {
+                Cms::setSetting('module_'.$mod, '1', 'modules');
+            }
+        }
+        // Always ensure the module required by the selected starter layout is enabled
+        if ($mode === self::MODE_ECOMMERCE) {
+            Cms::setSetting('module_shop', '1', 'modules');
+        } elseif ($mode === self::MODE_GALLERY) {
+            Cms::setSetting('module_gallery', '1', 'modules');
+        } elseif ($mode === self::MODE_LINK_IN_BIO) {
+            Cms::setSetting('module_bio_links', '1', 'modules');
+        } elseif (in_array($mode, [self::MODE_BLOG, self::MODE_BUSINESS], true)) {
+            Cms::setSetting('module_blog', '1', 'modules');
+        }
+
         $errors = [];
         $activeTheme = Cms::activeTheme();
 
         if ($switchTheme) {
-            $themeSlug = (string) $def['theme'];
-            $res = ThemeManager::activate($themeSlug, syncMode: false);
+            $res = ThemeManager::activate('starter', syncMode: false);
             if ($res['ok']) {
-                $activeTheme = $themeSlug;
+                $activeTheme = 'starter';
             } else {
                 $errors = $res['errors'];
             }
@@ -180,6 +200,42 @@ class SiteMode
 
         if ($seedDemoIfEmpty) {
             self::seedSampleDataForMode($mode);
+        }
+
+        // Bootstrap or update the Visual Page Builder Home page with the chosen Starter Blueprint
+        if (Schema::hasTable('pages') && Schema::hasColumn('pages', 'is_home') && Schema::hasColumn('pages', 'sections_json')) {
+            $sections = \App\Support\PageBuilder\SectionCatalog::blueprint($mode);
+            $hideChrome = $mode === self::MODE_LINK_IN_BIO;
+            $hasChromeCols = Schema::hasColumn('pages', 'hide_header') && Schema::hasColumn('pages', 'hide_footer');
+            $homePage = Page::query()->where('is_home', true)->first();
+            if ($homePage) {
+                $attrs = [
+                    'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    'status' => Page::STATUS_PUBLISHED,
+                ];
+                if ($hasChromeCols) {
+                    $attrs['hide_header'] = $hideChrome;
+                    $attrs['hide_footer'] = $hideChrome;
+                }
+                $homePage->update($attrs);
+            } else {
+                $attrs = [
+                    'title' => 'Home',
+                    'slug' => 'home',
+                    'body' => '',
+                    'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    'status' => Page::STATUS_PUBLISHED,
+                    'show_in_nav' => false,
+                    'is_home' => true,
+                    'nav_order' => 0,
+                    'author_id' => User::query()->value('id'),
+                ];
+                if ($hasChromeCols) {
+                    $attrs['hide_header'] = $hideChrome;
+                    $attrs['hide_footer'] = $hideChrome;
+                }
+                Page::create($attrs);
+            }
         }
 
         Cms::flushMemoryCache();
@@ -204,7 +260,7 @@ class SiteMode
                     'title' => 'Chat on WhatsApp',
                     'subtitle' => 'Fast reply for orders & enquiries',
                     'url' => $whatsappUrl,
-                    'icon' => '💬',
+                    'icon' => 'message',
                     'button_style' => BioLink::STYLE_HIGHLIGHT,
                     'sort_order' => 1,
                     'is_active' => true,
@@ -213,7 +269,7 @@ class SiteMode
                     'title' => 'View Latest Updates & Articles',
                     'subtitle' => 'Read our announcements and guides',
                     'url' => url('/news'),
-                    'icon' => '📰',
+                    'icon' => 'news',
                     'button_style' => BioLink::STYLE_DEFAULT,
                     'sort_order' => 2,
                     'is_active' => true,
@@ -222,7 +278,7 @@ class SiteMode
                     'title' => 'Our Services & Packages',
                     'subtitle' => 'Explore what we offer for you',
                     'url' => url('/services'),
-                    'icon' => '✨',
+                    'icon' => 'sparkles',
                     'button_style' => BioLink::STYLE_DEFAULT,
                     'sort_order' => 3,
                     'is_active' => true,
@@ -231,7 +287,7 @@ class SiteMode
                     'title' => 'About Us',
                     'subtitle' => 'Get to know our story & location',
                     'url' => url('/about-us'),
-                    'icon' => '📍',
+                    'icon' => 'mappin',
                     'button_style' => BioLink::STYLE_OUTLINE,
                     'sort_order' => 4,
                     'is_active' => true,

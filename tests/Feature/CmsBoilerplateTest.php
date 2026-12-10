@@ -83,11 +83,12 @@ class CmsBoilerplateTest extends TestCase
     {
         $editor = User::where('email', 'client@example.com')->firstOrFail();
 
-        // Logged-in user sees data-cms attributes and toolbar on frontend
+        // Logged-in user sees floating Visual Page Builder bar (not legacy Edit Mode ON/OFF)
         $front = $this->actingAs($editor)->get('/');
         $front->assertOk();
-        $front->assertSee('data-cms="home.hero_title"', false);
-        $front->assertSee('cms-inline-bar');
+        $front->assertSee('data-cms-builder-bar', false);
+        $front->assertSee('Visual Page Builder');
+        $front->assertDontSee('cms-inline-bar');
 
         // Save text, richtext (with XSS attempt), and image swap via Fetch API
         $res = $this->actingAs($editor)->patchJson('/cms-api/blocks', [

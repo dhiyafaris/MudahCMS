@@ -218,37 +218,228 @@
         </div>
 
         @if(auth()->user()->isSuperAdmin())
-            <div class="card" id="site-mode-section">
+            <div class="card" id="modules-section">
                 <div class="card-header">
-                    <h2 class="card-title">{{ __('cms.modes.section_title') }}</h2>
+                    <h2 class="card-title">{{ __('cms.modules.section_title') }}</h2>
                     <span class="badge badge-neutral">Super Admin</span>
                 </div>
                 <div class="card-body">
-                    <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.modes.section_help') }}</p>
+                    <input type="hidden" name="modules_settings_present" value="1">
+                    <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.modules.section_help') }}</p>
 
-                    @php
-                        $selectedMode = old('site_mode', $currentMode ?? 'business');
-                    @endphp
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px;">
-                        @foreach($modes as $slug => $mode)
-                            <label style="display:block;border:2px solid {{ $selectedMode === $slug ? '#2563eb' : 'var(--border)' }};border-radius:12px;padding:14px;cursor:pointer;background:{{ $selectedMode === $slug ? '#eff6ff' : '#fff' }};">
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-                                    <strong>{{ $mode['icon'] }} {{ __($mode['label_key']) }}</strong>
-                                    <input type="radio" name="site_mode" value="{{ $slug }}" {{ $selectedMode === $slug ? 'checked' : '' }}>
-                                </div>
-                                <div style="font-size:0.84rem;color:var(--text-muted);line-height:1.45;">{{ __($mode['desc_key']) }}</div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="module_shop" value="1" {{ old('module_shop', $modules['shop']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{!! cms_icon('bag', 15) !!} {{ __('cms.modules.shop_label') }}</strong><br>
+                                <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.shop_desc') }}</span>
+                            </span>
+                        </label>
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="module_gallery" value="1" {{ old('module_gallery', $modules['gallery']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{!! cms_icon('image', 15) !!} {{ __('cms.modules.gallery_label') }}</strong><br>
+                                <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.gallery_desc') }}</span>
+                            </span>
+                        </label>
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="module_bio_links" value="1" {{ old('module_bio_links', $modules['bio_links']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{!! cms_icon('link', 15) !!} {{ __('cms.modules.bio_links_label') }}</strong><br>
+                                <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.bio_links_desc') }}</span>
+                            </span>
+                        </label>
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="module_blog" value="1" {{ old('module_blog', $modules['blog']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{!! cms_icon('news', 15) !!} {{ __('cms.modules.blog_label') }}</strong><br>
+                                <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.blog_desc') }}</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" id="notifications-section">
+                <div class="card-header">
+                    <h2 class="card-title">{!! cms_icon('bell', 17) !!} {{ __('cms.notifications.section_title') }}</h2>
+                    <span class="badge badge-neutral">Super Admin</span>
+                </div>
+                <div class="card-body">
+                    <input type="hidden" name="notifications_settings_present" value="1">
+                    <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.notifications.section_help') }}</p>
+
+                    {{-- Event Triggers --}}
+                    <div class="form-group">
+                        <label class="form-label">{{ __('cms.notifications.triggers_label') }}</label>
+                        <div style="display:flex;flex-wrap:wrap;gap:18px;padding-top:4px;">
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                <input type="checkbox" name="notify_on_contact" value="1" {{ old('notify_on_contact', $notifications['notify_on_contact']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                                <span>{{ __('cms.notifications.on_contact') }}</span>
                             </label>
-                        @endforeach
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                <input type="checkbox" name="notify_on_order" value="1" {{ old('notify_on_order', $notifications['notify_on_order']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                                <span>{{ __('cms.notifications.on_order') }}</span>
+                            </label>
+                        </div>
                     </div>
 
-                    <div style="display:flex;flex-direction:column;gap:8px;">
-                        <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
-                            <input type="checkbox" name="sync_mode_theme" value="1" checked>
-                            <span>{{ __('cms.modes.sync_theme_label') }}</span>
+                    {{-- Email Notification Box --}}
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;background:#fff;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+                            <strong style="display:inline-flex;align-items:center;gap:6px;">{!! cms_icon('mail', 16) !!} {{ __('cms.notifications.email_heading') }}</strong>
+                            <button type="submit" form="mudah-test-email-form" class="btn btn-secondary btn-sm">
+                                {!! cms_icon('send', 14) !!} {{ __('cms.notifications.test_email_btn') }}
+                            </button>
+                        </div>
+
+                        @php
+                            $emailMode = old('notify_email_mode', $notifications['email_mode']);
+                        @endphp
+
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="notify_email_mode">{{ __('cms.notifications.email_mode') }}</label>
+                                <select id="notify_email_mode" name="notify_email_mode" class="form-select">
+                                    <option value="off" {{ $emailMode === 'off' ? 'selected' : '' }}>{{ __('cms.notifications.mode_off') }}</option>
+                                    <option value="cpanel" {{ $emailMode === 'cpanel' ? 'selected' : '' }}>{{ __('cms.notifications.mode_cpanel') }}</option>
+                                    <option value="smtp" {{ $emailMode === 'smtp' ? 'selected' : '' }}>{{ __('cms.notifications.mode_smtp') }}</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="notify_email_to">{{ __('cms.notifications.email_to') }}</label>
+                                <input id="notify_email_to" type="text" name="notify_email_to" value="{{ old('notify_email_to', $notifications['email_to']) }}" class="form-control" placeholder="owner@yourdomain.com">
+                                <span class="form-help">{{ __('cms.notifications.email_to_help') }}</span>
+                            </div>
+                        </div>
+
+                        <div id="notify-email-common-fields" style="{{ $emailMode === 'off' ? 'display:none;' : '' }}">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_email_from">{{ __('cms.notifications.email_from') }}</label>
+                                    <input id="notify_email_from" type="email" name="notify_email_from" value="{{ old('notify_email_from', $notifications['email_from']) }}" class="form-control" placeholder="noreply@yourdomain.com">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_email_from_name">{{ __('cms.notifications.email_from_name') }}</label>
+                                    <input id="notify_email_from_name" type="text" name="notify_email_from_name" value="{{ old('notify_email_from_name', $notifications['email_from_name']) }}" class="form-control" placeholder="{{ $settings['site_title'] ?? 'Mudah CMS' }}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="notify-smtp-fields" style="{{ $emailMode === 'smtp' ? '' : 'display:none;' }};margin-top:8px;padding-top:12px;border-top:1px dashed var(--border);">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_smtp_host">{{ __('cms.notifications.smtp_host') }}</label>
+                                    <input id="notify_smtp_host" type="text" name="notify_smtp_host" value="{{ old('notify_smtp_host', $notifications['smtp_host']) }}" class="form-control" placeholder="mail.yourdomain.com / smtp.gmail.com">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_smtp_port">{{ __('cms.notifications.smtp_port') }}</label>
+                                    <input id="notify_smtp_port" type="number" name="notify_smtp_port" value="{{ old('notify_smtp_port', $notifications['smtp_port']) }}" class="form-control" placeholder="465">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_smtp_encryption">{{ __('cms.notifications.smtp_encryption') }}</label>
+                                    @php $smtpEnc = old('notify_smtp_encryption', $notifications['smtp_encryption']); @endphp
+                                    <select id="notify_smtp_encryption" name="notify_smtp_encryption" class="form-select">
+                                        <option value="ssl" {{ $smtpEnc === 'ssl' ? 'selected' : '' }}>SSL (Port 465)</option>
+                                        <option value="tls" {{ $smtpEnc === 'tls' ? 'selected' : '' }}>TLS / STARTTLS (Port 587)</option>
+                                        <option value="none" {{ $smtpEnc === '' || $smtpEnc === 'none' ? 'selected' : '' }}>None</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="notify_smtp_username">{{ __('cms.notifications.smtp_username') }}</label>
+                                    <input id="notify_smtp_username" type="text" name="notify_smtp_username" value="{{ old('notify_smtp_username', $notifications['smtp_username']) }}" class="form-control" autocomplete="off" placeholder="noreply@yourdomain.com">
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label" for="notify_smtp_password">{{ __('cms.notifications.smtp_password') }}</label>
+                                <input id="notify_smtp_password" type="password" name="notify_smtp_password" class="form-control" autocomplete="new-password" placeholder="{{ $notifications['has_smtp_password'] ? '•••••••• ('.__('cms.notifications.smtp_password_saved').')' : '' }}">
+                                @if($notifications['has_smtp_password'])
+                                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:#b91c1c;font-size:0.86rem;cursor:pointer;">
+                                        <input type="checkbox" name="notify_clear_smtp_password" value="1">
+                                        <span>{{ __('cms.notifications.clear_smtp_password') }}</span>
+                                    </label>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Telegram Bot Instant Alert Box --}}
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:16px;background:#fff;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                            <strong style="display:inline-flex;align-items:center;gap:6px;">{!! cms_icon('send', 16) !!} {{ __('cms.notifications.telegram_heading') }}</strong>
+                            <button type="submit" form="mudah-test-telegram-form" class="btn btn-secondary btn-sm">
+                                {!! cms_icon('send', 14) !!} {{ __('cms.notifications.test_telegram_btn') }}
+                            </button>
+                        </div>
+
+                        <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;font-weight:600;">
+                            <input type="checkbox" name="notify_telegram_enabled" value="1" {{ old('notify_telegram_enabled', $notifications['telegram_enabled']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                            <span>{{ __('cms.notifications.telegram_enable') }}</span>
                         </label>
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                            <input type="checkbox" name="seed_mode_demo" value="1" checked>
-                            <span>{{ __('cms.modes.seed_demo_label') }}</span>
+
+                        <p style="margin:0 0 12px;font-size:0.86rem;color:var(--text-muted);">{{ __('cms.notifications.telegram_help') }}</p>
+
+                        <div class="form-grid">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label" for="notify_telegram_token">{{ __('cms.notifications.telegram_token') }}</label>
+                                <input id="notify_telegram_token" type="password" name="notify_telegram_token" class="form-control" autocomplete="new-password" placeholder="{{ $notifications['has_telegram_token'] ? '•••••••• ('.__('cms.notifications.telegram_token_saved').')' : '123456789:ABCdef...' }}">
+                                @if($notifications['has_telegram_token'])
+                                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:#b91c1c;font-size:0.86rem;cursor:pointer;">
+                                        <input type="checkbox" name="notify_clear_telegram_token" value="1">
+                                        <span>{{ __('cms.notifications.clear_telegram_token') }}</span>
+                                    </label>
+                                @endif
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label" for="notify_telegram_chat_id">{{ __('cms.notifications.telegram_chat_id') }}</label>
+                                <input id="notify_telegram_chat_id" type="text" name="notify_telegram_chat_id" value="{{ old('notify_telegram_chat_id', $notifications['telegram_chat_id']) }}" class="form-control" placeholder="e.g. 123456789 or -1001234567890">
+                            </div>
+                        </div>
+                    </div>
+
+                    <p style="margin:10px 0 0;font-size:0.84rem;color:var(--text-muted);">{{ __('cms.notifications.save_before_test') }}</p>
+                </div>
+            </div>
+
+            <div class="card" id="security-section">
+                <div class="card-header">
+                    <h2 class="card-title">{!! cms_icon('shield', 17) !!} {{ __('cms.security.settings_title') }}</h2>
+                    <span class="badge badge-neutral">Super Admin</span>
+                </div>
+                <div class="card-body">
+                    <input type="hidden" name="security_settings_present" value="1">
+                    <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.security.settings_help') }}</p>
+
+                    <div class="form-group">
+                        <label class="form-label" for="security_admin_path">{{ __('cms.security.admin_path_label') }}</label>
+                        <div style="display:flex;align-items:center;gap:8px;max-width:460px;">
+                            <span style="color:var(--text-muted);font-family:monospace;font-size:0.9rem;">{{ rtrim(url('/'), '/') }}/</span>
+                            <input id="security_admin_path" type="text" name="security_admin_path" value="{{ old('security_admin_path', $security['admin_path']) }}" class="form-control" placeholder="admin" {{ $security['admin_path_env_locked'] ? 'readonly' : '' }} style="font-family:monospace;">
+                        </div>
+                        <span class="form-help">
+                            @if($security['admin_path_env_locked'])
+                                {{ __('cms.security.admin_path_env_locked') }}
+                            @else
+                                {{ __('cms.security.admin_path_help') }}
+                            @endif
+                        </span>
+                    </div>
+
+                    <div style="display:grid;gap:10px;">
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="security_require_2fa" value="1" {{ old('security_require_2fa', $security['require_2fa']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{{ __('cms.security.require_2fa_label') }}</strong><br>
+                                <span style="font-size:0.85rem;color:var(--text-muted);">{{ __('cms.security.require_2fa_help') }}</span>
+                            </span>
+                        </label>
+
+                        <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="security_alert_bruteforce" value="1" {{ old('security_alert_bruteforce', $security['alert_bruteforce']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>{{ __('cms.security.alert_bruteforce_label') }}</strong><br>
+                                <span style="font-size:0.85rem;color:var(--text-muted);">{{ __('cms.security.alert_bruteforce_help') }}</span>
+                            </span>
                         </label>
                     </div>
                 </div>
@@ -289,7 +480,7 @@
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
                             <input type="checkbox" name="lock_section_structure" value="1" {{ old('lock_section_structure', ($settings['lock_section_structure'] ?? '0') === '1') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
-                                <strong>🔒 {{ __('cms.settings.lock_structure_label') }}</strong><br>
+                                <strong>{!! cms_icon('lock', 15) !!} {{ __('cms.settings.lock_structure_label') }}</strong><br>
                                 <span style="font-size:0.86rem;color:var(--text-muted);">{{ __('cms.settings.lock_structure_help') }}</span>
                             </span>
                         </label>
@@ -300,6 +491,26 @@
 
         <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
     </form>
+
+    @if(auth()->user()->isSuperAdmin())
+        <form id="mudah-test-email-form" method="POST" action="{{ route('admin.settings.test-email') }}" style="display:none;">@csrf</form>
+        <form id="mudah-test-telegram-form" method="POST" action="{{ route('admin.settings.test-telegram') }}" style="display:none;">@csrf</form>
+        <script>
+            (function () {
+                const modeSelect = document.getElementById('notify_email_mode');
+                const commonBox = document.getElementById('notify-email-common-fields');
+                const smtpBox = document.getElementById('notify-smtp-fields');
+                if (!modeSelect || !commonBox || !smtpBox) return;
+                const sync = function () {
+                    const v = modeSelect.value;
+                    commonBox.style.display = v === 'off' ? 'none' : '';
+                    smtpBox.style.display = v === 'smtp' ? '' : 'none';
+                };
+                modeSelect.addEventListener('change', sync);
+                sync();
+            })();
+        </script>
+    @endif
 
     <script>
         (function () {

@@ -1,8 +1,0 @@
-<section class="bio-subpage">
-    <a href="{{ routes.home }}" class="bio-back">&larr; {{ lang('cms.front.home') }}</a>
-    <h1>{{ page.title }}</h1>
-    {{#if page.featured_image}}
-        <img src="{{ page.featured_image }}" alt="{{ page.title }}" style="width:100%;border-radius:var(--theme-radius);margin:16px 0;">
-    {{/if}}
-    <div class="bio-prose">{{{ page.body }}}</div>
-</section>

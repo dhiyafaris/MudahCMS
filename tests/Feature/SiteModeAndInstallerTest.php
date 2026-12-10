@@ -76,15 +76,15 @@ class SiteModeAndInstallerTest extends TestCase
 
         Cms::flushMemoryCache();
         $this->assertSame(SiteMode::MODE_LANDING, SiteMode::current());
-        $this->assertSame('landing', Cms::activeTheme());
+        $this->assertSame('starter', Cms::activeTheme());
         $this->assertTrue(SiteMode::isSetupCompleted());
 
         // Installer MUST be locked (404) after completion
         $this->get('/install')->assertNotFound();
         $this->post('/install', ['site_mode' => 'blog'])->assertNotFound();
 
-        // Frontend renders Landing Page theme cleanly
-        $this->get('/')->assertOk()->assertSee('Kempen Raya Kita');
+        // Frontend renders All-in-One Visual Builder Landing blueprint cleanly
+        $this->get('/')->assertOk()->assertSee('Kempen Raya Kita')->assertSee('Simple, Transparent Pricing');
     }
 
     public function test_cli_installer_configures_site_mode_and_admin(): void
@@ -102,59 +102,27 @@ class SiteModeAndInstallerTest extends TestCase
 
         Cms::flushMemoryCache();
         $this->assertSame(SiteMode::MODE_LINK_IN_BIO, SiteMode::current());
-        $this->assertSame('link-in-bio', Cms::activeTheme());
+        $this->assertSame('starter', Cms::activeTheme());
+        $this->assertTrue(Cms::moduleEnabled('bio_links'));
         $this->assertDatabaseHas('users', ['email' => 'owner@kopi.test', 'role' => User::ROLE_SUPER_ADMIN]);
         $this->assertGreaterThan(0, BioLink::count());
 
         $this->get('/')->assertOk()->assertSee('Kopi Sentral Bio')->assertSee('Chat on WhatsApp');
     }
 
-    public function test_super_admin_can_switch_all_six_modes_in_settings_without_losing_data_and_editor_cannot(): void
+    public function test_super_admin_can_apply_all_six_starter_blueprints_without_losing_data(): void
     {
         $this->seed();
         Cms::flushMemoryCache();
 
-        $admin = User::where('email', 'admin@example.com')->firstOrFail();
-        $editor = User::where('email', 'client@example.com')->firstOrFail();
-
-        // Editor attempting to switch site_mode via Settings MUST be ignored
-        $this->actingAs($editor)->put('/admin/settings', [
-            'site_title' => 'Nusa Digital Studio',
-            'site_mode' => SiteMode::MODE_ECOMMERCE,
-            'sync_mode_theme' => '1',
-        ])->assertRedirect('/admin/settings');
-
-        Cms::flushMemoryCache();
-        $this->assertSame(SiteMode::MODE_BUSINESS, SiteMode::current());
-        $this->assertSame('starter', Cms::activeTheme());
-
-        // Super Admin switches through every single concept
-        $expectedThemes = [
-            SiteMode::MODE_LANDING => 'landing',
-            SiteMode::MODE_LINK_IN_BIO => 'link-in-bio',
-            SiteMode::MODE_GALLERY => 'gallery',
-            SiteMode::MODE_ECOMMERCE => 'shop-basic',
-            SiteMode::MODE_BLOG => 'blog',
-            SiteMode::MODE_BUSINESS => 'starter',
-        ];
-
-        foreach ($expectedThemes as $mode => $expectedTheme) {
-            $this->actingAs($admin)->put('/admin/settings', [
-                'site_title' => 'Nusa Digital Studio',
-                'site_mode' => $mode,
-                'active_theme' => Cms::activeTheme(),
-                'site_locale' => 'en',
-                'sync_mode_theme' => '1',
-                'seed_mode_demo' => '1',
-            ])->assertRedirect('/admin/settings');
-
-            Cms::flushMemoryCache();
-            $this->assertSame($mode, SiteMode::current());
-            $this->assertSame($expectedTheme, Cms::activeTheme());
+        foreach (SiteMode::keys() as $mode) {
+            $res = SiteMode::apply($mode, switchTheme: true, seedDemoIfEmpty: true);
+            $this->assertTrue($res['ok']);
+            $this->assertSame('starter', Cms::activeTheme());
             $this->get('/')->assertOk()->assertSee('Nusa Digital Studio');
         }
 
-        // Data from previously visited modes MUST remain preserved in SQLite
+        // Data from all modules MUST remain preserved in SQLite
         $this->assertGreaterThan(0, BioLink::count());
         $this->assertGreaterThan(0, GalleryItem::count());
         $this->assertGreaterThan(0, Product::count());
@@ -205,7 +173,7 @@ class SiteModeAndInstallerTest extends TestCase
             ->assertOk()
             ->assertSee('KL Skyline Dusk')
             ->assertSee('Photography')
-            ->assertSee('gal-lightbox');
+            ->assertSee('mc-lightbox');
     }
 
     public function test_ecommerce_catalog_server_side_checkout_and_order_management(): void
@@ -299,17 +267,17 @@ class SiteModeAndInstallerTest extends TestCase
             ->assertSee('Panduan Membina Web Pantas')
             ->assertDontSee('Welcome to Our New Website');
 
-        // Apply one-click Vibe Preset on blog theme
+        // Apply one-click Universal Mood Preset on starter theme
         $this->actingAs($editor)->post('/admin/design/preset', [
-            'preset' => 'forest_notes',
+            'preset' => 'emerald_trust',
         ])->assertRedirect('/admin/design');
 
         Cms::flushMemoryCache();
-        $tokens = ThemeManager::getTokens('blog');
+        $tokens = ThemeManager::getTokens('starter');
         $this->assertSame('#047857', $tokens['accent_color']);
         $this->assertDatabaseHas('revisions', [
             'resource_type' => Revision::TYPE_THEME_TOKENS,
-            'resource_key' => 'blog',
+            'resource_key' => 'starter',
         ]);
     }
 

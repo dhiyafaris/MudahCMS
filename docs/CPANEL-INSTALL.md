@@ -29,7 +29,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.0.0`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.1`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -49,7 +49,7 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 1. Open `https://yourdomain.com` in your browser.
 2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site, detects your domain URL, and opens the **Web Setup Wizard (`/install`)**:
    - Choose your language (**English** or **Bahasa Melayu**)
-   - Pick 1 of the **6 Website Concepts** (*Business, Landing Page, Link-in-Bio, Gallery, Basic E-Commerce, or Blog*)
+   - Pick 1 of the **6 Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery, Online Shop, or Blog*) for the **All-in-One Visual Page Builder**
    - Enter your website name, WhatsApp number, and create your **Super Admin** email & password
    - Click **Complete Setup & Launch Website**
 3. You are signed straight into `/admin`, and `/install` **permanently locks itself (`404`)** so nobody else can access it.
@@ -101,6 +101,7 @@ The included root `.htaccess` automatically routes traffic to `public/` and retu
 - **500 Internal Server Error:** Confirm cPanel PHP version is **8.3+** and check `storage/logs/laravel.log` in File Manager for the exact error line.
 - **SQLite "readonly database" error:** Ensure BOTH `database/` (`755`) and `database/database.sqlite` (`644` / `664`) are writable.
 - **Images/CSS not loading:** Verify `.htaccess` was extracted inside `public_html` (turn on *Settings → Show Hidden Files* in File Manager).
+- **Forgot Custom Admin URL or locked out of 2FA:** Add `MUDAH_ADMIN_PATH=admin` to `.env` in cPanel File Manager (or run `php artisan cms:reset-admin-path`), or run `php artisan cms:reset-2fa your@email.com` to disable 2FA in an emergency.
 
 ---
 
@@ -125,7 +126,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.0.0`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.1`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -145,7 +146,7 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 1. Buka `https://domainanda.com` di pelayar web anda.
 2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda, mengesan URL domain, dan membuka **Web Setup Wizard (`/install`)**:
    - Pilih bahasa (**Bahasa Melayu** atau **English**)
-   - Pilih 1 daripada **6 Konsep Laman Web** (*Web Bisnes, Landing Page, Link-in-Bio, Galeri, E-Commerce Basic, atau Blog*)
+   - Pilih 1 daripada **6 Blueprint Pemula** (*Web Bisnes, Landing Page, Link-in-Bio, Galeri, Kedai Online, atau Blog*) untuk **Pembina Halaman Visual All-in-One**
    - Masukkan nama laman/bisnes, nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
    - Klik **Selesaikan Pemasangan & Lancarkan Web**
 3. Anda akan terus dilog masuk ke `/admin`, dan laluan `/install` akan **dikunci secara kekal (`404`)** supaya orang luar tidak dapat mengaksesnya semula.
@@ -197,3 +198,4 @@ Fail `.htaccess` di root `public_html` automatik menghalakan trafik ke `public/`
 - **Ralat 500 Internal Server Error:** Pastikan versi PHP dalam cPanel ialah **8.3+** dan semak fail `storage/logs/laravel.log` melalui File Manager untuk melihat punca tepat.
 - **Ralat SQLite "readonly database":** Pastikan kedua-dua folder `database/` (`755`) dan fail `database/database.sqlite` (`644` / `664`) boleh ditulis oleh akaun cPanel anda.
 - **Gambar/CSS tidak muncul:** Pastikan fail `.htaccess` turut diekstrak dalam `public_html` (aktifkan *Settings → Show Hidden Files* dalam File Manager untuk menyemaknya).
+- **Terlupa URL Admin Tersuai atau terkunci 2FA:** Tambah `MUDAH_ADMIN_PATH=admin` dalam fail `.env` melalui File Manager cPanel (atau jalankan `php artisan cms:reset-admin-path`), atau jalankan `php artisan cms:reset-2fa emel@anda.com` untuk reset 2FA secara kecemasan.

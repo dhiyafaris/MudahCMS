@@ -4,16 +4,16 @@
    ========================================================================== */
 
 :root {
-    --mc-accent: var(--theme-accent, #1d4ed8);
-    --mc-accent-dark: var(--theme-accent-dark, #1e3a8a);
-    --mc-bg: var(--theme-bg, #ffffff);
-    --mc-tint: var(--theme-tint, #f8fafc);
-    --mc-text: var(--theme-text, #0f172a);
+    --mc-accent: var(--theme-accent, var(--theme-primary, var(--color-accent, var(--primary, #1d4ed8))));
+    --mc-accent-dark: var(--theme-accent-dark, color-mix(in srgb, var(--mc-accent) 82%, #000000));
+    --mc-bg: var(--theme-bg, var(--color-bg, var(--bg, #ffffff)));
+    --mc-text: var(--theme-text, var(--color-text, var(--text, #0f172a)));
+    --mc-tint: var(--theme-tint, var(--theme-surface, var(--theme-surface-alt, var(--color-surface, color-mix(in srgb, var(--mc-bg) 93%, var(--mc-text))))));
     --mc-radius: var(--theme-radius, 14px);
     --mc-btn-radius: var(--theme-btn-radius, 10px);
     --mc-container: var(--theme-container-max, 1140px);
-    --mc-card-border: var(--theme-card-border, 1px solid rgba(148, 163, 184, 0.28));
-    --mc-card-shadow: var(--theme-card-shadow, 0 2px 10px rgba(15, 23, 42, 0.04));
+    --mc-card-border: var(--theme-card-border, 1px solid color-mix(in srgb, var(--mc-text) 14%, transparent));
+    --mc-card-shadow: var(--theme-card-shadow, 0 2px 10px rgba(15, 23, 42, 0.06));
 }
 
 .mc-sec,
@@ -537,11 +537,11 @@
     width: 100%;
     max-width: 100%;
     padding: 10px 12px;
-    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    border: 1.5px solid color-mix(in srgb, var(--mc-text) 24%, transparent);
     border-radius: 8px;
     font: inherit;
-    background: #fff;
-    color: #0f172a;
+    background: var(--mc-bg);
+    color: var(--mc-text);
 }
 
 .mc-empty-note {
@@ -623,3 +623,8 @@
     .mc-gallery-grid, .mc-shop-grid { grid-template-columns: 1fr; }
     .mc-hero-title { font-size: 1.95rem; }
 }
+
+/* Minimal stroke SVG icon alignment */
+.cms-ico { display: inline-block; vertical-align: -0.16em; flex-shrink: 0; }
+.mc-btn .cms-ico { margin-right: 2px; }
+.mc-bio-icon { display: inline-flex; align-items: center; justify-content: center; }

@@ -51,11 +51,32 @@ class PageBuilderController extends Controller
             ->orderBy('title')
             ->get(['id', 'title', 'slug', 'is_home', 'status']);
 
+        $linkTargets = [
+            ['label' => 'Home (/)', 'url' => '/'],
+        ];
+        foreach ($allPages as $p) {
+            if ($p->is_home) {
+                continue;
+            }
+            $linkTargets[] = [
+                'label' => 'Page: '.$p->title.' (/'.$p->slug.')',
+                'url' => '/'.$p->slug,
+            ];
+        }
+        if (Cms::moduleEnabled('blog')) {
+            $linkTargets[] = ['label' => __('cms.front.news').' (/news)', 'url' => '/news'];
+        }
+        $linkTargets[] = ['label' => 'Section: #contact (Contact Form)', 'url' => '#contact'];
+        $linkTargets[] = ['label' => 'Section: #features (Features)', 'url' => '#features'];
+        $linkTargets[] = ['label' => 'Section: #pricing (Pricing)', 'url' => '#pricing'];
+        $linkTargets[] = ['label' => 'Section: #shop-catalog (Products Shop)', 'url' => '#shop-catalog'];
+
         return view('admin.builder.edit', [
             'page' => $page,
             'sections' => $sections,
             'catalog' => SectionCatalog::definitions(),
             'allPages' => $allPages,
+            'linkTargets' => $linkTargets,
             'structureLocked' => $structureLocked,
             'modes' => SiteMode::all(),
         ]);
@@ -78,8 +99,12 @@ class PageBuilderController extends Controller
 
         $blueprint = (string) ($validated['blueprint'] ?? 'blank');
         $sections = SectionCatalog::blueprint($blueprint);
+        $this->ensureModulesEnabledForSections($sections);
+        if (SiteMode::exists($blueprint)) {
+            SiteMode::seedSampleDataForMode($blueprint);
+        }
 
-        $page = Page::create([
+        $createData = [
             'title' => $validated['title'],
             'slug' => Page::generateUniqueSlug($validated['title']),
             'body' => '',
@@ -89,7 +114,14 @@ class PageBuilderController extends Controller
             'is_home' => false,
             'nav_order' => (int) Page::max('nav_order') + 1,
             'author_id' => $request->user()?->id,
-        ]);
+        ];
+        if (Schema::hasColumn('pages', 'hide_header') && Schema::hasColumn('pages', 'hide_footer')) {
+            $hideChrome = $blueprint === SiteMode::MODE_LINK_IN_BIO;
+            $createData['hide_header'] = $hideChrome;
+            $createData['hide_footer'] = $hideChrome;
+        }
+
+        $page = Page::create($createData);
 
         return redirect()->route('admin.builder.edit', $page);
     }
@@ -111,10 +143,19 @@ class PageBuilderController extends Controller
             $sections = SectionCatalog::mergeContentOnly($baseline, $sections);
         }
 
+        $hideHeader = $request->has('hide_header')
+            ? $request->boolean('hide_header')
+            : (bool) ($page->hide_header ?? false);
+        $hideFooter = $request->has('hide_footer')
+            ? $request->boolean('hide_footer')
+            : (bool) ($page->hide_footer ?? false);
+
         $sectionsHtml = SectionRenderer::render($sections, true);
         $html = ThemeManager::renderBuiltPage($sectionsHtml, [
             'meta_title' => $page->title.' — '.Cms::setting('site_title', 'Website'),
             'meta_description' => (string) ($page->meta_description ?? ''),
+            'hide_header' => $hideHeader,
+            'hide_footer' => $hideFooter,
         ], true);
 
         return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
@@ -137,6 +178,8 @@ class PageBuilderController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'status' => ['required', Rule::in([Page::STATUS_DRAFT, Page::STATUS_PUBLISHED])],
             'show_in_nav' => ['nullable', 'boolean'],
+            'hide_header' => ['nullable', 'boolean'],
+            'hide_footer' => ['nullable', 'boolean'],
             'nav_order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
@@ -192,6 +235,15 @@ class PageBuilderController extends Controller
             'sections_json' => json_encode($sanitizedSections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ];
 
+        if (! $structureLocked && Schema::hasColumn('pages', 'hide_header') && Schema::hasColumn('pages', 'hide_footer')) {
+            if (array_key_exists('hide_header', $validated)) {
+                $updateData['hide_header'] = (bool) $validated['hide_header'];
+            }
+            if (array_key_exists('hide_footer', $validated)) {
+                $updateData['hide_footer'] = (bool) $validated['hide_footer'];
+            }
+        }
+
         if (! $isHome && ! $structureLocked) {
             $updateData['slug'] = ! empty($validated['slug'])
                 ? Page::generateUniqueSlug($validated['slug'], $page->id)
@@ -201,6 +253,7 @@ class PageBuilderController extends Controller
         }
 
         $page->update($updateData);
+        $this->ensureModulesEnabledForSections($sanitizedSections);
 
         return response()->json([
             'ok' => true,
@@ -213,6 +266,8 @@ class PageBuilderController extends Controller
                 'slug' => $page->slug,
                 'status' => $page->status,
                 'is_home' => $page->is_home,
+                'hide_header' => (bool) ($page->hide_header ?? false),
+                'hide_footer' => (bool) ($page->hide_footer ?? false),
             ],
         ]);
     }
@@ -231,12 +286,49 @@ class PageBuilderController extends Controller
             'blueprint' => ['required', 'string', 'max:40'],
         ]);
 
-        $sections = SectionCatalog::blueprint($validated['blueprint']);
+        $blueprint = (string) $validated['blueprint'];
+        $sections = SectionCatalog::blueprint($blueprint);
+        $this->ensureModulesEnabledForSections($sections);
+        if (SiteMode::exists($blueprint)) {
+            SiteMode::seedSampleDataForMode($blueprint);
+        }
+
+        $recommendHideChrome = $blueprint === SiteMode::MODE_LINK_IN_BIO;
 
         return response()->json([
             'ok' => true,
             'sections' => $sections,
+            'hide_header' => $recommendHideChrome,
+            'hide_footer' => $recommendHideChrome,
         ]);
+    }
+
+    /**
+     * Auto-enable matching Admin modules whenever a page uses Products, Gallery, Bio Links, or Latest News.
+     *
+     * @param  list<array<string, mixed>>  $sections
+     */
+    private function ensureModulesEnabledForSections(array $sections): void
+    {
+        $map = [
+            'products' => 'shop',
+            'gallery' => 'gallery',
+            'link_list' => 'bio_links',
+            'latest_news' => 'blog',
+        ];
+
+        $changed = false;
+        foreach ($sections as $sec) {
+            $type = (string) ($sec['type'] ?? '');
+            if (isset($map[$type]) && ! Cms::moduleEnabled($map[$type])) {
+                Cms::setSetting('module_'.$map[$type], '1', 'modules');
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            Cms::flushMemoryCache();
+        }
     }
 
     /**

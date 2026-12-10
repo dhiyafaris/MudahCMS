@@ -76,13 +76,15 @@ class AddonFormController extends Controller
             $cleanData[$label] = HtmlSanitizer::sanitizePlainText((string) $val);
         }
 
-        FormSubmission::create([
+        $submission = FormSubmission::create([
             'addon_slug' => $slug,
             'form_title' => $addon['name'],
             'data' => $cleanData,
             'page_url' => (string) $request->headers->get('referer', ''),
             'is_read' => false,
         ]);
+
+        \App\Support\NotificationService::notifyFormSubmission($submission);
 
         return redirect()
             ->to(url()->previous().$anchor)

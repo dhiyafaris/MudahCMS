@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', __('cms.app_name')) }}</title>
-    <link rel="stylesheet" href="{{ asset('cms-assets/admin.css') }}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
 </head>
 <body>
 <div class="admin-shell">
@@ -13,113 +14,91 @@
 
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
         @php
-            $activeSiteMode = \App\Support\SiteMode::current();
-            $activeModeDef = \App\Support\SiteMode::find($activeSiteMode);
+            $enabledModules = \App\Support\Cms::enabledModules();
         @endphp
         <div class="sidebar-brand">
             <a href="{{ route('admin.dashboard') }}" class="sidebar-brand-title">
                 {{ cms_setting('site_title', __('cms.app_name')) }}
             </a>
-            <span class="sidebar-brand-sub">{{ __('cms.app_name') }} &middot; {{ $activeModeDef['icon'] }} {{ __($activeModeDef['label_key']) }}</span>
+            <span class="sidebar-brand-sub">{{ __('cms.app_name') }}</span>
         </div>
 
         <nav class="sidebar-nav">
             <a href="{{ route('admin.builder.home') }}" class="sidebar-link sidebar-link-cta">
-                &#9998; {{ __('cms.builder.open_builder_btn') }}
+                {!! cms_icon('edit', 15) !!} {{ __('cms.builder.open_builder_btn') }}
             </a>
 
             <a href="{{ route('admin.dashboard') }}" class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'is-active' : '' }}">
-                {{ __('cms.nav.dashboard') }}
+                {!! cms_icon('dashboard', 15) !!} {{ __('cms.nav.dashboard') }}
             </a>
 
             <div class="sidebar-section">{{ __('cms.nav.content_section') }}</div>
-            @if($activeSiteMode === \App\Support\SiteMode::MODE_LINK_IN_BIO)
-                <a href="{{ route('admin.bio-links.index') }}" class="sidebar-link {{ request()->routeIs('admin.bio-links.*') ? 'is-active' : '' }}">
-                    🔗 {{ __('cms.nav.bio_links') }}
+            <a href="{{ route('admin.pages.index') }}" class="sidebar-link {{ request()->routeIs('admin.pages.*') ? 'is-active' : '' }}">
+                {!! cms_icon('file', 15) !!} {{ __('cms.nav.pages') }}
+            </a>
+            @if($enabledModules['blog'])
+                <a href="{{ route('admin.posts.index') }}" class="sidebar-link {{ request()->routeIs('admin.posts.*') ? 'is-active' : '' }}">
+                    {!! cms_icon('news', 15) !!} {{ __('cms.nav.posts') }}
                 </a>
             @endif
-            @if($activeSiteMode === \App\Support\SiteMode::MODE_GALLERY)
-                <a href="{{ route('admin.gallery.index') }}" class="sidebar-link {{ request()->routeIs('admin.gallery.*') ? 'is-active' : '' }}">
-                    🖼️ {{ __('cms.nav.gallery') }}
-                </a>
-            @endif
-            @if($activeSiteMode === \App\Support\SiteMode::MODE_ECOMMERCE)
+            <a href="{{ route('admin.media.index') }}" class="sidebar-link {{ request()->routeIs('admin.media.*') ? 'is-active' : '' }}">
+                {!! cms_icon('folder', 15) !!} {{ __('cms.nav.media') }}
+            </a>
+            @if($enabledModules['shop'])
                 <a href="{{ route('admin.products.index') }}" class="sidebar-link {{ request()->routeIs('admin.products.*') ? 'is-active' : '' }}">
-                    🛍️ {{ __('cms.nav.products') }}
+                    {!! cms_icon('bag', 15) !!} {{ __('cms.nav.products') }}
                 </a>
                 <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'is-active' : '' }}">
-                    🧾 {{ __('cms.nav.orders') }}
+                    {!! cms_icon('receipt', 15) !!} {{ __('cms.nav.orders') }}
                 </a>
             @endif
-            <a href="{{ route('admin.posts.index') }}" class="sidebar-link {{ request()->routeIs('admin.posts.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.posts') }}
-            </a>
-            <a href="{{ route('admin.pages.index') }}" class="sidebar-link {{ request()->routeIs('admin.pages.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.pages') }}
-            </a>
-            <a href="{{ route('admin.media.index') }}" class="sidebar-link {{ request()->routeIs('admin.media.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.media') }}
-            </a>
+            @if($enabledModules['gallery'])
+                <a href="{{ route('admin.gallery.index') }}" class="sidebar-link {{ request()->routeIs('admin.gallery.*') ? 'is-active' : '' }}">
+                    {!! cms_icon('image', 15) !!} {{ __('cms.nav.gallery') }}
+                </a>
+            @endif
+            @if($enabledModules['bio_links'])
+                <a href="{{ route('admin.bio-links.index') }}" class="sidebar-link {{ request()->routeIs('admin.bio-links.*') ? 'is-active' : '' }}">
+                    {!! cms_icon('link', 15) !!} {{ __('cms.nav.bio_links') }}
+                </a>
+            @endif
             <a href="{{ route('admin.submissions.index') }}" class="sidebar-link {{ request()->routeIs('admin.submissions.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.submissions') }}
+                {!! cms_icon('inbox', 15) !!} {{ __('cms.nav.submissions') }}
             </a>
             <a href="{{ route('admin.analytics.index') }}" class="sidebar-link {{ request()->routeIs('admin.analytics.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.analytics') }}
+                {!! cms_icon('chart', 15) !!} {{ __('cms.nav.analytics') }}
             </a>
-
-            <div class="sidebar-section">{{ __('cms.nav.modules_section') }}</div>
-            @if($activeSiteMode !== \App\Support\SiteMode::MODE_ECOMMERCE)
-                <a href="{{ route('admin.products.index') }}" class="sidebar-link {{ request()->routeIs('admin.products.*') ? 'is-active' : '' }}">
-                    🛍️ {{ __('cms.nav.products') }}
-                </a>
-                <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'is-active' : '' }}">
-                    🧾 {{ __('cms.nav.orders') }}
-                </a>
-            @endif
-            @if($activeSiteMode !== \App\Support\SiteMode::MODE_GALLERY)
-                <a href="{{ route('admin.gallery.index') }}" class="sidebar-link {{ request()->routeIs('admin.gallery.*') ? 'is-active' : '' }}">
-                    🖼️ {{ __('cms.nav.gallery') }}
-                </a>
-            @endif
-            @if($activeSiteMode !== \App\Support\SiteMode::MODE_LINK_IN_BIO)
-                <a href="{{ route('admin.bio-links.index') }}" class="sidebar-link {{ request()->routeIs('admin.bio-links.*') ? 'is-active' : '' }}">
-                    🔗 {{ __('cms.nav.bio_links') }}
-                </a>
-            @endif
 
             <div class="sidebar-section">{{ __('cms.nav.site_section') }}</div>
             <a href="{{ route('admin.design.customize') }}" class="sidebar-link {{ request()->routeIs('admin.design.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.design') }}
+                {!! cms_icon('palette', 15) !!} {{ __('cms.nav.design') }}
             </a>
             <a href="{{ route('admin.addons.index') }}" class="sidebar-link {{ request()->routeIs('admin.addons.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.addons') }}
+                {!! cms_icon('puzzle', 15) !!} {{ __('cms.nav.addons') }}
             </a>
             <a href="{{ route('admin.revisions.index') }}" class="sidebar-link {{ request()->routeIs('admin.revisions.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.revisions') }}
+                {!! cms_icon('history', 15) !!} {{ __('cms.nav.revisions') }}
             </a>
             <a href="{{ route('admin.settings.edit') }}" class="sidebar-link {{ request()->routeIs('admin.settings.*') ? 'is-active' : '' }}">
-                {{ __('cms.nav.settings') }}
+                {!! cms_icon('settings', 15) !!} {{ __('cms.nav.settings') }}
             </a>
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="sidebar-link">
-                {{ __('cms.nav.view_website') }} &#8599;
+                {!! cms_icon('globe', 15) !!} {{ __('cms.nav.view_website') }} {!! cms_icon('arrow-up-right', 13) !!}
             </a>
 
             @if(auth()->user()->isSuperAdmin())
                 <div class="sidebar-section">{{ __('cms.nav.developer_section') }}</div>
                 <a href="{{ route('admin.ai-themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.ai-themes.*') ? 'is-active' : '' }}">
-                    ✨ {{ __('cms.nav.ai_themes') }}
+                    {!! cms_icon('sparkles', 15) !!} {{ __('cms.nav.ai_themes') }}
                 </a>
                 <a href="{{ route('admin.themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.themes.*') ? 'is-active' : '' }}">
-                    {{ __('cms.nav.themes') }}
-                </a>
-                <a href="{{ route('admin.blocks.index') }}" class="sidebar-link {{ request()->routeIs('admin.blocks.*') ? 'is-active' : '' }}">
-                    {{ __('cms.nav.blocks') }}
+                    {!! cms_icon('code', 15) !!} {{ __('cms.nav.themes') }}
                 </a>
                 <a href="{{ route('admin.users.index') }}" class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
-                    {{ __('cms.nav.users') }}
+                    {!! cms_icon('users', 15) !!} {{ __('cms.nav.users') }}
                 </a>
                 <a href="{{ route('admin.system.index') }}" class="sidebar-link {{ request()->routeIs('admin.system.*') ? 'is-active' : '' }}">
-                    {{ __('cms.nav.system') }}
+                    {!! cms_icon('server', 15) !!} {{ __('cms.nav.system') }}
                 </a>
             @endif
         </nav>
@@ -143,13 +122,13 @@
         <header class="admin-topbar">
             <div class="topbar-left">
                 <button type="button" id="admin-mobile-menu-btn" class="mobile-menu-btn">
-                    &#9776; {{ __('cms.front.menu') }}
+                    {!! cms_icon('menu', 16) !!} {{ __('cms.front.menu') }}
                 </button>
                 <strong class="topbar-title">@yield('title', __('cms.nav.dashboard'))</strong>
             </div>
             <div class="topbar-actions">
                 <a href="{{ route('admin.builder.home') }}" class="btn btn-success btn-sm">
-                    &#9998; {{ __('cms.builder.open_builder_btn') }}
+                    {!! cms_icon('edit', 14) !!} {{ __('cms.builder.open_builder_btn') }}
                 </a>
                 <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                     {{ __('cms.nav.view_website') }}
@@ -224,6 +203,6 @@
     </div>
 </div>
 
-<script src="{{ asset('cms-assets/admin.js') }}" defer></script>
+<script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
 </body>
 </html>

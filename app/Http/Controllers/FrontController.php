@@ -145,6 +145,8 @@ class FrontController extends Controller
                     'meta_title' => $homeMetaTitle,
                     'meta_description' => $homeMetaDesc,
                     'builder_page_id' => $homePage->id,
+                    'hide_header' => (bool) ($homePage->hide_header ?? false),
+                    'hide_footer' => (bool) ($homePage->hide_footer ?? false),
                 ]);
 
                 return response($html);
@@ -323,6 +325,8 @@ class FrontController extends Controller
                 'meta_title' => $metaTitle,
                 'meta_description' => $metaDescription,
                 'builder_page_id' => $page->id,
+                'hide_header' => (bool) ($page->hide_header ?? false),
+                'hide_footer' => (bool) ($page->hide_footer ?? false),
             ]);
 
             return response($html);
@@ -342,6 +346,7 @@ class FrontController extends Controller
             ],
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
+            'builder_page_id' => $page->id,
         ]);
 
         return response($html);

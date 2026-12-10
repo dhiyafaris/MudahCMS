@@ -20,13 +20,18 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
+use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\ShopCheckoutController;
+use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Route;
+
+$adminPrefix = SecurityService::resolveAdminPrefix();
+$isCustomAdminPath = $adminPrefix !== SecurityService::DEFAULT_ADMIN_PREFIX;
 
 /*
 |--------------------------------------------------------------------------
@@ -58,12 +63,19 @@ Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
 
 /*
 |--------------------------------------------------------------------------
-| Authentication Routes
+| Authentication & 2FA Challenge Routes
+| (Automatically move under /<custom-admin-path>/login when Custom Admin URL is active)
 |--------------------------------------------------------------------------
 */
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+$authLoginPath = $isCustomAdminPath ? '/'.$adminPrefix.'/login' : '/login';
+$auth2faPath = $isCustomAdminPath ? '/'.$adminPrefix.'/2fa' : '/2fa';
+
+Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath) {
+    Route::get($authLoginPath, [AuthController::class, 'showLogin'])->name('login');
+    Route::post($authLoginPath, [AuthController::class, 'login'])->name('login.attempt');
+    Route::get($auth2faPath, [AuthController::class, 'showTwoFactorChallenge'])->name('2fa.challenge');
+    Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->name('2fa.verify');
+    Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->name('2fa.resend');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -83,12 +95,12 @@ Route::prefix('cms-api')
 
 /*
 |--------------------------------------------------------------------------
-| Admin Panel (/admin)
+| Admin Panel (Default: /admin — Customizable by Super Admin)
 |--------------------------------------------------------------------------
 */
-Route::prefix('admin')
+Route::prefix($adminPrefix)
     ->name('admin.')
-    ->middleware(['auth', 'active'])
+    ->middleware(['auth', 'active', '2fa.setup'])
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -163,9 +175,18 @@ Route::prefix('admin')
         Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
 
-        // Own Profile
+        // Own Profile & Personal 2FA / Active Sessions
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::post('profile/logout-other-devices', [ProfileController::class, 'logoutOtherDevices'])->name('profile.logout-other-devices');
+
+        Route::post('profile/2fa/totp/start', [TwoFactorController::class, 'startTotp'])->name('2fa.totp.start');
+        Route::post('profile/2fa/totp/confirm', [TwoFactorController::class, 'confirmTotp'])->name('2fa.totp.confirm');
+        Route::post('profile/2fa/otp/start', [TwoFactorController::class, 'startOtp'])->name('2fa.otp.start');
+        Route::post('profile/2fa/otp/confirm', [TwoFactorController::class, 'confirmOtp'])->name('2fa.otp.confirm');
+        Route::post('profile/2fa/recovery/regenerate', [TwoFactorController::class, 'regenerateRecoveryCodes'])->name('2fa.recovery.regenerate');
+        Route::post('profile/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
+        Route::post('profile/2fa/cancel', [TwoFactorController::class, 'cancelSetup'])->name('2fa.cancel');
 
         // Super Admin / Developer ONLY (Code, ZIP Uploads, AI Theme Studio, Theme Studio, Users, System)
         Route::middleware('role:super_admin')->group(function () {
@@ -207,6 +228,11 @@ Route::prefix('admin')
             Route::get('system/backup', [SystemController::class, 'backupDatabase'])->name('system.backup');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
+            Route::post('system/security-logs/clear', [SystemController::class, 'clearSecurityLogs'])->name('system.security-logs.clear');
+
+            // Notification Test Endpoints (Super Admin ONLY)
+            Route::post('settings/test-email', [SettingController::class, 'testEmail'])->name('settings.test-email');
+            Route::post('settings/test-telegram', [SettingController::class, 'testTelegram'])->name('settings.test-telegram');
         });
     });
 

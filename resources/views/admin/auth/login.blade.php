@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ __('cms.auth.login_title') }} — {{ cms_setting('site_title', __('cms.app_name')) }}</title>
-    <link rel="stylesheet" href="{{ asset('cms-assets/admin.css') }}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
 </head>
 <body>
 <div class="login-page">

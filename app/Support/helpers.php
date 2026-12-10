@@ -51,3 +51,21 @@ if (! function_exists('cms_whatsapp_url')) {
         return Cms::whatsappUrl($number, $message);
     }
 }
+
+if (! function_exists('cms_icon')) {
+    function cms_icon(string $name, int $size = 16, string $class = 'cms-ico'): string
+    {
+        return \App\Support\Icons::svg($name, $size, $class);
+    }
+}
+
+if (! function_exists('cms_asset')) {
+    function cms_asset(string $path): string
+    {
+        $clean = ltrim($path, '/');
+        $full = public_path($clean);
+        $ver = is_file($full) ? (string) filemtime($full) : (string) config('cms.version', '1.1.1');
+
+        return asset($clean).'?v='.$ver;
+    }
+}

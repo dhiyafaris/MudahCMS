@@ -4,6 +4,8 @@ use App\Http\Middleware\AuthenticateAiToken;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
+use App\Http\Middleware\EnsureTwoFactorSetup;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,12 +21,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: [
             EnsureSiteInstalled::class,
+        ], append: [
+            SecurityHeaders::class,
         ]);
 
         $middleware->alias([
             'active' => EnsureActiveUser::class,
             'role' => EnsureRole::class,
             'ai.token' => AuthenticateAiToken::class,
+            '2fa.setup' => EnsureTwoFactorSetup::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));

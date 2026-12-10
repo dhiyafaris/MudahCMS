@@ -3,8 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityLog;
+use App\Support\Cms;
+use App\Support\NotificationService;
+use App\Support\Security\QrCodeSvg;
+use App\Support\Security\SecurityService;
+use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -13,8 +20,32 @@ class ProfileController extends Controller
 {
     public function edit(Request $request): View
     {
+        $user = $request->user();
+        $notifyCfg = NotificationService::configSummary();
+
+        $pendingTotpSecret = (string) $request->session()->get('mudah_2fa_setup_totp', '');
+        $pendingTotpQrSvg = '';
+        if ($pendingTotpSecret !== '') {
+            $issuer = (string) Cms::setting('site_title', 'Mudah CMS');
+            $uri = TotpService::otpauthUri($issuer, $user->email, $pendingTotpSecret);
+            $pendingTotpQrSvg = QrCodeSvg::render($uri, 196);
+        }
+
+        $pendingOtp = $request->session()->get('mudah_2fa_setup_otp');
+        $pendingOtpChannel = (is_array($pendingOtp) && (int) ($pendingOtp['expires_at'] ?? 0) >= now()->timestamp)
+            ? (string) ($pendingOtp['channel'] ?? '')
+            : '';
+
         return view('admin.profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'hasTwoFactorSchema' => SecurityService::hasTwoFactorSchema(),
+            'twoFactorRequired' => SecurityService::isTwoFactorRequired(),
+            'pendingTotpSecret' => $pendingTotpSecret,
+            'pendingTotpQrSvg' => $pendingTotpQrSvg,
+            'pendingOtpChannel' => $pendingOtpChannel,
+            'canUseEmailOtp' => $notifyCfg['email_mode'] !== NotificationService::EMAIL_MODE_OFF,
+            'canUseTelegramOtp' => $user->isSuperAdmin() && $notifyCfg['has_telegram_token'] && trim((string) $notifyCfg['telegram_chat_id']) !== '',
+            'remainingRecoveryCodes' => $user->remainingRecoveryCodesCount(),
         ]);
     }
 
@@ -42,14 +73,41 @@ class ProfileController extends Controller
             'email' => $validated['email'],
         ];
 
+        $passwordChanged = false;
         if (! empty($validated['password'])) {
             $updateData['password'] = $validated['password'];
+            $passwordChanged = true;
         }
 
         $user->update($updateData);
 
+        if ($passwordChanged) {
+            SecurityLog::record('password_changed', 'warning', $user, $user->email, 'Account password updated.');
+        }
+
         return redirect()
             ->route('admin.profile.edit')
             ->with('success', __('cms.profile.updated'));
+    }
+
+    public function logoutOtherDevices(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'session_password' => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+        if (! Hash::check($validated['session_password'], $user->password)) {
+            return redirect()
+                ->to(route('admin.profile.edit').'#security-sessions')
+                ->withErrors(['session_password' => __('cms.auth.invalid_credentials')]);
+        }
+
+        Auth::logoutOtherDevices($validated['session_password']);
+        SecurityLog::record('sessions_revoked', 'warning', $user, $user->email, 'Logged out all other browser sessions.');
+
+        return redirect()
+            ->to(route('admin.profile.edit').'#security-sessions')
+            ->with('success', __('cms.security.other_devices_logged_out'));
     }
 }

@@ -45,6 +45,11 @@ class ThemeManager
                 'tokens' => [],
             ];
 
+            $rawTokens = is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [];
+            $normalizedTokens = self::normalizeTokensSchema($rawTokens);
+            $rawPresets = is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [];
+            $normalizedPresets = self::normalizePresets($rawPresets, $normalizedTokens);
+
             $themes[$slug] = [
                 'slug' => $slug,
                 'path' => $dir,
@@ -52,8 +57,8 @@ class ThemeManager
                 'version' => (string) ($manifest['version'] ?? '1.0.0'),
                 'author' => (string) ($manifest['author'] ?? 'Custom'),
                 'description' => (string) ($manifest['description'] ?? ''),
-                'tokens_schema' => is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [],
-                'presets' => is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [],
+                'tokens_schema' => $normalizedTokens,
+                'presets' => $normalizedPresets,
                 'is_active' => $slug === $active,
                 'is_valid' => $scan['valid'],
                 'errors' => $scan['errors'],
@@ -560,9 +565,9 @@ class ThemeManager
                 File::put($dest, $content);
             }
 
-            // Auto-scaffold optional secondary templates from starter if omitted on brand-new AI themes
+            // Auto-scaffold optional fallback templates from starter if omitted on brand-new AI themes
             $starterDir = self::themesPath().'/starter';
-            foreach (['templates/posts-index.html', 'templates/post-show.html', 'templates/page-show.html'] as $secondary) {
+            foreach (['templates/home.html', 'templates/posts-index.html', 'templates/post-show.html', 'templates/page-show.html'] as $secondary) {
                 if (! File::isFile($stagingDir.'/'.$secondary) && File::isFile($starterDir.'/'.$secondary)) {
                     File::ensureDirectoryExists(dirname($stagingDir.'/'.$secondary));
                     File::copy($starterDir.'/'.$secondary, $stagingDir.'/'.$secondary);
@@ -657,15 +662,17 @@ class ThemeManager
      */
     public static function renderBuiltPage(string $sectionsHtml, array $pageContext, bool $builderPreview = false): string
     {
-        $active = Cms::activeTheme();
+        $preview = $builderPreview ? null : self::resolvePreviewTheme();
+        $active = $preview ?? Cms::activeTheme();
+        $isPreview = $preview !== null;
 
         try {
-            return self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview);
+            return self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview);
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering built page: ".$e->getMessage());
 
             if ($active !== 'starter') {
-                return self::renderBuiltWithTheme('starter', $sectionsHtml, $pageContext, $builderPreview);
+                return self::renderBuiltWithTheme('starter', $sectionsHtml, $pageContext, $builderPreview, false);
             }
 
             throw $e;
@@ -675,7 +682,7 @@ class ThemeManager
     /**
      * @param  array<string, mixed>  $pageContext
      */
-    private static function renderBuiltWithTheme(string $slug, string $sectionsHtml, array $pageContext, bool $builderPreview = false): string
+    private static function renderBuiltWithTheme(string $slug, string $sectionsHtml, array $pageContext, bool $builderPreview = false, bool $isPreview = false): string
     {
         $dir = self::themesPath().'/'.$slug;
         $layoutPath = $dir.'/templates/layout.html';
@@ -693,21 +700,44 @@ class ThemeManager
             themeAssetResolver: fn (string $path): string => asset('theme-assets/'.$slug.'/'.ltrim($path, '/')),
         );
 
-        $siteContext = self::buildSiteContext($slug);
-        $mergedContext = array_merge($siteContext, $pageContext);
+        $hideHeader = ! empty($pageContext['hide_header']);
+        $hideFooter = ! empty($pageContext['hide_footer']);
 
-        $sectionsCssLink = '<link rel="stylesheet" href="'.e(asset('cms-assets/sections.css')).'">';
-        $sectionsJsTag = '<script src="'.e(asset('cms-assets/sections.js')).'" defer></script>';
+        $siteContext = self::buildSiteContext($slug);
+        $mergedContext = array_merge($siteContext, $pageContext, [
+            'show_header' => ! $hideHeader,
+            'show_footer' => ! $hideFooter,
+        ]);
+
+        $sectionsCssLink = '<link rel="stylesheet" href="'.e(cms_asset('cms-assets/sections.css')).'">';
+        $sectionsJsTag = '<script src="'.e(cms_asset('cms-assets/sections.js')).'" defer></script>';
+
+        $chromeHideCss = '';
+        if ($hideHeader || $hideFooter) {
+            $rules = [];
+            if ($hideHeader) {
+                $rules[] = 'header.site-header { display: none !important; }';
+            }
+            if ($hideFooter) {
+                $rules[] = 'footer.site-footer { display: none !important; }';
+            }
+            $chromeHideCss = '<style>'.implode(' ', $rules).'</style>';
+        }
 
         $headSlot = implode("\n", array_filter([
             $sectionsCssLink,
             self::renderTokenStyles($slug),
+            $chromeHideCss,
             AddonManager::renderEnabledStyles(),
             $builderPreview ? '' : AddonManager::renderSlot('head_end'),
         ]));
 
-        $bodyStartSlot = $builderPreview ? '' : AddonManager::renderSlot('body_start');
-        $footerTopSlot = $builderPreview ? '' : AddonManager::renderSlot('footer_top');
+        $previewBanner = $isPreview ? self::buildPreviewBanner($slug) : '';
+        $bodyStartSlot = implode("\n", array_filter([
+            $previewBanner,
+            ($builderPreview || $hideHeader) ? '' : AddonManager::renderSlot('body_start'),
+        ]));
+        $footerTopSlot = ($builderPreview || $hideFooter) ? '' : AddonManager::renderSlot('footer_top');
 
         $extraBodyEnd = '';
         if ($builderPreview) {
@@ -747,10 +777,11 @@ HTML;
             $adminUrl = e(route('admin.dashboard'));
             $editLabel = e(__('cms.builder.open_builder_btn'));
             $adminLabel = e(__('cms.inline.admin_panel'));
+            $editSvg = Icons::svg('edit', 14);
             $extraBodyEnd = <<<HTML
-<div style="position:fixed;left:18px;bottom:18px;z-index:9990;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;">
-    <a href="{$editBuilderUrl}" style="background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 10px 25px rgba(15,23,42,0.3);">&#9998; {$editLabel}</a>
-    <a href="{$adminUrl}" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 18px rgba(15,23,42,0.12);">{$adminLabel}</a>
+<div data-cms-builder-bar style="position:fixed;left:18px;bottom:18px;z-index:9990;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;">
+    <a href="{$editBuilderUrl}" style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 10px 25px rgba(15,23,42,0.3);">{$editSvg} {$editLabel}</a>
+    <a href="{$adminUrl}" style="display:inline-flex;align-items:center;background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 18px rgba(15,23,42,0.12);">{$adminLabel}</a>
 </div>
 HTML;
         }
@@ -884,9 +915,9 @@ HTML;
         // 1. Render inner page template
         $contentHtml = $engine->render((string) File::get($viewPath), $mergedContext);
 
-        // 2. Build slots (Design Tokens + Add-on CSS + Add-on Slots + Core Inline Toolbar)
+        // 2. Build slots (Design Tokens + Add-on CSS + Add-on Slots + Floating Visual Page Builder Bar)
         $inlineToolbar = Cms::canInlineEdit()
-            ? view('cms.inline-toolbar')->render()
+            ? view('cms.inline-toolbar', ['builderPageId' => $pageContext['builder_page_id'] ?? null])->render()
             : '';
 
         $headSlot = implode("\n", array_filter([
@@ -902,9 +933,10 @@ HTML;
             $exitUrl = route('home');
             $studioUrl = route('admin.ai-themes.index');
             $safeSlug = e($slug);
+            $eyeSvg = Icons::svg('eye', 15);
             $previewBanner = <<<HTML
 <div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
-    <span>👁️ Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
+    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
     <span style="display:inline-flex;align-items:center;gap:8px;">
         <form method="POST" action="{$activateUrl}" style="margin:0;">
             <input type="hidden" name="_token" value="{$csrf}">
@@ -966,6 +998,8 @@ HTML;
             'site_mode' => Cms::siteMode(),
             'is_home' => request()->routeIs('home'),
             'is_news' => request()->routeIs('news.*'),
+            'show_header' => true,
+            'show_footer' => true,
             'site' => [
                 'title' => $siteTitle,
                 'initial' => strtoupper(substr($siteTitle, 0, 1)),
@@ -987,5 +1021,126 @@ HTML;
                 'admin' => route('admin.dashboard'),
             ],
         ];
+    }
+
+    private static function buildPreviewBanner(string $slug): string
+    {
+        $csrf = csrf_token();
+        $activateUrl = route('admin.themes.activate', $slug);
+        $exitUrl = route('home');
+        $studioUrl = route('admin.ai-themes.index');
+        $safeSlug = e($slug);
+        $eyeSvg = Icons::svg('eye', 15);
+
+        return <<<HTML
+<div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
+    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
+    <span style="display:inline-flex;align-items:center;gap:8px;">
+        <form method="POST" action="{$activateUrl}" style="margin:0;">
+            <input type="hidden" name="_token" value="{$csrf}">
+            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">Publish Theme Live</button>
+        </form>
+        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">AI Studio</a>
+        <a href="{$exitUrl}" style="color:#fca5a5;text-decoration:none;padding:6px 10px;">Exit Preview &times;</a>
+    </span>
+</div>
+HTML;
+    }
+
+    /**
+     * Normalize theme.json "tokens" whether structured ({label, type, css_var, default})
+     * or flat CSS-variable map ("--color-bg": "#09080b") often generated by external AIs.
+     *
+     * @param  array<string, mixed>  $rawTokens
+     * @return array<string, array<string, mixed>>
+     */
+    private static function normalizeTokensSchema(array $rawTokens): array
+    {
+        $normalized = [];
+
+        foreach ($rawTokens as $key => $def) {
+            if (! is_string($key) || $key === '') {
+                continue;
+            }
+
+            if (is_array($def) && isset($def['css_var'])) {
+                $normalized[$key] = $def;
+                continue;
+            }
+
+            if (is_string($def)) {
+                $cssVar = str_starts_with($key, '--') ? $key : '--'.Str::slug($key);
+                if (! preg_match('/^--[a-zA-Z0-9_-]+$/', $cssVar)) {
+                    continue;
+                }
+                $cleanKey = str_replace('-', '_', Str::slug(ltrim($cssVar, '-')));
+                if ($cleanKey === '') {
+                    continue;
+                }
+                $val = trim($def);
+                $type = preg_match('/^#[0-9a-fA-F]{3,8}$/', $val)
+                    ? 'color'
+                    : (preg_match('/^\d{1,3}px$/', $val) ? 'px' : 'text');
+
+                $normalized[$cleanKey] = [
+                    'label' => Str::headline(ltrim($cssVar, '-')),
+                    'type' => $type,
+                    'css_var' => $cssVar,
+                    'default' => $val,
+                ];
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize theme.json "presets" whether keyed object or indexed list ([{name, tokens}]).
+     *
+     * @param  array<int|string, mixed>  $rawPresets
+     * @param  array<string, array<string, mixed>>  $tokensSchema
+     * @return array<string, array<string, mixed>>
+     */
+    private static function normalizePresets(array $rawPresets, array $tokensSchema): array
+    {
+        $varToKey = [];
+        foreach ($tokensSchema as $tKey => $tDef) {
+            if (is_string($tDef['css_var'] ?? null)) {
+                $varToKey[$tDef['css_var']] = $tKey;
+            }
+        }
+
+        $normalized = [];
+        foreach ($rawPresets as $pKey => $pDef) {
+            if (! is_array($pDef) || ! is_array($pDef['tokens'] ?? null)) {
+                continue;
+            }
+
+            $label = (string) ($pDef['label'] ?? ($pDef['name'] ?? (is_string($pKey) ? Str::headline($pKey) : 'Preset '.((int) $pKey + 1))));
+            $slugKey = is_string($pKey) && ! is_numeric($pKey) ? $pKey : (Str::slug($label) ?: 'preset-'.((int) $pKey + 1));
+
+            $mappedTokens = [];
+            foreach ($pDef['tokens'] as $tk => $tv) {
+                if (! is_string($tk) || ! is_string($tv)) {
+                    continue;
+                }
+                $targetKey = $varToKey[$tk] ?? $tk;
+                $mappedTokens[$targetKey] = $tv;
+            }
+
+            $entry = [
+                'label' => $label,
+                'tokens' => $mappedTokens,
+            ];
+            if (is_string($pDef['description'] ?? null)) {
+                $entry['description'] = $pDef['description'];
+            }
+            if (is_array($pDef['design'] ?? null)) {
+                $entry['design'] = $pDef['design'];
+            }
+            $normalized[$slugKey] = $entry;
+        }
+
+        return $normalized;
     }
 }

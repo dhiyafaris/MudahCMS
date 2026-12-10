@@ -158,6 +158,8 @@ class ThemeStudioController extends Controller
             return back()->withErrors(['theme' => implode(' ', $res['errors'])]);
         }
 
+        \App\Models\SecurityLog::record('theme_activated', 'info', request()->user(), request()->user()?->email, "Activated theme '{$slug}'.");
+
         return redirect()
             ->route('admin.themes.index')
             ->with('success', __('cms.studio.theme_activated', ['theme' => $slug]));
@@ -206,6 +208,8 @@ class ThemeStudioController extends Controller
 
         File::moveDirectory($result['staging_dir'], $targetDir);
         ThemeManager::syncAssetsToPublic($result['slug']);
+
+        \App\Models\SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");
 
         return redirect()
             ->route('admin.themes.index')

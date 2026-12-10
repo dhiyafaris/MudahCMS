@@ -19,7 +19,7 @@
                 <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.backup_desc') }}</p>
                 @if($canBackupSqlite)
                     <a href="{{ route('admin.system.backup') }}" class="btn btn-primary">
-                        &#11015; {{ __('cms.system.backup_btn') }} ({{ $info['database_size'] }})
+                        {!! cms_icon('download', 15) !!} {{ __('cms.system.backup_btn') }} ({{ $info['database_size'] }})
                     </a>
                 @else
                     <p style="color:var(--danger);font-weight:700;">SQLite database file not available.</p>
@@ -36,7 +36,7 @@
                 <form method="POST" action="{{ route('admin.system.clear-cache') }}">
                     @csrf
                     <button type="submit" class="btn btn-secondary">
-                        &#8635; {{ __('cms.system.cache_btn') }}
+                        {!! cms_icon('refresh', 15) !!} {{ __('cms.system.cache_btn') }}
                     </button>
                 </form>
             </div>
@@ -57,7 +57,7 @@
             <form method="POST" action="{{ route('admin.system.migrate') }}">
                 @csrf
                 <button type="submit" class="btn {{ count($pendingMigrations ?? []) > 0 ? 'btn-primary' : 'btn-secondary' }}">
-                    &#9881; {{ __('cms.system.migrations_btn') }}
+                    {!! cms_icon('database', 15) !!} {{ __('cms.system.migrations_btn') }}
                 </button>
             </form>
         </div>
@@ -98,6 +98,57 @@
                         <th>{{ __('cms.system.uploads_count') }}</th>
                         <td>{{ $info['uploads_count'] }}</td>
                     </tr>
+                    <tr>
+                        <th>{{ __('cms.security.admin_path_label') }}</th>
+                        <td><code>{{ $info['admin_path'] ?? '/admin' }}</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" id="security-audit-log">
+        <div class="card-header">
+            <h2 class="card-title">{!! cms_icon('shield', 17) !!} {{ __('cms.security.audit_log_title') }}</h2>
+            @if(($securityLogs ?? collect())->isNotEmpty())
+                <form method="POST" action="{{ route('admin.system.security-logs.clear') }}" onsubmit="return confirm('{{ __('cms.security.confirm_clear_logs') }}');">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.security.clear_logs_btn') }}</button>
+                </form>
+            @endif
+        </div>
+        <div class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>{{ __('cms.security.col_time') }}</th>
+                        <th>{{ __('cms.security.col_event') }}</th>
+                        <th>{{ __('cms.security.col_account') }}</th>
+                        <th>IP</th>
+                        <th>{{ __('cms.security.col_details') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($securityLogs ?? [] as $log)
+                        @php
+                            $badgeClass = match($log->severity) {
+                                'danger' => 'badge-danger',
+                                'warning' => 'badge-warning',
+                                default => 'badge-neutral',
+                            };
+                        @endphp
+                        <tr>
+                            <td style="white-space:nowrap;font-size:0.84rem;color:var(--text-muted);">{{ $log->created_at?->format('Y-m-d H:i:s') }}</td>
+                            <td><span class="badge {{ $badgeClass }}">{{ $log->event }}</span></td>
+                            <td style="font-size:0.88rem;">{{ $log->user_email ?: '—' }}</td>
+                            <td style="font-family:monospace;font-size:0.84rem;">{{ $log->ip_address ?: '—' }}</td>
+                            <td style="font-size:0.86rem;color:var(--text-muted);">{{ $log->details ?: '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">{{ __('cms.security.audit_log_empty') }}</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

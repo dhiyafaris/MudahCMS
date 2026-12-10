@@ -2,7 +2,7 @@
 
 **Language / Bahasa:** **English** · [Bahasa Melayu](README.ms.md)
 
-**Mudah CMS** is a lightweight, crash-proof **Laravel + SQLite** Content Management System designed for client websites, freelancers, and shared cPanel hosting — with **6 Built-in Website Concepts**, **Zero-PHP Sandboxed Themes & Add-ons**, **Visual Click-to-Edit Inline Editing**, **Auto Version History**, and **Cookie-Free Privacy Analytics**.
+**Mudah CMS** is a lightweight, crash-proof **Laravel 13 + SQLite** Content Management System designed for client websites, freelancers, and shared cPanel hosting — powered by an **All-in-One Visual Section Page Builder**, **Zero-PHP Sandboxed Themes & Add-ons**, **BYOK / Copy-Paste / MCP AI Theme Studio**, **Email & Telegram Instant Alerts**, and **Built-in 2FA & Admin Security Hardening**.
 
 Built as a simpler, lighter alternative to traditional PHP CMS platforms — keeping setup effortless, hosting affordable, and everyday editing stress-free.
 
@@ -14,15 +14,16 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 | Feature | Typical Traditional CMS | Mudah CMS |
 | :--- | :--- | :--- |
-| **Website Concepts** | Single blog/business layout requiring heavy templates | **6 Built-in Website Concepts** (Business, Landing Page, Link-in-Bio, Gallery, Basic E-Commerce, Blog) — switch anytime in Settings |
-| **Themes & Plugins Execution** | Arbitrary PHP theme & plugin files on server | **Zero-PHP Declarative Sandbox** — Themes use safe HTML (`templates/*.html`) + JSON + CSS; Add-ons are strictly **Zero-PHP & Zero-JS** |
+| **Editing Experience** | Heavy third-party page builders & bloated shortcodes | **All-in-One Visual Section Page Builder (`/admin/builder`)**: 23 modular sections (*Hero, Profile, Feature Cards, Pricing, Testimonials, Gallery + Lightbox, Products + Cart, Link-in-Bio, FAQ, Contact Form, Rich Text*), Desktop/Tablet/Mobile live preview, drag-to-reorder, Undo/Redo, Hide Header/Footer toggles, and Page/Section Link Picker |
+| **Multi-Purpose Layouts** | Separate rigid themes for every website type | **1 Clean Universal Theme (`themes/starter`) + 6 One-Click Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery/Portfolio, Online Shop, Blog*) + **Active Website Modules** toggle |
+| **Themes & Add-ons Sandbox** | Arbitrary PHP theme & plugin files on server | **Zero-PHP Declarative Sandbox** — Themes use safe HTML (`templates/*.html`) + JSON + CSS; Add-ons are strictly **Zero-PHP & Zero-JS** |
 | **Pre-Activation Security** | Activates uploaded code without static checks | **Built-in Security & Syntax Scanner** rejects `.php`, `<?php`, `<script>` (in add-ons), Zip Slip, and invalid tags before install/save |
+| **Admin Hardening & 2FA** | Requires multiple external security plugins | **Built-in 2FA** (local-SVG QR Authenticator App + Email/Telegram 6-Digit OTP + 8 Recovery Codes), **5-Attempt Brute-Force Lockout + Alerts**, **Custom Admin Login URL**, **Security Audit Log**, **HTTP Security Headers**, and **Log Out All Other Devices** |
 | **Crash Protection** | Fatal PHP error = White Screen of Death | Add-ons render in fault-isolated boundaries; broken custom themes auto-fallback to `starter` |
-| **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via File Manager / ZIP |
-| **Editing Experience** | Heavy visual page builders | **All-in-One Visual Section Page Builder (`/admin/builder`)**: 23 modular sections (*Hero, Profile, Columns, Pricing, Gallery + Lightbox, Products + Cart, Link-in-Bio, FAQ, Contact Form, Rich Text*), Desktop/Tablet/Mobile preview, drag-to-reorder, Undo/Redo + **Google Fonts Auto-Import** & **6 Mood Presets** |
-| **Mistake Recovery** | External backup plugins | **Auto Version History** (last 20 snapshots) with **1-Click Rollback** + **One-Click SQLite Backup Download** + **Zero-Terminal Upgrade ZIP & Database Updater** |
-| **Contact Forms** | Heavy third-party form plugins | **Zero-PHP Declarative Forms** (`addon.json`) with CSRF, honeypot anti-spam, rate limiting & SQLite Form Inbox |
-| **Analytics** | External trackers + cookie banners | **Built-in Cookie-Free Privacy Analytics** (daily counts in SQLite, zero IP storage, zero cookies) |
+| **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via File Manager / ZIP (zero `npm`, zero terminal) |
+| **Notifications** | Requires third-party SMTP plugins | **Built-in Email (cPanel Auto Mail or Custom SMTP) & Telegram Bot Alerts** for Contact Form & New Shop Orders (encrypted credentials + test buttons) |
+| **Mistake Recovery & Upgrades** | External backup & migration plugins | **Auto Version History** (last 20 snapshots) with **1-Click Rollback** + **One-Click SQLite Backup** + **Zero-Terminal Upgrade ZIP & 1-Click Database Updates** |
+| **Analytics & UI** | External trackers + cookie banners + emoji clutter | **Cookie-Free Privacy Analytics** (zero cookies, zero IP tracking) + crisp **Zero-Emoji Minimal SVG UI** |
 
 ---
 
@@ -30,24 +31,57 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 Mudah CMS is built from day one for **freelance web designers, developers, and digital agencies** handing over websites to non-technical clients:
 
-- **1. Super Admin / Developer Account:** Keeps full technical control over Theme Studio, AI Theme Studio & API Tokens, Add-on code/ZIP uploads, Users, SQLite Backups, **Run Database Updates**, and **Client Section Structure Lock** (`Lock Page Section Structure for Client / Editor`).
-- **2. Client / Website Owner Account (`Editor`):** Gives your client a clean, uncluttered dashboard and Visual Builder to update text, paragraphs, images, news/blog posts, products, gallery photos, bio links, colors, Google Fonts, social links, and contact inbox **without ever touching or accidentally breaking technical Super Admin settings**. When **Structure Lock** is enabled, clients can safely edit content & images without adding, deleting, or rearranging sections.
+- **1. Super Admin / Developer Account:** Full technical control over Active Website Modules, Theme Studio, AI Theme Studio & API Tokens, Add-on code/ZIP uploads, Users, Notifications (Email/SMTP & Telegram Bot), Admin Security & Custom Login URL, Security Audit Log, SQLite Backups, **Run Database Updates**, and **Client Section Structure Lock**.
+- **2. Client / Website Owner Account (`Editor`):** Gives your client a clean, uncluttered dashboard and Visual Page Builder to update text, paragraphs, images, news/blog posts, products, orders, gallery photos, bio links, colors, dual Google Fonts, social links, and contact inbox **without ever touching or accidentally breaking technical Super Admin settings**. When **Structure Lock** is enabled, clients can safely edit text & images without adding, deleting, or rearranging sections.
 - **White-Label Friendly Client Panel:** Even the subtle Mudah CMS version footer only appears in the Super Admin dashboard — keeping your client's admin area clean and distraction-free.
 
 ---
 
-## 6 Built-in Website Concepts (Site Modes)
+## All-in-One Visual Page Builder & 6 Starter Blueprints
 
-Choose your website style during installation (**Web Setup Wizard `/install`** or **CLI `php artisan cms:install`**) and switch anytime from **Admin Panel → Site Settings** (Super Admin only). Existing SQLite data is preserved safely when switching concepts.
+Instead of juggling multiple incompatible themes, Mudah CMS uses **one clean, highly customizable Universal Theme (`themes/starter`)** paired with the **All-in-One Visual Section Page Builder (`/admin/builder`)**:
 
-| Concept (`site_mode`) | Built-in Zero-PHP Theme | Ideal For |
-| :--- | :--- | :--- |
-| **Business Website** (`business`) | `themes/starter` | Company profiles, agencies, clinics, service businesses |
-| **Landing Page** (`landing`) | `themes/landing` | Single-page sales campaigns, promos, product launches |
-| **Link-in-Bio** (`link-in-bio`) | `themes/link-in-bio` | Creators, TikTok/IG sellers, freelancers (with click tracking) |
-| **Gallery / Portfolio** (`gallery`) | `themes/gallery` | Photographers, designers, caterers, wedding/event planners (built-in Vanilla JS Lightbox) |
-| **Basic E-Commerce** (`ecommerce`) | `themes/shop-basic` | Small online shops with cart drawer, WhatsApp checkout, DuitNow QR / Bank Transfer & Order Inbox |
-| **Blog & Editorial** (`blog`) | `themes/blog` | Writers, magazines, guides, and content hubs with categories & search |
+- **23 Modular Sections:** Hero, Split Image + Text, Profile / Bio Header, Feature Cards, Icon Grid, Stats Counter, Pricing Table, Testimonials, FAQ Accordion, Call-to-Action Banner, Rich Text, Image Banner, Video Embed, Spacer/Divider, Bio Links List, Gallery Grid (with Lightbox), Shop Products Grid (with Cart Drawer & WhatsApp / DuitNow QR Checkout), Latest Blog Posts, Contact Form, and more.
+- **6 One-Click Starter Blueprints:** Load a full ready-made page layout in 1 click (*Business, Landing Page, Link-in-Bio, Gallery/Portfolio, Online Shop, Blog*) — automatically enables the matching module without deleting existing data.
+- **Per-Page Header & Footer Toggles:** Hide the website header and/or footer on any page directly inside the Visual Page Builder (ideal for Link-in-Bio and focused sales Landing Pages).
+- **Quick Page & Section Link Picker:** Every button/link field includes a dropdown to pick existing pages, `/news`, or in-page `#section` anchors with subfolder-safe URLs.
+- **Design & Colors:** 6 full Mood Presets, Dual Google Fonts Auto-Import (Heading + Body), customizable header/card/button styles, and page alignment.
+
+---
+
+## Admin Security Hardening & Two-Factor Authentication (2FA)
+
+Built directly into Mudah CMS with **zero external Composer packages**:
+
+- **Two-Factor Authentication (My Profile → 2FA):**
+  - **Authenticator App (RFC 6238 TOTP):** Works with Google Authenticator, Authy, 1Password, and Apple Passwords. QR codes are generated **100% locally in pure-PHP SVG** (your TOTP secret is never sent to external QR APIs).
+  - **6-Digit Email OTP & Telegram Bot OTP:** Optional passwordless-style 2FA codes valid for 5 minutes.
+  - **8 Single-Use Recovery Codes:** Bcrypt-hashed & encrypted so users never get locked out if they lose their phone.
+  - **Optional Mandatory 2FA:** Super Admins can require 2FA for all Admin & Editor accounts in **Site Settings → Admin Security**.
+- **Brute-Force Protection & Instant Alerts:** 5 failed login attempts trigger a **15-minute lockout** and automatically notify the Super Admin via Email & Telegram.
+- **Custom Admin Login URL:** Change `/admin` (and `/login`) to a private path (e.g. `/portal-studio`) so automated bots scanning `/admin` or `/login` receive `404`. Includes emergency reset via `.env` (`MUDAH_ADMIN_PATH=admin`) or `php artisan cms:reset-admin-path`.
+- **Security Audit Log:** Rolling 200-entry audit log in **System & Backup** recording logins, lockouts, 2FA events, password changes, user management, theme uploads/activations, and security config changes.
+- **HTTP Security Headers & Session Control:** Automatic `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` (on HTTPS), plus **Log Out All Other Devices** in My Profile.
+
+---
+
+## Instant Notifications (Email & Telegram Bot)
+
+Configured by **Super Admin** under **Admin Panel → Site Settings → Notifications** for both **Contact Form Submissions** and **New Shop Orders**:
+
+- **Email Notification:** Choose **cPanel Auto Mail** (zero SMTP config using server `sendmail`) or **Custom SMTP** (cPanel Webmail, Gmail App Password, Brevo, etc.) with encrypted password storage and a 1-click **Send Test Email** button.
+- **Telegram Bot Alerts:** Free, real-time, zero-spam alerts straight to your phone via `@BotFather` (encrypted Bot Token + 1-click **Send Test Telegram**).
+- **Crash-Proof Dispatch:** Notifications run safely inside non-blocking guards — visitor form submissions and shop orders are always saved to SQLite even if an external mail/Telegram server is unreachable.
+
+---
+
+## AI Theme Studio & Connector (Bring Your Own AI)
+
+Because Mudah CMS themes are strictly **Zero-PHP** and validated by the built-in Security & Syntax Scanner, Super Admins can safely design custom themes with AI in **Admin Panel → AI Theme Studio (`/admin/ai-themes`)**:
+
+1. **BYOK AI Theme Designer:** Connect **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, or any **OpenAI-compatible endpoint** (API keys stored encrypted in SQLite). Includes self-healing syntax retry, iterative refinement, **Draft Live Preview (`/?preview_theme=<slug>`)**, **1-Click Publish**, and automatic **Version History** snapshots.
+2. **Free Copy-Paste AI Mode (Zero API Key):** Customize your **Theme Slug**, **Theme Author**, and **Design Request** live, copy the official Mudah CMS prompt (using the copy-paste-safe `=== FILE: ... ===` format with WCAG AA contrast rules), paste into ChatGPT / Gemini / Claude web, and import back with 1 click.
+3. **External AI Agents (REST API + MCP JSON-RPC 2.0):** Issue revocable SHA-256 Bearer tokens so external AI tools (**Claude Desktop, Cursor, Windsurf, Custom GPT, Antigravity**) can call `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, or connect directly to `POST /api/ai/v1/mcp`.
 
 ---
 
@@ -62,13 +96,13 @@ composer run mudah:install
 php artisan serve
 ```
 
-Or run the interactive **CLI Installer** to pick your Website Concept, language, and custom admin account right away:
+Or run the interactive **CLI Installer** to pick your Starter Blueprint, language, and custom Super Admin account:
 
 ```bash
 php artisan cms:install --force
 ```
 
-> On a fresh empty database, visiting `/` in your browser automatically opens the **Web Setup Wizard (`/install`)**, which locks itself (`404`) once setup completes.
+> On a fresh empty database, visiting `/` in your browser automatically opens the **Web Setup Wizard (`/install`)**, which permanently locks itself (`404`) once setup completes.
 
 ### Default Demo Accounts (when seeded via `composer run mudah:install`)
 > **Important:** Change passwords or delete the demo Client account before deploying to production.
@@ -78,92 +112,34 @@ php artisan cms:install --force
 | Super Admin / Developer | `admin@example.com` | `password` |
 | Client / Editor | `client@example.com` | `password` |
 
-- **Admin Panel:** `/admin`
-- **Live Visual Inline Editing:** `/?edit=1` (while signed in)
+- **Admin Panel:** `/admin` (customizable in **Site Settings → Admin Security**)
+- **Visual Page Builder:** `/admin/builder`
 
 ---
 
-## Role-Based Permissions
+## Building Safe Zero-PHP Themes & Zero-JS Add-ons
 
-- **Client / Editor:** Manage News & Blog, Custom Pages, Bio Links, Gallery, Products & Orders, Media Library, Visual Inline Editing, Form Inbox, Visitor Stats, **Design & Colors (Visual Design Tokens & One-Click Vibe Presets)**, and **Toggle/Configure installed Add-ons** — without touching code or uploading ZIPs.
-- **Super Admin / Developer:** Full control including **Website Concept Switcher**, **Theme Studio** (create/duplicate, upload `.zip`, safe HTML/CSS editor), **Add-on Code/Create/Upload**, Inline Content Blocks Inspector, Users & Roles, **One-Click SQLite Backup**, and **One-Click Clear Cache**.
-
----
-
-## Building Safe Zero-PHP Themes
-
-Create a new theme via **Admin Panel → Theme Studio (`/admin/themes`)**, upload a validated `.zip`, or run:
-
-```bash
-php artisan cms:make-theme client-acme --name="Acme Corp Theme"
-```
-
-Every theme lives in `themes/<slug>/` (`theme.json`, `templates/*.html`, `assets/`).
-
-### Safe Template Tags (Zero PHP)
-- `{{ site.title }}`, `{{ site.phone }}`, `{{ site.whatsapp_url }}` — auto-escaped site settings
-- `{{ cms.text('home.hero_title', 'Default') }}` — inline-editable plain text
-- `{{{ cms.richtext('home.about_body', '<p>Default</p>') }}}` — sanitized inline rich text
-- `{{ cms.image('home.hero_image', 'images/hero-placeholder.svg') }}` — click-to-swap image
-- `{{{ cms.attr('home.hero_title', 'text', 'Hero Title', 'home') }}}` — prints `data-cms` attributes ONLY when logged in
-- `{{{ addon('contact-form') }}}` — renders an enabled Add-on safely
-- `{{#if var}} ... {{else}} ... {{/if}}` & `{{#each latest_posts}} ... {{/each}}` — safe conditionals & loops
-
-Declare `"tokens"` and `"presets"` in `theme.json` so clients can customize brand colors, fonts, card roundness, and 1-click color moods in **Admin Panel → Design & Colors**.
+- **Create a Theme:** Use **Admin Panel → Theme Studio (`/admin/themes`)**, AI Theme Studio, upload a validated `.zip`, or run `php artisan cms:make-theme client-acme --name="Acme Corp Theme"`. Every theme in `themes/<slug>/` uses safe Handlebars-style tags (`{{ site.title }}`, `{{{ slot.content }}}`, `{{#if show_header}}...{{/if}}`, `{{#each items}}...{{/each}}`) and CSS Design Tokens (`--theme-bg`, `--theme-tint`, `--theme-text`, `--theme-accent`).
+- **Create an Add-on:** Use **Admin Panel → Add-ons**, upload a validated `.zip`, or run `php artisan cms:make-addon promo-card --name="Promo Card" --slot=shortcode`. Add-ons in `addons/<slug>/` contain ONLY `addon.json`, `template.html`, and `style.css` (both PHP and JavaScript are strictly blocked). Built-in starter add-ons: `announcement-bar`, `whatsapp-float`, `faq-accordion`, and `contact-form`.
 
 ---
 
-## AI Theme Studio & Connector (Bring Your Own AI)
+## Shared cPanel Deployment & Zero-Terminal Upgrades
 
-Because Mudah CMS themes are strictly **Zero-PHP** and validated by the built-in Security & Syntax Scanner, Super Admins can safely connect their own AI in **Admin Panel → AI Theme Studio (`/admin/ai-themes`)**:
+Each **[GitHub Release](https://github.com/dhiyafaris/MudahCMS/releases)** ships two ready-to-upload cPanel ZIPs:
+- **`mudah-cms-1.1.1.zip`** — **Fresh New Install** (includes production `vendor/`, clean `.env`, empty migrated `database.sqlite`, and root `.htaccess`).
+- **`mudah-cms-1.1.1-upgrade.zip`** — **Upgrade Existing Site** (excludes `.env`, `database/database.sqlite`, and `public/uploads/` so your live data is never overwritten). After extracting, open **Admin → System & Backup** and click **Run Database Updates** + **Clear Cache**.
 
-1. **BYOK AI Theme Designer:** Connect **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, or any **OpenAI-compatible endpoint** (API keys stored encrypted in SQLite). Describe your design in English or Bahasa Melayu — includes automatic self-healing syntax retry, iterative refinement, **Draft Live Preview (`/?preview_theme=<slug>`)**, **1-Click Publish**, and automatic **Version History** snapshots before overwriting.
-2. **Free Copy-Paste AI Mode (Zero API Key):** Copy the official Mudah CMS prompt into ChatGPT, Gemini, or Claude web, then paste the returned JSON bundle to validate, preview, and publish.
-3. **External AI Agents (REST API + MCP JSON-RPC 2.0):** Issue revocable SHA-256 Bearer tokens so external AI tools (**Claude Desktop, Cursor, Windsurf, Custom GPT, Antigravity**) can call `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, or connect directly to `POST /api/ai/v1/mcp`.
-
----
-
-## Building Safe Zero-PHP & Zero-JS Add-ons
-
-Create an add-on via **Admin Panel → Add-ons**, upload a validated `.zip`, or run:
-
-```bash
-php artisan cms:make-addon promo-card --name="Promo Card" --slot=shortcode
-```
-
-Every add-on in `addons/<slug>/` contains ONLY `addon.json`, `template.html`, and `style.css` (PHP and JavaScript are strictly blocked). Embed shortcode add-ons inside any Post or Page using `[addon:slug]`.
-
-### Included Starter Add-ons
-- `announcement-bar` — Top notice banner (`body_start`)
-- `whatsapp-float` — Floating WhatsApp button (`body_end`)
-- `faq-accordion` — Pure HTML `<details>` accordion (`[addon:faq-accordion]`)
-- `contact-form` — Declarative Zero-PHP contact form (`[addon:contact-form]`) saving straight to SQLite Form Inbox
-
----
-
-## Shared cPanel Deployment (Single-Folder `public_html`, Zero Terminal)
-
-1. Download the latest **`mudah-cms-x.y.z.zip`** (e.g. `mudah-cms-1.0.3.zip`) from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (or build locally with `php artisan cms:package-cpanel`).
-2. In cPanel, set your domain's PHP version to **PHP 8.3+** with `pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, and `zip` enabled.
-3. Upload the ZIP into `public_html` via **cPanel File Manager** and click **Extract**.
-4. Open `https://yourdomain.com` in your browser — Mudah CMS automatically rotates a unique `APP_KEY` and launches the **Web Setup Wizard (`/install`)** to choose your Website Concept & Super Admin account.
-5. Root `.htaccess` automatically routes traffic to `public/` and blocks direct web access (`403 Forbidden`) to `.env`, `database.sqlite`, `addons/`, `themes/`, `storage/`, and `vendor/`.
-
-📖 **Need step-by-step instructions?** Read the full bilingual cPanel installation guide:
+Need step-by-step screenshots & instructions? Read the full bilingual cPanel installation & upgrade guide:
 - **English Guide:** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#english-guide)
 - **Panduan Bahasa Melayu:** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#panduan-bahasa-melayu)
 
 ---
 
-## Localization
+## Localization & Contributing
 
-Default UI language is **English** (`lang/en/cms.php`) with full **Bahasa Melayu** (`lang/ms/cms.php`) included — switch anytime under **Admin Panel → Site Settings**.
-
----
-
-## Contributing
-
-We welcome contributions — including **bug fixes**, **Zero-PHP Themes**, **Zero-PHP/Zero-JS Add-ons**, **modular payment drivers**, and **translations**! Read the full bilingual contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Bilingual UI:** Default **English** (`lang/en/cms.php`) with complete **Bahasa Melayu** (`lang/ms/cms.php`) included — switch anytime under **Admin Panel → Site Settings**.
+- **Contributing:** We welcome pull requests for bug fixes, Zero-PHP Themes, Zero-PHP/Zero-JS Add-ons, payment drivers, and translations. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

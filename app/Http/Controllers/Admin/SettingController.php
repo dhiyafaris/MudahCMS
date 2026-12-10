@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
-use App\Support\SiteMode;
+use App\Support\NotificationService;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,8 +20,14 @@ class SettingController extends Controller
             'settings' => Cms::allSettings(),
             'socialLinks' => Cms::socialLinks(),
             'themes' => Cms::availableThemes(),
-            'modes' => SiteMode::all(),
-            'currentMode' => SiteMode::current(),
+            'modules' => Cms::enabledModules(),
+            'notifications' => NotificationService::configSummary(),
+            'security' => [
+                'admin_path' => \App\Support\Security\SecurityService::resolveAdminPrefix(),
+                'admin_path_env_locked' => trim((string) env('MUDAH_ADMIN_PATH', '')) !== '',
+                'require_2fa' => \App\Support\Security\SecurityService::isTwoFactorRequired(),
+                'alert_bruteforce' => \App\Support\Security\SecurityService::bruteForceAlertsEnabled(),
+            ],
             'locales' => config('cms.locales', ['en' => 'English']),
         ]);
     }
@@ -69,12 +75,48 @@ class SettingController extends Controller
         ];
 
         if ($isSuperAdmin) {
-            $rules['site_mode'] = ['nullable', 'string', Rule::in(SiteMode::keys())];
             $rules['active_theme'] = ['required', 'string', Rule::in($themeSlugs ?: ['starter'])];
             $rules['site_locale'] = ['required', 'string', Rule::in($localeKeys)];
+
+            if ($request->has('notifications_settings_present')) {
+                $rules['notify_on_contact'] = ['nullable', 'boolean'];
+                $rules['notify_on_order'] = ['nullable', 'boolean'];
+                $rules['notify_email_mode'] = ['nullable', Rule::in(['off', 'cpanel', 'smtp'])];
+                $rules['notify_email_to'] = ['nullable', 'string', 'max:500'];
+                $rules['notify_email_from'] = ['nullable', 'email', 'max:150'];
+                $rules['notify_email_from_name'] = ['nullable', 'string', 'max:120'];
+                $rules['notify_smtp_host'] = ['nullable', 'string', 'max:200'];
+                $rules['notify_smtp_port'] = ['nullable', 'integer', 'min:1', 'max:65535'];
+                $rules['notify_smtp_encryption'] = ['nullable', Rule::in(['ssl', 'tls', 'none', ''])];
+                $rules['notify_smtp_username'] = ['nullable', 'string', 'max:200'];
+                $rules['notify_smtp_password'] = ['nullable', 'string', 'max:300'];
+                $rules['notify_clear_smtp_password'] = ['nullable', 'boolean'];
+                $rules['notify_telegram_enabled'] = ['nullable', 'boolean'];
+                $rules['notify_telegram_token'] = ['nullable', 'string', 'max:300'];
+                $rules['notify_clear_telegram_token'] = ['nullable', 'boolean'];
+                $rules['notify_telegram_chat_id'] = ['nullable', 'string', 'max:80'];
+            }
+
+            if ($request->has('security_settings_present')) {
+                $rules['security_admin_path'] = ['nullable', 'string', 'max:40'];
+                $rules['security_require_2fa'] = ['nullable', 'boolean'];
+                $rules['security_alert_bruteforce'] = ['nullable', 'boolean'];
+            }
         }
 
         $validated = $request->validate($rules);
+
+        $newAdminPath = null;
+        if ($isSuperAdmin && $request->has('security_settings_present') && trim((string) env('MUDAH_ADMIN_PATH', '')) === '') {
+            $rawAdminPath = (string) ($validated['security_admin_path'] ?? '');
+            $sanitizedPath = \App\Support\Security\SecurityService::sanitizeAdminPrefix($rawAdminPath);
+            if ($sanitizedPath === null) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['security_admin_path' => __('cms.security.invalid_admin_path')]);
+            }
+            $newAdminPath = $sanitizedPath;
+        }
 
         $groupMap = [
             'site_title' => 'general',
@@ -101,9 +143,6 @@ class SettingController extends Controller
             'site_locale' => 'technical',
         ];
 
-        $previousMode = SiteMode::current();
-        $requestedMode = $isSuperAdmin ? (string) ($validated['site_mode'] ?? $previousMode) : $previousMode;
-
         // Handle dynamic Social Media links array when present in form
         if ($request->has('social_links_present') || array_key_exists('social_links', $validated)) {
             $cleanSocials = [];
@@ -121,7 +160,19 @@ class SettingController extends Controller
             Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
         }
 
-        unset($validated['site_mode'], $validated['social_links'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
+        $notifyKeys = [
+            'notify_on_contact', 'notify_on_order',
+            'notify_email_mode', 'notify_email_to', 'notify_email_from', 'notify_email_from_name',
+            'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username',
+            'notify_smtp_password', 'notify_clear_smtp_password',
+            'notify_telegram_enabled', 'notify_telegram_token', 'notify_clear_telegram_token', 'notify_telegram_chat_id',
+            'security_admin_path', 'security_require_2fa', 'security_alert_bruteforce',
+        ];
+
+        unset($validated['social_links'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
+        foreach ($notifyKeys as $nk) {
+            unset($validated[$nk]);
+        }
 
         foreach ($validated as $key => $value) {
             if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
@@ -140,33 +191,86 @@ class SettingController extends Controller
             Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
         }
 
+        if ($isSuperAdmin && $request->has('modules_settings_present')) {
+            foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
+                Cms::setSetting('module_'.$mod, $request->boolean('module_'.$mod) ? '1' : '0', 'modules');
+            }
+        }
+
+        if ($isSuperAdmin && $request->has('notifications_settings_present')) {
+            NotificationService::saveConfig([
+                'notify_on_contact' => $request->boolean('notify_on_contact'),
+                'notify_on_order' => $request->boolean('notify_on_order'),
+                'notify_email_mode' => $request->input('notify_email_mode', 'off'),
+                'notify_email_to' => $request->input('notify_email_to', ''),
+                'notify_email_from' => $request->input('notify_email_from', ''),
+                'notify_email_from_name' => $request->input('notify_email_from_name', ''),
+                'notify_smtp_host' => $request->input('notify_smtp_host', ''),
+                'notify_smtp_port' => $request->input('notify_smtp_port', 465),
+                'notify_smtp_encryption' => $request->input('notify_smtp_encryption', 'ssl'),
+                'notify_smtp_username' => $request->input('notify_smtp_username', ''),
+                'notify_smtp_password' => $request->input('notify_smtp_password', ''),
+                'notify_clear_smtp_password' => $request->boolean('notify_clear_smtp_password'),
+                'notify_telegram_enabled' => $request->boolean('notify_telegram_enabled'),
+                'notify_telegram_token' => $request->input('notify_telegram_token', ''),
+                'notify_clear_telegram_token' => $request->boolean('notify_clear_telegram_token'),
+                'notify_telegram_chat_id' => $request->input('notify_telegram_chat_id', ''),
+            ]);
+        }
+
+        $oldAdminPath = \App\Support\Security\SecurityService::resolveAdminPrefix();
+        if ($isSuperAdmin && $request->has('security_settings_present')) {
+            if ($newAdminPath !== null) {
+                Cms::setSetting('security_admin_path', $newAdminPath, 'security');
+            }
+            Cms::setSetting('security_require_2fa', $request->boolean('security_require_2fa') ? '1' : '0', 'security');
+            Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
+
+            \App\Models\SecurityLog::record(
+                'security_settings_updated',
+                'warning',
+                $request->user(),
+                $request->user()?->email,
+                'Admin path: /'.($newAdminPath ?? $oldAdminPath).', Require 2FA: '.($request->boolean('security_require_2fa') ? 'ON' : 'OFF')
+            );
+        }
+
         if ($isSuperAdmin && $request->has('technical_settings_present')) {
             Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
         }
 
-        // Super Admin: apply website concept mode switch cleanly
-        if ($isSuperAdmin && SiteMode::exists($requestedMode)) {
-            $modeChanged = $requestedMode !== $previousMode;
-            $syncTheme = $modeChanged && $request->boolean('sync_mode_theme', true);
-
-            if ($modeChanged) {
-                SiteMode::apply(
-                    $requestedMode,
-                    switchTheme: $syncTheme,
-                    seedDemoIfEmpty: $request->boolean('seed_mode_demo', true),
-                );
-            } else {
-                Cms::setSetting('site_mode', $requestedMode, 'technical');
-                if (! empty($validated['active_theme'])) {
-                    ThemeManager::syncAssetsToPublic($validated['active_theme']);
-                }
-            }
+        if ($isSuperAdmin && ! empty($validated['active_theme'])) {
+            ThemeManager::syncAssetsToPublic((string) $validated['active_theme']);
         }
 
         Cms::flushMemoryCache();
 
+        if ($newAdminPath !== null && $newAdminPath !== $oldAdminPath) {
+            return redirect()
+                ->to(url('/'.$newAdminPath.'/settings').'#security-section')
+                ->with('success', __('cms.security.admin_path_changed', ['url' => url('/'.$newAdminPath)]));
+        }
+
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', __('cms.settings.updated'));
+    }
+
+    public function testEmail(): RedirectResponse
+    {
+        $result = NotificationService::sendTestEmail();
+
+        return redirect()
+            ->to(route('admin.settings.edit').'#notifications-section')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function testTelegram(): RedirectResponse
+    {
+        $result = NotificationService::sendTestTelegram();
+
+        return redirect()
+            ->to(route('admin.settings.edit').'#notifications-section')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 }

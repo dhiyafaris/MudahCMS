@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $page->title }} — {{ __('cms.builder.title') }}</title>
-    <link rel="stylesheet" href="{{ asset('cms-assets/builder.css') }}">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/builder.css') }}">
 </head>
 <body>
 @php
     $builderConfig = [
+        'basePath' => rtrim((string) request()->getBaseUrl(), '/'),
         'page' => [
             'id' => $page->id,
             'title' => $page->title,
@@ -18,12 +20,15 @@
             'show_in_nav' => (bool) $page->show_in_nav,
             'nav_order' => (int) $page->nav_order,
             'is_home' => (bool) $page->is_home,
+            'hide_header' => (bool) ($page->hide_header ?? false),
+            'hide_footer' => (bool) ($page->hide_footer ?? false),
             'meta_title' => (string) ($page->meta_title ?? ''),
             'meta_description' => (string) ($page->meta_description ?? ''),
             'public_url' => $page->publicUrl(),
         ],
         'sections' => $sections,
         'catalog' => $catalog,
+        'linkTargets' => $linkTargets ?? [],
         'structureLocked' => $structureLocked,
         'routes' => [
             'preview' => route('admin.builder.preview', $page),
@@ -32,6 +37,10 @@
             'mediaList' => route('admin.media.json'),
             'mediaUpload' => route('admin.media.upload-json'),
             'builderBase' => route('admin.builder.home'),
+            'products' => route('admin.products.index'),
+            'gallery' => route('admin.gallery.index'),
+            'bioLinks' => route('admin.bio-links.index'),
+            'posts' => route('admin.posts.index'),
         ],
         'csrf' => csrf_token(),
         'i18n' => [
@@ -44,6 +53,7 @@
             'selectSectionHint' => __('cms.builder.select_section_hint'),
             'confirmDeleteSection' => __('cms.builder.confirm_delete_section'),
             'confirmBlueprint' => __('cms.builder.confirm_blueprint'),
+            'pickLink' => __('cms.builder.pick_link'),
         ],
     ];
 @endphp
@@ -57,7 +67,7 @@
                 <select id="builder-page-switcher" class="builder-page-select" aria-label="Switch Page">
                     @foreach($allPages as $p)
                         <option value="{{ route('admin.builder.edit', $p) }}" {{ $p->id === $page->id ? 'selected' : '' }}>
-                            {{ $p->is_home ? '🏠 '.$p->title : $p->title }}
+                            {{ $p->is_home ? 'Home: '.$p->title : $p->title }}
                         </option>
                     @endforeach
                 </select>
@@ -70,17 +80,17 @@
 
         <div class="builder-top-center">
             <div class="builder-vp-group" role="group" aria-label="Viewport Preview">
-                <button type="button" class="builder-vp-btn is-active" data-vp="desktop" title="Desktop">🖥️ Desktop</button>
-                <button type="button" class="builder-vp-btn" data-vp="tablet" title="Tablet">📱 Tablet</button>
-                <button type="button" class="builder-vp-btn" data-vp="mobile" title="Mobile">📲 Mobile</button>
+                <button type="button" class="builder-vp-btn is-active" data-vp="desktop" title="Desktop">{!! cms_icon('monitor', 14) !!} Desktop</button>
+                <button type="button" class="builder-vp-btn" data-vp="tablet" title="Tablet">{!! cms_icon('tablet', 14) !!} Tablet</button>
+                <button type="button" class="builder-vp-btn" data-vp="mobile" title="Mobile">{!! cms_icon('smartphone', 14) !!} Mobile</button>
             </div>
         </div>
 
         <div class="builder-top-right">
-            <button type="button" id="builder-mobile-preview-btn" class="b-btn b-btn-sm builder-mobile-toggle">👁 Preview</button>
+            <button type="button" id="builder-mobile-preview-btn" class="b-btn b-btn-sm builder-mobile-toggle">{!! cms_icon('eye', 14) !!} Preview</button>
             <button type="button" id="builder-undo-btn" class="b-btn b-btn-icon" title="Undo" disabled>&#8630;</button>
             <button type="button" id="builder-redo-btn" class="b-btn b-btn-icon" title="Redo" disabled>&#8631;</button>
-            <a href="{{ $page->publicUrl() }}" id="builder-view-link" target="_blank" rel="noopener" class="b-btn b-btn-sm">👁 {{ __('cms.common.view') }}</a>
+            <a href="{{ $page->publicUrl() }}" id="builder-view-link" target="_blank" rel="noopener" class="b-btn b-btn-sm">{!! cms_icon('eye', 14) !!} {{ __('cms.common.view') }}</a>
             <label class="builder-live-toggle" title="{{ __('cms.builder.live_toggle') }}">
                 <input type="checkbox" id="builder-live-checkbox" {{ $page->isPublished() ? 'checked' : '' }}>
                 <span id="builder-live-label">{{ $page->isPublished() ? __('cms.builder.status_live') : __('cms.status.draft') }}</span>
@@ -138,7 +148,7 @@
                 <div id="tab-panel-section" {{ $structureLocked ? '' : 'hidden' }}>
                     @if($structureLocked)
                         <div class="b-lock-banner">
-                            🔒 {{ __('cms.builder.structure_locked_msg') }}
+                            {!! cms_icon('lock', 14) !!} {{ __('cms.builder.structure_locked_msg') }}
                         </div>
                         <div class="b-cat-heading">{{ __('cms.builder.on_this_page_locked') }}</div>
                         <div id="builder-outline-list-locked" class="b-outline-list" style="margin-bottom:14px;"></div>
@@ -187,16 +197,29 @@
                         <div class="b-catalog-grid">
                             @foreach($modes as $modeSlug => $modeDef)
                                 <button type="button" class="b-catalog-card" data-apply-blueprint="{{ $modeSlug }}">
-                                    <strong>{{ $modeDef['icon'] }} {{ __($modeDef['label_key']) }}</strong>
+                                    <strong>{!! cms_icon($modeDef['icon'], 14) !!} {{ __($modeDef['label_key']) }}</strong>
                                     <span>{{ __('cms.builder.load_blueprint') }}</span>
                                 </button>
                             @endforeach
                         </div>
+
+                        <div class="b-cat-heading" style="margin-top:20px;">{{ __('cms.builder.page_chrome_heading') }}</div>
+                        <p style="margin:0 0 10px;font-size:12px;color:var(--b-muted);">{{ __('cms.builder.page_chrome_help') }}</p>
+                        <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--b-border);border-radius:10px;background:#fff;">
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;">
+                                <input id="bp-hide-header" type="checkbox" {{ !empty($page->hide_header) ? 'checked' : '' }}>
+                                <span>{{ __('cms.builder.hide_header_label') }}</span>
+                            </label>
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;">
+                                <input id="bp-hide-footer" type="checkbox" {{ !empty($page->hide_footer) ? 'checked' : '' }}>
+                                <span>{{ __('cms.builder.hide_footer_label') }}</span>
+                            </label>
+                        </div>
                     @endif
 
                     <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--b-border);display:flex;flex-direction:column;gap:8px;">
-                        <a href="{{ route('admin.design.customize') }}" class="b-btn b-btn-sm" style="width:100%;">🎨 {{ __('cms.nav.design') }} (Fonts, Colors &amp; Header)</a>
-                        <a href="{{ route('admin.pages.index') }}" class="b-btn b-btn-sm" style="width:100%;">📄 {{ __('cms.nav.pages') }}</a>
+                        <a href="{{ route('admin.design.customize') }}" class="b-btn b-btn-sm" style="width:100%;">{!! cms_icon('palette', 14) !!} {{ __('cms.nav.design') }} (Fonts, Colors &amp; Header)</a>
+                        <a href="{{ route('admin.pages.index') }}" class="b-btn b-btn-sm" style="width:100%;">{!! cms_icon('file', 14) !!} {{ __('cms.nav.pages') }}</a>
                     </div>
                 </div>
             </div>
@@ -230,7 +253,7 @@
                     <select id="new-page-blueprint" name="blueprint" class="b-select">
                         <option value="blank">{{ __('cms.builder.blueprint_blank') }}</option>
                         @foreach($modes as $modeSlug => $modeDef)
-                            <option value="{{ $modeSlug }}">{{ $modeDef['icon'] }} {{ __($modeDef['label_key']) }}</option>
+                            <option value="{{ $modeSlug }}">{{ __($modeDef['label_key']) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -260,6 +283,6 @@
 <div id="builder-toast" class="b-toast" hidden></div>
 
 <script id="builder-bootstrap-json" type="application/json">{!! json_encode($builderConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-<script src="{{ asset('cms-assets/builder.js') }}" defer></script>
+<script src="{{ cms_asset('cms-assets/builder.js') }}" defer></script>
 </body>
 </html>

@@ -116,7 +116,7 @@
 
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">🔤 {{ __('cms.design.typography_title') }}</h2>
+                <h2 class="card-title">{!! cms_icon('type', 16) !!} {{ __('cms.design.typography_title') }}</h2>
                 <span class="badge badge-neutral">Google Fonts</span>
             </div>
             <div class="card-body">
@@ -176,7 +176,7 @@
 
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">📐 {{ __('cms.design.layout_title') }}</h2>
+                <h2 class="card-title">{!! cms_icon('layout', 16) !!} {{ __('cms.design.layout_title') }}</h2>
             </div>
             <div class="card-body">
                 <p style="margin-top:0;margin-bottom:16px;color:var(--text-muted);font-size:0.93rem;">

@@ -590,3 +590,8 @@ html, body {
     }
     .builder-live-toggle span { display: none; }
 }
+
+/* Minimal stroke SVG icon alignment */
+.cms-ico { display: inline-block; vertical-align: -0.16em; flex-shrink: 0; }
+.builder-vp-btn, .b-btn, .b-lock-banner { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.b-lock-banner { justify-content: flex-start; }

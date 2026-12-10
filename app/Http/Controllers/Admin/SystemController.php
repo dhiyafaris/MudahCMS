@@ -20,19 +20,37 @@ class SystemController extends Controller
         $dbPath = $this->sqliteDatabasePath();
         $dbSize = ($dbPath && File::isFile($dbPath)) ? File::size($dbPath) : 0;
 
+        $securityLogs = \Illuminate\Support\Facades\Schema::hasTable('security_logs')
+            ? \App\Models\SecurityLog::query()->latest('id')->limit(60)->get()
+            : collect();
+
         return view('admin.system.index', [
             'info' => [
                 'php_version' => PHP_VERSION,
                 'laravel_version' => app()->version(),
-                'cms_version' => (string) config('cms.version', '1.1.0'),
+                'cms_version' => (string) config('cms.version', '1.1.1'),
                 'database_driver' => strtoupper((string) config('database.default')),
                 'database_size' => $this->formatBytes($dbSize),
                 'active_theme' => Cms::activeTheme(),
                 'uploads_count' => Media::count(),
+                'admin_path' => '/'.\App\Support\Security\SecurityService::resolveAdminPrefix(),
             ],
             'canBackupSqlite' => $dbPath !== null && File::isFile($dbPath),
             'pendingMigrations' => $this->pendingMigrations(),
+            'securityLogs' => $securityLogs,
         ]);
+    }
+
+    public function clearSecurityLogs(): RedirectResponse
+    {
+        if (\Illuminate\Support\Facades\Schema::hasTable('security_logs')) {
+            \App\Models\SecurityLog::query()->delete();
+            \App\Models\SecurityLog::record('security_logs_cleared', 'warning', request()->user(), request()->user()?->email, 'Super Admin cleared the security audit log.');
+        }
+
+        return redirect()
+            ->to(route('admin.system.index').'#security-audit-log')
+            ->with('success', __('cms.security.logs_cleared'));
     }
 
     public function runMigrations(): RedirectResponse

@@ -132,6 +132,22 @@ class SectionRenderer
         return $html;
     }
 
+    private static function resolveHref(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '#';
+        }
+        if (str_starts_with($url, '#') || preg_match('/^(https?:|mailto:|tel:)/i', $url)) {
+            return $url;
+        }
+        if (str_starts_with($url, '/')) {
+            return Cms::resolvePublicUrl($url);
+        }
+
+        return $url;
+    }
+
     /** @param array<string, mixed> $d */
     private static function renderHero(array $d): string
     {
@@ -141,18 +157,18 @@ class SectionRenderer
         $title = trim((string) ($d['title'] ?? ''));
         $body = (string) ($d['body'] ?? '');
         $btn1Label = trim((string) ($d['button_label'] ?? ''));
-        $btn1Url = (string) ($d['button_url'] ?? '');
+        $btn1Url = self::resolveHref((string) ($d['button_url'] ?? ''));
         $btn2Label = trim((string) ($d['secondary_label'] ?? ''));
-        $btn2Url = (string) ($d['secondary_url'] ?? '');
+        $btn2Url = self::resolveHref((string) ($d['secondary_url'] ?? ''));
 
         $actions = '';
         if ($btn1Label !== '' || $btn2Label !== '') {
             $actions = '<div class="mc-actions">';
             if ($btn1Label !== '') {
-                $actions .= '<a href="'.e($btn1Url ?: '#').'" class="mc-btn mc-btn-primary">'.e($btn1Label).'</a>';
+                $actions .= '<a href="'.e($btn1Url).'" class="mc-btn mc-btn-primary">'.e($btn1Label).'</a>';
             }
             if ($btn2Label !== '') {
-                $actions .= '<a href="'.e($btn2Url ?: '#').'" class="mc-btn mc-btn-outline">'.e($btn2Label).'</a>';
+                $actions .= '<a href="'.e($btn2Url).'" class="mc-btn mc-btn-outline">'.e($btn2Label).'</a>';
             }
             $actions .= '</div>';
         }
@@ -224,7 +240,7 @@ class SectionRenderer
         $title = trim((string) ($d['title'] ?? ''));
         $body = (string) ($d['body'] ?? '');
         $btnLabel = trim((string) ($d['button_label'] ?? ''));
-        $btnUrl = (string) ($d['button_url'] ?? '');
+        $btnUrl = self::resolveHref((string) ($d['button_url'] ?? ''));
 
         $media = $img !== ''
             ? '<div class="mc-split-media"><img src="'.e($img).'" alt="'.e($title).'" loading="lazy"></div>'
@@ -234,7 +250,7 @@ class SectionRenderer
             .($eyebrow !== '' ? '<div class="mc-eyebrow">'.e($eyebrow).'</div>' : '')
             .($title !== '' ? '<h2 class="mc-title">'.e($title).'</h2>' : '')
             .($body !== '' ? '<div class="mc-prose">'.$body.'</div>' : '')
-            .($btnLabel !== '' ? '<div class="mc-actions"><a href="'.e($btnUrl ?: '#').'" class="mc-btn mc-btn-primary">'.e($btnLabel).'</a></div>' : '')
+            .($btnLabel !== '' ? '<div class="mc-actions"><a href="'.e($btnUrl).'" class="mc-btn mc-btn-primary">'.e($btnLabel).'</a></div>' : '')
             .'</div>';
 
         $orderClass = $pos === 'right' ? 'mc-split mc-split-reverse' : 'mc-split';
@@ -254,7 +270,7 @@ class SectionRenderer
             $price = trim((string) ($item['price'] ?? ''));
             $features = (string) ($item['features'] ?? '');
             $btnLabel = trim((string) ($item['button_label'] ?? 'Choose'));
-            $btnUrl = (string) ($item['button_url'] ?? '#contact');
+            $btnUrl = self::resolveHref((string) ($item['button_url'] ?? '#contact'));
 
             $cls = $featured ? 'mc-price-card is-featured' : 'mc-price-card';
             $btnCls = $featured ? 'mc-btn mc-btn-primary mc-btn-full' : 'mc-btn mc-btn-outline mc-btn-full';
@@ -264,7 +280,7 @@ class SectionRenderer
                 .'<h3 class="mc-price-name">'.e($name).'</h3>'
                 .'<div class="mc-price-amount">'.e($price).'</div>'
                 .'<div class="mc-price-features mc-prose">'.$features.'</div>'
-                .($btnLabel !== '' ? '<a href="'.e($btnUrl ?: '#').'" class="'.$btnCls.'">'.e($btnLabel).'</a>' : '')
+                .($btnLabel !== '' ? '<a href="'.e($btnUrl).'" class="'.$btnCls.'">'.e($btnLabel).'</a>' : '')
                 .'</article>';
         }
 
@@ -304,9 +320,10 @@ class SectionRenderer
                 $btnUrl = $wa;
             }
         }
+        $btnUrl = self::resolveHref($btnUrl);
 
         $btnHtml = $btnLabel !== ''
-            ? '<div class="mc-actions"><a href="'.e($btnUrl ?: '#').'" class="mc-btn mc-btn-cta">'.e($btnLabel).'</a></div>'
+            ? '<div class="mc-actions"><a href="'.e($btnUrl).'" class="mc-btn mc-btn-cta">'.e($btnLabel).'</a></div>'
             : '';
 
         return '<div class="mc-container"><div class="mc-cta-box">'
@@ -414,7 +431,9 @@ class SectionRenderer
 
         $imgTag = '<img src="'.e($img).'" alt="'.e($caption ?: 'Image').'" loading="lazy" class="mc-figure-img">';
         if ($linkUrl !== '') {
-            $imgTag = '<a href="'.e($linkUrl).'" target="_blank" rel="noopener noreferrer">'.$imgTag.'</a>';
+            $resolvedLink = self::resolveHref($linkUrl);
+            $ext = str_starts_with($resolvedLink, 'http') ? ' target="_blank" rel="noopener noreferrer"' : '';
+            $imgTag = '<a href="'.e($resolvedLink).'"'.$ext.'>'.$imgTag.'</a>';
         }
 
         $containerClass = $size === 'narrow' ? 'mc-container mc-narrow' : ($size === 'full' ? 'mc-container-full' : 'mc-container');
@@ -500,10 +519,10 @@ class SectionRenderer
     private static function renderButton(array $d): string
     {
         $label = trim((string) ($d['label'] ?? 'Learn More'));
-        $url = (string) ($d['url'] ?? '#');
+        $url = self::resolveHref((string) ($d['url'] ?? '#'));
         $style = ($d['style'] ?? 'primary') === 'outline' ? 'mc-btn-outline' : 'mc-btn-primary';
 
-        return '<div class="mc-container mc-narrow"><div class="mc-actions"><a href="'.e($url ?: '#').'" class="mc-btn '.$style.'">'.e($label).'</a></div></div>';
+        return '<div class="mc-container mc-narrow"><div class="mc-actions"><a href="'.e($url).'" class="mc-btn '.$style.'">'.e($label).'</a></div></div>';
     }
 
     /** @param array<string, mixed> $d */
@@ -533,9 +552,17 @@ class SectionRenderer
         foreach ($links as $l) {
             $cls = ! empty($l['highlight']) ? 'mc-bio-item is-highlight' : 'mc-bio-item';
             $icon = trim((string) ($l['icon'] ?? ''));
+            $iconHtml = '';
+            if ($icon !== '') {
+                $iconHtml = \App\Support\Icons::has($icon)
+                    ? '<span class="mc-bio-icon">'.\App\Support\Icons::svg($icon, 18).'</span>'
+                    : '<span class="mc-bio-icon">'.e($icon).'</span>';
+            }
             $sub = trim((string) ($l['subtitle'] ?? ''));
-            $html .= '<a href="'.e((string) ($l['url'] ?? '#')).'" class="'.$cls.'" target="_blank" rel="noopener noreferrer">'
-                .($icon !== '' ? '<span class="mc-bio-icon">'.e($icon).'</span>' : '')
+            $href = self::resolveHref((string) ($l['url'] ?? '#'));
+            $ext = str_starts_with($href, 'http') ? ' target="_blank" rel="noopener noreferrer"' : '';
+            $html .= '<a href="'.e($href).'" class="'.$cls.'"'.$ext.'>'
+                .$iconHtml
                 .'<span class="mc-bio-copy"><strong>'.e((string) ($l['title'] ?? '')).'</strong>'
                 .($sub !== '' ? '<small>'.e($sub).'</small>' : '')
                 .'</span><span class="mc-bio-arrow">&rarr;</span></a>';
@@ -571,14 +598,14 @@ class SectionRenderer
 
         $btns = [];
         if ($wa) {
-            $btns[] = '<a href="'.e($wa).'" target="_blank" rel="noopener noreferrer" class="mc-btn mc-btn-wa">💬 '.e(__('cms.front.whatsapp_us')).'</a>';
+            $btns[] = '<a href="'.e($wa).'" target="_blank" rel="noopener noreferrer" class="mc-btn mc-btn-wa">'.\App\Support\Icons::svg('message', 16).' '.e(__('cms.front.whatsapp_us')).'</a>';
         }
         if ($phone !== '') {
             $href = 'tel:'.preg_replace('/[^0-9+]/', '', $phone);
-            $btns[] = '<a href="'.e($href).'" class="mc-btn mc-btn-primary">📞 '.e(__('cms.front.call_us')).'</a>';
+            $btns[] = '<a href="'.e($href).'" class="mc-btn mc-btn-primary">'.\App\Support\Icons::svg('phone', 16).' '.e(__('cms.front.call_us')).'</a>';
         }
         if ($email !== '') {
-            $btns[] = '<a href="mailto:'.e($email).'" class="mc-btn mc-btn-outline">✉️ '.e($email).'</a>';
+            $btns[] = '<a href="mailto:'.e($email).'" class="mc-btn mc-btn-outline">'.\App\Support\Icons::svg('mail', 16).' '.e($email).'</a>';
         }
 
         $inner = $btns !== []
@@ -622,7 +649,7 @@ class SectionRenderer
             : collect();
 
         $topBar = '<div class="mc-shop-bar">'
-            .'<button type="button" class="mc-btn mc-btn-primary mc-shop-cart-trigger" data-mc-open-cart>🛒 Cart <span class="mc-cart-count" data-mc-cart-count>0</span></button>'
+            .'<button type="button" class="mc-btn mc-btn-primary mc-shop-cart-trigger" data-mc-open-cart>'.\App\Support\Icons::svg('cart', 16).' Cart <span class="mc-cart-count" data-mc-cart-count>0</span></button>'
             .'</div>';
 
         if ($products->isEmpty()) {
@@ -672,10 +699,38 @@ class SectionRenderer
     private static function renderLatestNews(array $d): string
     {
         $limit = max(1, min(12, (int) ($d['limit'] ?? 3)));
-        $posts = Post::query()->published()->latest('published_at')->latest('id')->limit($limit)->get();
+        $showCategories = (bool) ($d['show_categories'] ?? false);
+        $activeCat = trim((string) request()->query('category', ''));
+
+        $posts = Post::query()
+            ->published()
+            ->when($activeCat !== '', fn ($q) => $q->where('category', $activeCat))
+            ->latest('published_at')
+            ->latest('id')
+            ->limit($limit)
+            ->get();
+
+        $filterBar = '';
+        if ($showCategories) {
+            $cats = Post::query()
+                ->published()
+                ->whereNotNull('category')
+                ->where('category', '!=', '')
+                ->distinct()
+                ->orderBy('category')
+                ->pluck('category')
+                ->all();
+            if ($cats !== []) {
+                $filterBar = '<div class="mc-filters"><a href="'.e(route('home')).'" class="mc-filter-btn'.($activeCat === '' ? ' is-active' : '').'">All</a>';
+                foreach ($cats as $cat) {
+                    $filterBar .= '<a href="'.e(route('home', ['category' => $cat])).'" class="mc-filter-btn'.($activeCat === $cat ? ' is-active' : '').'">'.e($cat).'</a>';
+                }
+                $filterBar .= '</div>';
+            }
+        }
 
         if ($posts->isEmpty()) {
-            return '<div class="mc-container">'.self::renderSectionHeader($d).'<div class="mc-empty-note">'.e(__('cms.front.no_posts')).'</div></div>';
+            return '<div class="mc-container">'.self::renderSectionHeader($d).$filterBar.'<div class="mc-empty-note">'.e(__('cms.front.no_posts')).'</div></div>';
         }
 
         $cards = '';
@@ -696,7 +751,7 @@ class SectionRenderer
 
         $moreLink = '<div class="mc-actions" style="margin-top:24px;"><a href="'.e(route('news.index')).'" class="mc-btn mc-btn-outline">'.e(__('cms.dashboard.view_all_posts')).' &rarr;</a></div>';
 
-        return '<div class="mc-container">'.self::renderSectionHeader($d)."<div class=\"mc-grid mc-cols-3\">{$cards}</div>{$moreLink}</div>";
+        return '<div class="mc-container">'.self::renderSectionHeader($d).$filterBar."<div class=\"mc-grid mc-cols-3\">{$cards}</div>{$moreLink}</div>";
     }
 
     private static function renderGalleryLightboxMarkup(): string

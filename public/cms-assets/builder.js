@@ -9,6 +9,7 @@
 
     const cfg = JSON.parse(bootstrapEl.textContent || '{}');
     const catalog = cfg.catalog || {};
+    const linkTargets = Array.isArray(cfg.linkTargets) ? cfg.linkTargets : [];
     const routes = cfg.routes || {};
     const i18n = cfg.i18n || {};
     const structureLocked = Boolean(cfg.structureLocked);
@@ -118,11 +119,20 @@
         });
     });
 
+    const SVG_ICO = {
+        edit: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        eye: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+        image: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>',
+        link: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+        trash: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+        copy: '<svg class="cms-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    };
+
     // Mobile toggle sidebar <-> preview
     if (mobilePreviewBtn) {
         mobilePreviewBtn.addEventListener('click', () => {
             const showing = appEl.classList.toggle('mobile-show-preview');
-            mobilePreviewBtn.textContent = showing ? '✎ Edit' : '👁 Preview';
+            mobilePreviewBtn.innerHTML = showing ? (SVG_ICO.edit + ' Edit') : (SVG_ICO.eye + ' Preview');
         });
     }
 
@@ -184,6 +194,16 @@
                 if (!res.ok || !data.sections) throw new Error(data.message || 'Failed');
                 sections = data.sections;
                 selectedId = sections[0] ? sections[0].id : null;
+                if (typeof data.hide_header === 'boolean') {
+                    pageMeta.hide_header = data.hide_header;
+                    const hh = document.getElementById('bp-hide-header');
+                    if (hh) hh.checked = data.hide_header;
+                }
+                if (typeof data.hide_footer === 'boolean') {
+                    pageMeta.hide_footer = data.hide_footer;
+                    const hf = document.getElementById('bp-hide-footer');
+                    if (hf) hf.checked = data.hide_footer;
+                }
                 pushHistory();
                 setDirty(true);
                 renderOutline();
@@ -230,12 +250,13 @@
         });
     }
 
-    function bindPageField(id, key, isBool = false) {
+    function bindPageField(id, key, isBool = false, refreshPreview = false) {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener(isBool ? 'change' : 'input', () => {
             pageMeta[key] = isBool ? el.checked : el.value;
             setDirty(true);
+            if (refreshPreview) schedulePreview(false);
         });
     }
     bindPageField('bp-title', 'title');
@@ -244,6 +265,8 @@
     bindPageField('bp-nav-order', 'nav_order');
     bindPageField('bp-meta-title', 'meta_title');
     bindPageField('bp-meta-desc', 'meta_description');
+    bindPageField('bp-hide-header', 'hide_header', true, true);
+    bindPageField('bp-hide-footer', 'hide_footer', true, true);
 
     // Save Page via PUT JSON
     saveBtn.addEventListener('click', async () => {
@@ -263,6 +286,8 @@
                     slug: pageMeta.slug || '',
                     status: pageMeta.status || 'published',
                     show_in_nav: Boolean(pageMeta.show_in_nav),
+                    hide_header: Boolean(pageMeta.hide_header),
+                    hide_footer: Boolean(pageMeta.hide_footer),
                     nav_order: parseInt(pageMeta.nav_order, 10) || 0,
                     meta_title: pageMeta.meta_title || '',
                     meta_description: pageMeta.meta_description || '',
@@ -305,7 +330,11 @@
                     'Accept': 'text/html',
                     'X-CSRF-TOKEN': cfg.csrf,
                 },
-                body: JSON.stringify({ sections: sections }),
+                body: JSON.stringify({
+                    sections: sections,
+                    hide_header: Boolean(pageMeta.hide_header),
+                    hide_footer: Boolean(pageMeta.hide_footer),
+                }),
             });
             if (!res.ok) return;
             const html = await res.text();
@@ -328,7 +357,7 @@
         renderInspector();
         switchTab('section');
         appEl.classList.remove('mobile-show-preview');
-        if (mobilePreviewBtn) mobilePreviewBtn.textContent = '👁 Preview';
+        if (mobilePreviewBtn) mobilePreviewBtn.innerHTML = SVG_ICO.eye + ' Preview';
     });
 
     // Outline ("On This Page") Renderer with Drag-and-Drop
@@ -516,6 +545,55 @@
         container.appendChild(wrap);
     }
 
+    function addUrlField(container, label, value, onChange, placeholder = '/page, #contact or https://...') {
+        const wrap = document.createElement('div');
+        wrap.className = 'b-field';
+        wrap.innerHTML = '<label></label><input type="text" class="b-input">';
+        wrap.querySelector('label').textContent = label;
+        const input = wrap.querySelector('input');
+        input.value = value || '';
+        input.placeholder = placeholder;
+        input.addEventListener('input', () => {
+            onChange(input.value);
+            setDirty(true);
+            schedulePreview(false);
+        });
+        input.addEventListener('blur', pushHistory);
+
+        if (linkTargets.length > 0) {
+            const sel = document.createElement('select');
+            sel.className = 'b-select';
+            sel.style.marginTop = '5px';
+            sel.style.fontSize = '12px';
+            sel.setAttribute('aria-label', i18n.pickLink || 'Pick a Page or Section');
+
+            const blank = document.createElement('option');
+            blank.value = '';
+            blank.textContent = i18n.pickLink || 'Pick a Page or Section...';
+            sel.appendChild(blank);
+
+            linkTargets.forEach((t) => {
+                const opt = document.createElement('option');
+                opt.value = t.url;
+                opt.textContent = t.label;
+                if (String(value || '') === String(t.url)) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            sel.addEventListener('change', () => {
+                if (!sel.value) return;
+                input.value = sel.value;
+                onChange(sel.value);
+                pushHistory();
+                setDirty(true);
+                schedulePreview(false);
+            });
+            wrap.appendChild(sel);
+        }
+
+        container.appendChild(wrap);
+    }
+
     function addSelectField(container, label, value, options, onChange) {
         const wrap = document.createElement('div');
         wrap.className = 'b-field';
@@ -554,6 +632,17 @@
         container.appendChild(wrap);
     }
 
+    function resolveAssetUrl(url) {
+        if (!url) return '';
+        const s = String(url).trim();
+        if (/^https?:\/\//i.test(s) || s.startsWith('data:')) return s;
+        const base = String(cfg.basePath || '').replace(/\/+$/, '');
+        if (base && s.startsWith('/') && !s.startsWith(base + '/')) {
+            return base + s;
+        }
+        return s;
+    }
+
     function addImageField(container, label, value, onChange) {
         const wrap = document.createElement('div');
         wrap.className = 'b-field';
@@ -561,18 +650,18 @@
             '<label></label>' +
             '<div class="b-img-preview" ' + (value ? '' : 'hidden') + '><img alt=""></div>' +
             '<div style="display:flex;gap:6px;">' +
-                '<button type="button" class="b-btn b-btn-sm" data-pick style="flex:1;">🖼️ Choose / Upload</button>' +
+                '<button type="button" class="b-btn b-btn-sm" data-pick style="flex:1;">' + SVG_ICO.image + ' Choose / Upload</button>' +
                 '<button type="button" class="b-btn b-btn-sm b-btn-danger" data-clear ' + (value ? '' : 'hidden') + '>&times;</button>' +
             '</div>';
         wrap.querySelector('label').textContent = label;
         const preview = wrap.querySelector('.b-img-preview');
         const img = preview.querySelector('img');
         const clearBtn = wrap.querySelector('[data-clear]');
-        if (value) img.src = value;
+        if (value) img.src = resolveAssetUrl(value);
 
         wrap.querySelector('[data-pick]').addEventListener('click', () => {
             openMediaPicker((url) => {
-                img.src = url;
+                img.src = resolveAssetUrl(url);
                 preview.hidden = false;
                 clearBtn.hidden = false;
                 onChange(url);
@@ -611,8 +700,8 @@
                     '<button type="button" data-cmd="align" data-val="left" title="Align Left">L</button>' +
                     '<button type="button" data-cmd="align" data-val="center" title="Align Center">C</button>' +
                     '<button type="button" data-cmd="align" data-val="right" title="Align Right">R</button>' +
-                    '<button type="button" data-cmd="createLink" title="Link">🔗</button>' +
-                    '<button type="button" data-cmd="insertImage" title="Insert Image">🖼️</button>' +
+                    '<button type="button" data-cmd="createLink" title="Link">' + SVG_ICO.link + '</button>' +
+                    '<button type="button" data-cmd="insertImage" title="Insert Image">' + SVG_ICO.image + '</button>' +
                 '</div>' +
                 '<div class="b-rt-editor" contenteditable="true" spellcheck="true"></div>' +
             '</div>';
@@ -702,8 +791,8 @@
         if (!structureLocked) {
             const up = document.createElement('button'); up.type = 'button'; up.className = 'b-btn b-btn-sm'; up.textContent = '↑'; up.title = 'Move Up';
             const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'b-btn b-btn-sm'; dn.textContent = '↓'; dn.title = 'Move Down';
-            const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.textContent = '⧉'; dup.title = 'Duplicate';
-            const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.textContent = '🗑'; del.title = 'Delete';
+            const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.innerHTML = SVG_ICO.copy; dup.title = 'Duplicate';
+            const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.innerHTML = SVG_ICO.trash; del.title = 'Delete';
             up.addEventListener('click', () => moveSection(idx, -1));
             dn.addEventListener('click', () => moveSection(idx, 1));
             dup.addEventListener('click', () => duplicateSection(idx));
@@ -720,9 +809,9 @@
                 addRichTextField(inspectorEl, 'Intro Text', d.body, (v) => { d.body = v; });
                 addImageField(inspectorEl, 'Hero Image', d.image, (v) => { d.image = v; });
                 addTextField(inspectorEl, 'Primary Button Label', d.button_label, (v) => { d.button_label = v; });
-                addTextField(inspectorEl, 'Primary Button URL', d.button_url, (v) => { d.button_url = v; }, '#contact or https://...');
+                addUrlField(inspectorEl, 'Primary Button URL', d.button_url, (v) => { d.button_url = v; }, '#contact, /page or https://...');
                 addTextField(inspectorEl, 'Secondary Button Label', d.secondary_label, (v) => { d.secondary_label = v; });
-                addTextField(inspectorEl, 'Secondary Button URL', d.secondary_url, (v) => { d.secondary_url = v; });
+                addUrlField(inspectorEl, 'Secondary Button URL', d.secondary_url, (v) => { d.secondary_url = v; });
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Hero Layout', d.layout, [['split', 'Split (Text + Image)'], ['centered', 'Centered Stack'], ['compact', 'Compact (No Image)']], (v) => { d.layout = v; });
                 }
@@ -744,7 +833,7 @@
                     addSelectField(inspectorEl, 'Image Position', d.image_position, [['left', 'Image on Left'], ['right', 'Image on Right']], (v) => { d.image_position = v; });
                 }
                 addTextField(inspectorEl, 'Button Label (Optional)', d.button_label, (v) => { d.button_label = v; });
-                addTextField(inspectorEl, 'Button URL', d.button_url, (v) => { d.button_url = v; });
+                addUrlField(inspectorEl, 'Button URL', d.button_url, (v) => { d.button_url = v; });
                 break;
 
             case 'columns':
@@ -754,7 +843,7 @@
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Columns', d.cols, [['2', '2 Columns'], ['3', '3 Columns'], ['4', '4 Columns']], (v) => { d.cols = parseInt(v, 10); });
                 }
-                renderRepeater(inspectorEl, 'Column Cards', d.items || (d.items = []), () => ({ icon: '★', title: 'New Feature', text: '<p>Describe this benefit.</p>' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Column Cards', d.items || (d.items = []), () => ({ icon: '04', title: 'New Feature', text: '<p>Describe this benefit.</p>' }), (card, item) => {
                     addTextField(card, 'Icon / Number', item.icon, (v) => { item.icon = v; });
                     addTextField(card, 'Title', item.title, (v) => { item.title = v; });
                     addRichTextField(card, 'Description', item.text, (v) => { item.text = v; });
@@ -771,7 +860,7 @@
                     addTextField(card, 'Badge (Optional)', item.badge, (v) => { item.badge = v; });
                     addRichTextField(card, 'Features List', item.features, (v) => { item.features = v; });
                     addTextField(card, 'Button Label', item.button_label, (v) => { item.button_label = v; });
-                    addTextField(card, 'Button URL', item.button_url, (v) => { item.button_url = v; });
+                    addUrlField(card, 'Button URL', item.button_url, (v) => { item.button_url = v; });
                     addCheckboxField(card, 'Highlight as Featured', item.featured, (v) => { item.featured = v; });
                 });
                 break;
@@ -790,7 +879,7 @@
                 addTextField(inspectorEl, 'Heading', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Description', d.body, (v) => { d.body = v; });
                 addTextField(inspectorEl, 'Button Label', d.button_label, (v) => { d.button_label = v; });
-                addTextField(inspectorEl, 'Button URL', d.button_url, (v) => { d.button_url = v; }, '#contact or #whatsapp or https://...');
+                addUrlField(inspectorEl, 'Button URL', d.button_url, (v) => { d.button_url = v; }, '#contact, #whatsapp or /page');
                 break;
 
             case 'numbers':
@@ -840,13 +929,19 @@
             case 'image':
                 addImageField(inspectorEl, 'Image', d.image, (v) => { d.image = v; });
                 addTextField(inspectorEl, 'Caption (Optional)', d.caption, (v) => { d.caption = v; });
-                addTextField(inspectorEl, 'Click Link URL (Optional)', d.link_url, (v) => { d.link_url = v; });
+                addUrlField(inspectorEl, 'Click Link URL (Optional)', d.link_url, (v) => { d.link_url = v; });
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Image Width', d.size, [['narrow', 'Narrow'], ['wide', 'Container Wide'], ['full', 'Full Bleed']], (v) => { d.size = v; });
                 }
                 break;
 
             case 'gallery':
+                if (routes.gallery) {
+                    const linkBox = document.createElement('div');
+                    linkBox.style.marginBottom = '12px';
+                    linkBox.innerHTML = '<a href="' + routes.gallery + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Gallery Photos &rarr;</a>';
+                    inspectorEl.appendChild(linkBox);
+                }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Title', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Subtitle', d.subtitle, (v) => { d.subtitle = v; });
@@ -871,23 +966,29 @@
 
             case 'button':
                 addTextField(inspectorEl, 'Button Label', d.label, (v) => { d.label = v; });
-                addTextField(inspectorEl, 'Destination URL', d.url, (v) => { d.url = v; });
+                addUrlField(inspectorEl, 'Destination URL', d.url, (v) => { d.url = v; });
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Button Style', d.style, [['primary', 'Solid Accent'], ['outline', 'Outline']], (v) => { d.style = v; });
                 }
                 break;
 
             case 'link_list':
+                if (routes.bioLinks) {
+                    const linkBox = document.createElement('div');
+                    linkBox.style.marginBottom = '12px';
+                    linkBox.innerHTML = '<a href="' + routes.bioLinks + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Bio Links &rarr;</a>';
+                    inspectorEl.appendChild(linkBox);
+                }
                 addTextField(inspectorEl, 'Heading (Optional)', d.title, (v) => { d.title = v; });
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Links Source', d.source, [['sqlite', 'Bio Links Module (Auto + Click Tracking)'], ['custom', 'Custom Inline Links']], (v) => { d.source = v; renderInspector(); });
                 }
                 if (d.source === 'custom') {
-                    renderRepeater(inspectorEl, 'Links', d.items || (d.items = []), () => ({ icon: '🔗', title: 'New Link', subtitle: '', url: 'https://', highlight: false }), (card, item) => {
-                        addTextField(card, 'Emoji / Icon', item.icon, (v) => { item.icon = v; });
+                    renderRepeater(inspectorEl, 'Links', d.items || (d.items = []), () => ({ icon: 'link', title: 'New Link', subtitle: '', url: 'https://', highlight: false }), (card, item) => {
+                        addTextField(card, 'Icon Name (e.g. link, message, globe)', item.icon, (v) => { item.icon = v; });
                         addTextField(card, 'Title', item.title, (v) => { item.title = v; });
                         addTextField(card, 'Subtitle', item.subtitle, (v) => { item.subtitle = v; });
-                        addTextField(card, 'URL', item.url, (v) => { item.url = v; });
+                        addUrlField(card, 'URL', item.url, (v) => { item.url = v; });
                         addCheckboxField(card, 'Highlight Accent', item.highlight, (v) => { item.highlight = v; });
                     });
                 }
@@ -905,6 +1006,12 @@
                 break;
 
             case 'products':
+                if (routes.products) {
+                    const linkBox = document.createElement('div');
+                    linkBox.style.marginBottom = '12px';
+                    linkBox.innerHTML = '<a href="' + routes.products + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Shop Products &rarr;</a>';
+                    inspectorEl.appendChild(linkBox);
+                }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Heading', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Subtitle', d.subtitle, (v) => { d.subtitle = v; });
@@ -914,6 +1021,12 @@
                 break;
 
             case 'latest_news':
+                if (routes.posts) {
+                    const linkBox = document.createElement('div');
+                    linkBox.style.marginBottom = '12px';
+                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Blog &amp; News &rarr;</a>';
+                    inspectorEl.appendChild(linkBox);
+                }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Heading', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Subtitle', d.subtitle, (v) => { d.subtitle = v; });

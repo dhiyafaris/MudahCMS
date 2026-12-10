@@ -89,6 +89,8 @@ class ShopCheckoutController extends Controller
             'order_status' => Order::STATUS_NEW,
         ]);
 
+        \App\Support\NotificationService::notifyNewOrder($order);
+
         $currency = (string) Cms::setting('shop_currency', 'RM');
         $paymentPayload = PaymentManager::initiate($order);
 

@@ -206,17 +206,43 @@ class DesignAndEditorEnhancementsTest extends TestCase
         $this->assertSame('/web/uploads/2026/12/photo.jpg', $media->relativeUrl());
     }
 
-    public function test_activating_concept_theme_in_theme_studio_syncs_site_mode_and_dashboard_guide(): void
+    public function test_super_admin_can_toggle_active_modules_and_sidebar_hides_disabled_modules(): void
     {
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $editor = User::where('email', 'client@example.com')->firstOrFail();
 
-        $this->actingAs($admin)->post('/admin/themes/shop-basic/activate')->assertRedirect();
+        // Super Admin enables Shop & Gallery, disables Bio Links & Blog
+        $this->actingAs($admin)->put('/admin/settings', [
+            'site_title' => 'All-in-One Site',
+            'active_theme' => 'starter',
+            'site_locale' => 'en',
+            'modules_settings_present' => '1',
+            'module_shop' => '1',
+            'module_gallery' => '1',
+        ])->assertRedirect(route('admin.settings.edit'));
+
         Cms::flushMemoryCache();
+        $this->assertTrue(Cms::moduleEnabled('shop'));
+        $this->assertTrue(Cms::moduleEnabled('gallery'));
+        $this->assertFalse(Cms::moduleEnabled('bio_links'));
+        $this->assertFalse(Cms::moduleEnabled('blog'));
 
-        $this->assertSame(SiteMode::MODE_ECOMMERCE, SiteMode::current());
+        // Sidebar shows enabled modules, hides disabled modules & legacy Inline Content Blocks
         $this->actingAs($admin)->get('/admin')
             ->assertOk()
-            ->assertSee('Basic E-Commerce Shop')
-            ->assertSee(route('admin.products.index'), false);
+            ->assertSee(route('admin.products.index'), false)
+            ->assertSee(route('admin.gallery.index'), false)
+            ->assertDontSee(route('admin.bio-links.index'), false)
+            ->assertDontSee(route('admin.blocks.index'), false);
+
+        // Client/Editor cannot toggle modules via Settings
+        $this->actingAs($editor)->put('/admin/settings', [
+            'site_title' => 'All-in-One Site',
+            'modules_settings_present' => '1',
+            'module_bio_links' => '1',
+        ])->assertRedirect(route('admin.settings.edit'));
+
+        Cms::flushMemoryCache();
+        $this->assertFalse(Cms::moduleEnabled('bio_links'));
     }
 }

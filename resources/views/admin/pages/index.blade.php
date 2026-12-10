@@ -49,7 +49,7 @@
                             @foreach($pages as $page)
                                 <tr>
                                     <td>
-                                        <strong>{{ $page->is_home ? '🏠 ' : '' }}{{ $page->title }}</strong>
+                                        <strong>@if($page->is_home){!! cms_icon('home', 14) !!} @endif{{ $page->title }}</strong>
                                         <div style="font-size:13px;color:var(--text-muted);">{{ $page->is_home ? '/' : '/'.$page->slug }}</div>
                                     </td>
                                     <td>

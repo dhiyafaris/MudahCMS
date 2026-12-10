@@ -1,9 +1,0 @@
-<article class="bio-subpage">
-    <a href="{{ routes.news }}" class="bio-back">&larr; {{ lang('cms.front.back_to_news') }}</a>
-    <h1>{{ post.title }}</h1>
-    <small style="opacity:.7;">{{ post.published_date }}</small>
-    {{#if post.featured_image}}
-        <img src="{{ post.featured_image }}" alt="{{ post.title }}" style="width:100%;border-radius:var(--theme-radius);margin:16px 0;">
-    {{/if}}
-    <div class="bio-prose">{{{ post.body }}}</div>
-</article>

@@ -5,7 +5,7 @@
 @section('content')
     <div class="page-header">
         <div>
-            <h1 class="page-title">✨ {{ __('cms.ai.title') }}</h1>
+            <h1 class="page-title">{!! cms_icon('sparkles', 22) !!} {{ __('cms.ai.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.ai.subtitle') }}</p>
         </div>
         <div class="btn-group">
@@ -26,7 +26,7 @@
                 </div>
                 <div class="btn-group">
                     <a href="{{ route('home', ['preview_theme' => $previewSlug]) }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
-                        👁️ {{ __('cms.ai.preview_live') }} &#8599;
+                        {!! cms_icon('eye', 14) !!} {{ __('cms.ai.preview_live') }} {!! cms_icon('arrow-up-right', 13) !!}
                     </a>
                     <form method="POST" action="{{ route('admin.themes.activate', $previewSlug) }}">
                         @csrf
@@ -53,7 +53,7 @@
         @endphp
         <div class="card" style="border:2px solid #2563eb;background:#eff6ff;">
             <div class="card-header">
-                <h2 class="card-title">🔑 {{ __('cms.ai.new_token_heading') }}</h2>
+                <h2 class="card-title">{!! cms_icon('key', 16) !!} {{ __('cms.ai.new_token_heading') }}</h2>
             </div>
             <div class="card-body">
                 <p style="margin-top:0;color:#1e3a8a;">{{ __('cms.ai.new_token_warning') }}</p>
@@ -87,11 +87,15 @@
                         <span class="form-help">{{ __('cms.ai.field_slug_help') }}</span>
                     </div>
                     <div class="form-group">
+                        <label class="form-label" for="author">{{ __('cms.ai.field_author') }}</label>
+                        <input id="author" type="text" name="author" value="{{ old('author', $defaultAuthor) }}" class="form-control" placeholder="e.g. DhiyaFaris Studio">
+                    </div>
+                    <div class="form-group">
                         <label class="form-label" for="target_mode">{{ __('cms.ai.field_mode') }}</label>
                         <select id="target_mode" name="target_mode" class="form-select">
                             @foreach($modes as $modeSlug => $modeDef)
                                 <option value="{{ $modeSlug }}" {{ old('target_mode', $currentMode) === $modeSlug ? 'selected' : '' }}>
-                                    {{ $modeDef['icon'] }} {{ __($modeDef['label_key']) }}
+                                    {{ __($modeDef['label_key']) }}
                                 </option>
                             @endforeach
                         </select>
@@ -114,9 +118,9 @@
                     <label class="form-label" for="ai-prompt-input">{{ __('cms.ai.field_prompt') }}</label>
                     <textarea id="ai-prompt-input" name="prompt" class="form-textarea" rows="4" placeholder="e.g. Buatkan tema kedai kopi minimalis warna krim & coklat gelap, bergaya moden, mesra telefon bimbit dengan butang WhatsApp menonjol." required>{{ old('prompt') }}</textarea>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.'">☕ Kopi Artisan</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.'">🌙 Dark Tech Bio</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.'">💍 Wedding Gallery</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.'">Kopi Artisan</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.'">Dark Tech Bio</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.'">Wedding Gallery</button>
                     </div>
                 </div>
 
@@ -125,7 +129,7 @@
                         <input type="checkbox" name="publish_now" value="1" {{ old('publish_now') ? 'checked' : '' }}>
                         <span>{{ __('cms.ai.publish_now_label') }}</span>
                     </label>
-                    <button type="submit" class="btn btn-primary">✨ {{ __('cms.ai.generate_btn') }}</button>
+                    <button type="submit" class="btn btn-primary">{!! cms_icon('sparkles', 15) !!} {{ __('cms.ai.generate_btn') }}</button>
                 </div>
             </form>
         </div>
@@ -189,23 +193,38 @@
         <div class="card-body">
             <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.copypaste_help') }}</p>
 
-            <div class="form-group">
-                <label class="form-label">{{ __('cms.ai.step_copy_prompt') }}</label>
-                <textarea id="ai-copy-prompt" readonly class="form-textarea" rows="5" style="font-family:monospace;font-size:0.8rem;">{{ $copyPrompt }}</textarea>
-                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="navigator.clipboard.writeText(document.getElementById('ai-copy-prompt').value)">
-                    📋 {{ __('cms.ai.copy_prompt_btn') }}
-                </button>
-            </div>
-
             <form method="POST" action="{{ route('admin.ai-themes.import-json') }}">
                 @csrf
-                <div class="form-group">
-                    <label class="form-label" for="import_slug">{{ __('cms.ai.field_slug') }} ({{ __('cms.common.optional') }})</label>
-                    <input id="import_slug" type="text" name="import_slug" value="{{ old('import_slug') }}" class="form-control" placeholder="Leave blank to use slug from JSON">
+                <div class="form-grid" style="margin-bottom:10px;">
+                    <div class="form-group">
+                        <label class="form-label" for="cp-slug">{{ __('cms.ai.field_slug') }}</label>
+                        <input id="cp-slug" type="text" name="import_slug" class="form-control" value="{{ old('import_slug', 'ai-custom-theme') }}" placeholder="e.g. bold-gothic">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cp-author">{{ __('cms.ai.field_author') }}</label>
+                        <input id="cp-author" type="text" name="import_author" class="form-control" value="{{ old('import_author', $defaultAuthor) }}" placeholder="e.g. DhiyaFaris Studio">
+                    </div>
                 </div>
                 <div class="form-group">
+                    <label class="form-label" for="cp-idea">{{ __('cms.ai.field_prompt') }}</label>
+                    <input id="cp-idea" type="text" class="form-control" value="Design a modern, clean, mobile-friendly Malaysian business theme with warm minimal aesthetics." placeholder="Describe your desired theme style, colors, and mood...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">{{ __('cms.ai.step_copy_prompt') }}</label>
+                    <textarea id="ai-copy-prompt" readonly class="form-textarea" rows="6" style="font-family:monospace;font-size:0.8rem;">{{ $copyPrompt }}</textarea>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;">
+                        <button type="button" id="ai-copy-prompt-btn" class="btn btn-secondary btn-sm">
+                            {!! cms_icon('copy', 14) !!} <span>{{ __('cms.ai.copy_prompt_btn') }}</span>
+                        </button>
+                        <span id="ai-copy-feedback" style="font-size:0.84rem;font-weight:600;color:#059669;display:none;">Copied!</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label class="form-label" for="bundle_json">{{ __('cms.ai.step_paste_json') }}</label>
-                    <textarea id="bundle_json" name="bundle_json" class="form-textarea" rows="6" style="font-family:monospace;font-size:0.84rem;" placeholder='{"slug":"my-ai-theme","files":{"theme.json":"...","templates/layout.html":"...","templates/home.html":"...","assets/css/style.css":"..."}}' required>{{ old('bundle_json') }}</textarea>
+                    <textarea id="bundle_json" name="bundle_json" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="Paste the AI code block here (supports === FILE: theme.json === format or valid JSON)" required>{{ old('bundle_json') }}</textarea>
+                    <span class="form-help">Tip: Always click the AI's "Copy code" button inside the code box so quotes and HTML tags stay intact.</span>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -217,6 +236,60 @@
             </form>
         </div>
     </div>
+
+    <script>
+    (function () {
+        var slugEl = document.getElementById('cp-slug');
+        var authorEl = document.getElementById('cp-author');
+        var ideaEl = document.getElementById('cp-idea');
+        var promptEl = document.getElementById('ai-copy-prompt');
+        var copyBtn = document.getElementById('ai-copy-prompt-btn');
+        var feedback = document.getElementById('ai-copy-feedback');
+        if (!slugEl || !ideaEl || !promptEl) return;
+
+        var template = promptEl.value;
+        var defaultSlug = 'ai-custom-theme';
+        var defaultAuthor = authorEl ? (authorEl.value || 'Custom Studio') : 'Custom Studio';
+        var defaultIdea = 'Design a modern, clean, mobile-friendly Malaysian business theme with warm minimal aesthetics.';
+
+        function rebuildPrompt() {
+            var s = (slugEl.value || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || defaultSlug;
+            var a = (authorEl && authorEl.value ? authorEl.value : '').replace(/[\r\n"]+/g, ' ').trim() || 'Custom Studio';
+            var idea = (ideaEl.value || '').trim() || defaultIdea;
+            promptEl.value = template
+                .split(defaultSlug).join(s)
+                .split(defaultAuthor).join(a)
+                .replace(defaultIdea, idea);
+        }
+
+        slugEl.addEventListener('input', rebuildPrompt);
+        if (authorEl) authorEl.addEventListener('input', rebuildPrompt);
+        ideaEl.addEventListener('input', rebuildPrompt);
+
+        if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+                var text = promptEl.value;
+                var done = function () {
+                    if (feedback) {
+                        feedback.style.display = 'inline';
+                        setTimeout(function () { feedback.style.display = 'none'; }, 2200);
+                    }
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(done).catch(function () {
+                        promptEl.select();
+                        document.execCommand('copy');
+                        done();
+                    });
+                } else {
+                    promptEl.select();
+                    document.execCommand('copy');
+                    done();
+                }
+            });
+        }
+    })();
+    </script>
 
     {{-- Section 4: External AI Connector (Scoped Bearer Tokens + REST / MCP Endpoints) --}}
     <div class="card">
@@ -325,7 +398,7 @@
                                 <div class="btn-group">
                                     @if($tMeta['is_valid'])
                                         <a href="{{ route('home', ['preview_theme' => $tSlug]) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
-                                            👁️ {{ __('cms.ai.preview_live') }}
+                                            {!! cms_icon('eye', 14) !!} {{ __('cms.ai.preview_live') }}
                                         </a>
                                     @endif
                                     @if(!$tMeta['is_active'] && $tMeta['is_valid'])

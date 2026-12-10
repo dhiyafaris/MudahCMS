@@ -72,8 +72,8 @@ class AiThemeSpec
                 'name' => 'Human Readable Theme Name',
                 'description' => 'Short description of the design',
                 'files' => [
-                    'theme.json' => 'JSON string with name, version, author, description, tokens, presets',
-                    'templates/layout.html' => 'Full HTML5 document containing all 5 {{{ slot.* }}} tags',
+                    'theme.json' => 'JSON object (or string) with name, version, author, description, tokens (key => {label, type, css_var, default}), and presets (key => {label, tokens})',
+                    'templates/layout.html' => 'Full HTML5 document containing all 5 {{{ slot.* }}} tags and optional {{#if show_header}} / {{#if show_footer}} wrappers',
                     'templates/home.html' => 'Main homepage template using Zero-PHP tags',
                     'assets/css/style.css' => 'Complete responsive CSS using CSS variables declared in theme.json tokens',
                     'assets/js/main.js' => 'Optional pure Vanilla JS',
@@ -83,59 +83,165 @@ class AiThemeSpec
     }
 
     /**
-     * Build the strict System Prompt for any LLM generating or refining a Mudah CMS Zero-PHP Theme.
+     * Build the strict System Prompt for any LLM generating or refining a Mudah CMS Zero-PHP Theme (API / JSON mode).
      */
-    public static function systemPrompt(string $targetMode = 'business'): string
+    public static function systemPrompt(string $targetMode = 'business', string $author = ''): string
     {
         $specJson = json_encode(self::toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $cleanAuthor = trim(preg_replace('/[\r\n"]+/', ' ', $author) ?? '') ?: 'Custom Studio';
 
         return <<<PROMPT
 You are an expert web designer building a production-ready, responsive Zero-PHP theme for Mudah CMS (target website concept: "{$targetMode}").
 
 STRICT RULES:
-1. Return ONLY a single valid JSON object matching the bundle schema below — no prose before or after.
-2. ZERO PHP: Never include <?php, <?=, <%, Blade directives (@if, @foreach, @csrf), or .php files.
-3. All template helpers like cms.text('key', 'Default') MUST use single-quoted or double-quoted literal string arguments (never pass unquoted variable paths inside helper parentheses).
-4. templates/layout.html MUST include:
+1. Return ONLY a single valid JSON object wrapped inside a ```json fenced code block — no prose before or after.
+2. Properly JSON-escape every double quote (\") and newline (\n) inside HTML/CSS string values. You may return "theme.json" as a nested JSON object.
+3. ZERO PHP: Never include <?php, <?=, <%, Blade directives (@if, @foreach, @csrf), or .php files.
+4. All template helpers like cms.text('key', 'Default') MUST use single-quoted or double-quoted literal string arguments (never pass unquoted variable paths inside helper parentheses).
+5. templates/layout.html MUST include:
    - <link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">
    - {{{ slot.head }}} inside <head>
    - {{{ slot.body_start }}} at top of <body>
+   - Wrap <header class="site-header">...</header> in {{#if show_header}}...{{/if}}
    - {{{ slot.content }}} inside <main>
    - {{{ slot.footer_top }}} before <footer>
+   - Wrap <footer class="site-footer">...</footer> in {{#if show_footer}}...{{/if}}
    - {{{ slot.body_end }}} right before </body>
-5. theme.json MUST declare "name", "version", "author", "description", "tokens" (CSS variables used in style.css), and "presets" (at least 2 color presets).
-6. Make the design modern, clean, accessible, mobile-responsive, and use inline-editing attributes ({{{ cms.attr(...) }}}) on hero/section headings so clients can click-to-edit live.
-7. Every {{#if}}, {{#unless}}, and {{#each}} tag MUST have an exact matching {{/if}}, {{/unless}}, or {{/each}} closing tag.
+6. theme.json MUST declare "name", "version", "author" ("{$cleanAuthor}"), "description", "tokens" (including --theme-accent, --theme-bg, --theme-tint, --theme-text), and "presets" (at least 2 presets).
+7. HIGH-CONTRAST READABILITY (WCAG AA >= 4.5:1): Ensure every heading, body paragraph, link, button, and card is crisp and easily readable against both --theme-bg and --theme-tint. Never pair light text on a light background or dark text on a dark background. Use clean minimal inline SVGs instead of emojis.
+8. Every {{#if}}, {{#unless}}, and {{#each}} tag MUST have an exact matching {{/if}}, {{/unless}}, or {{/each}} closing tag.
 
 OFFICIAL SPEC:
 {$specJson}
 
-OUTPUT FORMAT (STRICT JSON ONLY):
+OUTPUT FORMAT (STRICT JSON INSIDE ```json CODE BLOCK):
+```json
 {
   "slug": "my-custom-theme",
   "name": "My Custom Theme",
   "description": "Short summary",
   "files": {
-    "theme.json": "{...}",
+    "theme.json": {
+      "name": "My Custom Theme",
+      "version": "1.0.0",
+      "author": "{$cleanAuthor}",
+      "description": "Short summary",
+      "tokens": {
+        "accent_color": { "label": "Accent Color", "type": "color", "css_var": "--theme-accent", "default": "#2563eb" },
+        "bg_color": { "label": "Background", "type": "color", "css_var": "--theme-bg", "default": "#ffffff" },
+        "tint_color": { "label": "Tinted Section Surface", "type": "color", "css_var": "--theme-tint", "default": "#f8fafc" },
+        "text_color": { "label": "Text Color", "type": "color", "css_var": "--theme-text", "default": "#0f172a" }
+      },
+      "presets": {
+        "default": { "label": "Default", "tokens": { "accent_color": "#2563eb", "bg_color": "#ffffff", "tint_color": "#f8fafc", "text_color": "#0f172a" } }
+      }
+    },
     "templates/layout.html": "<!DOCTYPE html>...",
     "templates/home.html": "<section>...</section>",
-    "assets/css/style.css": ":root { ... }",
+    "assets/css/style.css": ":root { --theme-accent: #2563eb; --theme-bg: #ffffff; --theme-tint: #f8fafc; --theme-text: #0f172a; }",
     "assets/js/main.js": "// optional"
   }
 }
+```
 PROMPT;
     }
 
     /**
-     * Build a ready-to-copy prompt for Free Copy-Paste Mode (ChatGPT / Gemini / Claude Web).
+     * Build a rock-solid, copy-paste-safe prompt for ChatGPT / Gemini / Claude Web.
+     * Uses a single ```text fenced multi-file bundle (=== FILE: ... ===) so AI never needs
+     * to double-escape HTML/CSS quotes inside JSON and chat UIs never strip closing HTML tags.
      */
-    public static function copyPastePrompt(string $userIdea, string $targetMode = 'business', string $slug = 'ai-custom-theme'): string
+    public static function copyPastePrompt(string $userIdea, string $targetMode = 'business', string $slug = 'ai-custom-theme', string $author = ''): string
     {
+        $cleanSlug = preg_replace('/[^a-z0-9-]+/', '-', strtolower(trim($slug))) ?: 'ai-custom-theme';
+        $cleanSlug = trim($cleanSlug, '-') ?: 'ai-custom-theme';
+        $cleanAuthor = trim(preg_replace('/[\r\n"]+/', ' ', $author) ?? '') ?: 'Custom Studio';
+
         $idea = trim($userIdea) !== ''
             ? trim($userIdea)
             : 'Design a modern, clean, mobile-friendly Malaysian business theme with warm minimal aesthetics.';
 
-        return self::systemPrompt($targetMode)."\n\nUSER DESIGN BRIEF:\n- Desired Theme Slug: {$slug}\n- Website Concept: {$targetMode}\n- Design Request: {$idea}\n\nRespond with ONLY the JSON object.";
+        return <<<PROMPT
+You are an expert web designer creating a production-ready, responsive Zero-PHP theme for Mudah CMS.
+
+DESIGN BRIEF:
+- Theme Slug: {$cleanSlug}
+- Theme Author: {$cleanAuthor}
+- Design Request: {$idea}
+
+STRICT SANDBOX & DESIGN RULES (MUST FOLLOW):
+1. ZERO PHP: Never output <?php, <?=, <%, Blade directives (@if, @foreach, @csrf), or .php files.
+2. HIGH-CONTRAST READABILITY (WCAG AA >= 4.5:1):
+   - Every heading, paragraph, link, button, and card MUST be crisp and clearly readable.
+   - NEVER pair light text with a light background or dark text with a dark background.
+   - Always define ALL 4 core CSS tokens in both `theme.json` AND `:root` of `assets/css/style.css`:
+     * `--theme-bg` (main page background)
+     * `--theme-tint` (alternate/tinted section & card surface — MUST match the light/dark polarity of `--theme-bg`!)
+     * `--theme-text` (high-contrast main text color against BOTH `--theme-bg` and `--theme-tint`)
+     * `--theme-accent` (primary button & highlight color)
+   - Mudah CMS Visual Page Builder sections automatically inherit `--theme-bg`, `--theme-tint`, `--theme-text`, and `--theme-accent`.
+3. KEEP IT COMPACT (~160–200 LINES TOTAL):
+   - Write clean, concise code so the ENTIRE bundle finishes inside ONE message without getting cut off before `=== END_THEME ===`.
+   - Only generate `theme.json`, `templates/layout.html`, `templates/home.html` (short fallback), `assets/css/style.css`, and optional tiny `assets/js/main.js`.
+   - Do NOT generate `posts-index.html`, `post-show.html`, or `page-show.html` (Mudah CMS provides them automatically).
+4. Templates use Handlebars-style syntax ONLY (`{{ var }}`, `{{{ slot.content }}}`, `{{#if}}...{{/if}}`, `{{#each}}...{{/each}}`). Every opening block tag MUST have a matching closing tag. Use quoted string args for helpers like `{{ theme_asset('css/style.css') }}` and `{{ lang('cms.front.home') }}`.
+5. `templates/layout.html` MUST include:
+   - `<link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">`
+   - `{{{ slot.head }}}` in `<head>`, `{{{ slot.body_start }}}` after `<body>`, `<main>{{{ slot.content }}}</main>`, `{{{ slot.footer_top }}}` before footer, `{{{ slot.body_end }}}` before `</body>`.
+   - Wrap header in `{{#if show_header}}<header class="site-header">...</header>{{/if}}` and footer in `{{#if show_footer}}<footer class="site-footer">...</footer>{{/if}}`.
+   - Do NOT put an Admin login link in the public footer. Use minimal inline SVGs instead of emojis.
+
+CRITICAL OUTPUT FORMAT:
+Wrap your ENTIRE response inside ONE single ```text fenced code block using `=== FILE: path ===` markers and finish with `=== END_THEME ===`. Do NOT add prose before or after.
+
+```text
+=== THEME_SLUG: {$cleanSlug} ===
+=== FILE: theme.json ===
+{
+  "name": "Theme Display Name",
+  "version": "1.0.0",
+  "author": "{$cleanAuthor}",
+  "description": "Short summary",
+  "tokens": {
+    "accent_color": { "label": "Accent Color", "type": "color", "css_var": "--theme-accent", "default": "#2563eb" },
+    "bg_color": { "label": "Background", "type": "color", "css_var": "--theme-bg", "default": "#ffffff" },
+    "tint_color": { "label": "Section Tint", "type": "color", "css_var": "--theme-tint", "default": "#f8fafc" },
+    "text_color": { "label": "Text Color", "type": "color", "css_var": "--theme-text", "default": "#0f172a" }
+  },
+  "presets": {
+    "default": { "label": "Default", "tokens": { "accent_color": "#2563eb", "bg_color": "#ffffff", "tint_color": "#f8fafc", "text_color": "#0f172a" } },
+    "dark": { "label": "Midnight", "tokens": { "accent_color": "#38bdf8", "bg_color": "#0b1120", "tint_color": "#111c33", "text_color": "#f8fafc" } }
+  }
+}
+=== FILE: templates/layout.html ===
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{#if meta_title}}{{ meta_title }}{{else}}{{ site.title }}{{/if}}</title>
+  <link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">
+  {{{ slot.head }}}
+</head>
+<body>
+  {{{ slot.body_start }}}
+  {{#if show_header}}<header class="site-header">...</header>{{/if}}
+  <main>{{{ slot.content }}}</main>
+  {{{ slot.footer_top }}}
+  {{#if show_footer}}<footer class="site-footer">...</footer>{{/if}}
+  {{{ slot.body_end }}}
+</body>
+</html>
+=== FILE: templates/home.html ===
+<section>...</section>
+=== FILE: assets/css/style.css ===
+:root { --theme-accent: #2563eb; --theme-bg: #ffffff; --theme-tint: #f8fafc; --theme-text: #0f172a; }
+/* Clean, compact, high-contrast responsive styles */
+=== FILE: assets/js/main.js ===
+// Optional tiny Vanilla JS for mobile nav toggle
+=== END_THEME ===
+```
+PROMPT;
     }
 
     /**
@@ -161,36 +267,234 @@ PROMPT;
     }
 
     /**
-     * Extract and normalize a theme JSON bundle from raw LLM output (handles markdown fences).
+     * Extract and normalize a theme bundle from raw LLM output.
+     * Supports BOTH:
+     * 1. Clean multi-file delimited format (=== FILE: path === ... === END_THEME ===)
+     * 2. Standard JSON bundles (raw or wrapped in ```json fences, with resilient cleanup)
      *
      * @return array{ok: bool, slug?: string, name?: string, files?: array<string, string>, error?: string}
      */
     public static function parseBundleFromText(string $rawText): array
     {
-        $text = trim($rawText);
+        // Strip UTF-8 BOM & normalize line endings
+        $text = preg_replace('/^\xEF\xBB\xBF/', '', $rawText) ?? $rawText;
+        $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+
         if ($text === '') {
             return ['ok' => false, 'error' => 'Empty AI response.'];
         }
 
-        // Strip ```json ... ``` or ``` ... ``` markdown code fences if present
-        if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/s', $text, $m)) {
-            $text = $m[1];
-        } else {
-            $firstBrace = strpos($text, '{');
-            $lastBrace = strrpos($text, '}');
-            if ($firstBrace !== false && $lastBrace !== false && $lastBrace > $firstBrace) {
-                $text = substr($text, $firstBrace, $lastBrace - $firstBrace + 1);
+        // 1. Try clean multi-file delimited format (=== FILE: path ===)
+        if (preg_match('/^===\s*FILE:\s*.+?\s*===/m', $text)) {
+            return self::parseDelimitedBundle($text);
+        }
+
+        // 2. Try standard JSON extraction (check fenced blocks first, then outer braces)
+        $candidates = [];
+
+        if (preg_match_all('/```(?:json)?\s*\n?(\{.*?\})\s*```/s', $text, $matches)) {
+            foreach ($matches[1] as $block) {
+                $candidates[] = trim($block);
             }
         }
 
-        $decoded = json_decode($text, true);
-        if (! is_array($decoded)) {
-            return ['ok' => false, 'error' => 'Could not parse valid JSON from AI response ('.json_last_error_msg().').'];
+        $firstBrace = strpos($text, '{');
+        $lastBrace = strrpos($text, '}');
+        if ($firstBrace !== false && $lastBrace !== false && $lastBrace > $firstBrace) {
+            $candidates[] = substr($text, $firstBrace, $lastBrace - $firstBrace + 1);
         }
 
+        $lastJsonError = 'Syntax error';
+        $decoded = null;
+
+        foreach ($candidates as $candidate) {
+            $decoded = self::tryDecodeJsonLenient($candidate, $lastJsonError);
+            if (is_array($decoded) && isset($decoded['files']) && is_array($decoded['files'])) {
+                break;
+            }
+            $decoded = null;
+        }
+
+        if (! is_array($decoded)) {
+            // Detect common copy-paste Markdown corruption (unescaped quotes inside HTML/theme.json or auto-linked URLs)
+            $looksMarkdownCorrupted = str_contains($text, '"files"')
+                && (preg_match('/\[https?:\/\/[^\]]+\]\(https?:\/\/[^)]+\)/', $text)
+                    || preg_match('/"theme\.json"\s*:\s*"\{\s*(?:\\\\n|\n)\s*"name"/', $text)
+                    || preg_match('/<html\s+lang="\{\{/', $text));
+
+            if ($looksMarkdownCorrupted) {
+                return [
+                    'ok' => false,
+                    'error' => 'The pasted AI output was altered by chat Markdown (quotes/HTML tags were unescaped or stripped). Click "Copy Code" inside the AI code box, or re-copy the updated Mudah CMS prompt above which uses the === FILE: ... === format (no JSON escaping required).',
+                ];
+            }
+
+            return [
+                'ok' => false,
+                'error' => 'Could not parse valid theme bundle from AI response ('.$lastJsonError.'). Tip: Use the updated Copy Prompt above (=== FILE: ... === format) or click the "Copy code" button on the AI code block.',
+            ];
+        }
+
+        return self::normalizeDecodedBundle($decoded);
+    }
+
+    /**
+     * Parse the copy-paste-safe === FILE: path === multi-file bundle format.
+     *
+     * @return array{ok: bool, slug?: string, name?: string, files?: array<string, string>, error?: string}
+     */
+    private static function parseDelimitedBundle(string $text): array
+    {
+        // Strip outer ```text / ``` fence if the entire bundle is inside one code fence
+        $inner = $text;
+        if (preg_match('/^```[a-zA-Z0-9_-]*\s*\n(.*?)\n```\s*$/s', $inner, $m)) {
+            $inner = $m[1];
+        }
+
+        $hasEndMarker = (bool) preg_match('/^===\s*END_THEME\s*===/m', $inner);
+
+        // Remove trailing === END_THEME === marker and anything after it
+        $inner = preg_replace('/^===\s*END_THEME\s*===.*$/ms', '', $inner) ?? $inner;
+
+        $slug = '';
+        if (preg_match('/^===\s*THEME_SLUG:\s*([a-zA-Z0-9_-]+)\s*===/m', $inner, $sm)) {
+            $slug = trim($sm[1]);
+        }
+
+        $parts = preg_split('/^===\s*FILE:\s*([^\r\n=]+?)\s*===\s*$/m', $inner, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (! is_array($parts) || count($parts) < 3) {
+            return ['ok' => false, 'error' => 'No === FILE: ... === sections found in AI response.'];
+        }
+
+        $files = [];
+        for ($i = 1; $i < count($parts); $i += 2) {
+            $path = trim($parts[$i]);
+            $body = (string) ($parts[$i + 1] ?? '');
+
+            // Strip optional per-file markdown fences (in case AI wrapped each file individually)
+            $body = trim($body);
+            if (preg_match('/^```[a-zA-Z0-9_-]*\s*\n(.*?)\n```$/s', $body, $fm)) {
+                $body = $fm[1];
+            }
+
+            // Strip accidental trailing ``` if outer fence wasn't matched at start
+            $body = preg_replace('/\n```\s*$/', '', $body) ?? $body;
+
+            if ($path !== '' && trim($body) !== '') {
+                $files[$path] = rtrim($body)."\n";
+            }
+        }
+
+        if ($files === []) {
+            return ['ok' => false, 'error' => 'No valid files found inside === FILE: ... === sections.'];
+        }
+
+        // Detect truncated AI chat output (e.g. cut off mid-layout before CSS / === END_THEME ===)
+        if (! $hasEndMarker) {
+            $layoutIncomplete = isset($files['templates/layout.html']) && ! str_contains(strtolower($files['templates/layout.html']), '</html>');
+            if ($layoutIncomplete || ! isset($files['assets/css/style.css'])) {
+                return [
+                    'ok' => false,
+                    'error' => 'The AI output was cut off mid-way (incomplete response — missing === END_THEME ===). Ask your AI to "continue" or "regenerate more concisely in one complete block".',
+                ];
+            }
+        }
+
+        $name = '';
+        if (isset($files['theme.json'])) {
+            $manifestErr = '';
+            $manifest = self::tryDecodeJsonLenient($files['theme.json'], $manifestErr);
+            if (is_array($manifest)) {
+                $name = is_string($manifest['name'] ?? null) ? $manifest['name'] : '';
+                $files['theme.json'] = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+            }
+        }
+
+        return [
+            'ok' => true,
+            'slug' => $slug,
+            'name' => $name,
+            'files' => $files,
+        ];
+    }
+
+    /**
+     * Try strict json_decode first, then repair common LLM JSON quirks
+     * (trailing commas, unescaped raw newlines/tabs inside JSON strings).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function tryDecodeJsonLenient(string $json, string &$lastError): ?array
+    {
+        $decoded = json_decode($json, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+        $lastError = json_last_error_msg();
+
+        // Repair 1: remove trailing commas before } or ]
+        $repaired = preg_replace('/,\s*([}\]])/', '$1', $json) ?? $json;
+
+        // Repair 2: escape literal newlines & tabs inside JSON string literals
+        $repaired = self::escapeControlCharsInJsonStrings($repaired);
+
+        $decoded = json_decode($repaired, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+        $lastError = json_last_error_msg();
+
+        return null;
+    }
+
+    private static function escapeControlCharsInJsonStrings(string $json): string
+    {
+        $out = '';
+        $inString = false;
+        $escaped = false;
+        $len = strlen($json);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $json[$i];
+            if ($inString) {
+                if ($escaped) {
+                    $out .= $ch;
+                    $escaped = false;
+                } elseif ($ch === '\\') {
+                    $out .= $ch;
+                    $escaped = true;
+                } elseif ($ch === '"') {
+                    $out .= $ch;
+                    $inString = false;
+                } elseif ($ch === "\n") {
+                    $out .= '\\n';
+                } elseif ($ch === "\r") {
+                    $out .= '\\r';
+                } elseif ($ch === "\t") {
+                    $out .= '\\t';
+                } else {
+                    $out .= $ch;
+                }
+            } else {
+                if ($ch === '"') {
+                    $inString = true;
+                }
+                $out .= $ch;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @return array{ok: bool, slug?: string, name?: string, files?: array<string, string>, error?: string}
+     */
+    private static function normalizeDecodedBundle(array $decoded): array
+    {
         $rawFiles = $decoded['files'] ?? null;
         if (! is_array($rawFiles) || $rawFiles === []) {
-            return ['ok' => false, 'error' => 'JSON bundle must include a non-empty "files" object.'];
+            return ['ok' => false, 'error' => 'Bundle must include a non-empty "files" object.'];
         }
 
         $normalizedFiles = [];
