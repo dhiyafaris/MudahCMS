@@ -131,15 +131,12 @@ Every add-on in `addons/<slug>/` contains ONLY `addon.json`, `template.html`, an
 
 ---
 
-## Shared cPanel Deployment (Single-Folder `public_html`, No SSH)
+## Shared cPanel Deployment (Single-Folder `public_html`, Zero Terminal)
 
-1. Generate a clean deployment ZIP locally:
-   ```bash
-   php artisan cms:package-cpanel
-   ```
+1. Download **`mudah-cms-cpanel-ready.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (or build locally with `php artisan cms:package-cpanel`).
 2. In cPanel, set your domain's PHP version to **PHP 8.3+** with `pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, and `zip` enabled.
-3. Upload `storage/app/cpanel-deploy-*.zip` into `public_html` via **File Manager** and click **Extract**.
-4. Update `.env` inside `public_html` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://yourdomain.com`) and verify `755` permissions on `database/`, `storage/`, `bootstrap/cache/`, and `public/uploads/`.
+3. Upload the ZIP into `public_html` via **cPanel File Manager** and click **Extract**.
+4. Open `https://yourdomain.com` in your browser — Mudah CMS automatically rotates a unique `APP_KEY` and launches the **Web Setup Wizard (`/install`)** to choose your Website Concept & Super Admin account.
 5. Root `.htaccess` automatically routes traffic to `public/` and blocks direct web access (`403 Forbidden`) to `.env`, `database.sqlite`, `addons/`, `themes/`, `storage/`, and `vendor/`.
 
 📖 **Need step-by-step instructions?** Read the full bilingual cPanel installation guide:
