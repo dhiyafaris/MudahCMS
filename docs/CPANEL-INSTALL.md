@@ -25,16 +25,16 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 ### Method 1 (Recommended — Zero Terminal / File Manager Only)
 
-> **Important:** Download **`mudah-cms-cpanel-ready.zip`** from the **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** page — **NOT** from the green `Code → Download ZIP` button. The green button only contains raw source code (without Laravel's `vendor/` packages), whereas the Release ZIP is pre-packaged and ready to run on cPanel immediately.
+> **Important:** Download **`mudah-cms-x.y.z.zip`** from the **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** page — **NOT** from the green `Code → Download ZIP` button. The green button only contains raw source code (without Laravel's `vendor/` packages), whereas the Release ZIP is pre-packaged and ready to run on cPanel immediately.
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.0.0`), click **`mudah-cms-cpanel-ready.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.0.0`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
 2. Delete any default placeholder file (such as `index.html`).
-3. Click **Upload** and select **`mudah-cms-cpanel-ready.zip`**.
+3. Click **Upload** and select **`mudah-cms-x.y.z.zip`**.
 4. Once uploaded, right-click the ZIP file → click **Extract** directly into `public_html`.
 5. Delete the `.zip` file after extraction to save disk space.
 
@@ -83,7 +83,7 @@ The included root `.htaccess` automatically routes traffic to `public/` and retu
 - `https://yourdomain.com/database/database.sqlite` → **403 Forbidden**
 
 ### Troubleshooting (English)
-- **Error `Failed to open required 'vendor/autoload.php'`:** You downloaded the source ZIP from `Code → Download ZIP`. Download **`mudah-cms-cpanel-ready.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** instead.
+- **Error `Failed to open required 'vendor/autoload.php'`:** You downloaded the source ZIP from `Code → Download ZIP`. Download **`mudah-cms-x.y.z.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** instead.
 - **500 Internal Server Error:** Confirm cPanel PHP version is **8.3+** and check `storage/logs/laravel.log` in File Manager for the exact error line.
 - **SQLite "readonly database" error:** Ensure BOTH `database/` (`755`) and `database/database.sqlite` (`644` / `664`) are writable.
 - **Images/CSS not loading:** Verify `.htaccess` was extracted inside `public_html` (turn on *Settings → Show Hidden Files* in File Manager).
@@ -107,16 +107,16 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 ### Kaedah 1 (Disyorkan — Tanpa Kod / Guna File Manager cPanel Sahaja)
 
-> **Penting:** Muat turun **`mudah-cms-cpanel-ready.zip`** daripada halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** — **BUKAN** daripada butang hijau `Code → Download ZIP`. Butang hijau hanya memuat turun kod sumber mentah (tanpa folder `vendor/` Laravel), manakala fail ZIP di **Releases** sudah lengkap 100% dan boleh terus berjalan di cPanel.
+> **Penting:** Muat turun **`mudah-cms-x.y.z.zip`** daripada halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** — **BUKAN** daripada butang hijau `Code → Download ZIP`. Butang hijau hanya memuat turun kod sumber mentah (tanpa folder `vendor/` Laravel), manakala fail ZIP di **Releases** sudah lengkap 100% dan boleh terus berjalan di cPanel.
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.0.0`), klik **`mudah-cms-cpanel-ready.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.0.0`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
 2. Padam fail contoh asal jika ada (seperti `index.html`).
-3. Klik **Upload** dan pilih fail **`mudah-cms-cpanel-ready.zip`**.
+3. Klik **Upload** dan pilih fail **`mudah-cms-x.y.z.zip`**.
 4. Setelah selesai muat naik, klik kanan pada fail ZIP tersebut → klik **Extract** terus ke dalam `public_html`.
 5. Padam fail `.zip` selepas selesai ekstrak supaya ruang hosting kekal kemas.
 
@@ -165,7 +165,7 @@ Fail `.htaccess` di root `public_html` automatik menghalakan trafik ke `public/`
 - `https://domainanda.com/database/database.sqlite` → **403 Forbidden**
 
 ### Penyelesaian Masalah Ringkas (Bahasa Melayu)
-- **Ralat `Failed to open required 'vendor/autoload.php'`:** Anda ter-muat turun fail kod sumber dari butang `Code → Download ZIP`. Sila muat turun **`mudah-cms-cpanel-ready.zip`** dari halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
+- **Ralat `Failed to open required 'vendor/autoload.php'`:** Anda ter-muat turun fail kod sumber dari butang `Code → Download ZIP`. Sila muat turun **`mudah-cms-x.y.z.zip`** dari halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
 - **Ralat 500 Internal Server Error:** Pastikan versi PHP dalam cPanel ialah **8.3+** dan semak fail `storage/logs/laravel.log` melalui File Manager untuk melihat punca tepat.
 - **Ralat SQLite "readonly database":** Pastikan kedua-dua folder `database/` (`755`) dan fail `database/database.sqlite` (`644` / `664`) boleh ditulis oleh akaun cPanel anda.
 - **Gambar/CSS tidak muncul:** Pastikan fail `.htaccess` turut diekstrak dalam `public_html` (aktifkan *Settings → Show Hidden Files* dalam File Manager untuk menyemaknya).

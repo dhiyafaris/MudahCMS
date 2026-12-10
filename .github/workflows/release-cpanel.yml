@@ -17,6 +17,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Determine release archive filename
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            echo "zip_name=mudah-cms-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "zip_name=mudah-cms-dev-${GITHUB_SHA::7}.zip" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
@@ -40,13 +50,13 @@ jobs:
           php artisan tinker --execute="foreach(['starter','landing','link-in-bio','gallery','shop-basic','blog'] as \$s){ \App\Support\ThemeManager::syncAssetsToPublic(\$s); }"
 
       - name: Build single-folder public_html cPanel ZIP
-        run: php artisan cms:package-cpanel --output=mudah-cms-cpanel-ready.zip
+        run: php artisan cms:package-cpanel --output="${{ steps.meta.outputs.zip_name }}"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mudah-cms-cpanel-ready
-          path: mudah-cms-cpanel-ready.zip
+          name: ${{ steps.meta.outputs.zip_name }}
+          path: ${{ steps.meta.outputs.zip_name }}
 
       - name: Publish GitHub Release with cPanel ZIP (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -54,10 +64,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          ZIP_FILE="${{ steps.meta.outputs.zip_name }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" mudah-cms-cpanel-ready.zip --clobber
+            gh release upload "$TAG" "$ZIP_FILE" --clobber
           else
-            gh release create "$TAG" mudah-cms-cpanel-ready.zip \
+            gh release create "$TAG" "$ZIP_FILE" \
               --title "Mudah CMS $TAG" \
               --generate-notes
           fi

@@ -133,7 +133,7 @@ Every add-on in `addons/<slug>/` contains ONLY `addon.json`, `template.html`, an
 
 ## Shared cPanel Deployment (Single-Folder `public_html`, Zero Terminal)
 
-1. Download **`mudah-cms-cpanel-ready.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (or build locally with `php artisan cms:package-cpanel`).
+1. Download the latest **`mudah-cms-x.y.z.zip`** (e.g. `mudah-cms-1.0.3.zip`) from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (or build locally with `php artisan cms:package-cpanel`).
 2. In cPanel, set your domain's PHP version to **PHP 8.3+** with `pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, and `zip` enabled.
 3. Upload the ZIP into `public_html` via **cPanel File Manager** and click **Extract**.
 4. Open `https://yourdomain.com` in your browser — Mudah CMS automatically rotates a unique `APP_KEY` and launches the **Web Setup Wizard (`/install`)** to choose your Website Concept & Super Admin account.

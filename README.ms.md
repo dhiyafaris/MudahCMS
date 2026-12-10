@@ -133,7 +133,7 @@ Setiap add-on dalam `addons/<slug>/` hanya boleh mengandungi `addon.json`, `temp
 
 ## Pemasangan di Shared Hosting cPanel (Satu Folder `public_html`, Tanpa Kod Terminal)
 
-1. Muat turun **`mudah-cms-cpanel-ready.zip`** daripada **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (atau bina sendiri di komputer dengan `php artisan cms:package-cpanel`).
+1. Muat turun fail terkini **`mudah-cms-x.y.z.zip`** (cth: `mudah-cms-1.0.3.zip`) daripada **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)** (atau bina sendiri di komputer dengan `php artisan cms:package-cpanel`).
 2. Dalam cPanel, tetapkan versi PHP domain kepada **PHP 8.3+** dengan `pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, dan `zip` diaktifkan.
 3. Muat naik fail ZIP tersebut ke dalam `public_html` melalui **File Manager cPanel** dan klik **Extract**.
 4. Buka `https://domainanda.com` di pelayar web — Mudah CMS automatik menjana `APP_KEY` unik dan membuka **Web Setup Wizard (`/install`)** untuk memilih Konsep Laman Web & mencipta akaun Super Admin.
