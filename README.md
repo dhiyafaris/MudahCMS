@@ -10,7 +10,7 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 ## Why Mudah CMS?
 
-> *Designed for teams and creators who want a fast, low-maintenance website — without heavy plugin stacks, complex database setup, or risky server-side theme code.*
+> *One lightweight CMS for every website — build visually, hand over safely to clients, and run effortlessly on shared cPanel hosting.*
 
 | Feature | Typical Traditional CMS | Mudah CMS |
 | :--- | :--- | :--- |

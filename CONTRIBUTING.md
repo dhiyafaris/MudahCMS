@@ -1,6 +1,7 @@
 # Contributing to Mudah CMS / Panduan Sumbangan Mudah CMS
 
-> *Designed for teams and creators who want a fast, low-maintenance website — without heavy plugin stacks, complex database setup, or risky server-side theme code.*
+> *All-in-one visual website building — fast to launch, safe to customize, and simple enough for anyone to manage.*
+> *Pembina laman web visual serba lengkap — pantas dilancarkan, selamat diubah suai, dan cukup mudah diurus oleh sesiapa sahaja.*
 
 Jump to language / Pilih bahasa:
 - [English Contributor Guide](#english-guide)

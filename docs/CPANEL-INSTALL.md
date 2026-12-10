@@ -1,6 +1,7 @@
 # cPanel Shared Hosting Installation Guide / Panduan Pemasangan cPanel
 
-> *Crafted to make launching and maintaining client websites effortless — combining single-file SQLite simplicity, sandboxed themes, and an intuitive editing workflow.*
+> *Built for freelancers, agencies, and growing businesses — launch any website in minutes with one visual builder, zero MySQL, and built-in security.*
+> *Dibina untuk freelancer, agensi, dan perniagaan — lancarkan sebarang laman web dalam beberapa minit dengan pembina visual all-in-one, sifar MySQL, dan keselamatan terbina.*
 
 Jump to language / Pilih bahasa:
 - [English Guide](#english-guide)

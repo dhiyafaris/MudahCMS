@@ -10,7 +10,7 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 
 ## Kenapa Mudah CMS?
 
-> *Direka untuk pasukan dan pencipta kandungan yang mahukan laman web pantas dan rendah penyelenggaraan — tanpa lambakan plugin berat, tetapan pangkalan data rumit, atau kod tema sisi-pelayan yang berisiko.*
+> *Satu CMS ringan untuk semua jenis laman web — bina secara visual, serahkan dengan selamat kepada klien, dan jalankan dengan mudah di hosting cPanel.*
 
 | Ciri | CMS Tradisional Biasa | Mudah CMS |
 | :--- | :--- | :--- |
