@@ -312,4 +312,35 @@ class SiteModeAndInstallerTest extends TestCase
             'resource_key' => 'blog',
         ]);
     }
+
+    public function test_subfolder_installation_redirects_to_subfolder_install_and_resolves_media_urls(): void
+    {
+        $request = new \Illuminate\Http\Request(
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+                'REQUEST_METHOD' => 'GET',
+                'HTTP_HOST' => 'dhiyafaris.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+                'SCRIPT_NAME' => '/web/index.php',
+                'PHP_SELF' => '/web/index.php',
+                'SCRIPT_FILENAME' => public_path('index.php'),
+                'REQUEST_URI' => '/web/',
+            ]
+        );
+
+        $this->assertSame('/web', $request->getBaseUrl());
+        $this->assertSame('/', $request->getPathInfo());
+
+        $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        $response = $kernel->handle($request);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('https://dhiyafaris.com/web/install', $response->headers->get('Location'));
+        $this->assertSame('/web/themes/starter/images/hero-placeholder.svg', Cms::resolvePublicUrl('/themes/starter/images/hero-placeholder.svg'));
+    }
 }

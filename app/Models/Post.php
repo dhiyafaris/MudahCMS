@@ -64,11 +64,7 @@ class Post extends Model
             return null;
         }
 
-        if (Str::startsWith($this->featured_image, ['http://', 'https://', '/'])) {
-            return $this->featured_image;
-        }
-
-        return asset($this->featured_image);
+        return \App\Support\Cms::resolvePublicUrl($this->featured_image);
     }
 
     public static function generateUniqueSlug(string $title, ?int $ignoreId = null): string

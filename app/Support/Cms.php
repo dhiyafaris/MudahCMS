@@ -110,6 +110,28 @@ class Cms
         return new HtmlString(HtmlSanitizer::sanitize($raw));
     }
 
+    public static function resolvePublicUrl(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (Str::startsWith($value, ['http://', 'https://'])) {
+            return $value;
+        }
+
+        if (Str::startsWith($value, '/')) {
+            $base = rtrim((string) request()->getBaseUrl(), '/');
+            if ($base !== '' && ! Str::startsWith($value, $base.'/')) {
+                return $base.$value;
+            }
+
+            return $value;
+        }
+
+        return asset($value);
+    }
+
     public static function image(string $key, string $default = ''): string
     {
         $blocks = self::allBlocks();
@@ -118,15 +140,7 @@ class Cms
             ? $blocks[$key]->content
             : $default;
 
-        if ($value === '') {
-            return '';
-        }
-
-        if (Str::startsWith($value, ['http://', 'https://', '/'])) {
-            return $value;
-        }
-
-        return asset($value);
+        return self::resolvePublicUrl((string) $value);
     }
 
     public static function canInlineEdit(): bool
@@ -258,10 +272,6 @@ class Cms
             return null;
         }
 
-        if (Str::startsWith($logo, ['http://', 'https://', '/'])) {
-            return $logo;
-        }
-
-        return asset($logo);
+        return self::resolvePublicUrl($logo);
     }
 }

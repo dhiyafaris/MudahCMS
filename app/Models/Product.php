@@ -80,11 +80,7 @@ class Product extends Model
             return '';
         }
 
-        if (Str::startsWith($this->image_url, ['http://', 'https://', '/'])) {
-            return $this->image_url;
-        }
-
-        return asset($this->image_url);
+        return \App\Support\Cms::resolvePublicUrl($this->image_url);
     }
 
     public static function generateUniqueSlug(string $name, ?int $ignoreId = null): string

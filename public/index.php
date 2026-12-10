@@ -17,4 +17,27 @@ require __DIR__.'/../vendor/autoload.php';
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
+// Support single-folder shared cPanel hosting at BOTH root (/) and subfolders (/web, /cms, etc.)
+if (isset($_SERVER['SCRIPT_NAME']) && preg_match('#^(.*)/public/index\.php$#', $_SERVER['SCRIPT_NAME'], $m)) {
+    $basePrefix = $m[1];
+    $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $publicPrefix = $basePrefix.'/public';
+
+    if (! str_starts_with($requestUri, $publicPrefix.'/') && $requestUri !== $publicPrefix) {
+        $_SERVER['SCRIPT_NAME'] = $basePrefix.'/index.php';
+        if (isset($_SERVER['PHP_SELF'])) {
+            $_SERVER['PHP_SELF'] = $basePrefix.'/index.php';
+        }
+
+        // Ensure exact subfolder hit without trailing slash (e.g. /web or /web?foo=1) keeps baseUrl=/web
+        if ($basePrefix !== '') {
+            if ($requestUri === $basePrefix) {
+                $_SERVER['REQUEST_URI'] = $basePrefix.'/';
+            } elseif (str_starts_with($requestUri, $basePrefix.'?')) {
+                $_SERVER['REQUEST_URI'] = $basePrefix.'/?'.substr($requestUri, strlen($basePrefix) + 1);
+            }
+        }
+    }
+}
+
 $app->handleRequest(Request::capture());

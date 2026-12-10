@@ -16,8 +16,8 @@ Options -Indexes
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md)$ - [F,L]
     RewriteRule \.(sqlite|sqlite3|db|sql|env|log|bak|sh)$ - [F,L]
 
-    # 3. Internally route all remaining requests into /public
-    RewriteCond %{REQUEST_URI} !^/public/
+    # 3. Internally route all remaining requests into /public (works at root AND subfolders like /web)
+    RewriteRule ^public/ - [L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 

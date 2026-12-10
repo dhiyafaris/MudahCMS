@@ -32,10 +32,6 @@ class GalleryItem extends Model
 
     public function resolvedImageUrl(): string
     {
-        if (Str::startsWith($this->image_url, ['http://', 'https://', '/'])) {
-            return $this->image_url;
-        }
-
-        return asset($this->image_url);
+        return \App\Support\Cms::resolvePublicUrl((string) $this->image_url);
     }
 }

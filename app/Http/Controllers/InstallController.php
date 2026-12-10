@@ -156,7 +156,7 @@ class InstallController extends Controller
         }
 
         $newKey = 'base64:'.base64_encode(random_bytes(32));
-        $appUrl = $request->getSchemeAndHttpHost();
+        $appUrl = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
 
         $contents = preg_replace('/^APP_KEY=.*$/m', 'APP_KEY='.$newKey, $contents) ?? $contents;
         $contents = preg_replace('/^APP_URL=.*$/m', 'APP_URL='.$appUrl, $contents) ?? $contents;
@@ -179,7 +179,7 @@ class InstallController extends Controller
         }
 
         $contents = (string) File::get($envPath);
-        $appUrl = $request->getSchemeAndHttpHost();
+        $appUrl = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
         if (preg_match('/^APP_URL=(http:\/\/localhost|https:\/\/yourdomain\.com)\s*$/m', $contents)) {
             $updated = preg_replace('/^APP_URL=.*$/m', 'APP_URL='.$appUrl, $contents);
             if (is_string($updated)) {
