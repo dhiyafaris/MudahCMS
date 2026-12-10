@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Revision;
+use App\Support\Cms;
+use App\Support\ExtensionSecurityScanner;
+use App\Support\ThemeManager;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Illuminate\View\View;
+
+class ThemeStudioController extends Controller
+{
+    /**
+     * Visual Design Token Customizer (accessible to both Client/Editor and Super Admin).
+     */
+    public function customize(): View
+    {
+        $activeSlug = Cms::activeTheme();
+        $theme = ThemeManager::find($activeSlug);
+        $tokens = ThemeManager::getTokens($activeSlug);
+
+        return view('admin.themes.customize', [
+            'theme' => $theme,
+            'tokens' => $tokens,
+            'revisions' => Revision::query()
+                ->where('resource_type', Revision::TYPE_THEME_TOKENS)
+                ->where('resource_key', $activeSlug)
+                ->latest('id')
+                ->limit(10)
+                ->get(),
+        ]);
+    }
+
+    public function updateTokens(Request $request): RedirectResponse
+    {
+        $activeSlug = Cms::activeTheme();
+        $previous = ThemeManager::getTokens($activeSlug);
+
+        if ($previous !== []) {
+            Revision::record(
+                Revision::TYPE_THEME_TOKENS,
+                $activeSlug,
+                'Design Tokens ('.$activeSlug.')',
+                ['slug' => $activeSlug, 'tokens' => $previous],
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+        }
+
+        ThemeManager::saveTokens($activeSlug, $request->input('tokens', []));
+
+        return redirect()
+            ->route('admin.design.customize')
+            ->with('success', __('cms.studio.tokens_saved'));
+    }
+
+    public function resetTokens(Request $request): RedirectResponse
+    {
+        $activeSlug = Cms::activeTheme();
+        $previous = ThemeManager::getTokens($activeSlug);
+
+        if ($previous !== []) {
+            Revision::record(
+                Revision::TYPE_THEME_TOKENS,
+                $activeSlug,
+                'Design Tokens before reset ('.$activeSlug.')',
+                ['slug' => $activeSlug, 'tokens' => $previous],
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+        }
+
+        Cms::setSetting('theme_tokens_'.$activeSlug, '', 'design');
+
+        return redirect()
+            ->route('admin.design.customize')
+            ->with('success', __('cms.studio.tokens_reset'));
+    }
+
+    /**
+     * Super Admin Theme Studio Index (list, scan status, duplicate, upload ZIP, activate).
+     */
+    public function index(): View
+    {
+        return view('admin.themes.index', [
+            'themes' => ThemeManager::all(),
+        ]);
+    }
+
+    public function activate(string $slug): RedirectResponse
+    {
+        $res = ThemeManager::activate($slug);
+        if (! $res['ok']) {
+            return back()->withErrors(['theme' => implode(' ', $res['errors'])]);
+        }
+
+        return redirect()
+            ->route('admin.themes.index')
+            ->with('success', __('cms.studio.theme_activated', ['theme' => $slug]));
+    }
+
+    public function duplicate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_slug' => ['required', 'string', 'max:80'],
+            'new_slug' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9_-]+$/'],
+            'new_name' => ['required', 'string', 'max:100'],
+        ]);
+
+        $res = ThemeManager::duplicate(
+            $validated['source_slug'],
+            $validated['new_slug'],
+            $validated['new_name']
+        );
+
+        if (! $res['ok']) {
+            return back()->withInput()->withErrors(['new_slug' => $res['error'] ?? 'Could not create theme.']);
+        }
+
+        return redirect()
+            ->route('admin.themes.editor', ['slug' => $res['slug']])
+            ->with('success', __('cms.studio.theme_created', ['theme' => $res['slug']]));
+    }
+
+    public function uploadZip(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'theme_zip' => ['required', 'file', 'mimes:zip', 'max:10240'],
+        ]);
+
+        $zipFile = $request->file('theme_zip');
+        $result = ExtensionSecurityScanner::stageAndValidateZip($zipFile->getRealPath(), 'theme');
+
+        if (! $result['valid'] || ! $result['staging_dir'] || ! $result['slug']) {
+            return back()->withErrors(['theme_zip' => $result['errors']]);
+        }
+
+        $targetDir = ThemeManager::themesPath().'/'.$result['slug'];
+        if (File::exists($targetDir)) {
+            File::deleteDirectory($targetDir);
+        }
+
+        File::moveDirectory($result['staging_dir'], $targetDir);
+        ThemeManager::syncAssetsToPublic($result['slug']);
+
+        return redirect()
+            ->route('admin.themes.index')
+            ->with('success', __('cms.studio.theme_uploaded', ['theme' => $result['slug']]));
+    }
+
+    public function editor(Request $request, string $slug): View
+    {
+        $theme = ThemeManager::find($slug);
+        abort_unless($theme !== null, 404);
+
+        $files = ThemeManager::listEditableFiles($slug);
+        $selectedFile = (string) $request->query('file', $files[0] ?? 'templates/home.html');
+        if (! in_array($selectedFile, $files, true) && $files !== []) {
+            $selectedFile = $files[0];
+        }
+
+        $fullPath = $theme['path'].'/'.$selectedFile;
+        $content = File::isFile($fullPath) ? (string) File::get($fullPath) : '';
+
+        $revisions = Revision::query()
+            ->where('resource_type', Revision::TYPE_THEME_FILE)
+            ->where('resource_key', $slug.':'.$selectedFile)
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        return view('admin.themes.editor', [
+            'theme' => $theme,
+            'files' => $files,
+            'selectedFile' => $selectedFile,
+            'content' => $content,
+            'revisions' => $revisions,
+        ]);
+    }
+
+    public function saveFile(Request $request, string $slug): RedirectResponse
+    {
+        $theme = ThemeManager::find($slug);
+        abort_unless($theme !== null, 404);
+
+        $validated = $request->validate([
+            'file' => ['required', 'string', 'max:150'],
+            'content' => ['required', 'string', 'max:250000'],
+        ]);
+
+        $relFile = ltrim(str_replace('\\', '/', $validated['file']), '/');
+        $editableFiles = ThemeManager::listEditableFiles($slug);
+        if (! in_array($relFile, $editableFiles, true)) {
+            return back()->withErrors(['file' => 'Selected file is not editable.']);
+        }
+
+        // Security & Syntax Auto-Validator BEFORE saving!
+        $errors = ExtensionSecurityScanner::validateSingleFile('theme', $relFile, $validated['content']);
+        if ($errors !== []) {
+            return back()->withInput()->withErrors(['content' => $errors]);
+        }
+
+        $fullPath = $theme['path'].'/'.$relFile;
+        $previous = File::isFile($fullPath) ? (string) File::get($fullPath) : '';
+
+        if ($previous !== $validated['content']) {
+            Revision::record(
+                Revision::TYPE_THEME_FILE,
+                $slug.':'.$relFile,
+                "Theme {$slug} — {$relFile}",
+                [
+                    'slug' => $slug,
+                    'file' => $relFile,
+                    'content' => $previous,
+                ],
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+        }
+
+        File::put($fullPath, $validated['content']);
+
+        if (str_starts_with($relFile, 'assets/')) {
+            ThemeManager::syncAssetsToPublic($slug);
+        }
+
+        return redirect()
+            ->route('admin.themes.editor', ['slug' => $slug, 'file' => $relFile])
+            ->with('success', __('cms.studio.file_saved', ['file' => $relFile]));
+    }
+
+    public function destroy(string $slug): RedirectResponse
+    {
+        if ($slug === 'starter') {
+            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_starter')]);
+        }
+
+        if ($slug === Cms::activeTheme()) {
+            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_active')]);
+        }
+
+        $dir = ThemeManager::themesPath().'/'.$slug;
+        if (File::isDirectory($dir)) {
+            File::deleteDirectory($dir);
+        }
+
+        $publicDir = public_path('themes/'.$slug);
+        if (File::isDirectory($publicDir)) {
+            File::deleteDirectory($publicDir);
+        }
+
+        return redirect()
+            ->route('admin.themes.index')
+            ->with('success', __('cms.studio.theme_deleted', ['theme' => $slug]));
+    }
+}

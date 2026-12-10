@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Page;
+use App\Models\Revision;
+use App\Support\HtmlSanitizer;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class PageController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', '');
+
+        $pages = Page::query()
+            ->with('author:id,name')
+            ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+            ->when(in_array($status, [Page::STATUS_DRAFT, Page::STATUS_PUBLISHED], true), fn ($q) => $q->where('status', $status))
+            ->orderBy('nav_order')
+            ->latest('updated_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.pages.index', [
+            'pages' => $pages,
+            'search' => $search,
+            'status' => $status,
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.pages.form', [
+            'page' => new Page([
+                'status' => Page::STATUS_PUBLISHED,
+                'show_in_nav' => true,
+                'nav_order' => (int) Page::max('nav_order') + 1,
+            ]),
+            'isEdit' => false,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validatePage($request);
+
+        $data['slug'] = $data['slug'] !== ''
+            ? Page::generateUniqueSlug($data['slug'])
+            : Page::generateUniqueSlug($data['title']);
+
+        $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
+        $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
+        $data['show_in_nav'] = $request->boolean('show_in_nav');
+        $data['nav_order'] = (int) ($data['nav_order'] ?? 0);
+        $data['author_id'] = $request->user()->id;
+
+        $page = Page::create($data);
+
+        return redirect()
+            ->route('admin.pages.edit', $page)
+            ->with('success', __('cms.pages.created'));
+    }
+
+    public function edit(Page $page): View
+    {
+        return view('admin.pages.form', [
+            'page' => $page,
+            'isEdit' => true,
+        ]);
+    }
+
+    public function update(Request $request, Page $page): RedirectResponse
+    {
+        $data = $this->validatePage($request, $page);
+
+        $data['slug'] = $data['slug'] !== ''
+            ? Page::generateUniqueSlug($data['slug'], $page->id)
+            : Page::generateUniqueSlug($data['title'], $page->id);
+
+        $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
+        $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
+        $data['show_in_nav'] = $request->boolean('show_in_nav');
+        $data['nav_order'] = (int) ($data['nav_order'] ?? 0);
+
+        Revision::record(
+            Revision::TYPE_PAGE,
+            (string) $page->id,
+            'Page: '.$page->title,
+            [
+                'title' => $page->title,
+                'slug' => $page->slug,
+                'body' => $page->body,
+                'featured_image' => $page->featured_image,
+                'status' => $page->status,
+                'show_in_nav' => $page->show_in_nav,
+                'nav_order' => $page->nav_order,
+                'meta_title' => $page->meta_title,
+                'meta_description' => $page->meta_description,
+            ],
+            $request->user()?->id,
+            (int) config('cms.max_revisions', 20)
+        );
+
+        $page->update($data);
+
+        return redirect()
+            ->route('admin.pages.edit', $page)
+            ->with('success', __('cms.pages.updated'));
+    }
+
+    public function destroy(Page $page): RedirectResponse
+    {
+        $page->delete();
+
+        return redirect()
+            ->route('admin.pages.index')
+            ->with('success', __('cms.pages.deleted'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatePage(Request $request, ?Page $page = null): array
+    {
+        $rawSlug = Str::slug((string) $request->input('slug', ''));
+        $request->merge(['slug' => $rawSlug]);
+
+        $reserved = config('cms.reserved_slugs', []);
+
+        return $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::notIn($reserved),
+                Rule::unique('pages', 'slug')->ignore($page?->id),
+            ],
+            'body' => ['nullable', 'string'],
+            'featured_image' => ['nullable', 'string', 'max:500'],
+            'status' => ['required', Rule::in([Page::STATUS_DRAFT, Page::STATUS_PUBLISHED])],
+            'show_in_nav' => ['nullable', 'boolean'],
+            'nav_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_description' => ['nullable', 'string', 'max:500'],
+        ], [
+            'slug.not_in' => __('cms.pages.slug_reserved'),
+        ]);
+    }
+}

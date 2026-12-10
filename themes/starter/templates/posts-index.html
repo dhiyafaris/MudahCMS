@@ -1,0 +1,50 @@
+<section class="page-banner">
+    <div class="container">
+        <h1 class="page-banner-title" {{{ cms.attr('news.heading', 'text', 'News Page Title', 'news') }}}>
+            {{ cms.text('news.heading', 'News & Blog') }}
+        </h1>
+        <p class="page-banner-desc" {{{ cms.attr('news.intro', 'text', 'News Page Intro', 'news') }}}>
+            {{ cms.text('news.intro', 'Stay informed with our latest announcements, insights, and company news.') }}
+        </p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        {{#each posts}}
+            {{#if @first}}<div class="news-grid">{{/if}}
+                <article class="news-card">
+                    <a href="{{ url }}" class="news-thumb">
+                        {{#if featured_image}}
+                            <img src="{{ featured_image }}" alt="{{ title }}" loading="lazy">
+                        {{else}}
+                            <div class="news-thumb-fallback">{{ initial }}</div>
+                        {{/if}}
+                    </a>
+                    <div class="news-card-body">
+                        <time class="news-date">{{ published_date }}</time>
+                        <h2 class="news-card-title">
+                            <a href="{{ url }}">{{ title }}</a>
+                        </h2>
+                        {{#if excerpt}}
+                            <p class="news-excerpt">{{ excerpt }}</p>
+                        {{/if}}
+                        <a href="{{ url }}" class="news-read-more">
+                            {{ lang('cms.front.read_more') }} &rarr;
+                        </a>
+                    </div>
+                </article>
+            {{#if @last}}</div>{{/if}}
+        {{else}}
+            <div class="empty-box">
+                <p>{{ lang('cms.front.no_posts') }}</p>
+            </div>
+        {{/each}}
+
+        {{#if pagination}}
+            <div style="margin-top:36px;">
+                {{{ pagination }}}
+            </div>
+        {{/if}}
+    </div>
+</section>

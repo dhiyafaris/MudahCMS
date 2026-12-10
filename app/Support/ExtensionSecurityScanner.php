@@ -1,0 +1,463 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\File;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use ZipArchive;
+
+/**
+ * Security & Health Scanner for User-Created Themes and Add-ons.
+ *
+ * Enforces the Zero-PHP Sandbox boundary:
+ * - Themes: Pure HTML templates + theme.json + CSS + optional safe assets/JS. Zero PHP!
+ * - Add-ons: Strictly Declarative HTML + addon.json + CSS. Zero PHP AND Zero JS!
+ */
+class ExtensionSecurityScanner
+{
+    public const MAX_ZIP_FILES = 120;
+    public const MAX_ZIP_UNCOMPRESSED_BYTES = 15 * 1024 * 1024; // 15 MB
+
+    public const REQUIRED_THEME_TEMPLATES = [
+        'templates/layout.html',
+        'templates/home.html',
+        'templates/posts-index.html',
+        'templates/post-show.html',
+        'templates/page-show.html',
+    ];
+
+    public const ALLOWED_ADDON_SLOTS = [
+        'head_end',
+        'body_start',
+        'body_end',
+        'footer_top',
+        'shortcode',
+    ];
+
+    private const THEME_ALLOWED_EXTENSIONS = [
+        'json', 'html', 'css', 'js',
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'ico',
+        'woff', 'woff2', 'txt', 'md',
+    ];
+
+    private const ADDON_ALLOWED_EXTENSIONS = [
+        'json', 'html', 'css', 'txt', 'md',
+    ];
+
+    private const FORBIDDEN_EXTENSIONS = [
+        'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8',
+        'htaccess', 'htpasswd', 'sh', 'bash', 'bat', 'cmd', 'exe', 'dll',
+        'cgi', 'pl', 'py', 'rb', 'jsp', 'asp', 'aspx', 'env', 'sqlite',
+    ];
+
+    /**
+     * Validate an entire Theme directory before activation or installation.
+     *
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    public static function validateThemeDirectory(string $dir): array
+    {
+        $errors = [];
+        $manifest = null;
+
+        if (! File::isDirectory($dir)) {
+            return ['valid' => false, 'errors' => ['Theme directory does not exist.'], 'manifest' => null];
+        }
+
+        // 1. Validate theme.json
+        $manifestPath = $dir.'/theme.json';
+        if (! File::isFile($manifestPath)) {
+            $errors[] = 'Missing required theme.json manifest file.';
+        } else {
+            $decoded = json_decode((string) File::get($manifestPath), true);
+            if (! is_array($decoded)) {
+                $errors[] = 'theme.json contains invalid JSON.';
+            } else {
+                $manifest = $decoded;
+                if (empty($decoded['name']) || ! is_string($decoded['name'])) {
+                    $errors[] = 'theme.json must declare a string "name".';
+                }
+                if (empty($decoded['version']) || ! is_string($decoded['version'])) {
+                    $errors[] = 'theme.json must declare a string "version".';
+                }
+                if (isset($decoded['tokens']) && ! is_array($decoded['tokens'])) {
+                    $errors[] = 'theme.json "tokens" must be an object/array.';
+                }
+            }
+        }
+
+        // 2. Check required templates
+        foreach (self::REQUIRED_THEME_TEMPLATES as $reqTemplate) {
+            if (! File::isFile($dir.'/'.$reqTemplate)) {
+                $errors[] = "Missing required template file: {$reqTemplate}";
+            }
+        }
+
+        // 3. Scan every file inside the theme folder
+        $errors = array_merge($errors, self::scanAllFiles($dir, 'theme'));
+
+        return [
+            'valid' => $errors === [],
+            'errors' => $errors,
+            'manifest' => $manifest,
+        ];
+    }
+
+    /**
+     * Validate an entire Add-on directory (Zero-PHP AND Zero-JS).
+     *
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    public static function validateAddonDirectory(string $dir): array
+    {
+        $errors = [];
+        $manifest = null;
+
+        if (! File::isDirectory($dir)) {
+            return ['valid' => false, 'errors' => ['Add-on directory does not exist.'], 'manifest' => null];
+        }
+
+        $manifestPath = $dir.'/addon.json';
+        if (! File::isFile($manifestPath)) {
+            $errors[] = 'Missing required addon.json manifest file.';
+        } else {
+            $decoded = json_decode((string) File::get($manifestPath), true);
+            if (! is_array($decoded)) {
+                $errors[] = 'addon.json contains invalid JSON.';
+            } else {
+                $manifest = $decoded;
+                if (empty($decoded['name']) || ! is_string($decoded['name'])) {
+                    $errors[] = 'addon.json must declare a string "name".';
+                }
+                if (empty($decoded['version']) || ! is_string($decoded['version'])) {
+                    $errors[] = 'addon.json must declare a string "version".';
+                }
+                $slots = $decoded['slots'] ?? [];
+                if (! is_array($slots) || $slots === []) {
+                    $errors[] = 'addon.json must declare at least one allowed slot (e.g. "shortcode", "body_start", "body_end").';
+                } else {
+                    foreach ($slots as $slot) {
+                        if (! in_array($slot, self::ALLOWED_ADDON_SLOTS, true)) {
+                            $errors[] = "Disallowed add-on slot: '{$slot}'. Allowed: ".implode(', ', self::ALLOWED_ADDON_SLOTS).'.';
+                        }
+                    }
+                }
+            }
+        }
+
+        if (! File::isFile($dir.'/template.html')) {
+            $errors[] = 'Missing required template.html file.';
+        }
+
+        $errors = array_merge($errors, self::scanAllFiles($dir, 'addon'));
+
+        return [
+            'valid' => $errors === [],
+            'errors' => $errors,
+            'manifest' => $manifest,
+        ];
+    }
+
+    /**
+     * Validate a single file being edited inside Studio before writing to disk.
+     *
+     * @return list<string>
+     */
+    public static function validateSingleFile(string $kind, string $relativePath, string $content): array
+    {
+        $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
+
+        if (str_contains($relativePath, '..') || str_starts_with($relativePath, '.')) {
+            return ['Invalid or unsafe file path.'];
+        }
+
+        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
+
+        if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
+            return ["File type '.{$ext}' is not permitted in a {$kind}."];
+        }
+
+        if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relativePath, 'assets/')) {
+            return ['JavaScript files in a theme are only permitted inside the assets/ directory.'];
+        }
+
+        return self::scanFileContents($kind, $relativePath, $ext, $content);
+    }
+
+    /**
+     * Safely extract and validate an uploaded Theme or Add-on ZIP archive into quarantine.
+     *
+     * @return array{valid: bool, errors: list<string>, slug: ?string, staging_dir: ?string, manifest: ?array<string, mixed>}
+     */
+    public static function stageAndValidateZip(string $zipPath, string $kind): array
+    {
+        if (! class_exists(ZipArchive::class)) {
+            return ['valid' => false, 'errors' => ['PHP ZipArchive extension is not available.'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath) !== true) {
+            return ['valid' => false, 'errors' => ['Could not open uploaded ZIP archive.'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
+        }
+
+        $numFiles = $zip->numFiles;
+        if ($numFiles === 0 || $numFiles > self::MAX_ZIP_FILES) {
+            $zip->close();
+
+            return ['valid' => false, 'errors' => ['ZIP archive must contain between 1 and '.self::MAX_ZIP_FILES.' files.'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
+        }
+
+        // Detect optional single top-level directory inside ZIP
+        $entries = [];
+        $totalSize = 0;
+        $topDirs = [];
+
+        for ($i = 0; $i < $numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if (! is_array($stat)) {
+                continue;
+            }
+
+            $name = str_replace('\\', '/', $stat['name']);
+
+            // Skip macOS metadata folders
+            if (str_starts_with($name, '__MACOSX/') || str_contains($name, '/.DS_Store') || $name === '.DS_Store') {
+                continue;
+            }
+
+            if (str_contains($name, '..') || str_starts_with($name, '/')) {
+                $zip->close();
+
+                return ['valid' => false, 'errors' => ["Unsafe path detected in ZIP: {$name}"], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
+            }
+
+            $totalSize += (int) ($stat['size'] ?? 0);
+            if ($totalSize > self::MAX_ZIP_UNCOMPRESSED_BYTES) {
+                $zip->close();
+
+                return ['valid' => false, 'errors' => ['ZIP archive exceeds maximum uncompressed size limit (15 MB).'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
+            }
+
+            $parts = explode('/', trim($name, '/'));
+            if ($parts[0] !== '') {
+                $topDirs[$parts[0]] = true;
+            }
+
+            $entries[] = [$i, $name];
+        }
+
+        $stripPrefix = '';
+        if (count($topDirs) === 1) {
+            $onlyTop = array_key_first($topDirs);
+            $hasManifestInside = false;
+            $manifestFile = $kind === 'addon' ? 'addon.json' : 'theme.json';
+            foreach ($entries as [, $name]) {
+                if ($name === $onlyTop.'/'.$manifestFile) {
+                    $hasManifestInside = true;
+                    break;
+                }
+            }
+            if ($hasManifestInside) {
+                $stripPrefix = $onlyTop.'/';
+            }
+        }
+
+        $stagingDir = storage_path('app/private/staging-'.$kind.'-'.uniqid('', true));
+        File::makeDirectory($stagingDir, 0755, true);
+
+        foreach ($entries as [$index, $name]) {
+            $rel = $stripPrefix !== '' && str_starts_with($name, $stripPrefix)
+                ? substr($name, strlen($stripPrefix))
+                : $name;
+
+            $rel = ltrim($rel, '/');
+            if ($rel === '' || str_ends_with($rel, '/')) {
+                continue;
+            }
+
+            $target = $stagingDir.'/'.$rel;
+            File::ensureDirectoryExists(dirname($target));
+
+            $stream = $zip->getStream($name);
+            if ($stream === false) {
+                continue;
+            }
+            file_put_contents($target, stream_get_contents($stream));
+            fclose($stream);
+        }
+
+        $zip->close();
+
+        $result = $kind === 'addon'
+            ? self::validateAddonDirectory($stagingDir)
+            : self::validateThemeDirectory($stagingDir);
+
+        if (! $result['valid']) {
+            File::deleteDirectory($stagingDir);
+
+            return [
+                'valid' => false,
+                'errors' => $result['errors'],
+                'slug' => null,
+                'staging_dir' => null,
+                'manifest' => null,
+            ];
+        }
+
+        $rawSlug = (string) ($result['manifest']['slug'] ?? ($stripPrefix !== '' ? rtrim($stripPrefix, '/') : ($result['manifest']['name'] ?? 'custom')));
+        $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $rawSlug), '-'));
+        if ($slug === '' || in_array($slug, ['starter', 'core', 'admin'], true)) {
+            $slug = ($slug ?: $kind).'-custom';
+        }
+
+        return [
+            'valid' => true,
+            'errors' => [],
+            'slug' => $slug,
+            'staging_dir' => $stagingDir,
+            'manifest' => $result['manifest'],
+        ];
+    }
+
+    /**
+     * Sanitize CSS string before inlining into <style> tags.
+     */
+    public static function sanitizeCss(string $css): string
+    {
+        $css = preg_replace('#</style#i', '', $css) ?? $css;
+        $css = preg_replace('/@import\b[^;]*;?/i', '', $css) ?? $css;
+        $css = preg_replace('/expression\s*\([^)]*\)/i', '', $css) ?? $css;
+        $css = preg_replace('/url\s*\(\s*["\']?\s*javascript:[^)]*\)/i', '', $css) ?? $css;
+
+        return trim($css);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function scanAllFiles(string $dir, string $kind): array
+    {
+        $errors = [];
+        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+
+        $realBase = realpath($dir) ?: $dir;
+
+        foreach ($iterator as $fileInfo) {
+            if (! $fileInfo->isFile()) {
+                continue;
+            }
+
+            $fullPath = $fileInfo->getRealPath();
+            if (! $fullPath) {
+                continue;
+            }
+
+            $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($realBase))), '/');
+            $filename = $fileInfo->getFilename();
+
+            // Block dotfiles (.htaccess, .env, etc.)
+            if (str_starts_with($filename, '.')) {
+                $errors[] = "Hidden file is not allowed: {$relative}";
+                continue;
+            }
+
+            // Detect double extensions like evil.php.jpg or shell.php.html
+            if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
+                $errors[] = "Forbidden executable/PHP filename detected: {$relative}";
+                continue;
+            }
+
+            $ext = strtolower($fileInfo->getExtension());
+            if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
+                $errors[] = "File '{$relative}' has disallowed extension '.{$ext}' for a {$kind}.";
+                continue;
+            }
+
+            if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relative, 'assets/')) {
+                $errors[] = "Theme JS file '{$relative}' must be placed inside assets/.";
+                continue;
+            }
+
+            if (in_array($ext, ['html', 'css', 'js', 'json', 'svg'], true)) {
+                $content = (string) File::get($fullPath);
+                $errors = array_merge($errors, self::scanFileContents($kind, $relative, $ext, $content));
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function scanFileContents(string $kind, string $relative, string $ext, string $content): array
+    {
+        $errors = [];
+
+        // Global rule: ZERO PHP tags in ANY text file inside themes/ or addons/
+        if (preg_match('/<\?(php|=)|<%/i', $content)) {
+            $errors[] = "{$relative}: PHP or server-side script tags are strictly forbidden.";
+        }
+
+        if ($ext === 'json') {
+            json_decode($content, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $errors[] = "{$relative}: Invalid JSON — ".json_last_error_msg();
+            }
+        }
+
+        if ($ext === 'html') {
+            foreach (SafeTemplateEngine::validateSyntax($content) as $syntaxError) {
+                $errors[] = "{$relative}: {$syntaxError}";
+            }
+
+            if ($kind === 'addon') {
+                // Add-ons are strictly ZERO-JS!
+                if (preg_match('/<\s*script\b/i', $content)) {
+                    $errors[] = "{$relative}: <script> tags are forbidden in Add-ons (Zero-JS Sandbox).";
+                }
+                if (preg_match('/\bon[a-z]+\s*=/i', $content)) {
+                    $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden in Add-ons.";
+                }
+                if (preg_match('/(javascript|vbscript)\s*:/i', $content)) {
+                    $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden in Add-ons.";
+                }
+                if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $content)) {
+                    $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden in Add-ons.";
+                }
+            }
+        }
+
+        if ($ext === 'css') {
+            if (preg_match('#</style#i', $content)) {
+                $errors[] = "{$relative}: Closing </style> tag is not permitted inside CSS.";
+            }
+            if (preg_match('/expression\s*\(|javascript\s*:/i', $content)) {
+                $errors[] = "{$relative}: Unsafe CSS expression/javascript URL detected.";
+            }
+            if ($kind === 'addon' && preg_match('/@import\b/i', $content)) {
+                $errors[] = "{$relative}: External @import rules are not permitted in Add-on CSS.";
+            }
+        }
+
+        if ($ext === 'svg') {
+            if (preg_match('/<\s*script\b|\bon[a-z]+\s*=|javascript\s*:/i', $content)) {
+                $errors[] = "{$relative}: Unsafe script or event handler detected inside SVG image.";
+            }
+        }
+
+        if ($ext === 'js' && $kind === 'theme') {
+            if (preg_match('/\beval\s*\(|\bFunction\s*\(|document\.cookie\b/', $content)) {
+                $errors[] = "{$relative}: Unsafe JS pattern (eval, Function, or document.cookie) is forbidden in Theme scripts.";
+            }
+        }
+
+        return $errors;
+    }
+}

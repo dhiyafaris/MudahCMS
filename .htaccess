@@ -1,0 +1,33 @@
+# ==============================================================================
+# Single-Folder Shared cPanel Hosting (.htaccess for public_html)
+# Routes all web traffic to /public while blocking direct access to core files.
+# ==============================================================================
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 1. Block direct HTTP access to hidden dotfiles (.env, .git, .htaccess, etc.)
+    RewriteRule ^\. - [F,L]
+
+    # 2. Block direct HTTP access to sensitive Laravel core directories & files
+    RewriteRule ^(addons|app|bootstrap|config|database|lang|resources|routes|storage|tests|themes|vendor)(/.*)?$ - [F,L]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md)$ - [F,L]
+    RewriteRule \.(sqlite|sqlite3|db|sql|env|log|bak|sh)$ - [F,L]
+
+    # 3. Internally route all remaining requests into /public
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Fallback Apache 2.4 protection if mod_rewrite is unavailable
+<FilesMatch "(^\.|\.sqlite$|\.sqlite3$|\.env$|\.log$|^artisan$|^composer\.(json|lock)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

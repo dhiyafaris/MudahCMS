@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Post;
+use App\Models\Revision;
+use App\Support\HtmlSanitizer;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class PostController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', '');
+
+        $posts = Post::query()
+            ->with('author:id,name')
+            ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+            ->when(in_array($status, [Post::STATUS_DRAFT, Post::STATUS_PUBLISHED], true), fn ($q) => $q->where('status', $status))
+            ->latest('updated_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.posts.index', [
+            'posts' => $posts,
+            'search' => $search,
+            'status' => $status,
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.posts.form', [
+            'post' => new Post([
+                'status' => Post::STATUS_DRAFT,
+                'published_at' => now(),
+            ]),
+            'isEdit' => false,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validatePost($request);
+
+        $data['slug'] = $data['slug'] !== ''
+            ? Post::generateUniqueSlug($data['slug'])
+            : Post::generateUniqueSlug($data['title']);
+
+        $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
+        $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
+        $data['author_id'] = $request->user()->id;
+
+        if ($data['status'] === Post::STATUS_PUBLISHED && empty($data['published_at'])) {
+            $data['published_at'] = now();
+        }
+
+        $post = Post::create($data);
+
+        return redirect()
+            ->route('admin.posts.edit', $post)
+            ->with('success', __('cms.posts.created'));
+    }
+
+    public function edit(Post $post): View
+    {
+        return view('admin.posts.form', [
+            'post' => $post,
+            'isEdit' => true,
+        ]);
+    }
+
+    public function update(Request $request, Post $post): RedirectResponse
+    {
+        $data = $this->validatePost($request, $post);
+
+        $data['slug'] = $data['slug'] !== ''
+            ? Post::generateUniqueSlug($data['slug'], $post->id)
+            : Post::generateUniqueSlug($data['title'], $post->id);
+
+        $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
+        $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
+
+        if ($data['status'] === Post::STATUS_PUBLISHED && empty($data['published_at'])) {
+            $data['published_at'] = $post->published_at ?? now();
+        }
+
+        Revision::record(
+            Revision::TYPE_POST,
+            (string) $post->id,
+            'Article: '.$post->title,
+            [
+                'title' => $post->title,
+                'slug' => $post->slug,
+                'excerpt' => $post->excerpt,
+                'body' => $post->body,
+                'featured_image' => $post->featured_image,
+                'status' => $post->status,
+                'meta_title' => $post->meta_title,
+                'meta_description' => $post->meta_description,
+            ],
+            $request->user()?->id,
+            (int) config('cms.max_revisions', 20)
+        );
+
+        $post->update($data);
+
+        return redirect()
+            ->route('admin.posts.edit', $post)
+            ->with('success', __('cms.posts.updated'));
+    }
+
+    public function toggleStatus(Post $post): RedirectResponse
+    {
+        if ($post->isPublished()) {
+            $post->update(['status' => Post::STATUS_DRAFT]);
+        } else {
+            $post->update([
+                'status' => Post::STATUS_PUBLISHED,
+                'published_at' => $post->published_at ?? now(),
+            ]);
+        }
+
+        return back()->with('success', __('cms.posts.status_updated'));
+    }
+
+    public function destroy(Post $post): RedirectResponse
+    {
+        $post->delete();
+
+        return redirect()
+            ->route('admin.posts.index')
+            ->with('success', __('cms.posts.deleted'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatePost(Request $request, ?Post $post = null): array
+    {
+        $rawSlug = Str::slug((string) $request->input('slug', ''));
+        $request->merge(['slug' => $rawSlug]);
+
+        return $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('posts', 'slug')->ignore($post?->id),
+            ],
+            'excerpt' => ['nullable', 'string', 'max:600'],
+            'body' => ['nullable', 'string'],
+            'featured_image' => ['nullable', 'string', 'max:500'],
+            'status' => ['required', Rule::in([Post::STATUS_DRAFT, Post::STATUS_PUBLISHED])],
+            'published_at' => ['nullable', 'date'],
+            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_description' => ['nullable', 'string', 'max:500'],
+        ]);
+    }
+}

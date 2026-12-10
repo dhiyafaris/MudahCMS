@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560">
+  <defs>
+    <linearGradient id="abg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="560" rx="24" fill="url(#abg)"/>
+  <circle cx="200" cy="180" r="120" fill="#38bdf8" opacity="0.16"/>
+  <circle cx="620" cy="400" r="140" fill="#3b82f6" opacity="0.18"/>
+  <rect x="110" y="120" width="580" height="320" rx="16" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+  <rect x="155" y="170" width="220" height="22" rx="8" fill="#38bdf8"/>
+  <rect x="155" y="214" width="490" height="14" rx="7" fill="#94a3b8"/>
+  <rect x="155" y="242" width="440" height="14" rx="7" fill="#64748b"/>
+  <rect x="155" y="270" width="380" height="14" rx="7" fill="#64748b"/>
+  <rect x="155" y="325" width="160" height="52" rx="10" fill="#16a34a"/>
+  <rect x="335" y="325" width="160" height="52" rx="10" fill="#2563eb"/>
+  <text x="400" y="495" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#cbd5e1">Our Team &amp; Craft — Swap Image Anytime</text>
+</svg>

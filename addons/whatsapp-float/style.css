@@ -1,0 +1,19 @@
+.cms-addon-wa-float {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 800;
+    color: #ffffff !important;
+    padding: 12px 18px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    text-decoration: none !important;
+}
+.cms-addon-wa-float:hover {
+    filter: brightness(0.92);
+}

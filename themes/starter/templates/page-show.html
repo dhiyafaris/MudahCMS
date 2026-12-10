@@ -1,0 +1,30 @@
+<section class="page-banner">
+    <div class="container container-narrow">
+        {{#unless page.is_published}}
+            <div class="draft-banner" style="margin-bottom:14px;">Preview Mode — This page is currently a Draft.</div>
+        {{/unless}}
+        <h1 class="page-banner-title">{{ page.title }}</h1>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container container-narrow">
+        {{#if page.featured_image}}
+            <figure class="article-featured">
+                <img src="{{ page.featured_image }}" alt="{{ page.title }}">
+            </figure>
+        {{/if}}
+
+        <div class="prose article-body">
+            {{{ page.body }}}
+        </div>
+
+        {{#if can_edit}}
+            <div class="article-footer">
+                <a href="{{ page.edit_url }}" class="btn-theme btn-theme-primary btn-theme-sm">
+                    Edit This Page in Admin Panel
+                </a>
+            </div>
+        {{/if}}
+    </div>
+</section>

@@ -1,0 +1,12 @@
+{{#if config.message}}
+<div class="cms-addon-announcement" style="background:{{ config.bg_color }};color:{{ config.text_color }};">
+    <div class="cms-addon-announcement-inner">
+        <span>{{ config.message }}</span>
+        {{#if config.link_url}}
+            <a href="{{ config.link_url }}" class="cms-addon-announcement-link" style="color:{{ config.text_color }};">
+                {{ config.link_label }} &rarr;
+            </a>
+        {{/if}}
+    </div>
+</div>
+{{/if}}

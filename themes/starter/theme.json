@@ -1,0 +1,61 @@
+{
+  "name": "Starter Business Theme",
+  "version": "2.0.0",
+  "author": "Mudah CMS",
+  "description": "Zero-PHP declarative HTML/CSS/JS starter theme with visual Design Tokens, inline click-to-edit regions, and sandboxed Add-on slots.",
+  "tokens": {
+    "accent_color": {
+      "label": "Brand Accent Color",
+      "type": "color",
+      "css_var": "--theme-accent",
+      "default": "#1d4ed8"
+    },
+    "accent_dark": {
+      "label": "Brand Accent Hover / Dark",
+      "type": "color",
+      "css_var": "--theme-accent-dark",
+      "default": "#1e3a8a"
+    },
+    "bg_color": {
+      "label": "Page Background Color",
+      "type": "color",
+      "css_var": "--theme-bg",
+      "default": "#ffffff"
+    },
+    "tint_color": {
+      "label": "Alternate Section Tint",
+      "type": "color",
+      "css_var": "--theme-tint",
+      "default": "#f8fafc"
+    },
+    "text_color": {
+      "label": "Main Text Color",
+      "type": "color",
+      "css_var": "--theme-text",
+      "default": "#0f172a"
+    },
+    "font_family": {
+      "label": "Typography Style",
+      "type": "select",
+      "css_var": "--theme-font",
+      "default": "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+      "options": {
+        "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif": "Modern Sans (System UI)",
+        "Georgia, 'Times New Roman', serif": "Classic Editorial (Serif)",
+        "'Trebuchet MS', 'Segoe UI', sans-serif": "Friendly Geometric Sans"
+      }
+    },
+    "card_radius": {
+      "label": "Card Corner Roundness",
+      "type": "select",
+      "css_var": "--theme-radius",
+      "default": "14px",
+      "options": {
+        "4px": "Sharp (4px)",
+        "10px": "Balanced (10px)",
+        "14px": "Rounded (14px)",
+        "22px": "Soft Pill (22px)"
+      }
+    }
+  }
+}

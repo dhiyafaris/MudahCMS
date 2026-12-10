@@ -1,0 +1,11 @@
+{{#if site.whatsapp_url}}
+<a href="{{ site.whatsapp_url }}"
+   target="_blank"
+   rel="noopener noreferrer"
+   class="cms-addon-wa-float"
+   style="background:{{ config.bg_color }};"
+   aria-label="{{ config.button_label }}">
+    <span class="cms-addon-wa-dot" aria-hidden="true">&#9993;</span>
+    <span>{{ config.button_label }}</span>
+</a>
+{{/if}}

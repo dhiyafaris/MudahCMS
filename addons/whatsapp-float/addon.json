@@ -1,0 +1,19 @@
+{
+  "name": "Floating WhatsApp Button",
+  "version": "1.0.0",
+  "author": "Mudah CMS",
+  "description": "Adds a clean floating WhatsApp quick-chat button in the bottom corner using your Site Settings WhatsApp number.",
+  "slots": ["body_end"],
+  "settings": {
+    "button_label": {
+      "label": "Button Label",
+      "type": "text",
+      "default": "WhatsApp Us"
+    },
+    "bg_color": {
+      "label": "Button Color",
+      "type": "color",
+      "default": "#16a34a"
+    }
+  }
+}

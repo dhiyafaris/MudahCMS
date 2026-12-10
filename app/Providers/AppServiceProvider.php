@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Providers;
+
+use App\Support\Cms;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+use Throwable;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        Paginator::defaultView('cms.pagination');
+        Paginator::defaultSimpleView('cms.pagination');
+
+        // Configure SQLite pragmas for concurrency and relational integrity
+        try {
+            if (config('database.default') === 'sqlite') {
+                DB::statement('PRAGMA foreign_keys = ON');
+                DB::statement('PRAGMA busy_timeout = 5000');
+            }
+        } catch (Throwable) {
+            // Database may not be initialized yet (e.g., before first migration)
+        }
+
+        // Apply active theme view namespace (themes/<active_theme>/views)
+        $themesRoot = rtrim((string) config('cms.themes_path', base_path('themes')), '/');
+        $activeTheme = 'starter';
+
+        try {
+            $activeTheme = Cms::activeTheme();
+
+            $locale = (string) Cms::setting('site_locale', config('app.locale', 'en'));
+            if (array_key_exists($locale, config('cms.locales', ['en' => 'English']))) {
+                App::setLocale($locale);
+            }
+        } catch (Throwable) {
+            $activeTheme = (string) config('cms.default_theme', 'starter');
+        }
+
+        $viewPaths = [];
+        $activePath = $themesRoot.'/'.$activeTheme.'/views';
+        if (File::isDirectory($activePath)) {
+            $viewPaths[] = $activePath;
+        }
+        $starterPath = $themesRoot.'/starter/views';
+        if ($activePath !== $starterPath && File::isDirectory($starterPath)) {
+            $viewPaths[] = $starterPath;
+        }
+
+        if ($viewPaths !== []) {
+            View::addNamespace('theme', $viewPaths);
+        }
+
+        View::composer('theme::*', function ($view) {
+            $view->with('cmsNavPages', Cms::navPages());
+        });
+    }
+}

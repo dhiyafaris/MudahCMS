@@ -1,0 +1,192 @@
+<!-- Hero Section (Inline Editable Text + RichText + Image Swap) -->
+<section class="hero">
+    <div class="container hero-grid">
+        <div class="hero-copy">
+            <span class="hero-badge" {{{ cms.attr('home.hero_badge', 'text', 'Hero Badge', 'home') }}}>
+                {{ cms.text('home.hero_badge', 'Trusted Local Partner') }}
+            </span>
+
+            <h1 class="hero-title" {{{ cms.attr('home.hero_title', 'text', 'Hero Headline', 'home') }}}>
+                {{ cms.text('home.hero_title', 'Build a Clear, Modern Online Presence Without the Complexity') }}
+            </h1>
+
+            <div class="hero-subtitle" {{{ cms.attr('home.hero_subtitle', 'richtext', 'Hero Intro Text', 'home') }}}>
+                {{{ cms.richtext('home.hero_subtitle', '<p>We help growing businesses communicate clearly with their customers through fast, dependable, and easy-to-manage digital solutions.</p>') }}}
+            </div>
+
+            <div class="hero-actions">
+                {{#if site.whatsapp_url}}
+                    <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn-theme btn-theme-primary">
+                        <span {{{ cms.attr('home.hero_cta', 'text', 'Primary Button Label', 'home') }}}>{{ cms.text('home.hero_cta', 'Chat With Us on WhatsApp') }}</span>
+                    </a>
+                {{/if}}
+                <a href="{{ routes.news }}" class="btn-theme btn-theme-outline">
+                    {{ lang('cms.front.news') }}
+                </a>
+            </div>
+        </div>
+
+        <div class="hero-media">
+            <img
+                src="{{ cms.image('home.hero_image', 'images/hero-placeholder.svg') }}"
+                alt="{{ cms.text('home.hero_title', 'Hero visual') }}"
+                class="hero-img"
+                {{{ cms.attr('home.hero_image', 'image', 'Hero Image', 'home') }}}
+            >
+        </div>
+    </div>
+</section>
+
+<!-- Services / Highlights Section -->
+<section class="section">
+    <div class="container">
+        <div class="section-head">
+            <h2 class="section-title" {{{ cms.attr('home.features_title', 'text', 'Features Heading', 'home') }}}>
+                {{ cms.text('home.features_title', 'Why Clients Choose to Work With Us') }}
+            </h2>
+            <p class="section-desc" {{{ cms.attr('home.features_subtitle', 'text', 'Features Subtitle', 'home') }}}>
+                {{ cms.text('home.features_subtitle', 'Everything you need to present your business professionally, with zero technical headache.') }}
+            </p>
+        </div>
+
+        <div class="cards-grid">
+            <article class="feature-card">
+                <div class="feature-num">01</div>
+                <h3 {{{ cms.attr('home.feature_1_title', 'text', 'Feature 1 Title', 'home') }}}>
+                    {{ cms.text('home.feature_1_title', 'Tailored Design Freedom') }}
+                </h3>
+                <div class="feature-text" {{{ cms.attr('home.feature_1_body', 'richtext', 'Feature 1 Description', 'home') }}}>
+                    {{{ cms.richtext('home.feature_1_body', '<p>Every website layout is crafted cleanly around your brand identity so you stand out from generic templates.</p>') }}}
+                </div>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-num">02</div>
+                <h3 {{{ cms.attr('home.feature_2_title', 'text', 'Feature 2 Title', 'home') }}}>
+                    {{ cms.text('home.feature_2_title', 'Effortless Content Updates') }}
+                </h3>
+                <div class="feature-text" {{{ cms.attr('home.feature_2_body', 'richtext', 'Feature 2 Description', 'home') }}}>
+                    {{{ cms.richtext('home.feature_2_body', '<p>Update headlines directly on the page or publish news articles from an intuitive admin dashboard built for all ages.</p>') }}}
+                </div>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-num">03</div>
+                <h3 {{{ cms.attr('home.feature_3_title', 'text', 'Feature 3 Title', 'home') }}}>
+                    {{ cms.text('home.feature_3_title', 'Fast, Stable & Low Maintenance') }}
+                </h3>
+                <div class="feature-text" {{{ cms.attr('home.feature_3_body', 'richtext', 'Feature 3 Description', 'home') }}}>
+                    {{{ cms.richtext('home.feature_3_body', '<p>No bloated PHP plugins breaking your site overnight — sandboxed Zero-PHP architecture built to stay online.</p>') }}}
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- About / Story Split Section -->
+<section class="section section-tinted">
+    <div class="container split-grid">
+        <div>
+            <img
+                src="{{ cms.image('home.about_image', 'images/about-placeholder.svg') }}"
+                alt="{{ cms.text('home.about_title', 'About our studio') }}"
+                class="split-img"
+                {{{ cms.attr('home.about_image', 'image', 'About Section Image', 'home') }}}
+            >
+        </div>
+        <div>
+            <span class="eyebrow" {{{ cms.attr('home.about_eyebrow', 'text', 'About Eyebrow', 'home') }}}>
+                {{ cms.text('home.about_eyebrow', 'Our Approach') }}
+            </span>
+            <h2 class="section-title" style="text-align:left;" {{{ cms.attr('home.about_title', 'text', 'About Heading', 'home') }}}>
+                {{ cms.text('home.about_title', 'Built for Real People, Designed to Last') }}
+            </h2>
+            <div class="prose" {{{ cms.attr('home.about_body', 'richtext', 'About Content', 'home') }}}>
+                {{{ cms.richtext('home.about_body', '<p>We believe technology should simplify your daily work rather than complicate it. From your very first inquiry through ongoing care, our team focuses on clarity, speed, and dependable support.</p><p>Click <strong>Edit Mode</strong> in the bottom bar while signed in to edit this paragraph or swap the image on the left directly on the page.</p>') }}}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Latest News & Blog Section -->
+<section class="section">
+    <div class="container">
+        <div class="section-head-row">
+            <div>
+                <h2 class="section-title" style="text-align:left;" {{{ cms.attr('home.news_title', 'text', 'Latest News Heading', 'home') }}}>
+                    {{ cms.text('home.news_title', 'Latest News & Updates') }}
+                </h2>
+                <p class="section-desc" style="text-align:left;margin-bottom:0;" {{{ cms.attr('home.news_subtitle', 'text', 'Latest News Subtitle', 'home') }}}>
+                    {{ cms.text('home.news_subtitle', 'Announcements, tips, and stories from our team.') }}
+                </p>
+            </div>
+            <a href="{{ routes.news }}" class="btn-theme btn-theme-outline btn-theme-sm">
+                {{ lang('cms.dashboard.view_all_posts') }} &rarr;
+            </a>
+        </div>
+
+        {{#each latest_posts}}
+            {{#if @first}}<div class="news-grid">{{/if}}
+                <article class="news-card">
+                    <a href="{{ url }}" class="news-thumb">
+                        {{#if featured_image}}
+                            <img src="{{ featured_image }}" alt="{{ title }}" loading="lazy">
+                        {{else}}
+                            <div class="news-thumb-fallback">{{ initial }}</div>
+                        {{/if}}
+                    </a>
+                    <div class="news-card-body">
+                        <time class="news-date">{{ published_date }}</time>
+                        <h3 class="news-card-title">
+                            <a href="{{ url }}">{{ title }}</a>
+                        </h3>
+                        {{#if excerpt}}
+                            <p class="news-excerpt">{{ excerpt }}</p>
+                        {{/if}}
+                        <a href="{{ url }}" class="news-read-more">
+                            {{ lang('cms.front.read_more') }} &rarr;
+                        </a>
+                    </div>
+                </article>
+            {{#if @last}}</div>{{/if}}
+        {{else}}
+            <p class="muted-note">{{ lang('cms.front.no_posts') }}</p>
+        {{/each}}
+    </div>
+</section>
+
+<!-- Optional Sandboxed Add-ons (Render automatically if enabled in Admin -> Add-ons) -->
+<section class="section section-tinted">
+    <div class="container">
+        {{{ addon('faq-accordion') }}}
+        {{{ addon('contact-form') }}}
+    </div>
+</section>
+
+<!-- CTA Banner -->
+<section class="section">
+    <div class="container">
+        <div class="cta-banner">
+            <div>
+                <h2 {{{ cms.attr('home.cta_title', 'text', 'CTA Banner Heading', 'home') }}}>
+                    {{ cms.text('home.cta_title', 'Ready to Get Started or Have a Question?') }}
+                </h2>
+                <p {{{ cms.attr('home.cta_body', 'text', 'CTA Banner Subtitle', 'home') }}}>
+                    {{ cms.text('home.cta_body', 'Reach out to our team directly via WhatsApp or phone — we respond promptly during business hours.') }}
+                </p>
+            </div>
+            <div class="cta-actions">
+                {{#if site.whatsapp_url}}
+                    <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn-theme btn-theme-white">
+                        {{ lang('cms.front.whatsapp_us') }}
+                    </a>
+                {{/if}}
+                {{#if site.phone}}
+                    <a href="{{ site.phone_href }}" class="btn-theme btn-theme-ghost-light">
+                        {{ lang('cms.front.call_us') }}
+                    </a>
+                {{/if}}
+            </div>
+        </div>
+    </div>
+</section>

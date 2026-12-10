@@ -1,0 +1,159 @@
+<?php
+
+use App\Http\Controllers\AddonFormController;
+use App\Http\Controllers\Admin\AddonStudioController;
+use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Admin\ContentBlockController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PostController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\RevisionController;
+use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\SubmissionController;
+use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\ThemeStudioController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Api\InlineEditorController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\FrontController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Public Frontend Routes (Zero-PHP Sandboxed Theme Engine)
+|--------------------------------------------------------------------------
+*/
+Route::get('/', [FrontController::class, 'home'])->name('home');
+Route::get('/news', [FrontController::class, 'posts'])->name('news.index');
+Route::get('/news/{slug}', [FrontController::class, 'showPost'])->name('news.show');
+
+// Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
+Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
+    ->middleware('throttle:10,1')
+    ->name('cms.forms.submit');
+
+/*
+|--------------------------------------------------------------------------
+| Authentication Routes
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+/*
+|--------------------------------------------------------------------------
+| Visual Inline Editor Fetch API (Authenticated Active Users)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('cms-api')
+    ->name('cms.api.')
+    ->middleware(['auth', 'active'])
+    ->group(function () {
+        Route::patch('/blocks', [InlineEditorController::class, 'updateBlocks'])->name('blocks.update');
+        Route::post('/upload-image', [InlineEditorController::class, 'uploadImage'])->name('image.upload');
+        Route::get('/media', [InlineEditorController::class, 'mediaList'])->name('media.list');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Admin Panel (/admin)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'active'])
+    ->group(function () {
+        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+        // News & Blog
+        Route::resource('posts', PostController::class)->except(['show']);
+        Route::patch('posts/{post}/toggle-status', [PostController::class, 'toggleStatus'])->name('posts.toggle-status');
+
+        // Custom Pages
+        Route::resource('pages', PageController::class)->except(['show']);
+
+        // Media Library
+        Route::get('media', [MediaController::class, 'index'])->name('media.index');
+        Route::post('media', [MediaController::class, 'store'])->name('media.store');
+        Route::patch('media/{medium}', [MediaController::class, 'update'])->name('media.update');
+        Route::delete('media/{medium}', [MediaController::class, 'destroy'])->name('media.destroy');
+        Route::get('media-json', [MediaController::class, 'listJson'])->name('media.json');
+        Route::post('media-upload-json', [MediaController::class, 'uploadJson'])->name('media.upload-json');
+
+        // Visual Design Token Customizer (Client/Editor & Super Admin)
+        Route::get('design', [ThemeStudioController::class, 'customize'])->name('design.customize');
+        Route::put('design', [ThemeStudioController::class, 'updateTokens'])->name('design.update');
+        Route::post('design/reset', [ThemeStudioController::class, 'resetTokens'])->name('design.reset');
+
+        // Add-ons Toggle & Safe Settings (Client/Editor & Super Admin)
+        Route::get('addons', [AddonStudioController::class, 'index'])->name('addons.index');
+        Route::post('addons/{slug}/toggle', [AddonStudioController::class, 'toggle'])->name('addons.toggle');
+        Route::get('addons/{slug}/settings', [AddonStudioController::class, 'settings'])->name('addons.settings');
+        Route::put('addons/{slug}/settings', [AddonStudioController::class, 'updateSettings'])->name('addons.settings.update');
+
+        // Form Inbox & Cookie-Free Privacy Analytics (Client/Editor & Super Admin)
+        Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+        Route::patch('submissions/{submission}/toggle-read', [SubmissionController::class, 'toggleRead'])->name('submissions.toggle-read');
+        Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
+
+        Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+
+        // Auto Version History & 1-Click Rollback
+        Route::get('revisions', [RevisionController::class, 'index'])->name('revisions.index');
+        Route::post('revisions/{revision}/restore', [RevisionController::class, 'restore'])->name('revisions.restore');
+
+        // Site Settings
+        Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+
+        // Own Profile
+        Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+
+        // Super Admin / Developer ONLY (Code, ZIP Uploads, Theme Studio, Users, System)
+        Route::middleware('role:super_admin')->group(function () {
+            // Theme Studio (Zero-PHP Blueprints)
+            Route::get('themes', [ThemeStudioController::class, 'index'])->name('themes.index');
+            Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->name('themes.activate');
+            Route::post('themes/duplicate', [ThemeStudioController::class, 'duplicate'])->name('themes.duplicate');
+            Route::post('themes/upload', [ThemeStudioController::class, 'uploadZip'])->name('themes.upload');
+            Route::get('themes/{slug}/editor', [ThemeStudioController::class, 'editor'])->name('themes.editor');
+            Route::put('themes/{slug}/editor', [ThemeStudioController::class, 'saveFile'])->name('themes.editor.save');
+            Route::delete('themes/{slug}', [ThemeStudioController::class, 'destroy'])->name('themes.destroy');
+
+            // Add-on Studio Code/Create/Upload/Delete
+            Route::post('addons/create', [AddonStudioController::class, 'store'])->name('addons.store');
+            Route::post('addons/upload', [AddonStudioController::class, 'uploadZip'])->name('addons.upload');
+            Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->name('addons.editor');
+            Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->name('addons.editor.save');
+            Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->name('addons.destroy');
+
+            // Analytics Admin Controls
+            Route::post('analytics/toggle', [AnalyticsController::class, 'toggle'])->name('analytics.toggle');
+            Route::post('analytics/reset', [AnalyticsController::class, 'reset'])->name('analytics.reset');
+
+            Route::get('blocks', [ContentBlockController::class, 'index'])->name('blocks.index');
+            Route::put('blocks/{block}', [ContentBlockController::class, 'update'])->name('blocks.update');
+            Route::delete('blocks/{block}', [ContentBlockController::class, 'destroy'])->name('blocks.destroy');
+
+            Route::resource('users', UserController::class)->except(['show']);
+
+            Route::get('system', [SystemController::class, 'index'])->name('system.index');
+            Route::get('system/backup', [SystemController::class, 'backupDatabase'])->name('system.backup');
+            Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
+        });
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Custom Pages Route (Must remain last to avoid collisions)
+|--------------------------------------------------------------------------
+*/
+Route::get('/{slug}', [FrontController::class, 'showPage'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('pages.show');

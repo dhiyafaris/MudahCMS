@@ -1,0 +1,17 @@
+<section class="cms-addon-faq">
+    {{#if config.heading}}
+        <h2 class="cms-addon-faq-heading">{{ config.heading }}</h2>
+    {{/if}}
+    {{#if config.subtitle}}
+        <p class="cms-addon-faq-sub">{{ config.subtitle }}</p>
+    {{/if}}
+
+    <div class="cms-addon-faq-list">
+        {{#each lists.items}}
+            <details class="cms-addon-faq-item">
+                <summary class="cms-addon-faq-q">{{ title }}</summary>
+                <div class="cms-addon-faq-a">{{ body }}</div>
+            </details>
+        {{/each}}
+    </div>
+</section>

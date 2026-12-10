@@ -1,0 +1,34 @@
+{
+  "name": "Announcement Bar",
+  "version": "1.0.0",
+  "author": "Mudah CMS",
+  "description": "Displays a clean promotional or notice banner at the very top of every page. Zero PHP & Zero JS.",
+  "slots": ["body_start"],
+  "settings": {
+    "message": {
+      "label": "Announcement Message",
+      "type": "text",
+      "default": "Open Monday to Saturday, 9:00 AM – 6:00 PM. Reach us anytime on WhatsApp!"
+    },
+    "link_label": {
+      "label": "Optional Button / Link Text",
+      "type": "text",
+      "default": "Learn More"
+    },
+    "link_url": {
+      "label": "Optional Link URL (e.g. /services or https://...)",
+      "type": "url",
+      "default": "/services"
+    },
+    "bg_color": {
+      "label": "Background Color",
+      "type": "color",
+      "default": "#1e3a8a"
+    },
+    "text_color": {
+      "label": "Text Color",
+      "type": "color",
+      "default": "#ffffff"
+    }
+  }
+}

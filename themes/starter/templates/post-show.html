@@ -1,0 +1,73 @@
+<article class="article-page">
+    <div class="container container-narrow">
+        <a href="{{ routes.news }}" class="back-link">&larr; {{ lang('cms.front.back_to_news') }}</a>
+
+        {{#unless post.is_published}}
+            <div class="draft-banner">Preview Mode — This article is currently a Draft.</div>
+        {{/unless}}
+
+        <header class="article-header">
+            <div class="article-meta">
+                <span>{{ lang('cms.front.published_on') }} {{ post.published_date }}</span>
+                {{#if post.author_name}}
+                    <span>&middot; {{ post.author_name }}</span>
+                {{/if}}
+            </div>
+            <h1 class="article-title">{{ post.title }}</h1>
+            {{#if post.excerpt}}
+                <p class="article-lead">{{ post.excerpt }}</p>
+            {{/if}}
+        </header>
+
+        {{#if post.featured_image}}
+            <figure class="article-featured">
+                <img src="{{ post.featured_image }}" alt="{{ post.title }}">
+            </figure>
+        {{/if}}
+
+        <div class="prose article-body">
+            {{{ post.body }}}
+        </div>
+
+        <div class="article-footer">
+            <a href="{{ routes.news }}" class="btn-theme btn-theme-outline btn-theme-sm">
+                &larr; {{ lang('cms.front.back_to_news') }}
+            </a>
+            {{#if can_edit}}
+                <a href="{{ post.edit_url }}" class="btn-theme btn-theme-primary btn-theme-sm">
+                    Edit in Admin Panel
+                </a>
+            {{/if}}
+        </div>
+    </div>
+</article>
+
+{{#if related_posts}}
+    <section class="section section-tinted">
+        <div class="container">
+            <h2 class="section-title" style="text-align:left;margin-bottom:24px;">{{ lang('cms.front.related_news') }}</h2>
+            <div class="news-grid">
+                {{#each related_posts}}
+                    <article class="news-card">
+                        <a href="{{ url }}" class="news-thumb">
+                            {{#if featured_image}}
+                                <img src="{{ featured_image }}" alt="{{ title }}" loading="lazy">
+                            {{else}}
+                                <div class="news-thumb-fallback">{{ initial }}</div>
+                            {{/if}}
+                        </a>
+                        <div class="news-card-body">
+                            <time class="news-date">{{ published_date }}</time>
+                            <h3 class="news-card-title">
+                                <a href="{{ url }}">{{ title }}</a>
+                            </h3>
+                            <a href="{{ url }}" class="news-read-more">
+                                {{ lang('cms.front.read_more') }} &rarr;
+                            </a>
+                        </div>
+                    </article>
+                {{/each}}
+            </div>
+        </div>
+    </section>
+{{/if}}

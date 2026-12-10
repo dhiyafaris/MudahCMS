@@ -1,0 +1,19 @@
+<section id="addon-form-{{ addon.slug }}" class="cms-addon-contact">
+    {{#if config.heading}}
+        <h2 class="cms-addon-contact-heading">{{ config.heading }}</h2>
+    {{/if}}
+    {{#if config.subtitle}}
+        <p class="cms-addon-contact-sub">{{ config.subtitle }}</p>
+    {{/if}}
+
+    {{#if form.success}}
+        <div class="cms-addon-form-success" role="status">{{ form.success }}</div>
+    {{/if}}
+
+    <form method="POST" action="{{ form.action }}" class="cms-addon-form">
+        {{{ form.csrf }}}
+        {{{ form.honeypot }}}
+        {{{ form.fields_html }}}
+        <button type="submit" class="cms-addon-submit-btn">{{ config.button_label }}</button>
+    </form>
+</section>
