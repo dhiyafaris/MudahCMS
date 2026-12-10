@@ -45,13 +45,37 @@
 
     <div class="card">
         <div class="card-header">
+            <h2 class="card-title">{{ __('cms.system.migrations_title') }}</h2>
+            @if(count($pendingMigrations ?? []) > 0)
+                <span class="badge badge-warning">{{ count($pendingMigrations) }} {{ __('cms.system.migrations_pending_badge') }}</span>
+            @else
+                <span class="badge badge-success">{{ __('cms.system.migrations_synced_badge') }}</span>
+            @endif
+        </div>
+        <div class="card-body">
+            <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.migrations_desc') }}</p>
+            <form method="POST" action="{{ route('admin.system.migrate') }}">
+                @csrf
+                <button type="submit" class="btn {{ count($pendingMigrations ?? []) > 0 ? 'btn-primary' : 'btn-secondary' }}">
+                    &#9881; {{ __('cms.system.migrations_btn') }}
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
             <h2 class="card-title">{{ __('cms.system.info_title') }}</h2>
         </div>
         <div class="table-responsive">
             <table class="admin-table">
                 <tbody>
                     <tr>
-                        <th style="width:260px;">{{ __('cms.system.php_version') }}</th>
+                        <th style="width:260px;">Mudah CMS</th>
+                        <td><strong>v{{ $info['cms_version'] ?? config('cms.version') }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th>{{ __('cms.system.php_version') }}</th>
                         <td>{{ $info['php_version'] }}</td>
                     </tr>
                     <tr>

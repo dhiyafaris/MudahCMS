@@ -88,6 +88,7 @@ class RevisionController extends Controller
                 $page->update([
                     'title' => $payload['title'] ?? $page->title,
                     'body' => $payload['body'] ?? $page->body,
+                    'sections_json' => array_key_exists('sections_json', $payload) ? $payload['sections_json'] : $page->sections_json,
                     'featured_image' => $payload['featured_image'] ?? $page->featured_image,
                     'status' => $payload['status'] ?? $page->status,
                     'show_in_nav' => $payload['show_in_nav'] ?? $page->show_in_nav,

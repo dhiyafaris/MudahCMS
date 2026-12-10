@@ -63,6 +63,9 @@ class ThemeStudioController extends Controller
                 'body_font_custom',
                 'page_align',
                 'container_width',
+                'header_style',
+                'card_style',
+                'button_style',
             ]));
         }
 
@@ -97,6 +100,9 @@ class ThemeStudioController extends Controller
             'body_font_custom' => '',
             'page_align' => 'left',
             'container_width' => '1140px',
+            'header_style' => 'classic',
+            'card_style' => 'bordered',
+            'button_style' => 'rounded',
         ]);
         Cms::flushMemoryCache();
 

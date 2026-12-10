@@ -132,6 +132,25 @@ class FrontController extends Controller
         $metaTitle = (string) Cms::setting('default_meta_title', Cms::setting('site_title', 'Website'));
         $metaDescription = (string) Cms::setting('default_meta_description', Cms::setting('site_tagline', ''));
 
+        // If a Visual Section Builder Home page exists (and no ?preview_theme= override), render its All-in-One sections
+        if (Schema::hasColumn('pages', 'is_home') && ThemeManager::resolvePreviewTheme() === null) {
+            $homePage = Page::query()->where('is_home', true)->first();
+            if ($homePage && $homePage->hasSections() && ($homePage->isPublished() || Cms::canInlineEdit())) {
+                $homeMetaTitle = (string) ($homePage->meta_title ?: $metaTitle);
+                $homeMetaDesc = (string) ($homePage->meta_description ?: $metaDescription);
+                PrivacyAnalytics::record($request, $homeMetaTitle);
+
+                $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($homePage->sections(), false);
+                $html = ThemeManager::renderBuiltPage($sectionsHtml, [
+                    'meta_title' => $homeMetaTitle,
+                    'meta_description' => $homeMetaDesc,
+                    'builder_page_id' => $homePage->id,
+                ]);
+
+                return response($html);
+            }
+        }
+
         PrivacyAnalytics::record($request, $metaTitle);
 
         $html = ThemeManager::renderPage('home', [
@@ -295,6 +314,18 @@ class FrontController extends Controller
 
         if ($page->isPublished()) {
             PrivacyAnalytics::record($request, $page->title);
+        }
+
+        // Render via All-in-One Section Builder if this page uses visual sections
+        if ($page->hasSections()) {
+            $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($page->sections(), false);
+            $html = ThemeManager::renderBuiltPage($sectionsHtml, [
+                'meta_title' => $metaTitle,
+                'meta_description' => $metaDescription,
+                'builder_page_id' => $page->id,
+            ]);
+
+            return response($html);
         }
 
         $safeBody = AddonManager::expandShortcodes(HtmlSanitizer::sanitize($page->body));

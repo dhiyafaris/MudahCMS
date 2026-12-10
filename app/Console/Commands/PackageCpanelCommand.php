@@ -10,7 +10,7 @@ use ZipArchive;
 
 class PackageCpanelCommand extends Command
 {
-    protected $signature = 'cms:package-cpanel {--output= : Optional custom output path for the ZIP archive}';
+    protected $signature = 'cms:package-cpanel {--output= : Optional custom output path for the ZIP archive} {--upgrade : Build an upgrade-only ZIP that excludes .env, SQLite database, and user uploads}';
 
     protected $description = 'Create a clean single-folder public_html ZIP package ready for cPanel File Manager upload';
 
@@ -24,8 +24,10 @@ class PackageCpanelCommand extends Command
 
         $this->call('optimize:clear');
 
+        $isUpgrade = (bool) $this->option('upgrade');
+        $defaultSuffix = $isUpgrade ? '-upgrade' : '';
         $outputPath = $this->option('output')
-            ?: storage_path('app/cpanel-deploy-'.now()->format('Ymd-His').'.zip');
+            ?: storage_path('app/cpanel-deploy-'.now()->format('Ymd-His').$defaultSuffix.'.zip');
 
         $outputDir = dirname($outputPath);
         if (! File::isDirectory($outputDir)) {
@@ -54,6 +56,10 @@ class PackageCpanelCommand extends Command
             'storage/framework/testing/',
         ];
 
+        if ($isUpgrade) {
+            $excludePrefixes[] = 'public/uploads/';
+        }
+
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($basePath, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
@@ -71,6 +77,10 @@ class PackageCpanelCommand extends Command
             $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($basePath))), '/');
 
             if ($relative === '.git' || $relative === '.github' || $relative === 'docs' || str_ends_with($relative, '.zip')) {
+                continue;
+            }
+
+            if ($isUpgrade && in_array($relative, ['.env', 'database/database.sqlite', 'database/database.sqlite-wal', 'database/database.sqlite-shm'], true)) {
                 continue;
             }
 
@@ -101,14 +111,18 @@ class PackageCpanelCommand extends Command
         }
 
         // Ensure required writable storage directories exist with safe 0755 Unix permissions
-        foreach ([
+        $requiredDirs = [
             'storage/framework/cache/data',
             'storage/framework/sessions',
             'storage/framework/views',
             'storage/logs',
             'bootstrap/cache',
-            'public/uploads',
-        ] as $dir) {
+        ];
+        if (! $isUpgrade) {
+            $requiredDirs[] = 'public/uploads';
+        }
+
+        foreach ($requiredDirs as $dir) {
             $dirEntry = rtrim($dir, '/').'/';
             if (! isset($addedDirs[$dirEntry])) {
                 $zip->addEmptyDir($dir);

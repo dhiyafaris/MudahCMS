@@ -17,14 +17,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Determine release archive filename
+      - name: Determine release archive filenames
         id: meta
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
             echo "zip_name=mudah-cms-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+            echo "upgrade_zip_name=mudah-cms-${VERSION}-upgrade.zip" >> "$GITHUB_OUTPUT"
           else
             echo "zip_name=mudah-cms-dev-${GITHUB_SHA::7}.zip" >> "$GITHUB_OUTPUT"
+            echo "upgrade_zip_name=mudah-cms-dev-${GITHUB_SHA::7}-upgrade.zip" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup PHP 8.3
@@ -47,28 +49,33 @@ jobs:
           php artisan key:generate --force
           touch database/database.sqlite
           php artisan migrate --force
-          php artisan tinker --execute="foreach(['starter','landing','link-in-bio','gallery','shop-basic','blog'] as \$s){ \App\Support\ThemeManager::syncAssetsToPublic(\$s); }"
+          php artisan tinker --execute="foreach(array_keys(\App\Support\ThemeManager::all()) as \$s){ \App\Support\ThemeManager::syncAssetsToPublic(\$s); }"
 
-      - name: Build single-folder public_html cPanel ZIP
-        run: php artisan cms:package-cpanel --output="${{ steps.meta.outputs.zip_name }}"
+      - name: Build Fresh Install and Upgrade-Only cPanel ZIPs
+        run: |
+          php artisan cms:package-cpanel --output="${{ steps.meta.outputs.zip_name }}"
+          php artisan cms:package-cpanel --upgrade --output="${{ steps.meta.outputs.upgrade_zip_name }}"
 
-      - name: Upload workflow artifact
+      - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.meta.outputs.zip_name }}
-          path: ${{ steps.meta.outputs.zip_name }}
+          name: mudah-cms-cpanel-zips
+          path: |
+            ${{ steps.meta.outputs.zip_name }}
+            ${{ steps.meta.outputs.upgrade_zip_name }}
 
-      - name: Publish GitHub Release with cPanel ZIP (on v* tag)
+      - name: Publish GitHub Release with Fresh & Upgrade ZIPs (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           ZIP_FILE="${{ steps.meta.outputs.zip_name }}"
+          UPGRADE_ZIP="${{ steps.meta.outputs.upgrade_zip_name }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP_FILE" --clobber
+            gh release upload "$TAG" "$ZIP_FILE" "$UPGRADE_ZIP" --clobber
           else
-            gh release create "$TAG" "$ZIP_FILE" \
+            gh release create "$TAG" "$ZIP_FILE" "$UPGRADE_ZIP" \
               --title "Mudah CMS $TAG" \
               --generate-notes
           fi

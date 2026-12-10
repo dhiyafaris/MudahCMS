@@ -109,6 +109,9 @@
             $bodyCustom = old('body_font_custom', $typoLayout['body_font_custom'] ?? '');
             $pageAlign = old('page_align', $typoLayout['page_align'] ?? 'left');
             $containerWidth = old('container_width', $typoLayout['container_width'] ?? '1140px');
+            $headerStyle = old('header_style', $typoLayout['header_style'] ?? 'classic');
+            $cardStyle = old('card_style', $typoLayout['card_style'] ?? 'bordered');
+            $buttonStyle = old('button_style', $typoLayout['button_style'] ?? 'rounded');
         @endphp
 
         <div class="card">
@@ -181,7 +184,7 @@
                 </p>
 
                 <div class="form-grid">
-                    <div class="form-group" style="margin-bottom:0;">
+                    <div class="form-group">
                         <label class="form-label">{{ __('cms.design.page_alignment') }}</label>
                         <div class="align-choice-grid">
                             @foreach(['left' => __('cms.design.align_left'), 'center' => __('cms.design.align_center'), 'right' => __('cms.design.align_right')] as $alignVal => $alignLabel)
@@ -193,12 +196,39 @@
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin-bottom:0;">
+                    <div class="form-group">
                         <label class="form-label" for="container_width">{{ __('cms.design.container_width') }}</label>
                         <select id="container_width" name="container_width" class="form-select">
                             <option value="960px" {{ $containerWidth === '960px' ? 'selected' : '' }}>{{ __('cms.design.width_compact') }} (960px)</option>
                             <option value="1140px" {{ $containerWidth === '1140px' ? 'selected' : '' }}>{{ __('cms.design.width_standard') }} (1140px)</option>
                             <option value="1320px" {{ $containerWidth === '1320px' ? 'selected' : '' }}>{{ __('cms.design.width_wide') }} (1320px)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="header_style">{{ __('cms.design.header_style') }}</label>
+                        <select id="header_style" name="header_style" class="form-select">
+                            <option value="classic" {{ $headerStyle === 'classic' ? 'selected' : '' }}>{{ __('cms.design.header_classic') }}</option>
+                            <option value="centered" {{ $headerStyle === 'centered' ? 'selected' : '' }}>{{ __('cms.design.header_centered') }}</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="card_style">{{ __('cms.design.card_style') }}</label>
+                        <select id="card_style" name="card_style" class="form-select">
+                            <option value="bordered" {{ $cardStyle === 'bordered' ? 'selected' : '' }}>{{ __('cms.design.card_bordered') }}</option>
+                            <option value="elevated" {{ $cardStyle === 'elevated' ? 'selected' : '' }}>{{ __('cms.design.card_elevated') }}</option>
+                            <option value="flat" {{ $cardStyle === 'flat' ? 'selected' : '' }}>{{ __('cms.design.card_flat') }}</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="button_style">{{ __('cms.design.button_style') }}</label>
+                        <select id="button_style" name="button_style" class="form-select">
+                            <option value="sharp" {{ $buttonStyle === 'sharp' ? 'selected' : '' }}>{{ __('cms.design.btn_sharp') }}</option>
+                            <option value="soft" {{ $buttonStyle === 'soft' ? 'selected' : '' }}>{{ __('cms.design.btn_soft') }}</option>
+                            <option value="rounded" {{ $buttonStyle === 'rounded' ? 'selected' : '' }}>{{ __('cms.design.btn_rounded') }}</option>
+                            <option value="pill" {{ $buttonStyle === 'pill' ? 'selected' : '' }}>{{ __('cms.design.btn_pill') }}</option>
                         </select>
                     </div>
                 </div>

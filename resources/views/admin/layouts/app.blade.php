@@ -24,8 +24,8 @@
         </div>
 
         <nav class="sidebar-nav">
-            <a href="{{ route('home', ['edit' => 1]) }}" class="sidebar-link sidebar-link-cta">
-                &#9998; {{ __('cms.nav.edit_website_live') }}
+            <a href="{{ route('admin.builder.home') }}" class="sidebar-link sidebar-link-cta">
+                &#9998; {{ __('cms.builder.open_builder_btn') }}
             </a>
 
             <a href="{{ route('admin.dashboard') }}" class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'is-active' : '' }}">
@@ -148,8 +148,8 @@
                 <strong class="topbar-title">@yield('title', __('cms.nav.dashboard'))</strong>
             </div>
             <div class="topbar-actions">
-                <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-success btn-sm">
-                    {{ __('cms.nav.edit_website_live') }}
+                <a href="{{ route('admin.builder.home') }}" class="btn btn-success btn-sm">
+                    &#9998; {{ __('cms.builder.open_builder_btn') }}
                 </a>
                 <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                     {{ __('cms.nav.view_website') }}

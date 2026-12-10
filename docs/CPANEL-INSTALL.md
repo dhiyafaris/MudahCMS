@@ -58,6 +58,20 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 
 ---
 
+### Upgrading an Existing Site (Zero Terminal — Safe!)
+
+Each GitHub Release provides **two ZIP files**:
+- **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes clean `.env` and empty `database/database.sqlite`).
+- **`mudah-cms-x.y.z-upgrade.zip`** — for **Upgrading Existing Sites** (excludes `.env`, `database/database.sqlite`, and `public/uploads/` so your data is never overwritten!).
+
+#### Upgrade Steps:
+1. Open **`/admin/system`** and click **Download SQLite Backup** first.
+2. Download **`mudah-cms-x.y.z-upgrade.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
+3. Upload and **Extract** it directly into your site folder in cPanel File Manager, then delete the `.zip`.
+4. Open **`/admin/system`** → click **Run Database Updates** → click **Clear All Caches Now**. Done!
+
+---
+
 ### Method 2 (For Developers — Build Your Own ZIP Locally)
 
 If you modified the codebase locally or want to package your own custom build:
@@ -137,6 +151,20 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 3. Anda akan terus dilog masuk ke `/admin`, dan laluan `/install` akan **dikunci secara kekal (`404`)** supaya orang luar tidak dapat mengaksesnya semula.
 
 > **Selesai — sifar kod terminal, sifar MySQL, dan tidak perlu sunting `.env` secara manual!**
+
+---
+
+### Cara Naik Taraf / Upgrade Laman Sedia Ada (Tanpa Terminal — Selamat!)
+
+Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
+- **`mudah-cms-x.y.z.zip`** — khas untuk **Pemasangan Baharu** (*Fresh Install*, lengkap dengan `.env` & SQLite kosong).
+- **`mudah-cms-x.y.z-upgrade.zip`** — khas untuk **Upgrade Sahaja** (TIDAK mengandungi `.env`, `database/database.sqlite`, atau `public/uploads/`, jadi data sedia ada anda kekal selamat!).
+
+#### Langkah Upgrade:
+1. Buka **`/admin/system`** dan klik **Muat Turun Sandaran SQLite** dahulu.
+2. Muat turun **`mudah-cms-x.y.z-upgrade.zip`** daripada **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
+3. Muat naik dan **Extract** terus ke dalam folder laman anda di cPanel File Manager, kemudian padam fail `.zip`.
+4. Buka **`/admin/system`** → klik **Jalankan Kemas Kini Pangkalan Data** → klik **Kosongkan Semua Cache**. Selesai!
 
 ---
 

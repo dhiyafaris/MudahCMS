@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Page extends Model
@@ -16,9 +17,11 @@ class Page extends Model
         'title',
         'slug',
         'body',
+        'sections_json',
         'featured_image',
         'status',
         'show_in_nav',
+        'is_home',
         'nav_order',
         'meta_title',
         'meta_description',
@@ -29,6 +32,7 @@ class Page extends Model
     {
         return [
             'show_in_nav' => 'boolean',
+            'is_home' => 'boolean',
             'nav_order' => 'integer',
         ];
     }
@@ -45,8 +49,13 @@ class Page extends Model
 
     public function scopeInNav(Builder $query): Builder
     {
-        return $query->published()
-            ->where('show_in_nav', true)
+        $query->published()->where('show_in_nav', true);
+
+        if (Schema::hasColumn('pages', 'is_home')) {
+            $query->where('is_home', false);
+        }
+
+        return $query
             ->orderBy('nav_order')
             ->orderBy('title');
     }
@@ -56,8 +65,31 @@ class Page extends Model
         return $this->status === self::STATUS_PUBLISHED;
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function sections(): array
+    {
+        if (! is_string($this->sections_json) || trim($this->sections_json) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($this->sections_json, true);
+
+        return is_array($decoded) ? array_values($decoded) : [];
+    }
+
+    public function hasSections(): bool
+    {
+        return count($this->sections()) > 0;
+    }
+
     public function publicUrl(): string
     {
+        if ($this->is_home) {
+            return route('home');
+        }
+
         return route('pages.show', $this->slug);
     }
 

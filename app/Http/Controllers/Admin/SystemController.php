@@ -24,13 +24,54 @@ class SystemController extends Controller
             'info' => [
                 'php_version' => PHP_VERSION,
                 'laravel_version' => app()->version(),
+                'cms_version' => (string) config('cms.version', '1.1.0'),
                 'database_driver' => strtoupper((string) config('database.default')),
                 'database_size' => $this->formatBytes($dbSize),
                 'active_theme' => Cms::activeTheme(),
                 'uploads_count' => Media::count(),
             ],
             'canBackupSqlite' => $dbPath !== null && File::isFile($dbPath),
+            'pendingMigrations' => $this->pendingMigrations(),
         ]);
+    }
+
+    public function runMigrations(): RedirectResponse
+    {
+        try {
+            $before = count($this->pendingMigrations());
+            Artisan::call('migrate', ['--force' => true]);
+            Cms::flushMemoryCache();
+            $after = count($this->pendingMigrations());
+            $ran = max(0, $before - $after);
+
+            return redirect()
+                ->route('admin.system.index')
+                ->with('success', $ran > 0
+                    ? __('cms.system.migrations_ran', ['count' => $ran])
+                    : __('cms.system.migrations_up_to_date'));
+        } catch (Throwable $e) {
+            return redirect()
+                ->route('admin.system.index')
+                ->withErrors(['migrate' => 'Migration failed: '.$e->getMessage()]);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pendingMigrations(): array
+    {
+        try {
+            $migrator = app('migrator');
+            $files = $migrator->getMigrationFiles(database_path('migrations'));
+            $ran = $migrator->getRepository()->repositoryExists()
+                ? $migrator->getRepository()->getRan()
+                : [];
+
+            return array_values(array_diff(array_keys($files), $ran));
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     public function backupDatabase(): BinaryFileResponse|RedirectResponse

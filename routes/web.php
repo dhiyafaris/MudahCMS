@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\PageBuilderController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PostController;
 use App\Http\Controllers\Admin\ProductController;
@@ -94,6 +95,14 @@ Route::prefix('admin')
         // News & Blog
         Route::resource('posts', PostController::class)->except(['show']);
         Route::patch('posts/{post}/toggle-status', [PostController::class, 'toggleStatus'])->name('posts.toggle-status');
+
+        // All-in-One Visual Section Page Builder (Client/Editor & Super Admin)
+        Route::get('builder', [PageBuilderController::class, 'home'])->name('builder.home');
+        Route::post('builder/create-page', [PageBuilderController::class, 'createPage'])->name('builder.create-page');
+        Route::get('builder/{page}', [PageBuilderController::class, 'edit'])->name('builder.edit');
+        Route::post('builder/{page}/preview', [PageBuilderController::class, 'preview'])->name('builder.preview');
+        Route::put('builder/{page}', [PageBuilderController::class, 'save'])->name('builder.save');
+        Route::post('builder/{page}/blueprint', [PageBuilderController::class, 'applyBlueprint'])->name('builder.blueprint');
 
         // Custom Pages
         Route::resource('pages', PageController::class)->except(['show']);
@@ -197,6 +206,7 @@ Route::prefix('admin')
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
             Route::get('system/backup', [SystemController::class, 'backupDatabase'])->name('system.backup');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
+            Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
         });
     });
 

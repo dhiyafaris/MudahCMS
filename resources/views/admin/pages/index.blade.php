@@ -49,8 +49,8 @@
                             @foreach($pages as $page)
                                 <tr>
                                     <td>
-                                        <strong>{{ $page->title }}</strong>
-                                        <div style="font-size:13px;color:var(--text-muted);">/{{ $page->slug }}</div>
+                                        <strong>{{ $page->is_home ? '🏠 ' : '' }}{{ $page->title }}</strong>
+                                        <div style="font-size:13px;color:var(--text-muted);">{{ $page->is_home ? '/' : '/'.$page->slug }}</div>
                                     </td>
                                     <td>
                                         <span class="badge {{ $page->isPublished() ? 'badge-success' : 'badge-warning' }}">
@@ -58,7 +58,9 @@
                                         </span>
                                     </td>
                                     <td>
-                                        @if($page->show_in_nav)
+                                        @if($page->is_home)
+                                            <span class="badge badge-primary">{{ __('cms.front.home') }}</span>
+                                        @elseif($page->show_in_nav)
                                             <span class="badge badge-primary">{{ __('cms.pages.in_menu') }} (#{{ $page->nav_order }})</span>
                                         @else
                                             <span class="badge badge-neutral">{{ __('cms.pages.hidden_menu') }}</span>
@@ -67,19 +69,24 @@
                                     <td>{{ $page->updated_at->format('d M Y, H:i') }}</td>
                                     <td>
                                         <div class="btn-group">
+                                            <a href="{{ route('admin.builder.edit', $page) }}" class="btn btn-primary btn-sm">
+                                                &#9998; {{ __('cms.builder.title') }}
+                                            </a>
                                             <a href="{{ route('admin.pages.edit', $page) }}" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.edit') }}
                                             </a>
                                             <a href="{{ $page->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.view') }}
                                             </a>
-                                            <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-danger-outline btn-sm">
-                                                    {{ __('cms.common.delete') }}
-                                                </button>
-                                            </form>
+                                            @if(!$page->is_home)
+                                                <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-danger-outline btn-sm">
+                                                        {{ __('cms.common.delete') }}
+                                                    </button>
+                                                </form>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>

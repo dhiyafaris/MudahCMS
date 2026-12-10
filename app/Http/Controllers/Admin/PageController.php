@@ -117,6 +117,12 @@ class PageController extends Controller
 
     public function destroy(Page $page): RedirectResponse
     {
+        if ($page->is_home) {
+            return redirect()
+                ->route('admin.pages.index')
+                ->withErrors(['page' => 'The Homepage cannot be deleted.']);
+        }
+
         $page->delete();
 
         return redirect()

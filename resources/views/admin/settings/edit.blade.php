@@ -259,8 +259,9 @@
                     <h2 class="card-title">{{ __('cms.settings.section_technical') }}</h2>
                 </div>
                 <div class="card-body">
+                    <input type="hidden" name="technical_settings_present" value="1">
                     <div class="form-grid">
-                        <div class="form-group" style="margin-bottom:0;">
+                        <div class="form-group">
                             <label class="form-label" for="active_theme">{{ __('cms.settings.active_theme') }}</label>
                             <select id="active_theme" name="active_theme" class="form-select">
                                 @foreach($themes as $slug => $meta)
@@ -272,7 +273,7 @@
                             <span class="form-help">{{ __('cms.settings.active_theme_help') }}</span>
                         </div>
 
-                        <div class="form-group" style="margin-bottom:0;">
+                        <div class="form-group">
                             <label class="form-label" for="site_locale">{{ __('cms.settings.site_locale') }}</label>
                             <select id="site_locale" name="site_locale" class="form-select">
                                 @foreach($locales as $code => $label)
@@ -282,6 +283,16 @@
                                 @endforeach
                             </select>
                         </div>
+                    </div>
+
+                    <div style="padding:14px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface-subtle);">
+                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+                            <input type="checkbox" name="lock_section_structure" value="1" {{ old('lock_section_structure', ($settings['lock_section_structure'] ?? '0') === '1') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <span>
+                                <strong>🔒 {{ __('cms.settings.lock_structure_label') }}</strong><br>
+                                <span style="font-size:0.86rem;color:var(--text-muted);">{{ __('cms.settings.lock_structure_help') }}</span>
+                            </span>
+                        </label>
                     </div>
                 </div>
             </div>

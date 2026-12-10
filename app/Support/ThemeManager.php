@@ -158,7 +158,7 @@ class ThemeManager
     }
 
     /**
-     * @return array{heading_font: string, heading_font_custom: string, body_font: string, body_font_custom: string, page_align: string, container_width: string}
+     * @return array{heading_font: string, heading_font_custom: string, body_font: string, body_font_custom: string, page_align: string, container_width: string, header_style: string, card_style: string, button_style: string}
      */
     public static function getTypographyAndLayout(): array
     {
@@ -169,6 +169,9 @@ class ThemeManager
             'body_font_custom' => (string) Cms::setting('design_body_font_custom', ''),
             'page_align' => (string) Cms::setting('design_page_align', 'left'),
             'container_width' => (string) Cms::setting('design_container_width', '1140px'),
+            'header_style' => (string) Cms::setting('design_header_style', 'classic'),
+            'card_style' => (string) Cms::setting('design_card_style', 'bordered'),
+            'button_style' => (string) Cms::setting('design_button_style', 'rounded'),
         ];
     }
 
@@ -201,12 +204,30 @@ class ThemeManager
             $width = '1140px';
         }
 
+        $headerStyle = (string) ($input['header_style'] ?? 'classic');
+        if (! in_array($headerStyle, ['classic', 'centered'], true)) {
+            $headerStyle = 'classic';
+        }
+
+        $cardStyle = (string) ($input['card_style'] ?? 'bordered');
+        if (! in_array($cardStyle, ['bordered', 'elevated', 'flat'], true)) {
+            $cardStyle = 'bordered';
+        }
+
+        $buttonStyle = (string) ($input['button_style'] ?? 'rounded');
+        if (! in_array($buttonStyle, ['sharp', 'soft', 'rounded', 'pill'], true)) {
+            $buttonStyle = 'rounded';
+        }
+
         Cms::setSetting('design_heading_font', $headingFont, 'design');
         Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
         Cms::setSetting('design_body_font', $bodyFont, 'design');
         Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
         Cms::setSetting('design_page_align', $align, 'design');
         Cms::setSetting('design_container_width', $width, 'design');
+        Cms::setSetting('design_header_style', $headerStyle, 'design');
+        Cms::setSetting('design_card_style', $cardStyle, 'design');
+        Cms::setSetting('design_button_style', $buttonStyle, 'design');
     }
 
     /**
@@ -277,13 +298,24 @@ class ThemeManager
         }
 
         $merged = array_merge(self::getTokens($slug), $theme['presets'][$presetKey]['tokens']);
+        $saved = self::saveTokens($slug, $merged);
 
-        return self::saveTokens($slug, $merged);
+        // Apply optional mood typography & layout settings bundled in the preset
+        if (isset($theme['presets'][$presetKey]['design']) && is_array($theme['presets'][$presetKey]['design'])) {
+            $currentLayout = self::getTypographyAndLayout();
+            $nextLayout = array_merge($currentLayout, $theme['presets'][$presetKey]['design'], [
+                'heading_font_custom' => '',
+                'body_font_custom' => '',
+            ]);
+            self::saveTypographyAndLayout($nextLayout);
+        }
+
+        return $saved;
     }
 
     /**
      * Generate safe Google Fonts <link> tags + inline CSS variables (<style>) for Design Tokens,
-     * Dual Typography (Heading + Body), and Page Alignment.
+     * Dual Typography (Heading + Body), Header/Card/Button Styles, and Page Alignment.
      */
     public static function renderTokenStyles(string $slug): string
     {
@@ -345,22 +377,47 @@ class ThemeManager
         }
         if ($headingStack !== '') {
             $rules['--theme-heading-font'] = "    --theme-heading-font: {$headingStack};";
-            $extraCss[] = 'h1, h2, h3, h4, .hero-title, .section-title, .lp-hero-title, .lp-section-title, .gal-title, .shop-title, .blog-featured-title, .blog-article-title, .bio-name { font-family: var(--theme-heading-font); }';
+            $extraCss[] = 'h1, h2, h3, h4, .hero-title, .section-title, .lp-hero-title, .lp-section-title, .gal-title, .shop-title, .blog-featured-title, .blog-article-title, .bio-name, .mc-hero-title, .mc-title, .mc-cta-title, .brand-name { font-family: var(--theme-heading-font); }';
         }
 
-        // Page Alignment & Container Width
+        // Page Alignment, Container Width, Header Style, Card Style & Button Shape
         $align = in_array($typo['page_align'], ['left', 'center', 'right'], true) ? $typo['page_align'] : 'left';
         $width = in_array($typo['container_width'], ['960px', '1140px', '1320px'], true) ? $typo['container_width'] : '1140px';
+        $headerStyle = in_array($typo['header_style'], ['classic', 'centered'], true) ? $typo['header_style'] : 'classic';
+        $cardStyle = in_array($typo['card_style'], ['bordered', 'elevated', 'flat'], true) ? $typo['card_style'] : 'bordered';
+        $buttonStyle = in_array($typo['button_style'], ['sharp', 'soft', 'rounded', 'pill'], true) ? $typo['button_style'] : 'rounded';
+
+        $btnRadius = match ($buttonStyle) {
+            'sharp' => '2px',
+            'soft' => '6px',
+            'pill' => '999px',
+            default => '10px',
+        };
+        $cardBorder = $cardStyle === 'flat' ? '1px solid transparent' : '1px solid rgba(148, 163, 184, 0.28)';
+        $cardShadow = match ($cardStyle) {
+            'elevated' => '0 10px 28px rgba(15, 23, 42, 0.08)',
+            'flat' => 'none',
+            default => '0 1px 4px rgba(15, 23, 42, 0.04)',
+        };
+
         $rules['--theme-text-align'] = "    --theme-text-align: {$align};";
         $rules['--theme-container-max'] = "    --theme-container-max: {$width};";
+        $rules['--theme-btn-radius'] = "    --theme-btn-radius: {$btnRadius};";
+        $rules['--theme-card-border'] = "    --theme-card-border: {$cardBorder};";
+        $rules['--theme-card-shadow'] = "    --theme-card-shadow: {$cardShadow};";
+
+        $extraCss[] = ".btn-theme, .lp-btn, .mc-btn { border-radius: var(--theme-btn-radius); }";
 
         if ($width !== '1140px') {
-            $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container { max-width: {$width}; }";
+            $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container, .mc-container { max-width: {$width}; }";
         }
         if ($align !== 'left') {
             $flexAlign = $align === 'center' ? 'center' : 'flex-end';
             $extraCss[] = "main .hero, main .section, main .lp-hero, main .lp-section, main .gal-hero, main .shop-hero { text-align: {$align}; }";
             $extraCss[] = "main .hero-actions, main .lp-cta-row, main .lp-trust-row { justify-content: {$flexAlign}; }";
+        }
+        if ($headerStyle === 'centered') {
+            $extraCss[] = "@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }";
         }
 
         $out = [];
@@ -590,6 +647,131 @@ class ThemeManager
 
             throw $e;
         }
+    }
+
+    /**
+     * Render pre-built All-in-One Visual Builder section HTML inside the active theme's layout.html,
+     * with automatic fallback to 'starter'.
+     *
+     * @param  array<string, mixed>  $pageContext
+     */
+    public static function renderBuiltPage(string $sectionsHtml, array $pageContext, bool $builderPreview = false): string
+    {
+        $active = Cms::activeTheme();
+
+        try {
+            return self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview);
+        } catch (Throwable $e) {
+            Log::error("Theme [{$active}] failed rendering built page: ".$e->getMessage());
+
+            if ($active !== 'starter') {
+                return self::renderBuiltWithTheme('starter', $sectionsHtml, $pageContext, $builderPreview);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $pageContext
+     */
+    private static function renderBuiltWithTheme(string $slug, string $sectionsHtml, array $pageContext, bool $builderPreview = false): string
+    {
+        $dir = self::themesPath().'/'.$slug;
+        $layoutPath = $dir.'/templates/layout.html';
+
+        if (! File::isFile($layoutPath)) {
+            throw new \RuntimeException("Missing layout.html for theme [{$slug}].");
+        }
+
+        if (! File::isDirectory(public_path('theme-assets/'.$slug)) && File::isDirectory($dir.'/assets')) {
+            self::syncAssetsToPublic($slug);
+        }
+
+        $engine = new SafeTemplateEngine(
+            addonRenderer: fn (string $addonSlug): string => AddonManager::renderAddon($addonSlug),
+            themeAssetResolver: fn (string $path): string => asset('theme-assets/'.$slug.'/'.ltrim($path, '/')),
+        );
+
+        $siteContext = self::buildSiteContext($slug);
+        $mergedContext = array_merge($siteContext, $pageContext);
+
+        $sectionsCssLink = '<link rel="stylesheet" href="'.e(asset('cms-assets/sections.css')).'">';
+        $sectionsJsTag = '<script src="'.e(asset('cms-assets/sections.js')).'" defer></script>';
+
+        $headSlot = implode("\n", array_filter([
+            $sectionsCssLink,
+            self::renderTokenStyles($slug),
+            AddonManager::renderEnabledStyles(),
+            $builderPreview ? '' : AddonManager::renderSlot('head_end'),
+        ]));
+
+        $bodyStartSlot = $builderPreview ? '' : AddonManager::renderSlot('body_start');
+        $footerTopSlot = $builderPreview ? '' : AddonManager::renderSlot('footer_top');
+
+        $extraBodyEnd = '';
+        if ($builderPreview) {
+            $extraBodyEnd = <<<'HTML'
+<script>
+(function(){
+    document.addEventListener('click', function(e){
+        var sec = e.target.closest('[data-builder-section]');
+        if (sec) {
+            e.preventDefault();
+            e.stopPropagation();
+            document.querySelectorAll('[data-builder-section]').forEach(function(el){ el.classList.remove('is-builder-selected'); });
+            sec.classList.add('is-builder-selected');
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'mc-select-section', id: sec.getAttribute('data-builder-section') }, '*');
+            }
+            return;
+        }
+        var link = e.target.closest('a');
+        if (link) { e.preventDefault(); }
+    }, true);
+    window.addEventListener('message', function(e){
+        if (!e.data || e.data.type !== 'mc-highlight-section') return;
+        document.querySelectorAll('[data-builder-section]').forEach(function(el){
+            var match = el.getAttribute('data-builder-section') === e.data.id;
+            el.classList.toggle('is-builder-selected', match);
+            if (match && e.data.scroll) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    });
+})();
+</script>
+HTML;
+        } elseif (Cms::canInlineEdit() && ! empty($pageContext['builder_page_id'])) {
+            $editBuilderUrl = e(route('admin.builder.edit', $pageContext['builder_page_id']));
+            $adminUrl = e(route('admin.dashboard'));
+            $editLabel = e(__('cms.builder.open_builder_btn'));
+            $adminLabel = e(__('cms.inline.admin_panel'));
+            $extraBodyEnd = <<<HTML
+<div style="position:fixed;left:18px;bottom:18px;z-index:9990;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;">
+    <a href="{$editBuilderUrl}" style="background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 10px 25px rgba(15,23,42,0.3);">&#9998; {$editLabel}</a>
+    <a href="{$adminUrl}" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 18px rgba(15,23,42,0.12);">{$adminLabel}</a>
+</div>
+HTML;
+        }
+
+        $bodyEndSlot = implode("\n", array_filter([
+            $builderPreview ? '' : AddonManager::renderSlot('body_end'),
+            $sectionsJsTag,
+            $extraBodyEnd,
+        ]));
+
+        $layoutContext = array_merge($mergedContext, [
+            'slot' => [
+                'head' => $headSlot,
+                'body_start' => $bodyStartSlot,
+                'content' => $sectionsHtml,
+                'footer_top' => $footerTopSlot,
+                'body_end' => $bodyEndSlot,
+            ],
+        ]);
+
+        return $engine->render((string) File::get($layoutPath), $layoutContext);
     }
 
     /**

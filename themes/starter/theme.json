@@ -1,8 +1,8 @@
 {
-  "name": "Starter Business Theme",
-  "version": "2.0.0",
+  "name": "Mudah Universal Theme",
+  "version": "1.1.0",
   "author": "Mudah CMS",
-  "description": "Zero-PHP declarative HTML/CSS/JS starter theme with visual Design Tokens, inline click-to-edit regions, and sandboxed Add-on slots.",
+  "description": "All-in-One Universal Zero-PHP theme with Visual Section Builder support, 6 full mood presets, customizable header/card/button styles, and dual Google Fonts.",
   "tokens": {
     "accent_color": {
       "label": "Brand Accent Color",
@@ -34,17 +34,6 @@
       "css_var": "--theme-text",
       "default": "#0f172a"
     },
-    "font_family": {
-      "label": "Typography Style",
-      "type": "select",
-      "css_var": "--theme-font",
-      "default": "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
-      "options": {
-        "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif": "Modern Sans (System UI)",
-        "Georgia, 'Times New Roman', serif": "Classic Editorial (Serif)",
-        "'Trebuchet MS', 'Segoe UI', sans-serif": "Friendly Geometric Sans"
-      }
-    },
     "card_radius": {
       "label": "Card Corner Roundness",
       "type": "select",
@@ -59,14 +48,40 @@
     }
   },
   "presets": {
+    "editorial_minimal": {
+      "label": "Editorial Minimal",
+      "tokens": {
+        "accent_color": "#6d28d9",
+        "accent_dark": "#5b21b6",
+        "bg_color": "#ffffff",
+        "tint_color": "#fafaf9",
+        "text_color": "#1c1917",
+        "card_radius": "10px"
+      },
+      "design": {
+        "heading_font": "Playfair Display",
+        "body_font": "Inter",
+        "header_style": "centered",
+        "card_style": "bordered",
+        "button_style": "soft"
+      }
+    },
     "corporate_blue": {
-      "label": "Corporate Blue",
+      "label": "Corporate Modern",
       "tokens": {
         "accent_color": "#1d4ed8",
         "accent_dark": "#1e3a8a",
         "bg_color": "#ffffff",
         "tint_color": "#f8fafc",
-        "text_color": "#0f172a"
+        "text_color": "#0f172a",
+        "card_radius": "14px"
+      },
+      "design": {
+        "heading_font": "Plus Jakarta Sans",
+        "body_font": "Inter",
+        "header_style": "classic",
+        "card_style": "elevated",
+        "button_style": "rounded"
       }
     },
     "emerald_trust": {
@@ -76,7 +91,15 @@
         "accent_dark": "#065f46",
         "bg_color": "#ffffff",
         "tint_color": "#ecfdf5",
-        "text_color": "#0f172a"
+        "text_color": "#0f172a",
+        "card_radius": "14px"
+      },
+      "design": {
+        "heading_font": "Outfit",
+        "body_font": "DM Sans",
+        "header_style": "classic",
+        "card_style": "bordered",
+        "button_style": "pill"
       }
     },
     "warm_artisan": {
@@ -86,17 +109,51 @@
         "accent_dark": "#78350f",
         "bg_color": "#fffdf9",
         "tint_color": "#fef3c7",
-        "text_color": "#1c1917"
+        "text_color": "#1c1917",
+        "card_radius": "10px"
+      },
+      "design": {
+        "heading_font": "Lora",
+        "body_font": "DM Sans",
+        "header_style": "centered",
+        "card_style": "bordered",
+        "button_style": "soft"
+      }
+    },
+    "bold_startup": {
+      "label": "Bold Startup",
+      "tokens": {
+        "accent_color": "#7c3aed",
+        "accent_dark": "#5b21b6",
+        "bg_color": "#ffffff",
+        "tint_color": "#f5f3ff",
+        "text_color": "#0f172a",
+        "card_radius": "22px"
+      },
+      "design": {
+        "heading_font": "Space Grotesk",
+        "body_font": "Inter",
+        "header_style": "classic",
+        "card_style": "elevated",
+        "button_style": "pill"
       }
     },
     "midnight_pro": {
-      "label": "Midnight Pro",
+      "label": "Midnight Dark",
       "tokens": {
         "accent_color": "#38bdf8",
         "accent_dark": "#0284c7",
         "bg_color": "#0f172a",
         "tint_color": "#1e293b",
-        "text_color": "#f8fafc"
+        "text_color": "#f8fafc",
+        "card_radius": "14px"
+      },
+      "design": {
+        "heading_font": "Outfit",
+        "body_font": "Inter",
+        "header_style": "classic",
+        "card_style": "bordered",
+        "button_style": "rounded"
       }
     }
   }

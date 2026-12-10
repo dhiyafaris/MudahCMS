@@ -140,6 +140,10 @@ class SettingController extends Controller
             Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
         }
 
+        if ($isSuperAdmin && $request->has('technical_settings_present')) {
+            Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
+        }
+
         // Super Admin: apply website concept mode switch cleanly
         if ($isSuperAdmin && SiteMode::exists($requestedMode)) {
             $modeChanged = $requestedMode !== $previousMode;

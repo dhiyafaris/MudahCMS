@@ -20,11 +20,11 @@
 
     <div class="hero-cta-card">
         <div>
-            <h2>{{ __('cms.dashboard.edit_live_cta') }}</h2>
-            <p>{{ __('cms.dashboard.edit_live_desc') }}</p>
+            <h2>{{ __('cms.builder.hero_cta_title') }}</h2>
+            <p>{{ __('cms.builder.hero_cta_desc') }}</p>
         </div>
-        <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-white">
-            &#9998; {{ __('cms.nav.edit_website_live') }}
+        <a href="{{ route('admin.builder.home') }}" class="btn btn-white">
+            &#9998; {{ __('cms.builder.open_builder_btn') }}
         </a>
     </div>
 
