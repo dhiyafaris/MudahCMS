@@ -120,6 +120,14 @@ class Cms
             return $value;
         }
 
+        // Transparently rewrite legacy /themes/<slug>/... asset URLs to /theme-assets/<slug>/...
+        // so root .htaccess can keep /themes/ 403 Forbidden on shared cPanel hosting.
+        if (Str::startsWith($value, '/themes/')) {
+            $value = '/theme-assets/'.substr($value, strlen('/themes/'));
+        } elseif (Str::startsWith($value, 'themes/')) {
+            $value = 'theme-assets/'.substr($value, strlen('themes/'));
+        }
+
         if (Str::startsWith($value, '/')) {
             $base = rtrim((string) request()->getBaseUrl(), '/');
             if ($base !== '' && ! Str::startsWith($value, $base.'/')) {
@@ -236,7 +244,7 @@ class Cms
 
     public static function themeAsset(string $path): string
     {
-        return asset('themes/'.self::activeTheme().'/'.ltrim($path, '/'));
+        return asset('theme-assets/'.self::activeTheme().'/'.ltrim($path, '/'));
     }
 
     public static function navPages(): Collection
@@ -263,6 +271,103 @@ class Cms
         }
 
         return $url;
+    }
+
+    /**
+     * Return dynamic social media links (with backwards-compatible fallback to legacy social_* keys).
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    public static function socialLinks(): array
+    {
+        $all = self::allSettings();
+
+        if (array_key_exists('social_links', $all) && is_string($all['social_links']) && trim($all['social_links']) !== '') {
+            $decoded = json_decode($all['social_links'], true);
+            if (is_array($decoded)) {
+                $links = [];
+                foreach ($decoded as $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+                    $url = trim((string) ($item['url'] ?? ''));
+                    if ($url === '' || ! preg_match('#^https?://#i', $url)) {
+                        continue;
+                    }
+                    $label = trim((string) ($item['label'] ?? ''));
+                    $links[] = [
+                        'label' => $label !== '' ? $label : self::detectSocialPlatform($url),
+                        'url' => $url,
+                    ];
+                }
+
+                return $links;
+            }
+        }
+
+        $legacy = [];
+        foreach ([
+            'Facebook' => self::setting('social_facebook'),
+            'Instagram' => self::setting('social_instagram'),
+            'TikTok' => self::setting('social_tiktok'),
+            'YouTube' => self::setting('social_youtube'),
+            'LinkedIn' => self::setting('social_linkedin'),
+        ] as $label => $url) {
+            if (! empty($url)) {
+                $legacy[] = ['label' => $label, 'url' => (string) $url];
+            }
+        }
+
+        return $legacy;
+    }
+
+    /**
+     * Auto-detect a friendly social media platform name from a URL.
+     */
+    public static function detectSocialPlatform(string $url): string
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $host = preg_replace('/^www\./', '', $host) ?: '';
+
+        $map = [
+            'facebook.com' => 'Facebook',
+            'fb.com' => 'Facebook',
+            'instagram.com' => 'Instagram',
+            'tiktok.com' => 'TikTok',
+            'youtube.com' => 'YouTube',
+            'youtu.be' => 'YouTube',
+            'linkedin.com' => 'LinkedIn',
+            'x.com' => 'X (Twitter)',
+            'twitter.com' => 'X (Twitter)',
+            'threads.net' => 'Threads',
+            't.me' => 'Telegram',
+            'telegram.me' => 'Telegram',
+            'wa.me' => 'WhatsApp',
+            'whatsapp.com' => 'WhatsApp',
+            'shopee.com.my' => 'Shopee',
+            'shopee.com' => 'Shopee',
+            'lazada.com.my' => 'Lazada',
+            'github.com' => 'GitHub',
+            'behance.net' => 'Behance',
+            'dribbble.com' => 'Dribbble',
+            'pinterest.com' => 'Pinterest',
+            'discord.gg' => 'Discord',
+            'discord.com' => 'Discord',
+        ];
+
+        foreach ($map as $domain => $name) {
+            if ($host === $domain || str_ends_with($host, '.'.$domain)) {
+                return $name;
+            }
+        }
+
+        if ($host !== '') {
+            $part = explode('.', $host)[0];
+
+            return Str::headline($part);
+        }
+
+        return 'Social Link';
     }
 
     public static function siteLogoUrl(): ?string

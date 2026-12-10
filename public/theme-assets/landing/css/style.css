@@ -31,10 +31,10 @@ img { max-width: 100%; height: auto; display: block; }
     backdrop-filter: blur(10px);
     border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
-.lp-header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 16px; }
-.lp-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; }
-.lp-brand-logo { height: 34px; width: auto; border-radius: 8px; }
-.lp-brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--theme-accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
+.lp-header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 68px; gap: 12px; }
+.lp-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; min-width: 0; }
+.lp-brand-logo { height: 34px; width: auto; border-radius: 8px; flex-shrink: 0; }
+.lp-brand-mark { width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: var(--theme-accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; }
 .lp-nav { display: flex; align-items: center; gap: 18px; font-weight: 600; font-size: 0.95rem; }
 .lp-nav a:hover { color: var(--theme-accent); }
 
@@ -48,7 +48,7 @@ img { max-width: 100%; height: auto; display: block; }
 .lp-btn-primary:hover { background: var(--theme-accent-dark); color: #fff; }
 .lp-btn-outline { border-color: rgba(148, 163, 184, 0.45); background: transparent; }
 .lp-btn-outline:hover { border-color: var(--theme-accent); color: var(--theme-accent); }
-.lp-btn-sm { padding: 9px 18px; font-size: 0.9rem; }
+.lp-btn-sm { padding: 9px 16px; font-size: 0.88rem; white-space: nowrap; flex-shrink: 0; }
 .lp-btn-full { width: 100%; }
 
 .lp-hero { padding: 72px 0 64px; }

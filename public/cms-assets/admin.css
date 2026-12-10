@@ -922,6 +922,123 @@ a:hover {
     z-index: 45;
 }
 
+/* Super Admin Small Brand Footer */
+.admin-brand-footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.admin-brand-footer a {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.admin-brand-footer a:hover {
+    color: var(--primary);
+}
+
+/* Concept Guide Card */
+.concept-guide-card {
+    border-left: 4px solid var(--primary);
+}
+
+/* Dynamic Social Links Repeater */
+.social-repeater-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.social-repeater-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    padding: 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    background: var(--surface-subtle);
+}
+
+.social-repeater-url,
+.social-repeater-name {
+    min-width: 0;
+}
+
+.social-repeater-remove {
+    display: flex;
+    align-items: center;
+}
+
+/* Page Alignment Picker */
+.align-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.align-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 10px;
+    border: 2px solid var(--border-soft);
+    border-radius: 10px;
+    background: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.align-choice.is-selected,
+.align-choice:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.align-choice input[type="radio"] {
+    accent-color: var(--primary);
+}
+
+/* Global Word-Wrap & Overflow Guards */
+.card,
+.card-body,
+.card-header,
+.page-header,
+.stat-card,
+.form-group,
+.admin-content {
+    min-width: 0;
+}
+
+.card-title,
+.page-title,
+.page-subtitle,
+.media-item-title,
+.topbar-title,
+code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.form-control,
+.form-select,
+.form-textarea {
+    max-width: 100%;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
     .mobile-menu-btn {
@@ -953,10 +1070,62 @@ a:hover {
     }
 
     .admin-content {
-        padding: 20px 16px 40px;
+        padding: 18px 14px 40px;
     }
 
     .admin-topbar {
-        padding: 12px 16px;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .social-repeater-row {
+        grid-template-columns: 1fr;
+    }
+
+    .social-repeater-remove {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 560px) {
+    .page-title {
+        font-size: 22px;
+    }
+
+    .hero-cta-card {
+        padding: 20px 18px;
+    }
+
+    .card-header,
+    .card-body {
+        padding: 16px;
+    }
+
+    .topbar-actions {
+        width: 100%;
+    }
+
+    .topbar-actions .btn {
+        flex: 1;
+        font-size: 13px;
+        padding: 8px 10px;
+    }
+
+    .align-choice-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .stat-card {
+        padding: 14px;
+    }
+
+    .stat-value {
+        font-size: 24px;
     }
 }

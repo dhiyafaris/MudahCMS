@@ -19,10 +19,20 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 | **Keselamatan Sebelum Aktif** | Mengaktifkan kod muat naik tanpa semakan statik | **Pengimbas Keselamatan & Sintaks Terbina** menolak `.php`, `<?php`, `<script>` (dalam add-on), Zip Slip, dan tag rosak sebelum pasang/simpan |
 | **Perlindungan Kerosakan** | Ralat PHP = Skrin Putih (*White Screen of Death*) | Add-on terasing (*fault-isolated*); tema tersuai yang rosak automatik kembali (*auto-fallback*) ke tema `starter` |
 | **Pangkalan Data & Hosting** | Perlu setup MySQL + SSH / alat luar | **SQLite Satu Fail** (`database.sqlite`) + pemasangan **satu folder `public_html` cPanel** melalui File Manager / ZIP |
-| **Pengalaman Suntingan** | Pembina halaman (*page builder*) yang berat | **Suntingan Hibrid:** Panel `/admin` mesra semua peringkat umur + **Suntingan Visual Klik-untuk-Edit** (`data-cms`) + **Preset Warna 1-Klik** |
+| **Pengalaman Suntingan** | Pembina halaman (*page builder*) yang berat | **Suntingan Hibrid:** Panel `/admin` mesra semua peringkat umur + **Editor Visual Klik-untuk-Edit Lengkap** (perenggan, tajuk, jajaran teks, pautan & gambar) + **Auto-Import Google Fonts** & **Preset Warna 1-Klik** |
 | **Pemulihan Kesilapan** | Perlu plugin sandaran (*backup*) pihak ketiga | **Sejarah Versi Automatik** (20 salinan terakhir) dengan **Pulih 1-Klik** + **Muat Turun Sandaran SQLite 1-Klik** |
 | **Borang Hubungi** | Plugin borang pihak ketiga yang berat | **Borang Deklaratif Sifar-PHP** (`addon.json`) dengan CSRF, anti-spam *honeypot*, *rate limiting* & Peti Masuk Borang SQLite |
 | **Analitik Pelawat** | Penjejak luar + banner cookie | **Analitik Privasi Tanpa Cookie Terbina** (kiraan harian dalam SQLite, tiada simpanan IP, tiada cookie) |
+
+---
+
+## Sesuai untuk Freelancer, Pereka Web & Syarikat (Dual Login)
+
+Mudah CMS direka khas untuk **pereka web bebas (*freelancer*), pembangun, dan syarikat / agensi** yang membina laman web untuk klien:
+
+- **1. Akaun Super Admin (Pembangun / Freelancer):** Memegang kawalan teknikal penuh ke atas Konsep Laman (`site_mode`), Studio Tema, Studio Tema AI & Token API, kod/muat naik ZIP Add-on, Pengguna, Sandaran SQLite, dan penyelenggaraan Cache.
+- **2. Akaun Pemilik Laman / Klien (`Editor`):** Membolehkan klien mengemas kini kandungan laman web, perenggan, gambar, artikel berita, produk, galeri, pautan bio, warna jenama, Google Fonts, media sosial, dan peti masuk borang sendiri **tanpa mengganggu tetapan teknikal Super Admin yang boleh menyebabkan laman web gagal berfungsi**.
+- **Panel Klien Kemas & Profesional:** Maklumat versi kecil Mudah CMS di bahagian bawah papan pemuka hanya dipaparkan kepada Super Admin — menjadikan papan pemuka klien lebih bersih dan kemas.
 
 ---
 

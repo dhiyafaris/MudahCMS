@@ -14,7 +14,7 @@ class HtmlSanitizer
      * @var array<string, list<string>>
      */
     private const ALLOWED_TAGS = [
-        'p' => ['class'],
+        'p' => ['class', 'style'],
         'br' => [],
         'strong' => [],
         'b' => [],
@@ -22,22 +22,22 @@ class HtmlSanitizer
         'i' => [],
         'u' => [],
         's' => [],
-        'h2' => ['class'],
-        'h3' => ['class'],
-        'h4' => ['class'],
-        'ul' => ['class'],
-        'ol' => ['class'],
-        'li' => [],
-        'blockquote' => ['class'],
+        'h2' => ['class', 'style'],
+        'h3' => ['class', 'style'],
+        'h4' => ['class', 'style'],
+        'ul' => ['class', 'style'],
+        'ol' => ['class', 'style'],
+        'li' => ['style'],
+        'blockquote' => ['class', 'style'],
         'hr' => [],
         'a' => ['href', 'title', 'target', 'rel'],
         'img' => ['src', 'alt', 'title', 'class'],
-        'figure' => ['class'],
-        'figcaption' => [],
+        'figure' => ['class', 'style'],
+        'figcaption' => ['style'],
         'pre' => [],
         'code' => [],
-        'span' => ['class'],
-        'div' => ['class'],
+        'span' => ['class', 'style'],
+        'div' => ['class', 'style'],
     ];
 
     private const DROP_WITH_CONTENT = [
@@ -165,6 +165,14 @@ class HtmlSanitizer
 
                     if ($attrName === 'target' && ! in_array($value, ['_blank', '_self'], true)) {
                         $attrsToRemove[] = $attr->name;
+                    }
+
+                    if ($attrName === 'style') {
+                        if (preg_match('/text-align\s*:\s*(left|center|right|justify)\b/i', $value, $m)) {
+                            $child->setAttribute('style', 'text-align: '.strtolower($m[1]).';');
+                        } else {
+                            $attrsToRemove[] = $attr->name;
+                        }
                     }
                 }
 

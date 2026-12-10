@@ -42,7 +42,7 @@ class Media extends Model
 
     public function relativeUrl(): string
     {
-        return '/'.ltrim($this->path, '/');
+        return \App\Support\Cms::resolvePublicUrl('/'.ltrim($this->path, '/'));
     }
 
     public function humanSize(): string

@@ -61,7 +61,7 @@ class SafeExtensionSystemTest extends TestCase
         // Duplicate starter into temporary custom theme
         $slug = 'test-custom-theme';
         $this->cleanupDirs[] = base_path('themes/'.$slug);
-        $this->cleanupDirs[] = public_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
 
         $this->actingAs($admin)->post('/admin/themes/duplicate', [
             'source_slug' => 'starter',
@@ -267,7 +267,7 @@ class SafeExtensionSystemTest extends TestCase
         $themeSlug = 'cli-test-theme';
         $addonSlug = 'cli-test-addon';
         $this->cleanupDirs[] = base_path('themes/'.$themeSlug);
-        $this->cleanupDirs[] = public_path('themes/'.$themeSlug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$themeSlug);
         $this->cleanupDirs[] = base_path('addons/'.$addonSlug);
 
         $this->artisan('cms:make-theme', ['slug' => $themeSlug, '--name' => 'CLI Theme'])

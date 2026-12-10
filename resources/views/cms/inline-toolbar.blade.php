@@ -55,12 +55,26 @@
     </div>
 
     {{-- Floating RichText Mini-Toolbar --}}
-    <div id="cms-richtext-toolbar" class="cms-rt-toolbar" hidden>
-        <button type="button" data-cmd="bold" title="Bold"><strong>B</strong></button>
-        <button type="button" data-cmd="italic" title="Italic"><em>I</em></button>
-        <button type="button" data-cmd="insertUnorderedList" title="Bullet List">&bull; List</button>
-        <button type="button" data-cmd="createLink" title="Add Link">Link</button>
-        <button type="button" data-cmd="removeFormat" title="Clear Formatting">Clear</button>
+    <div id="cms-richtext-toolbar" class="cms-rt-toolbar" hidden role="toolbar" aria-label="Text Formatting">
+        <button type="button" data-cmd="bold" title="{{ __('cms.inline.rt_bold') }}"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" title="{{ __('cms.inline.rt_italic') }}"><em>I</em></button>
+        <button type="button" data-cmd="underline" title="{{ __('cms.inline.rt_underline') }}"><u>U</u></button>
+        <span class="cms-rt-sep" aria-hidden="true"></span>
+        <button type="button" data-cmd="formatBlock" data-val="h2" title="Heading 2">H2</button>
+        <button type="button" data-cmd="formatBlock" data-val="h3" title="Heading 3">H3</button>
+        <button type="button" data-cmd="formatBlock" data-val="p" title="{{ __('cms.inline.rt_paragraph') }}">P</button>
+        <button type="button" data-cmd="insertUnorderedList" title="{{ __('cms.inline.rt_bullet_list') }}">&bull; List</button>
+        <button type="button" data-cmd="insertOrderedList" title="{{ __('cms.inline.rt_number_list') }}">1. List</button>
+        <button type="button" data-cmd="formatBlock" data-val="blockquote" title="{{ __('cms.inline.rt_quote') }}">&ldquo;&rdquo;</button>
+        <span class="cms-rt-sep" aria-hidden="true"></span>
+        <button type="button" data-cmd="align" data-val="left" title="{{ __('cms.inline.rt_align_left') }}">L</button>
+        <button type="button" data-cmd="align" data-val="center" title="{{ __('cms.inline.rt_align_center') }}">C</button>
+        <button type="button" data-cmd="align" data-val="right" title="{{ __('cms.inline.rt_align_right') }}">R</button>
+        <button type="button" data-cmd="align" data-val="justify" title="{{ __('cms.inline.rt_align_justify') }}">J</button>
+        <span class="cms-rt-sep" aria-hidden="true"></span>
+        <button type="button" data-cmd="createLink" title="{{ __('cms.inline.rt_link') }}">{{ __('cms.inline.rt_link') }}</button>
+        <button type="button" data-cmd="insertImage" title="{{ __('cms.inline.rt_image') }}">🖼️ {{ __('cms.inline.rt_image') }}</button>
+        <button type="button" data-cmd="removeFormat" title="{{ __('cms.inline.rt_clear') }}">&times;</button>
     </div>
 
     {{-- Inline Image Swap Modal --}}

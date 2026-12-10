@@ -12,8 +12,10 @@
     <div id="admin-sidebar-backdrop" class="sidebar-backdrop"></div>
 
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
-        @php($activeSiteMode = \App\Support\SiteMode::current())
-        @php($activeModeDef = \App\Support\SiteMode::find($activeSiteMode))
+        @php
+            $activeSiteMode = \App\Support\SiteMode::current();
+            $activeModeDef = \App\Support\SiteMode::find($activeSiteMode);
+        @endphp
         <div class="sidebar-brand">
             <a href="{{ route('admin.dashboard') }}" class="sidebar-brand-title">
                 {{ cms_setting('site_title', __('cms.app_name')) }}
@@ -64,6 +66,26 @@
             <a href="{{ route('admin.analytics.index') }}" class="sidebar-link {{ request()->routeIs('admin.analytics.*') ? 'is-active' : '' }}">
                 {{ __('cms.nav.analytics') }}
             </a>
+
+            <div class="sidebar-section">{{ __('cms.nav.modules_section') }}</div>
+            @if($activeSiteMode !== \App\Support\SiteMode::MODE_ECOMMERCE)
+                <a href="{{ route('admin.products.index') }}" class="sidebar-link {{ request()->routeIs('admin.products.*') ? 'is-active' : '' }}">
+                    🛍️ {{ __('cms.nav.products') }}
+                </a>
+                <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'is-active' : '' }}">
+                    🧾 {{ __('cms.nav.orders') }}
+                </a>
+            @endif
+            @if($activeSiteMode !== \App\Support\SiteMode::MODE_GALLERY)
+                <a href="{{ route('admin.gallery.index') }}" class="sidebar-link {{ request()->routeIs('admin.gallery.*') ? 'is-active' : '' }}">
+                    🖼️ {{ __('cms.nav.gallery') }}
+                </a>
+            @endif
+            @if($activeSiteMode !== \App\Support\SiteMode::MODE_LINK_IN_BIO)
+                <a href="{{ route('admin.bio-links.index') }}" class="sidebar-link {{ request()->routeIs('admin.bio-links.*') ? 'is-active' : '' }}">
+                    🔗 {{ __('cms.nav.bio_links') }}
+                </a>
+            @endif
 
             <div class="sidebar-section">{{ __('cms.nav.site_section') }}</div>
             <a href="{{ route('admin.design.customize') }}" class="sidebar-link {{ request()->routeIs('admin.design.*') ? 'is-active' : '' }}">
@@ -123,7 +145,7 @@
                 <button type="button" id="admin-mobile-menu-btn" class="mobile-menu-btn">
                     &#9776; {{ __('cms.front.menu') }}
                 </button>
-                <strong>@yield('title', __('cms.nav.dashboard'))</strong>
+                <strong class="topbar-title">@yield('title', __('cms.nav.dashboard'))</strong>
             </div>
             <div class="topbar-actions">
                 <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-success btn-sm">
@@ -153,6 +175,14 @@
             @endif
 
             @yield('content')
+
+            @if(auth()->user()->isSuperAdmin())
+                <footer class="admin-brand-footer" data-cms-admin-footer>
+                    <span>&copy; {{ date('Y') }} <a href="{{ config('cms.github_url', 'https://github.com/dhiyafaris/MudahCMS') }}" target="_blank" rel="noopener noreferrer">{{ __('cms.app_name') }}</a></span>
+                    <span>&middot;</span>
+                    <span>v{{ config('cms.version', '1.0.3') }}</span>
+                </footer>
+            @endif
         </main>
     </div>
 </div>

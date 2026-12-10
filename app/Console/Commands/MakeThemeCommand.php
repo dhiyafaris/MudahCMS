@@ -24,7 +24,7 @@ class MakeThemeCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("Zero-PHP theme created at themes/{$res['slug']}/ and assets synced to public/themes/{$res['slug']}/.");
+        $this->info("Zero-PHP theme created at themes/{$res['slug']}/ and assets synced to public/theme-assets/{$res['slug']}/.");
         $this->line('Edit templates/*.html and assets/style.css, then activate it in Admin Panel -> Theme Studio.');
 
         return self::SUCCESS;

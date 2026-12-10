@@ -38,6 +38,7 @@ class MediaUploader
         }
 
         $file->move($targetDir, $filename);
+        @chmod($targetDir.'/'.$filename, 0644);
 
         $relativePath = $subDir.'/'.$filename;
 

@@ -44,9 +44,9 @@
             <h2 class="section-title" {{{ cms.attr('home.features_title', 'text', 'Features Heading', 'home') }}}>
                 {{ cms.text('home.features_title', 'Why Clients Choose to Work With Us') }}
             </h2>
-            <p class="section-desc" {{{ cms.attr('home.features_subtitle', 'text', 'Features Subtitle', 'home') }}}>
-                {{ cms.text('home.features_subtitle', 'Everything you need to present your business professionally, with zero technical headache.') }}
-            </p>
+            <div class="section-desc" {{{ cms.attr('home.features_subtitle', 'richtext', 'Features Subtitle', 'home') }}}>
+                {{{ cms.richtext('home.features_subtitle', '<p>Everything you need to present your business professionally, with zero technical headache.</p>') }}}
+            </div>
         </div>
 
         <div class="cards-grid">
@@ -116,9 +116,9 @@
                 <h2 class="section-title" style="text-align:left;" {{{ cms.attr('home.news_title', 'text', 'Latest News Heading', 'home') }}}>
                     {{ cms.text('home.news_title', 'Latest News & Updates') }}
                 </h2>
-                <p class="section-desc" style="text-align:left;margin-bottom:0;" {{{ cms.attr('home.news_subtitle', 'text', 'Latest News Subtitle', 'home') }}}>
-                    {{ cms.text('home.news_subtitle', 'Announcements, tips, and stories from our team.') }}
-                </p>
+                <div class="section-desc" style="text-align:left;margin-bottom:0;" {{{ cms.attr('home.news_subtitle', 'richtext', 'Latest News Subtitle', 'home') }}}>
+                    {{{ cms.richtext('home.news_subtitle', '<p>Announcements, tips, and stories from our team.</p>') }}}
+                </div>
             </div>
             <a href="{{ routes.news }}" class="btn-theme btn-theme-outline btn-theme-sm">
                 {{ lang('cms.dashboard.view_all_posts') }} &rarr;
@@ -171,9 +171,9 @@
                 <h2 {{{ cms.attr('home.cta_title', 'text', 'CTA Banner Heading', 'home') }}}>
                     {{ cms.text('home.cta_title', 'Ready to Get Started or Have a Question?') }}
                 </h2>
-                <p {{{ cms.attr('home.cta_body', 'text', 'CTA Banner Subtitle', 'home') }}}>
-                    {{ cms.text('home.cta_body', 'Reach out to our team directly via WhatsApp or phone — we respond promptly during business hours.') }}
-                </p>
+                <div {{{ cms.attr('home.cta_body', 'richtext', 'CTA Banner Subtitle', 'home') }}}>
+                    {{{ cms.richtext('home.cta_body', '<p>Reach out to our team directly via WhatsApp or phone — we respond promptly during business hours.</p>') }}}
+                </div>
             </div>
             <div class="cta-actions">
                 {{#if site.whatsapp_url}}

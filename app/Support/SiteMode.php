@@ -105,6 +105,20 @@ class SiteMode
         return $all[$mode] ?? $all[self::MODE_BUSINESS];
     }
 
+    /**
+     * Reverse-lookup the built-in website concept mode that owns a given theme slug.
+     */
+    public static function modeForTheme(string $themeSlug): ?string
+    {
+        foreach (self::all() as $mode => $def) {
+            if (($def['theme'] ?? '') === $themeSlug) {
+                return $mode;
+            }
+        }
+
+        return null;
+    }
+
     public static function current(): string
     {
         $mode = (string) Cms::setting('site_mode', self::MODE_BUSINESS);
@@ -156,7 +170,7 @@ class SiteMode
 
         if ($switchTheme) {
             $themeSlug = (string) $def['theme'];
-            $res = ThemeManager::activate($themeSlug);
+            $res = ThemeManager::activate($themeSlug, syncMode: false);
             if ($res['ok']) {
                 $activeTheme = $themeSlug;
             } else {
@@ -234,7 +248,7 @@ class SiteMode
                 [
                     'title' => 'Modern Brand Showcase',
                     'category' => 'Branding',
-                    'image_url' => '/themes/starter/images/hero-placeholder.svg',
+                    'image_url' => '/theme-assets/starter/images/hero-placeholder.svg',
                     'caption' => 'Clean visual identity crafted for modern local businesses.',
                     'sort_order' => 1,
                     'is_published' => true,
@@ -242,7 +256,7 @@ class SiteMode
                 [
                     'title' => 'Studio Workspace Setup',
                     'category' => 'Editorial',
-                    'image_url' => '/themes/starter/images/about-placeholder.svg',
+                    'image_url' => '/theme-assets/starter/images/about-placeholder.svg',
                     'caption' => 'Behind the scenes of our creative production studio.',
                     'sort_order' => 2,
                     'is_published' => true,
@@ -250,7 +264,7 @@ class SiteMode
                 [
                     'title' => 'Digital Launch Campaign',
                     'category' => 'Web Design',
-                    'image_url' => '/themes/starter/images/sample-news-1.svg',
+                    'image_url' => '/theme-assets/starter/images/sample-news-1.svg',
                     'caption' => 'High-conversion launch visuals tailored for mobile audiences.',
                     'sort_order' => 3,
                     'is_published' => true,
@@ -258,7 +272,7 @@ class SiteMode
                 [
                     'title' => 'Product Lookbook Feature',
                     'category' => 'Branding',
-                    'image_url' => '/themes/starter/images/sample-news-2.svg',
+                    'image_url' => '/theme-assets/starter/images/sample-news-2.svg',
                     'caption' => 'Seasonal lookbook highlight with warm minimal tones.',
                     'sort_order' => 4,
                     'is_published' => true,
@@ -266,7 +280,7 @@ class SiteMode
                 [
                     'title' => 'Client Project Highlight',
                     'category' => 'Web Design',
-                    'image_url' => '/themes/starter/images/sample-page.svg',
+                    'image_url' => '/theme-assets/starter/images/sample-page.svg',
                     'caption' => 'Fast-loading showcase site built on Mudah CMS.',
                     'sort_order' => 5,
                     'is_published' => true,
@@ -286,7 +300,7 @@ class SiteMode
                     'category' => 'Bestseller',
                     'price_sen' => 8900,
                     'compare_price_sen' => 11900,
-                    'image_url' => '/themes/starter/images/hero-placeholder.svg',
+                    'image_url' => '/theme-assets/starter/images/hero-placeholder.svg',
                     'short_description' => 'Our most popular everyday starter set, ready to ship nationwide.',
                     'description' => 'Crafted with care and packed securely for delivery across Malaysia.',
                     'stock_status' => Product::STOCK_IN_STOCK,
@@ -301,7 +315,7 @@ class SiteMode
                     'category' => 'Gift Sets',
                     'price_sen' => 12900,
                     'compare_price_sen' => 14900,
-                    'image_url' => '/themes/starter/images/about-placeholder.svg',
+                    'image_url' => '/theme-assets/starter/images/about-placeholder.svg',
                     'short_description' => 'Thoughtfully curated box complete with custom greeting card.',
                     'description' => 'Ideal for corporate gifting, festive seasons, and special occasions.',
                     'stock_status' => Product::STOCK_IN_STOCK,
@@ -316,7 +330,7 @@ class SiteMode
                     'category' => 'Limited',
                     'price_sen' => 5500,
                     'compare_price_sen' => null,
-                    'image_url' => '/themes/starter/images/sample-news-1.svg',
+                    'image_url' => '/theme-assets/starter/images/sample-news-1.svg',
                     'short_description' => 'Small-batch seasonal release — limited units remaining.',
                     'description' => 'Available while stocks last. Order quickly via WhatsApp or DuitNow QR.',
                     'stock_status' => Product::STOCK_LOW_STOCK,
@@ -331,7 +345,7 @@ class SiteMode
                     'category' => 'Essentials',
                     'price_sen' => 3900,
                     'compare_price_sen' => null,
-                    'image_url' => '/themes/starter/images/sample-news-2.svg',
+                    'image_url' => '/theme-assets/starter/images/sample-news-2.svg',
                     'short_description' => 'Convenient value refill designed for returning customers.',
                     'description' => 'Eco-friendly refill pouch with the same trusted quality.',
                     'stock_status' => Product::STOCK_IN_STOCK,
@@ -344,6 +358,42 @@ class SiteMode
 
             foreach ($products as $prod) {
                 Product::create($prod);
+            }
+        }
+
+        // Seed starter articles for Business & Blog if posts table is empty (e.g. fresh /install)
+        if (in_array($mode, [self::MODE_BUSINESS, self::MODE_BLOG], true)
+            && Schema::hasTable('posts')
+            && Post::query()->count() === 0
+        ) {
+            $authorId = User::query()->value('id');
+            $starterPosts = [
+                [
+                    'slug' => 'welcome-to-our-new-website',
+                    'title' => 'Welcome to Our New Website',
+                    'category' => 'Updates',
+                    'excerpt' => 'We launched a fast, clean, mobile-friendly website so visitors can explore our services and reach us effortlessly.',
+                    'body' => '<p>Welcome! Every section on this site can be updated directly from the Admin Panel or using <strong>Edit Website Live</strong>.</p><p>Feel free to replace or delete this sample article anytime.</p>',
+                    'featured_image' => '/theme-assets/starter/images/sample-news-1.svg',
+                    'status' => Post::STATUS_PUBLISHED,
+                    'published_at' => now()->subDays(2),
+                    'author_id' => $authorId,
+                ],
+                [
+                    'slug' => 'tips-for-managing-your-website',
+                    'title' => 'Simple Tips for Keeping Your Website Fresh',
+                    'category' => 'Guides',
+                    'excerpt' => 'Keep your headlines sharp, update your photos regularly, and make it easy for customers to message you.',
+                    'body' => '<p>A great website stays simple, fast, and up to date. Use <strong>Design &amp; Colors</strong> to adjust your brand palette and Google Fonts in seconds.</p>',
+                    'featured_image' => '/theme-assets/starter/images/sample-news-2.svg',
+                    'status' => Post::STATUS_PUBLISHED,
+                    'published_at' => now()->subDay(),
+                    'author_id' => $authorId,
+                ],
+            ];
+
+            foreach ($starterPosts as $row) {
+                Post::create($row);
             }
         }
 
@@ -368,6 +418,14 @@ class SiteMode
                 'status' => Page::STATUS_PUBLISHED,
                 'show_in_nav' => true,
                 'nav_order' => 1,
+            ]);
+            Page::create([
+                'slug' => 'contact',
+                'title' => 'Contact',
+                'body' => '<p>Have a question or project in mind? Send us a message below.</p><p>[addon:contact-form]</p>',
+                'status' => Page::STATUS_PUBLISHED,
+                'show_in_nav' => true,
+                'nav_order' => 2,
             ]);
         }
     }

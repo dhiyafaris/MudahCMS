@@ -19,10 +19,20 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 | **Pre-Activation Security** | Activates uploaded code without static checks | **Built-in Security & Syntax Scanner** rejects `.php`, `<?php`, `<script>` (in add-ons), Zip Slip, and invalid tags before install/save |
 | **Crash Protection** | Fatal PHP error = White Screen of Death | Add-ons render in fault-isolated boundaries; broken custom themes auto-fallback to `starter` |
 | **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via File Manager / ZIP |
-| **Editing Experience** | Heavy visual page builders | **Hybrid Editing:** Accessible `/admin` panel (for all age groups) + **Click-to-Edit Visual Inline Editor** (`data-cms`) + **One-Click Vibe Presets** |
+| **Editing Experience** | Heavy visual page builders | **Hybrid Editing:** Accessible `/admin` panel (for all age groups) + **Rich Click-to-Edit Visual Inline Editor** (paragraphs, headings, alignment, links & images) + **Google Fonts Auto-Import** & **One-Click Vibe Presets** |
 | **Mistake Recovery** | External backup plugins | **Auto Version History** (last 20 snapshots) with **1-Click Rollback** + **One-Click SQLite Backup Download** |
 | **Contact Forms** | Heavy third-party form plugins | **Zero-PHP Declarative Forms** (`addon.json`) with CSRF, honeypot anti-spam, rate limiting & SQLite Form Inbox |
 | **Analytics** | External trackers + cookie banners | **Built-in Cookie-Free Privacy Analytics** (daily counts in SQLite, zero IP storage, zero cookies) |
+
+---
+
+## Built for Freelancers, Web Designers & Agencies (Dual Login)
+
+Mudah CMS is built from day one for **freelance web designers, developers, and digital agencies** handing over websites to non-technical clients:
+
+- **1. Super Admin / Developer Account:** Keeps full technical control over Website Concept (`site_mode`), Theme Studio, AI Theme Studio & API Tokens, Add-on code/ZIP uploads, Users, SQLite Backups, and Cache maintenance.
+- **2. Client / Website Owner Account (`Editor`):** Gives your client a clean, uncluttered dashboard to update text, paragraphs, images, news/blog posts, products, gallery photos, bio links, colors, Google Fonts, social links, and contact inbox **without ever touching or accidentally breaking technical Super Admin settings**.
+- **White-Label Friendly Client Panel:** Even the subtle Mudah CMS version footer only appears in the Super Admin dashboard — keeping your client's admin area clean and distraction-free.
 
 ---
 

@@ -3,6 +3,14 @@
 return [
     /*
     |--------------------------------------------------------------------------
+    | Mudah CMS Version & Repository Metadata
+    |--------------------------------------------------------------------------
+    */
+    'version' => '1.0.3',
+    'github_url' => 'https://github.com/dhiyafaris/MudahCMS',
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Active Theme
     |--------------------------------------------------------------------------
     | Matches a folder name inside /themes (e.g., themes/starter).
@@ -75,6 +83,7 @@ return [
         'cms-forms',
         'cms-shop',
         'cms-assets',
+        'theme-assets',
         'uploads',
         'themes',
         'addons',

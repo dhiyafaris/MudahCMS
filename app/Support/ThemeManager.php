@@ -78,10 +78,11 @@ class ThemeManager
 
     /**
      * Activate a theme only after it passes the Zero-PHP Security & Syntax Scanner.
+     * If activating a built-in concept theme, also syncs site_mode & seeds empty demo items.
      *
      * @return array{ok: bool, errors: list<string>}
      */
-    public static function activate(string $slug): array
+    public static function activate(string $slug, bool $syncMode = true): array
     {
         $dir = self::themesPath().'/'.$slug;
         $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
@@ -93,7 +94,119 @@ class ThemeManager
         self::syncAssetsToPublic($slug);
         Cms::setSetting('active_theme', $slug, 'technical');
 
+        if ($syncMode) {
+            $matchedMode = SiteMode::modeForTheme($slug);
+            if ($matchedMode !== null) {
+                Cms::setSetting('site_mode', $matchedMode, 'technical');
+                SiteMode::seedSampleDataForMode($matchedMode);
+            }
+        }
+
         return ['ok' => true, 'errors' => []];
+    }
+
+    /**
+     * Curated font library (System + popular Google Fonts) for Heading & Body typography.
+     *
+     * @return array<string, array{label: string, stack: string, google: ?string}>
+     */
+    public static function fontLibrary(): array
+    {
+        return [
+            'default' => ['label' => 'Theme Default', 'stack' => '', 'google' => null],
+            'system-sans' => ['label' => 'System Sans (Fastest)', 'stack' => "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", 'google' => null],
+            'Inter' => ['label' => 'Inter (Clean Modern Sans)', 'stack' => "'Inter', system-ui, sans-serif", 'google' => 'Inter'],
+            'Plus Jakarta Sans' => ['label' => 'Plus Jakarta Sans (Agency Modern)', 'stack' => "'Plus Jakarta Sans', system-ui, sans-serif", 'google' => 'Plus Jakarta Sans'],
+            'Poppins' => ['label' => 'Poppins (Friendly Geometric)', 'stack' => "'Poppins', system-ui, sans-serif", 'google' => 'Poppins'],
+            'Outfit' => ['label' => 'Outfit (Bold Startup)', 'stack' => "'Outfit', system-ui, sans-serif", 'google' => 'Outfit'],
+            'DM Sans' => ['label' => 'DM Sans (Crisp Minimal)', 'stack' => "'DM Sans', system-ui, sans-serif", 'google' => 'DM Sans'],
+            'Montserrat' => ['label' => 'Montserrat (Corporate Display)', 'stack' => "'Montserrat', system-ui, sans-serif", 'google' => 'Montserrat'],
+            'Nunito' => ['label' => 'Nunito (Warm Rounded)', 'stack' => "'Nunito', system-ui, sans-serif", 'google' => 'Nunito'],
+            'Rubik' => ['label' => 'Rubik (Playful Modern)', 'stack' => "'Rubik', system-ui, sans-serif", 'google' => 'Rubik'],
+            'Space Grotesk' => ['label' => 'Space Grotesk (Tech Editorial)', 'stack' => "'Space Grotesk', system-ui, sans-serif", 'google' => 'Space Grotesk'],
+            'Playfair Display' => ['label' => 'Playfair Display (Luxury Serif)', 'stack' => "'Playfair Display', Georgia, serif", 'google' => 'Playfair Display'],
+            'Lora' => ['label' => 'Lora (Editorial Serif)', 'stack' => "'Lora', Georgia, serif", 'google' => 'Lora'],
+            'Merriweather' => ['label' => 'Merriweather (Classic Reading Serif)', 'stack' => "'Merriweather', Georgia, serif", 'google' => 'Merriweather'],
+            'georgia' => ['label' => 'Georgia (System Serif)', 'stack' => "Georgia, 'Times New Roman', serif", 'google' => null],
+        ];
+    }
+
+    /**
+     * Sanitize a custom Google Font family name (or extract family name from a Google Fonts URL).
+     */
+    public static function sanitizeGoogleFontName(?string $raw): string
+    {
+        $raw = trim((string) $raw);
+        if ($raw === '') {
+            return '';
+        }
+
+        // If user pasted a Google Fonts URL (e.g. https://fonts.googleapis.com/css2?family=Lato:wght@400;700), extract "Lato"
+        if (str_contains($raw, 'fonts.googleapis.com') && preg_match('/family=([^&:]+)/i', $raw, $m)) {
+            $raw = urldecode(str_replace('+', ' ', $m[1]));
+        }
+
+        // Reject inputs containing HTML/CSS/script injection characters outright
+        if (preg_match('/[<>"\';(){}\\\\]/', $raw)) {
+            return '';
+        }
+
+        $clean = trim(preg_replace('/[^A-Za-z0-9 -]+/', '', $raw) ?? '');
+        $clean = preg_replace('/\s+/', ' ', $clean) ?? '';
+
+        return strlen($clean) >= 2 ? substr($clean, 0, 50) : '';
+    }
+
+    /**
+     * @return array{heading_font: string, heading_font_custom: string, body_font: string, body_font_custom: string, page_align: string, container_width: string}
+     */
+    public static function getTypographyAndLayout(): array
+    {
+        return [
+            'heading_font' => (string) Cms::setting('design_heading_font', 'default'),
+            'heading_font_custom' => (string) Cms::setting('design_heading_font_custom', ''),
+            'body_font' => (string) Cms::setting('design_body_font', 'default'),
+            'body_font_custom' => (string) Cms::setting('design_body_font_custom', ''),
+            'page_align' => (string) Cms::setting('design_page_align', 'left'),
+            'container_width' => (string) Cms::setting('design_container_width', '1140px'),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public static function saveTypographyAndLayout(array $input): void
+    {
+        $library = self::fontLibrary();
+
+        $headingFont = (string) ($input['heading_font'] ?? 'default');
+        if (! array_key_exists($headingFont, $library)) {
+            $headingFont = 'default';
+        }
+        $headingCustom = self::sanitizeGoogleFontName($input['heading_font_custom'] ?? '');
+
+        $bodyFont = (string) ($input['body_font'] ?? 'default');
+        if (! array_key_exists($bodyFont, $library)) {
+            $bodyFont = 'default';
+        }
+        $bodyCustom = self::sanitizeGoogleFontName($input['body_font_custom'] ?? '');
+
+        $align = (string) ($input['page_align'] ?? 'left');
+        if (! in_array($align, ['left', 'center', 'right'], true)) {
+            $align = 'left';
+        }
+
+        $width = (string) ($input['container_width'] ?? '1140px');
+        if (! in_array($width, ['960px', '1140px', '1320px'], true)) {
+            $width = '1140px';
+        }
+
+        Cms::setSetting('design_heading_font', $headingFont, 'design');
+        Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
+        Cms::setSetting('design_body_font', $bodyFont, 'design');
+        Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
+        Cms::setSetting('design_page_align', $align, 'design');
+        Cms::setSetting('design_container_width', $width, 'design');
     }
 
     /**
@@ -169,35 +282,108 @@ class ThemeManager
     }
 
     /**
-     * Generate safe inline CSS variables (<style>) for the active theme's Design Tokens.
+     * Generate safe Google Fonts <link> tags + inline CSS variables (<style>) for Design Tokens,
+     * Dual Typography (Heading + Body), and Page Alignment.
      */
     public static function renderTokenStyles(string $slug): string
     {
         $theme = self::find($slug);
-        if (! $theme || empty($theme['tokens_schema'])) {
-            return '';
-        }
-
-        $tokens = self::getTokens($slug);
         $rules = [];
+        $extraCss = [];
+        $googleFonts = [];
 
-        foreach ($theme['tokens_schema'] as $key => $def) {
-            $cssVar = (string) ($def['css_var'] ?? '');
-            if (! preg_match('/^--[a-zA-Z0-9_-]+$/', $cssVar)) {
-                continue;
-            }
-            $val = trim((string) ($tokens[$key] ?? ($def['default'] ?? '')));
-            if ($val !== '') {
-                $safeVal = preg_replace('/[;{}<>]/', '', $val);
-                $rules[] = "    {$cssVar}: {$safeVal};";
+        if ($theme && ! empty($theme['tokens_schema'])) {
+            $tokens = self::getTokens($slug);
+            foreach ($theme['tokens_schema'] as $key => $def) {
+                $cssVar = (string) ($def['css_var'] ?? '');
+                if (! preg_match('/^--[a-zA-Z0-9_-]+$/', $cssVar)) {
+                    continue;
+                }
+                $val = trim((string) ($tokens[$key] ?? ($def['default'] ?? '')));
+                if ($val !== '') {
+                    $safeVal = preg_replace('/[;{}<>]/', '', $val);
+                    $rules[$cssVar] = "    {$cssVar}: {$safeVal};";
+                }
             }
         }
 
-        if ($rules === []) {
-            return '';
+        // Apply Dual Typography (Heading Font + Body Font + Custom Google Font auto-import)
+        $typo = self::getTypographyAndLayout();
+        $library = self::fontLibrary();
+
+        $bodyStack = '';
+        if ($typo['body_font_custom'] !== '') {
+            $gf = self::sanitizeGoogleFontName($typo['body_font_custom']);
+            if ($gf !== '') {
+                $googleFonts[$gf] = $gf;
+                $bodyStack = "'{$gf}', system-ui, -apple-system, sans-serif";
+            }
+        } elseif (isset($library[$typo['body_font']]) && $library[$typo['body_font']]['stack'] !== '') {
+            $bodyStack = $library[$typo['body_font']]['stack'];
+            if (! empty($library[$typo['body_font']]['google'])) {
+                $googleFonts[$library[$typo['body_font']]['google']] = $library[$typo['body_font']]['google'];
+            }
         }
 
-        return "<style data-cms-tokens=\"".e($slug)."\">\n:root {\n".implode("\n", $rules)."\n}\n</style>";
+        $headingStack = '';
+        if ($typo['heading_font_custom'] !== '') {
+            $gf = self::sanitizeGoogleFontName($typo['heading_font_custom']);
+            if ($gf !== '') {
+                $googleFonts[$gf] = $gf;
+                $headingStack = "'{$gf}', system-ui, -apple-system, sans-serif";
+            }
+        } elseif (isset($library[$typo['heading_font']]) && $library[$typo['heading_font']]['stack'] !== '') {
+            $headingStack = $library[$typo['heading_font']]['stack'];
+            if (! empty($library[$typo['heading_font']]['google'])) {
+                $googleFonts[$library[$typo['heading_font']]['google']] = $library[$typo['heading_font']]['google'];
+            }
+        }
+
+        if ($bodyStack !== '') {
+            $rules['--theme-font'] = "    --theme-font: {$bodyStack};";
+            $extraCss[] = 'body { font-family: var(--theme-font); }';
+        }
+        if ($headingStack !== '') {
+            $rules['--theme-heading-font'] = "    --theme-heading-font: {$headingStack};";
+            $extraCss[] = 'h1, h2, h3, h4, .hero-title, .section-title, .lp-hero-title, .lp-section-title, .gal-title, .shop-title, .blog-featured-title, .blog-article-title, .bio-name { font-family: var(--theme-heading-font); }';
+        }
+
+        // Page Alignment & Container Width
+        $align = in_array($typo['page_align'], ['left', 'center', 'right'], true) ? $typo['page_align'] : 'left';
+        $width = in_array($typo['container_width'], ['960px', '1140px', '1320px'], true) ? $typo['container_width'] : '1140px';
+        $rules['--theme-text-align'] = "    --theme-text-align: {$align};";
+        $rules['--theme-container-max'] = "    --theme-container-max: {$width};";
+
+        if ($width !== '1140px') {
+            $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container { max-width: {$width}; }";
+        }
+        if ($align !== 'left') {
+            $flexAlign = $align === 'center' ? 'center' : 'flex-end';
+            $extraCss[] = "main .hero, main .section, main .lp-hero, main .lp-section, main .gal-hero, main .shop-hero { text-align: {$align}; }";
+            $extraCss[] = "main .hero-actions, main .lp-cta-row, main .lp-trust-row { justify-content: {$flexAlign}; }";
+        }
+
+        $out = [];
+        if ($googleFonts !== []) {
+            $families = [];
+            foreach ($googleFonts as $fontName) {
+                $families[] = 'family='.str_replace(' ', '+', $fontName).':wght@400;600;700;800';
+            }
+            $href = 'https://fonts.googleapis.com/css2?'.implode('&', $families).'&display=swap';
+            $out[] = '<link rel="preconnect" href="https://fonts.googleapis.com">';
+            $out[] = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
+            $out[] = '<link rel="stylesheet" href="'.e($href).'" data-cms-google-fonts="1">';
+        }
+
+        if ($rules !== [] || $extraCss !== []) {
+            $css = ":root {\n".implode("\n", array_values($rules))."\n}";
+            if ($extraCss !== []) {
+                $css .= "\n".implode("\n", $extraCss);
+            }
+            $out[] = "<style data-cms-tokens=\"".e($slug)."\">\n{$css}\n</style>";
+        }
+
+        return implode("\n", $out);
     }
 
     /**
@@ -407,7 +593,7 @@ class ThemeManager
     }
 
     /**
-     * Sync safe static assets from themes/<slug>/assets/ to public/themes/<slug>/.
+     * Sync safe static assets from themes/<slug>/assets/ to public/theme-assets/<slug>/.
      */
     public static function syncAssetsToPublic(string $slug): void
     {
@@ -416,7 +602,7 @@ class ThemeManager
             return;
         }
 
-        $target = public_path('themes/'.$slug);
+        $target = public_path('theme-assets/'.$slug);
         File::ensureDirectoryExists($target);
         File::copyDirectory($source, $target);
     }
@@ -501,13 +687,13 @@ class ThemeManager
         }
 
         // Ensure public assets exist for this theme
-        if (! File::isDirectory(public_path('themes/'.$slug)) && File::isDirectory($dir.'/assets')) {
+        if (! File::isDirectory(public_path('theme-assets/'.$slug)) && File::isDirectory($dir.'/assets')) {
             self::syncAssetsToPublic($slug);
         }
 
         $engine = new SafeTemplateEngine(
             addonRenderer: fn (string $addonSlug): string => AddonManager::renderAddon($addonSlug),
-            themeAssetResolver: fn (string $path): string => asset('themes/'.$slug.'/'.ltrim($path, '/')),
+            themeAssetResolver: fn (string $path): string => asset('theme-assets/'.$slug.'/'.ltrim($path, '/')),
         );
 
         $siteContext = self::buildSiteContext($slug);
@@ -581,18 +767,7 @@ HTML;
         $phone = (string) Cms::setting('phone', '');
         $whatsapp = (string) Cms::setting('whatsapp', '');
 
-        $socials = [];
-        foreach ([
-            'Facebook' => Cms::setting('social_facebook'),
-            'Instagram' => Cms::setting('social_instagram'),
-            'TikTok' => Cms::setting('social_tiktok'),
-            'YouTube' => Cms::setting('social_youtube'),
-            'LinkedIn' => Cms::setting('social_linkedin'),
-        ] as $label => $url) {
-            if (! empty($url)) {
-                $socials[] = ['label' => $label, 'url' => (string) $url];
-            }
-        }
+        $socials = Cms::socialLinks();
 
         $navPages = Cms::navPages()->map(fn ($p) => [
             'title' => $p->title,

@@ -7,9 +7,9 @@
             <h1 class="lp-hero-title" {{{ cms.attr('landing.hero_title', 'text', 'Landing Headline', 'landing') }}}>
                 {{ cms.text('landing.hero_title', 'Turn More Visitors Into Paying Customers Without the Complexity') }}
             </h1>
-            <p class="lp-hero-desc" {{{ cms.attr('landing.hero_desc', 'text', 'Landing Subheadline', 'landing') }}}>
-                {{ cms.text('landing.hero_desc', 'A crisp, mobile-first landing page tailored for Malaysian campaigns, services, and product launches. Click any text to edit live.') }}
-            </p>
+            <div class="lp-hero-desc" {{{ cms.attr('landing.hero_desc', 'richtext', 'Landing Subheadline', 'landing') }}}>
+                {{{ cms.richtext('landing.hero_desc', '<p>A crisp, mobile-first landing page tailored for Malaysian campaigns, services, and product launches. Click any text to edit live.</p>') }}}
+            </div>
             <div class="lp-cta-row">
                 {{#if site.whatsapp_url}}
                     <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="lp-btn lp-btn-primary" {{{ cms.attr('landing.cta_primary', 'text', 'Primary CTA Label', 'landing') }}}>
@@ -32,7 +32,7 @@
         </div>
 
         <div class="lp-hero-media">
-            <img src="{{ cms.image('landing.hero_image', '/themes/starter/images/hero-placeholder.svg') }}"
+            <img src="{{ cms.image('landing.hero_image', '/theme-assets/starter/images/hero-placeholder.svg') }}"
                  alt="Hero Showcase"
                  {{{ cms.attr('landing.hero_image', 'image', 'Landing Hero Image', 'landing') }}}>
         </div>
@@ -45,26 +45,26 @@
             <h2 class="lp-section-title" {{{ cms.attr('landing.benefits_title', 'text', 'Benefits Heading', 'landing') }}}>
                 {{ cms.text('landing.benefits_title', 'Why Customers Love Choosing Us') }}
             </h2>
-            <p class="lp-section-sub" {{{ cms.attr('landing.benefits_sub', 'text', 'Benefits Subheading', 'landing') }}}>
-                {{ cms.text('landing.benefits_sub', 'Clear value delivered quickly — everything your prospects need to decide with confidence.') }}
-            </p>
+            <div class="lp-section-sub" {{{ cms.attr('landing.benefits_sub', 'richtext', 'Benefits Subheading', 'landing') }}}>
+                {{{ cms.richtext('landing.benefits_sub', '<p>Clear value delivered quickly — everything your prospects need to decide with confidence.</p>') }}}
+            </div>
         </div>
 
         <div class="lp-grid-3">
             <div class="lp-card">
                 <div class="lp-card-num">01</div>
                 <h3 {{{ cms.attr('landing.b1_title', 'text', 'Benefit 1 Title', 'landing') }}}>{{ cms.text('landing.b1_title', 'Instant Setup & Fast Results') }}</h3>
-                <p {{{ cms.attr('landing.b1_desc', 'text', 'Benefit 1 Text', 'landing') }}}>{{ cms.text('landing.b1_desc', 'Designed to load in under a second on mobile networks so ad traffic never drops off.') }}</p>
+                <div {{{ cms.attr('landing.b1_desc', 'richtext', 'Benefit 1 Text', 'landing') }}}>{{{ cms.richtext('landing.b1_desc', '<p>Designed to load in under a second on mobile networks so ad traffic never drops off.</p>') }}}</div>
             </div>
             <div class="lp-card">
                 <div class="lp-card-num">02</div>
                 <h3 {{{ cms.attr('landing.b2_title', 'text', 'Benefit 2 Title', 'landing') }}}>{{ cms.text('landing.b2_title', 'Direct WhatsApp Conversion') }}</h3>
-                <p {{{ cms.attr('landing.b2_desc', 'text', 'Benefit 2 Text', 'landing') }}}>{{ cms.text('landing.b2_desc', 'Customers can enquire or order in one tap via WhatsApp or the built-in lead form.') }}</p>
+                <div {{{ cms.attr('landing.b2_desc', 'richtext', 'Benefit 2 Text', 'landing') }}}>{{{ cms.richtext('landing.b2_desc', '<p>Customers can enquire or order in one tap via WhatsApp or the built-in lead form.</p>') }}}</div>
             </div>
             <div class="lp-card">
                 <div class="lp-card-num">03</div>
                 <h3 {{{ cms.attr('landing.b3_title', 'text', 'Benefit 3 Title', 'landing') }}}>{{ cms.text('landing.b3_title', 'Quality Guaranteed') }}</h3>
-                <p {{{ cms.attr('landing.b3_desc', 'text', 'Benefit 3 Text', 'landing') }}}>{{ cms.text('landing.b3_desc', 'Backed by dedicated local support and hundreds of satisfied returning clients.') }}</p>
+                <div {{{ cms.attr('landing.b3_desc', 'richtext', 'Benefit 3 Text', 'landing') }}}>{{{ cms.richtext('landing.b3_desc', '<p>Backed by dedicated local support and hundreds of satisfied returning clients.</p>') }}}</div>
             </div>
         </div>
     </div>
@@ -76,9 +76,9 @@
             <h2 class="lp-section-title" {{{ cms.attr('landing.pricing_title', 'text', 'Packages Heading', 'landing') }}}>
                 {{ cms.text('landing.pricing_title', 'Simple, Transparent Packages') }}
             </h2>
-            <p class="lp-section-sub" {{{ cms.attr('landing.pricing_sub', 'text', 'Packages Subheading', 'landing') }}}>
-                {{ cms.text('landing.pricing_sub', 'Pick the option that fits your needs. Edit prices and details directly on screen.') }}
-            </p>
+            <div class="lp-section-sub" {{{ cms.attr('landing.pricing_sub', 'richtext', 'Packages Subheading', 'landing') }}}>
+                {{{ cms.richtext('landing.pricing_sub', '<p>Pick the option that fits your needs. Edit prices and details directly on screen.</p>') }}}
+            </div>
         </div>
 
         <div class="lp-grid-3">

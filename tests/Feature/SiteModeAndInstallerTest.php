@@ -341,6 +341,7 @@ class SiteModeAndInstallerTest extends TestCase
 
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame('https://dhiyafaris.com/web/install', $response->headers->get('Location'));
-        $this->assertSame('/web/themes/starter/images/hero-placeholder.svg', Cms::resolvePublicUrl('/themes/starter/images/hero-placeholder.svg'));
+        $this->assertSame('/web/theme-assets/starter/images/hero-placeholder.svg', Cms::resolvePublicUrl('/themes/starter/images/hero-placeholder.svg'));
+        $this->assertSame('/web/theme-assets/starter/images/hero-placeholder.svg', Cms::resolvePublicUrl('/theme-assets/starter/images/hero-placeholder.svg'));
     }
 }

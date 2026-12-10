@@ -1,10 +1,15 @@
+.cms-addon-contact,
+.cms-addon-contact * {
+    box-sizing: border-box;
+}
 .cms-addon-contact {
     max-width: 720px;
+    width: 100%;
     margin: 0 auto;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 32px 28px;
+    padding: 28px 24px;
     box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
 }
 .cms-addon-contact-heading {

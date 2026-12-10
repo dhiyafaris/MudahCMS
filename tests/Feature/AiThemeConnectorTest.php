@@ -90,7 +90,7 @@ class AiThemeConnectorTest extends TestCase
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
         $slug = 'ai-kopi-test';
         $this->cleanupDirs[] = base_path('themes/'.$slug);
-        $this->cleanupDirs[] = public_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
 
         // Save BYOK Gemini key -> stored encrypted in SQLite
         $this->actingAs($admin)->put('/admin/ai-themes/provider', [
@@ -153,7 +153,7 @@ class AiThemeConnectorTest extends TestCase
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
         $slug = 'ai-safe-copy-test';
         $this->cleanupDirs[] = base_path('themes/'.$slug);
-        $this->cleanupDirs[] = public_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
 
         // 1. PHP injection inside AI JSON output -> BLOCKED
         $evil = $this->validBundle($slug, 'Evil');
@@ -196,7 +196,7 @@ class AiThemeConnectorTest extends TestCase
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
         $slug = 'ai-external-api-theme';
         $this->cleanupDirs[] = base_path('themes/'.$slug);
-        $this->cleanupDirs[] = public_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
 
         // Unauthenticated API calls rejected (401)
         $this->getJson('/api/ai/v1/theme-spec')->assertUnauthorized();

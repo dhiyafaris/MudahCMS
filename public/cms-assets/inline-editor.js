@@ -33,6 +33,8 @@
     let editMode = false;
     let activeImageEl = null;
     let activeRichtextEl = null;
+    let imageModalMode = 'swap';
+    let savedRange = null;
     const originalState = new Map();
     const dirtyBlocks = new Map();
 
@@ -113,8 +115,14 @@
     function positionRichtextToolbar(el) {
         const rect = el.getBoundingClientRect();
         rtToolbar.hidden = false;
-        const top = Math.max(10, rect.top - 48);
-        const left = Math.max(10, Math.min(window.innerWidth - 290, rect.left));
+        const tbWidth = Math.min(rtToolbar.offsetWidth || 460, window.innerWidth - 20);
+        const tbHeight = rtToolbar.offsetHeight || 44;
+        let top = rect.top - tbHeight - 10;
+        if (top < 10) {
+            top = Math.min(window.innerHeight - tbHeight - 80, rect.bottom + 10);
+        }
+        top = Math.max(10, top);
+        const left = Math.max(10, Math.min(window.innerWidth - tbWidth - 10, rect.left));
         rtToolbar.style.top = top + 'px';
         rtToolbar.style.left = left + 'px';
     }
@@ -131,7 +139,7 @@
     }
 
     function onTextKeydown(e) {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             e.currentTarget.blur();
         }
@@ -143,6 +151,9 @@
 
     function onRichtextFocus(e) {
         activeRichtextEl = e.currentTarget;
+        try {
+            document.execCommand('defaultParagraphSeparator', false, 'p');
+        } catch (err) {}
         positionRichtextToolbar(activeRichtextEl);
     }
 
@@ -151,6 +162,7 @@
         e.preventDefault();
         e.stopPropagation();
         activeImageEl = e.currentTarget;
+        imageModalMode = 'swap';
         openImageModal();
     }
 
@@ -213,27 +225,83 @@
         }
     });
 
+    function saveSelectionRange() {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            savedRange = sel.getRangeAt(0).cloneRange();
+        } else {
+            savedRange = null;
+        }
+    }
+
+    function applyBlockTextAlign(alignVal) {
+        if (!activeRichtextEl) return;
+        const allowed = ['left', 'center', 'right', 'justify'];
+        if (!allowed.includes(alignVal)) return;
+
+        const sel = window.getSelection();
+        let targetBlock = null;
+        if (sel && sel.rangeCount > 0) {
+            let node = sel.anchorNode;
+            while (node && node !== activeRichtextEl) {
+                if (node.nodeType === 1 && /^(P|H2|H3|H4|LI|BLOCKQUOTE|DIV)$/.test(node.tagName)) {
+                    targetBlock = node;
+                    break;
+                }
+                node = node.parentNode;
+            }
+        }
+
+        if (targetBlock) {
+            targetBlock.style.textAlign = alignVal;
+        } else {
+            // Wrap bare text in a paragraph or align direct block children
+            const firstBlock = activeRichtextEl.querySelector('p, h2, h3, h4, div, blockquote');
+            if (firstBlock) {
+                firstBlock.style.textAlign = alignVal;
+            } else {
+                const p = document.createElement('p');
+                p.style.textAlign = alignVal;
+                p.innerHTML = activeRichtextEl.innerHTML;
+                activeRichtextEl.innerHTML = '';
+                activeRichtextEl.appendChild(p);
+            }
+        }
+    }
+
     // RichText mini-toolbar commands
     rtToolbar.addEventListener('mousedown', (e) => {
         const btn = e.target.closest('button[data-cmd]');
         if (!btn) return;
         e.preventDefault();
         const cmd = btn.dataset.cmd;
+        const val = btn.dataset.val || null;
+
         if (cmd === 'createLink') {
             const url = window.prompt('Enter URL (https://... or /page):', 'https://');
             if (url) {
                 document.execCommand('createLink', false, url);
             }
+        } else if (cmd === 'insertImage') {
+            saveSelectionRange();
+            imageModalMode = 'insert';
+            openImageModal();
+            return;
+        } else if (cmd === 'align') {
+            applyBlockTextAlign(val);
+        } else if (cmd === 'formatBlock' && val) {
+            document.execCommand('formatBlock', false, '<' + val + '>');
         } else {
-            document.execCommand(cmd, false, null);
+            document.execCommand(cmd, false, val);
         }
+
         if (activeRichtextEl) {
             markBlockChanged(activeRichtextEl);
         }
     });
 
     document.addEventListener('click', (e) => {
-        if (!rtToolbar.hidden && !rtToolbar.contains(e.target) && (!activeRichtextEl || !activeRichtextEl.contains(e.target))) {
+        if (!rtToolbar.hidden && !rtToolbar.contains(e.target) && (!imageModal || !imageModal.contains(e.target)) && (!activeRichtextEl || !activeRichtextEl.contains(e.target))) {
             hideRichtextToolbar();
         }
     });
@@ -408,6 +476,35 @@
     });
 
     function applyImageSwap(url) {
+        if (imageModalMode === 'insert' && activeRichtextEl) {
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+
+            activeRichtextEl.focus();
+            if (savedRange && activeRichtextEl.contains(savedRange.commonAncestorContainer)) {
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(savedRange);
+                savedRange.deleteContents();
+                savedRange.insertNode(img);
+                savedRange.setStartAfter(img);
+                savedRange.collapse(true);
+            } else {
+                const p = document.createElement('p');
+                p.appendChild(img);
+                activeRichtextEl.appendChild(p);
+            }
+
+            markBlockChanged(activeRichtextEl);
+            savedRange = null;
+            imageModalMode = 'swap';
+            closeImageModal();
+            return;
+        }
+
         if (!activeImageEl) return;
         activeImageEl.setAttribute('src', url);
         markBlockChanged(activeImageEl);

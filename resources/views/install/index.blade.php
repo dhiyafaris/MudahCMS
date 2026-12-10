@@ -100,7 +100,7 @@
             <div class="card-body">
                 <div class="form-grid">
                     <div class="form-group">
-                        <label class="form-label" for="admin_name">{{ __('cms.users.field_name') }}</label>
+                        <label class="form-label" for="admin_name">{{ __('cms.users.name') }}</label>
                         <input id="admin_name" type="text" name="admin_name" value="{{ old('admin_name', 'Super Admin') }}" class="form-control" required>
                     </div>
                     <div class="form-group">
@@ -112,7 +112,7 @@
                         <input id="admin_password" type="password" name="admin_password" class="form-control" minlength="8" required>
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label" for="admin_password_confirmation">{{ __('cms.users.field_password_confirm') }}</label>
+                        <label class="form-label" for="admin_password_confirmation">{{ __('cms.users.password_confirm') }}</label>
                         <input id="admin_password_confirmation" type="password" name="admin_password_confirmation" class="form-control" minlength="8" required>
                     </div>
                 </div>

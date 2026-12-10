@@ -18,6 +18,7 @@ class SettingController extends Controller
     {
         return view('admin.settings.edit', [
             'settings' => Cms::allSettings(),
+            'socialLinks' => Cms::socialLinks(),
             'themes' => Cms::availableThemes(),
             'modes' => SiteMode::all(),
             'currentMode' => SiteMode::current(),
@@ -42,6 +43,12 @@ class SettingController extends Controller
             'email' => ['nullable', 'email', 'max:150'],
             'address' => ['nullable', 'string', 'max:500'],
 
+            // Dynamic Social Links (auto-detects platform name if label left blank)
+            'social_links' => ['nullable', 'array', 'max:20'],
+            'social_links.*.label' => ['nullable', 'string', 'max:60'],
+            'social_links.*.url' => ['nullable', 'url', 'max:255'],
+
+            // Legacy keys kept for backwards compatibility
             'social_facebook' => ['nullable', 'url', 'max:255'],
             'social_instagram' => ['nullable', 'url', 'max:255'],
             'social_tiktok' => ['nullable', 'url', 'max:255'],
@@ -97,8 +104,24 @@ class SettingController extends Controller
         $previousMode = SiteMode::current();
         $requestedMode = $isSuperAdmin ? (string) ($validated['site_mode'] ?? $previousMode) : $previousMode;
 
-        // Remove site_mode and booleans handled explicitly below
-        unset($validated['site_mode'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
+        // Handle dynamic Social Media links array when present in form
+        if ($request->has('social_links_present') || array_key_exists('social_links', $validated)) {
+            $cleanSocials = [];
+            foreach ((array) ($validated['social_links'] ?? []) as $row) {
+                $url = trim((string) ($row['url'] ?? ''));
+                if ($url === '') {
+                    continue;
+                }
+                $label = trim((string) ($row['label'] ?? ''));
+                $cleanSocials[] = [
+                    'label' => $label !== '' ? $label : Cms::detectSocialPlatform($url),
+                    'url' => $url,
+                ];
+            }
+            Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
+        }
+
+        unset($validated['site_mode'], $validated['social_links'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
 
         foreach ($validated as $key => $value) {
             if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {

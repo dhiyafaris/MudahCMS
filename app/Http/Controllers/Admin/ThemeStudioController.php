@@ -26,6 +26,8 @@ class ThemeStudioController extends Controller
         return view('admin.themes.customize', [
             'theme' => $theme,
             'tokens' => $tokens,
+            'fontLibrary' => ThemeManager::fontLibrary(),
+            'typoLayout' => ThemeManager::getTypographyAndLayout(),
             'revisions' => Revision::query()
                 ->where('resource_type', Revision::TYPE_THEME_TOKENS)
                 ->where('resource_key', $activeSlug)
@@ -53,6 +55,19 @@ class ThemeStudioController extends Controller
 
         ThemeManager::saveTokens($activeSlug, $request->input('tokens', []));
 
+        if ($request->has('typo_layout_present')) {
+            ThemeManager::saveTypographyAndLayout($request->only([
+                'heading_font',
+                'heading_font_custom',
+                'body_font',
+                'body_font_custom',
+                'page_align',
+                'container_width',
+            ]));
+        }
+
+        Cms::flushMemoryCache();
+
         return redirect()
             ->route('admin.design.customize')
             ->with('success', __('cms.studio.tokens_saved'));
@@ -75,6 +90,15 @@ class ThemeStudioController extends Controller
         }
 
         Cms::setSetting('theme_tokens_'.$activeSlug, '', 'design');
+        ThemeManager::saveTypographyAndLayout([
+            'heading_font' => 'default',
+            'heading_font_custom' => '',
+            'body_font' => 'default',
+            'body_font_custom' => '',
+            'page_align' => 'left',
+            'container_width' => '1140px',
+        ]);
+        Cms::flushMemoryCache();
 
         return redirect()
             ->route('admin.design.customize')
@@ -278,9 +302,10 @@ class ThemeStudioController extends Controller
             File::deleteDirectory($dir);
         }
 
-        $publicDir = public_path('themes/'.$slug);
-        if (File::isDirectory($publicDir)) {
-            File::deleteDirectory($publicDir);
+        foreach ([public_path('theme-assets/'.$slug), public_path('themes/'.$slug)] as $publicDir) {
+            if (File::isDirectory($publicDir)) {
+                File::deleteDirectory($publicDir);
+            }
         }
 
         return redirect()

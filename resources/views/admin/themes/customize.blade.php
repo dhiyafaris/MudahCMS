@@ -49,19 +49,18 @@
         </div>
     @endif
 
-    <div class="card">
-        <div class="card-header">
-            <h2 class="card-title">{{ $theme['name'] ?? 'Active Theme' }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>
-            <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
-        </div>
-        <div class="card-body">
-            @if(empty($theme['tokens_schema']))
-                <p style="margin:0;color:var(--text-muted);">The active theme does not declare customizable design tokens in <code>theme.json</code>.</p>
-            @else
-                <form method="POST" action="{{ route('admin.design.update') }}">
-                    @csrf
-                    @method('PUT')
+    <form method="POST" action="{{ route('admin.design.update') }}">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="typo_layout_present" value="1">
 
+        @if(!empty($theme['tokens_schema']))
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">{{ $theme['name'] ?? 'Active Theme' }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>
+                    <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
+                </div>
+                <div class="card-body">
                     <div class="form-grid">
                         @foreach($theme['tokens_schema'] as $key => $def)
                             @php
@@ -77,9 +76,10 @@
                                             type="color"
                                             name="tokens[{{ $key }}]"
                                             value="{{ $val }}"
+                                            data-color-picker
                                             style="width:62px;height:46px;padding:3px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:#fff;"
                                         >
-                                        <span class="badge badge-neutral" style="font-family:monospace;">{{ $val }}</span>
+                                        <span class="badge badge-neutral" data-color-hex style="font-family:monospace;">{{ $val }}</span>
                                     </div>
                                 @elseif($type === 'select' && !empty($def['options']))
                                     <select id="token-{{ $key }}" name="tokens[{{ $key }}]" class="form-select">
@@ -98,12 +98,133 @@
                             </div>
                         @endforeach
                     </div>
+                </div>
+            </div>
+        @endif
 
-                    <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
-                </form>
-            @endif
+        @php
+            $headingFont = old('heading_font', $typoLayout['heading_font'] ?? 'default');
+            $headingCustom = old('heading_font_custom', $typoLayout['heading_font_custom'] ?? '');
+            $bodyFont = old('body_font', $typoLayout['body_font'] ?? 'default');
+            $bodyCustom = old('body_font_custom', $typoLayout['body_font_custom'] ?? '');
+            $pageAlign = old('page_align', $typoLayout['page_align'] ?? 'left');
+            $containerWidth = old('container_width', $typoLayout['container_width'] ?? '1140px');
+        @endphp
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">🔤 {{ __('cms.design.typography_title') }}</h2>
+                <span class="badge badge-neutral">Google Fonts</span>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;margin-bottom:16px;color:var(--text-muted);font-size:0.93rem;">
+                    {{ __('cms.design.typography_help') }}
+                </p>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="heading_font">{{ __('cms.design.heading_font') }}</label>
+                        <select id="heading_font" name="heading_font" class="form-select">
+                            @foreach($fontLibrary as $fontKey => $fontDef)
+                                <option value="{{ $fontKey }}" {{ $headingFont === $fontKey ? 'selected' : '' }}>
+                                    {{ $fontDef['label'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="heading_font_custom">{{ __('cms.design.custom_google_font_heading') }}</label>
+                        <input
+                            id="heading_font_custom"
+                            type="text"
+                            name="heading_font_custom"
+                            value="{{ $headingCustom }}"
+                            class="form-control"
+                            placeholder="e.g. Syne or https://fonts.googleapis.com/css2?family=Syne"
+                        >
+                        <span class="form-help">{{ __('cms.design.custom_google_font_help') }}</span>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="body_font">{{ __('cms.design.body_font') }}</label>
+                        <select id="body_font" name="body_font" class="form-select">
+                            @foreach($fontLibrary as $fontKey => $fontDef)
+                                <option value="{{ $fontKey }}" {{ $bodyFont === $fontKey ? 'selected' : '' }}>
+                                    {{ $fontDef['label'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="body_font_custom">{{ __('cms.design.custom_google_font_body') }}</label>
+                        <input
+                            id="body_font_custom"
+                            type="text"
+                            name="body_font_custom"
+                            value="{{ $bodyCustom }}"
+                            class="form-control"
+                            placeholder="e.g. Lexend or https://fonts.googleapis.com/css2?family=Lexend"
+                        >
+                        <span class="form-help">{{ __('cms.design.custom_google_font_help') }}</span>
+                    </div>
+                </div>
+            </div>
         </div>
-    </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">📐 {{ __('cms.design.layout_title') }}</h2>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;margin-bottom:16px;color:var(--text-muted);font-size:0.93rem;">
+                    {{ __('cms.design.layout_help') }}
+                </p>
+
+                <div class="form-grid">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label">{{ __('cms.design.page_alignment') }}</label>
+                        <div class="align-choice-grid">
+                            @foreach(['left' => __('cms.design.align_left'), 'center' => __('cms.design.align_center'), 'right' => __('cms.design.align_right')] as $alignVal => $alignLabel)
+                                <label class="align-choice {{ $pageAlign === $alignVal ? 'is-selected' : '' }}">
+                                    <input type="radio" name="page_align" value="{{ $alignVal }}" {{ $pageAlign === $alignVal ? 'checked' : '' }}>
+                                    <span>{{ $alignLabel }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="container_width">{{ __('cms.design.container_width') }}</label>
+                        <select id="container_width" name="container_width" class="form-select">
+                            <option value="960px" {{ $containerWidth === '960px' ? 'selected' : '' }}>{{ __('cms.design.width_compact') }} (960px)</option>
+                            <option value="1140px" {{ $containerWidth === '1140px' ? 'selected' : '' }}>{{ __('cms.design.width_standard') }} (1140px)</option>
+                            <option value="1320px" {{ $containerWidth === '1320px' ? 'selected' : '' }}>{{ __('cms.design.width_wide') }} (1320px)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-bottom:24px;">
+            <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
+        </div>
+    </form>
+
+    <script>
+        document.querySelectorAll('[data-color-picker]').forEach(function (input) {
+            input.addEventListener('input', function () {
+                const badge = input.parentElement && input.parentElement.querySelector('[data-color-hex]');
+                if (badge) badge.textContent = input.value;
+            });
+        });
+        document.querySelectorAll('.align-choice input[type="radio"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                document.querySelectorAll('.align-choice').forEach(function (lbl) {
+                    lbl.classList.toggle('is-selected', lbl.contains(radio) && radio.checked);
+                });
+            });
+        });
+    </script>
 
     @if($revisions->isNotEmpty())
         <div class="card">
