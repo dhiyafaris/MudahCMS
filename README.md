@@ -1,23 +1,41 @@
 # Mudah CMS
 
-**Mudah CMS** is a lightweight, crash-proof **Laravel + SQLite** Content Management System designed for client websites, freelancers, and shared cPanel hosting — with **Zero-PHP sandboxed Themes & Add-ons**, **Visual Click-to-Edit Inline Editing**, **Auto Version History**, and **Cookie-Free Privacy Analytics**.
+**Mudah CMS** is a lightweight, crash-proof **Laravel + SQLite** Content Management System designed for client websites, freelancers, and shared cPanel hosting — with **6 Built-in Website Concepts**, **Zero-PHP Sandboxed Themes & Add-ons**, **Visual Click-to-Edit Inline Editing**, **Auto Version History**, and **Cookie-Free Privacy Analytics**.
 
-Built to eliminate WordPress plugin bloat, MySQL configuration overhead, and server crashes caused by untrusted third-party PHP themes or plugins.
+Built as a simpler, lighter alternative to traditional PHP CMS platforms — keeping setup effortless, hosting affordable, and everyday editing stress-free.
 
 ---
 
 ## Why Mudah CMS?
 
-| Feature | Traditional CMS (e.g. WordPress) | Mudah CMS |
+> *Designed for teams and creators who want a fast, low-maintenance website — without heavy plugin stacks, complex database setup, or risky server-side theme code.*
+
+| Feature | Typical Traditional CMS | Mudah CMS |
 | :--- | :--- | :--- |
-| **Themes & Plugins Execution** | Arbitrary PHP on server (`functions.php`, `.php` plugins) | **Zero-PHP Declarative Sandbox** — Themes use safe HTML (`templates/*.html`) + JSON + CSS; Add-ons are strictly **Zero-PHP & Zero-JS** |
-| **Pre-Activation Security** | Activates code blindly | **Built-in Security & Syntax Scanner** rejects `.php`, `<?php`, `<script>` (in add-ons), Zip Slip, and invalid tags before install/save |
-| **Crash Protection** | Fatal error = White Screen of Death | Add-ons render in fault-isolated boundaries; broken custom themes auto-fallback to `starter` |
-| **Database & Hosting** | MySQL setup + SSH/plugins | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via File Manager / ZIP |
-| **Editing Experience** | Heavy page builders | **Hybrid Editing:** Accessible `/admin` panel (for all age groups) + **Click-to-Edit Visual Inline Editor** (`data-cms`) |
+| **Website Concepts** | Single blog/business layout requiring heavy templates | **6 Built-in Website Concepts** (Business, Landing Page, Link-in-Bio, Gallery, Basic E-Commerce, Blog) — switch anytime in Settings |
+| **Themes & Plugins Execution** | Arbitrary PHP theme & plugin files on server | **Zero-PHP Declarative Sandbox** — Themes use safe HTML (`templates/*.html`) + JSON + CSS; Add-ons are strictly **Zero-PHP & Zero-JS** |
+| **Pre-Activation Security** | Activates uploaded code without static checks | **Built-in Security & Syntax Scanner** rejects `.php`, `<?php`, `<script>` (in add-ons), Zip Slip, and invalid tags before install/save |
+| **Crash Protection** | Fatal PHP error = White Screen of Death | Add-ons render in fault-isolated boundaries; broken custom themes auto-fallback to `starter` |
+| **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via File Manager / ZIP |
+| **Editing Experience** | Heavy visual page builders | **Hybrid Editing:** Accessible `/admin` panel (for all age groups) + **Click-to-Edit Visual Inline Editor** (`data-cms`) + **One-Click Vibe Presets** |
 | **Mistake Recovery** | External backup plugins | **Auto Version History** (last 20 snapshots) with **1-Click Rollback** + **One-Click SQLite Backup Download** |
 | **Contact Forms** | Heavy third-party form plugins | **Zero-PHP Declarative Forms** (`addon.json`) with CSRF, honeypot anti-spam, rate limiting & SQLite Form Inbox |
 | **Analytics** | External trackers + cookie banners | **Built-in Cookie-Free Privacy Analytics** (daily counts in SQLite, zero IP storage, zero cookies) |
+
+---
+
+## 6 Built-in Website Concepts (Site Modes)
+
+Choose your website style during installation (**Web Setup Wizard `/install`** or **CLI `php artisan cms:install`**) and switch anytime from **Admin Panel → Site Settings** (Super Admin only). Existing SQLite data is preserved safely when switching concepts.
+
+| Concept (`site_mode`) | Built-in Zero-PHP Theme | Ideal For |
+| :--- | :--- | :--- |
+| **Business Website** (`business`) | `themes/starter` | Company profiles, agencies, clinics, service businesses |
+| **Landing Page** (`landing`) | `themes/landing` | Single-page sales campaigns, promos, product launches |
+| **Link-in-Bio** (`link-in-bio`) | `themes/link-in-bio` | Creators, TikTok/IG sellers, freelancers (with click tracking) |
+| **Gallery / Portfolio** (`gallery`) | `themes/gallery` | Photographers, designers, caterers, wedding/event planners (built-in Vanilla JS Lightbox) |
+| **Basic E-Commerce** (`ecommerce`) | `themes/shop-basic` | Small online shops with cart drawer, WhatsApp checkout, DuitNow QR / Bank Transfer & Order Inbox |
+| **Blog & Editorial** (`blog`) | `themes/blog` | Writers, magazines, guides, and content hubs with categories & search |
 
 ---
 
@@ -32,7 +50,15 @@ composer run mudah:install
 php artisan serve
 ```
 
-### Default Demo Accounts
+Or run the interactive **CLI Installer** to pick your Website Concept, language, and custom admin account right away:
+
+```bash
+php artisan cms:install --force
+```
+
+> On a fresh empty database, visiting `/` in your browser automatically opens the **Web Setup Wizard (`/install`)**, which locks itself (`404`) once setup completes.
+
+### Default Demo Accounts (when seeded via `composer run mudah:install`)
 > **Important:** Change passwords or delete the demo Client account before deploying to production.
 
 | Role | Email | Password |
@@ -47,8 +73,8 @@ php artisan serve
 
 ## Role-Based Permissions
 
-- **Client / Editor:** Manage News & Blog, Custom Pages, Media Library, Visual Inline Editing, Form Inbox, Visitor Stats, **Design & Colors (Visual Design Tokens)**, and **Toggle/Configure installed Add-ons** — without touching code or uploading ZIPs.
-- **Super Admin / Developer:** Full control including **Theme Studio** (create/duplicate, upload `.zip`, safe HTML/CSS editor), **Add-on Code/Create/Upload**, Inline Content Blocks Inspector, Users & Roles, **One-Click SQLite Backup**, and **One-Click Clear Cache**.
+- **Client / Editor:** Manage News & Blog, Custom Pages, Bio Links, Gallery, Products & Orders, Media Library, Visual Inline Editing, Form Inbox, Visitor Stats, **Design & Colors (Visual Design Tokens & One-Click Vibe Presets)**, and **Toggle/Configure installed Add-ons** — without touching code or uploading ZIPs.
+- **Super Admin / Developer:** Full control including **Website Concept Switcher**, **Theme Studio** (create/duplicate, upload `.zip`, safe HTML/CSS editor), **Add-on Code/Create/Upload**, Inline Content Blocks Inspector, Users & Roles, **One-Click SQLite Backup**, and **One-Click Clear Cache**.
 
 ---
 
@@ -71,7 +97,7 @@ Every theme lives in `themes/<slug>/` (`theme.json`, `templates/*.html`, `assets
 - `{{{ addon('contact-form') }}}` — renders an enabled Add-on safely
 - `{{#if var}} ... {{else}} ... {{/if}}` & `{{#each latest_posts}} ... {{/each}}` — safe conditionals & loops
 
-Declare `"tokens"` in `theme.json` so clients can customize brand colors, fonts, and card roundness visually in **Admin Panel → Design & Colors**.
+Declare `"tokens"` and `"presets"` in `theme.json` so clients can customize brand colors, fonts, card roundness, and 1-click color moods in **Admin Panel → Design & Colors**.
 
 ---
 
@@ -99,10 +125,14 @@ Every add-on in `addons/<slug>/` contains ONLY `addon.json`, `template.html`, an
    ```bash
    php artisan cms:package-cpanel
    ```
-2. Upload the ZIP (`storage/app/cpanel-deploy-*.zip`) into your cPanel `public_html` directory via **File Manager** and click **Extract**.
-3. Update `.env` inside `public_html` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://yourdomain.com`).
-4. Ensure `database/`, `storage/`, `bootstrap/cache/`, and `public/uploads/` are writable (`755`).
-5. Root `.htaccess` automatically routes traffic to `public/` and returns **403 Forbidden** for `.env`, `database.sqlite`, `addons/`, `themes/`, `storage/`, and `vendor/`.
+2. In cPanel, set your domain's PHP version to **PHP 8.3+** with `pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, and `zip` enabled.
+3. Upload `storage/app/cpanel-deploy-*.zip` into `public_html` via **File Manager** and click **Extract**.
+4. Update `.env` inside `public_html` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://yourdomain.com`) and verify `755` permissions on `database/`, `storage/`, `bootstrap/cache/`, and `public/uploads/`.
+5. Root `.htaccess` automatically routes traffic to `public/` and blocks direct web access (`403 Forbidden`) to `.env`, `database.sqlite`, `addons/`, `themes/`, `storage/`, and `vendor/`.
+
+📖 **Need step-by-step instructions?** Read the full bilingual cPanel installation guide:
+- **English Guide:** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#english-guide)
+- **Panduan Bahasa Melayu:** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#panduan-bahasa-melayu)
 
 ---
 
