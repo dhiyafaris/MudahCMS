@@ -53,6 +53,7 @@ class ThemeManager
                 'author' => (string) ($manifest['author'] ?? 'Custom'),
                 'description' => (string) ($manifest['description'] ?? ''),
                 'tokens_schema' => is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [],
+                'presets' => is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [],
                 'is_active' => $slug === $active,
                 'is_valid' => $scan['valid'],
                 'errors' => $scan['errors'],
@@ -148,6 +149,23 @@ class ThemeManager
         Cms::setSetting('theme_tokens_'.$slug, json_encode($clean), 'design');
 
         return $clean;
+    }
+
+    /**
+     * Apply a named Design Token preset declared in theme.json.
+     *
+     * @return array<string, string>|null
+     */
+    public static function applyPreset(string $slug, string $presetKey): ?array
+    {
+        $theme = self::find($slug);
+        if (! $theme || ! isset($theme['presets'][$presetKey]['tokens']) || ! is_array($theme['presets'][$presetKey]['tokens'])) {
+            return null;
+        }
+
+        $merged = array_merge(self::getTokens($slug), $theme['presets'][$presetKey]['tokens']);
+
+        return self::saveTokens($slug, $merged);
     }
 
     /**
@@ -379,6 +397,7 @@ class ThemeManager
             'year' => date('Y'),
             'can_edit' => Cms::canInlineEdit(),
             'active_theme' => $themeSlug,
+            'site_mode' => Cms::siteMode(),
             'is_home' => request()->routeIs('home'),
             'is_news' => request()->routeIs('news.*'),
             'site' => [

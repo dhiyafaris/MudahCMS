@@ -1,0 +1,150 @@
+<section class="lp-hero">
+    <div class="lp-container lp-hero-grid">
+        <div>
+            <span class="lp-pill" {{{ cms.attr('landing.badge', 'text', 'Offer Badge', 'landing') }}}>
+                {{ cms.text('landing.badge', 'Limited Promo • Fast Delivery Nationwide') }}
+            </span>
+            <h1 class="lp-hero-title" {{{ cms.attr('landing.hero_title', 'text', 'Landing Headline', 'landing') }}}>
+                {{ cms.text('landing.hero_title', 'Turn More Visitors Into Paying Customers Without the Complexity') }}
+            </h1>
+            <p class="lp-hero-desc" {{{ cms.attr('landing.hero_desc', 'text', 'Landing Subheadline', 'landing') }}}>
+                {{ cms.text('landing.hero_desc', 'A crisp, mobile-first landing page tailored for Malaysian campaigns, services, and product launches. Click any text to edit live.') }}
+            </p>
+            <div class="lp-cta-row">
+                {{#if site.whatsapp_url}}
+                    <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="lp-btn lp-btn-primary" {{{ cms.attr('landing.cta_primary', 'text', 'Primary CTA Label', 'landing') }}}>
+                        {{ cms.text('landing.cta_primary', 'Claim Offer on WhatsApp') }} &rarr;
+                    </a>
+                {{else}}
+                    <a href="#contact" class="lp-btn lp-btn-primary" {{{ cms.attr('landing.cta_primary', 'text', 'Primary CTA Label', 'landing') }}}>
+                        {{ cms.text('landing.cta_primary', 'Get Started Now') }} &rarr;
+                    </a>
+                {{/if}}
+                <a href="#packages" class="lp-btn lp-btn-outline" {{{ cms.attr('landing.cta_secondary', 'text', 'Secondary CTA Label', 'landing') }}}>
+                    {{ cms.text('landing.cta_secondary', 'See Packages') }}
+                </a>
+            </div>
+            <div class="lp-trust-row">
+                <span {{{ cms.attr('landing.trust_1', 'text', 'Trust Point 1', 'landing') }}}>✓ {{ cms.text('landing.trust_1', 'Trusted by 500+ customers') }}</span>
+                <span {{{ cms.attr('landing.trust_2', 'text', 'Trust Point 2', 'landing') }}}>✓ {{ cms.text('landing.trust_2', 'Fast WhatsApp support') }}</span>
+                <span {{{ cms.attr('landing.trust_3', 'text', 'Trust Point 3', 'landing') }}}>✓ {{ cms.text('landing.trust_3', '100% transparent pricing') }}</span>
+            </div>
+        </div>
+
+        <div class="lp-hero-media">
+            <img src="{{ cms.image('landing.hero_image', '/themes/starter/images/hero-placeholder.svg') }}"
+                 alt="Hero Showcase"
+                 {{{ cms.attr('landing.hero_image', 'image', 'Landing Hero Image', 'landing') }}}>
+        </div>
+    </div>
+</section>
+
+<section id="benefits" class="lp-section lp-section-tint">
+    <div class="lp-container">
+        <div class="lp-section-head">
+            <h2 class="lp-section-title" {{{ cms.attr('landing.benefits_title', 'text', 'Benefits Heading', 'landing') }}}>
+                {{ cms.text('landing.benefits_title', 'Why Customers Love Choosing Us') }}
+            </h2>
+            <p class="lp-section-sub" {{{ cms.attr('landing.benefits_sub', 'text', 'Benefits Subheading', 'landing') }}}>
+                {{ cms.text('landing.benefits_sub', 'Clear value delivered quickly — everything your prospects need to decide with confidence.') }}
+            </p>
+        </div>
+
+        <div class="lp-grid-3">
+            <div class="lp-card">
+                <div class="lp-card-num">01</div>
+                <h3 {{{ cms.attr('landing.b1_title', 'text', 'Benefit 1 Title', 'landing') }}}>{{ cms.text('landing.b1_title', 'Instant Setup & Fast Results') }}</h3>
+                <p {{{ cms.attr('landing.b1_desc', 'text', 'Benefit 1 Text', 'landing') }}}>{{ cms.text('landing.b1_desc', 'Designed to load in under a second on mobile networks so ad traffic never drops off.') }}</p>
+            </div>
+            <div class="lp-card">
+                <div class="lp-card-num">02</div>
+                <h3 {{{ cms.attr('landing.b2_title', 'text', 'Benefit 2 Title', 'landing') }}}>{{ cms.text('landing.b2_title', 'Direct WhatsApp Conversion') }}</h3>
+                <p {{{ cms.attr('landing.b2_desc', 'text', 'Benefit 2 Text', 'landing') }}}>{{ cms.text('landing.b2_desc', 'Customers can enquire or order in one tap via WhatsApp or the built-in lead form.') }}</p>
+            </div>
+            <div class="lp-card">
+                <div class="lp-card-num">03</div>
+                <h3 {{{ cms.attr('landing.b3_title', 'text', 'Benefit 3 Title', 'landing') }}}>{{ cms.text('landing.b3_title', 'Quality Guaranteed') }}</h3>
+                <p {{{ cms.attr('landing.b3_desc', 'text', 'Benefit 3 Text', 'landing') }}}>{{ cms.text('landing.b3_desc', 'Backed by dedicated local support and hundreds of satisfied returning clients.') }}</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="packages" class="lp-section">
+    <div class="lp-container">
+        <div class="lp-section-head">
+            <h2 class="lp-section-title" {{{ cms.attr('landing.pricing_title', 'text', 'Packages Heading', 'landing') }}}>
+                {{ cms.text('landing.pricing_title', 'Simple, Transparent Packages') }}
+            </h2>
+            <p class="lp-section-sub" {{{ cms.attr('landing.pricing_sub', 'text', 'Packages Subheading', 'landing') }}}>
+                {{ cms.text('landing.pricing_sub', 'Pick the option that fits your needs. Edit prices and details directly on screen.') }}
+            </p>
+        </div>
+
+        <div class="lp-grid-3">
+            <div class="lp-price-card">
+                <h3 {{{ cms.attr('landing.p1_name', 'text', 'Package 1 Name', 'landing') }}}>{{ cms.text('landing.p1_name', 'Starter Pack') }}</h3>
+                <div class="lp-price" {{{ cms.attr('landing.p1_price', 'text', 'Package 1 Price', 'landing') }}}>{{ cms.text('landing.p1_price', 'RM 99') }}</div>
+                <div class="lp-price-desc" {{{ cms.attr('landing.p1_desc', 'richtext', 'Package 1 Features', 'landing') }}}>
+                    {{{ cms.richtext('landing.p1_desc', '<ul><li>Essential package for first-timers</li><li>Standard delivery included</li><li>WhatsApp customer support</li></ul>') }}}
+                </div>
+                <a href="#contact" class="lp-btn lp-btn-outline lp-btn-full">Choose Starter</a>
+            </div>
+
+            <div class="lp-price-card lp-price-featured">
+                <span class="lp-popular-badge">Most Popular</span>
+                <h3 {{{ cms.attr('landing.p2_name', 'text', 'Package 2 Name', 'landing') }}}>{{ cms.text('landing.p2_name', 'Value Bundle') }}</h3>
+                <div class="lp-price" {{{ cms.attr('landing.p2_price', 'text', 'Package 2 Price', 'landing') }}}>{{ cms.text('landing.p2_price', 'RM 199') }}</div>
+                <div class="lp-price-desc" {{{ cms.attr('landing.p2_desc', 'richtext', 'Package 2 Features', 'landing') }}}>
+                    {{{ cms.richtext('landing.p2_desc', '<ul><li>Best savings for families &amp; teams</li><li>Priority express processing</li><li>Free bonus gift included</li></ul>') }}}
+                </div>
+                <a href="#contact" class="lp-btn lp-btn-primary lp-btn-full">Choose Value Bundle</a>
+            </div>
+
+            <div class="lp-price-card">
+                <h3 {{{ cms.attr('landing.p3_name', 'text', 'Package 3 Name', 'landing') }}}>{{ cms.text('landing.p3_name', 'Premium VIP') }}</h3>
+                <div class="lp-price" {{{ cms.attr('landing.p3_price', 'text', 'Package 3 Price', 'landing') }}}>{{ cms.text('landing.p3_price', 'RM 399') }}</div>
+                <div class="lp-price-desc" {{{ cms.attr('landing.p3_desc', 'richtext', 'Package 3 Features', 'landing') }}}>
+                    {{{ cms.richtext('landing.p3_desc', '<ul><li>Full concierge service &amp; priority slot</li><li>Custom consultation included</li><li>Extended 12-month support</li></ul>') }}}
+                </div>
+                <a href="#contact" class="lp-btn lp-btn-outline lp-btn-full">Choose Premium</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="lp-section lp-section-tint">
+    <div class="lp-container">
+        <div class="lp-section-head">
+            <h2 class="lp-section-title" {{{ cms.attr('landing.testi_title', 'text', 'Testimonials Heading', 'landing') }}}>
+                {{ cms.text('landing.testi_title', 'What Our Customers Say') }}
+            </h2>
+        </div>
+        <div class="lp-grid-3">
+            <blockquote class="lp-quote">
+                <p {{{ cms.attr('landing.q1_text', 'text', 'Testimonial 1', 'landing') }}}>{{ cms.text('landing.q1_text', '"Super fast response on WhatsApp and the quality exceeded our expectations. Highly recommended!"') }}</p>
+                <footer {{{ cms.attr('landing.q1_author', 'text', 'Testimonial 1 Author', 'landing') }}}>{{ cms.text('landing.q1_author', 'Aina S. — Shah Alam') }}</footer>
+            </blockquote>
+            <blockquote class="lp-quote">
+                <p {{{ cms.attr('landing.q2_text', 'text', 'Testimonial 2', 'landing') }}}>{{ cms.text('landing.q2_text', '"Clean, honest pricing with zero hidden charges. Our whole team ordered the Value Bundle."') }}</p>
+                <footer {{{ cms.attr('landing.q2_author', 'text', 'Testimonial 2 Author', 'landing') }}}>{{ cms.text('landing.q2_author', 'Hafiz R. — Johor Bahru') }}</footer>
+            </blockquote>
+            <blockquote class="lp-quote">
+                <p {{{ cms.attr('landing.q3_text', 'text', 'Testimonial 3', 'landing') }}}>{{ cms.text('landing.q3_text', '"Easy process from enquiry to delivery. Will definitely come back for our next campaign."') }}</p>
+                <footer {{{ cms.attr('landing.q3_author', 'text', 'Testimonial 3 Author', 'landing') }}}>{{ cms.text('landing.q3_author', 'Mei Ling — Penang') }}</footer>
+            </blockquote>
+        </div>
+    </div>
+</section>
+
+<section id="faq" class="lp-section">
+    <div class="lp-container lp-narrow">
+        {{{ addon('faq-accordion') }}}
+    </div>
+</section>
+
+<section id="contact" class="lp-section lp-section-tint">
+    <div class="lp-container lp-narrow">
+        {{{ addon('contact-form') }}}
+    </div>
+</section>

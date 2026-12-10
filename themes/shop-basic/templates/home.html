@@ -1,0 +1,143 @@
+<section class="shop-hero">
+    <div class="shop-container shop-hero-inner">
+        <span class="shop-pill" {{{ cms.attr('shop.banner_pill', 'text', 'Shop Promo Badge', 'shop') }}}>
+            {{ cms.text('shop.banner_pill', 'Fast Shipping Across Malaysia • Order via WhatsApp or DuitNow QR') }}
+        </span>
+        <h1 class="shop-title" {{{ cms.attr('shop.hero_title', 'text', 'Shop Headline', 'shop') }}}>
+            {{ cms.text('shop.hero_title', 'Quality Everyday Essentials, Simple Checkout') }}
+        </h1>
+        <p class="shop-sub" {{{ cms.attr('shop.hero_desc', 'text', 'Shop Subheading', 'shop') }}}>
+            {{ cms.text('shop.hero_desc', 'Add items to your cart and place your order in seconds — zero complicated registration needed.') }}
+        </p>
+
+        {{#if product_categories}}
+            <div class="shop-filters">
+                <button type="button" class="shop-filter-btn is-active" data-shop-filter="all">All Products</button>
+                {{#each product_categories}}
+                    <button type="button" class="shop-filter-btn" data-shop-filter="{{ name }}">{{ name }}</button>
+                {{/each}}
+            </div>
+        {{/if}}
+    </div>
+</section>
+
+<section class="shop-section"
+         id="shop-catalog-root"
+         data-checkout-url="{{ shop.checkout_url }}"
+         data-csrf="{{ shop.csrf_token }}"
+         data-currency="{{ shop.currency }}">
+    <div class="shop-container">
+        {{#each products}}
+            {{#if @first}}<div class="shop-grid">{{/if}}
+                <article class="product-card" data-product-category="{{ category }}">
+                    <div class="product-img-wrap">
+                        {{#if image_url}}
+                            <img src="{{ image_url }}" alt="{{ name }}" loading="lazy">
+                        {{else}}
+                            <div class="product-img-fallback">{{ name }}</div>
+                        {{/if}}
+                        {{#if is_low_stock}}<span class="product-badge badge-low">Low Stock</span>{{/if}}
+                        {{#if is_out_of_stock}}<span class="product-badge badge-out">Out of Stock</span>{{/if}}
+                    </div>
+
+                    <div class="product-body">
+                        <span class="product-cat">{{ category }}</span>
+                        <h2 class="product-name">{{ name }}</h2>
+                        {{#if short_description}}
+                            <p class="product-desc">{{ short_description }}</p>
+                        {{/if}}
+
+                        <div class="product-price-row">
+                            <strong class="product-price">{{ price_formatted }}</strong>
+                            {{#if compare_price_formatted}}
+                                <span class="product-compare">{{ compare_price_formatted }}</span>
+                            {{/if}}
+                        </div>
+
+                        {{#if is_available}}
+                            <button type="button"
+                                    class="shop-btn shop-btn-primary shop-btn-full"
+                                    data-add-cart
+                                    data-id="{{ id }}"
+                                    data-name="{{ name }}"
+                                    data-price-sen="{{ price_sen }}"
+                                    data-price-formatted="{{ price_formatted }}">
+                                + Add to Cart
+                            </button>
+                        {{else}}
+                            <button type="button" class="shop-btn shop-btn-disabled shop-btn-full" disabled>
+                                Out of Stock
+                            </button>
+                        {{/if}}
+                    </div>
+                </article>
+            {{#if @last}}</div>{{/if}}
+        {{else}}
+            <div class="shop-empty">
+                No products listed yet. Add products in <strong>Admin &rarr; Products</strong>.
+            </div>
+        {{/each}}
+    </div>
+</section>
+
+{{! Slide-Over Cart & Checkout Drawer }}
+<div id="shop-drawer-backdrop" class="shop-drawer-backdrop" hidden></div>
+<aside id="shop-drawer" class="shop-drawer" hidden aria-label="Shopping Cart">
+    <div class="shop-drawer-head">
+        <h2>Your Cart</h2>
+        <button type="button" id="shop-drawer-close" class="shop-close-btn" aria-label="Close Cart">&times;</button>
+    </div>
+
+    <div class="shop-drawer-body">
+        <div id="shop-cart-items"></div>
+
+        <div id="shop-checkout-panel" hidden>
+            <div class="shop-total-row">
+                <span>Total</span>
+                <strong id="shop-cart-total">{{ shop.currency }} 0.00</strong>
+            </div>
+
+            <form id="shop-checkout-form" class="shop-form">
+                <input type="text" name="hp_website" value="" tabindex="-1" autocomplete="off" style="display:none;">
+                <div class="shop-field">
+                    <label for="co-name">Full Name *</label>
+                    <input id="co-name" name="customer_name" type="text" required placeholder="e.g. Aina Sofea">
+                </div>
+                <div class="shop-field">
+                    <label for="co-phone">Phone / WhatsApp *</label>
+                    <input id="co-phone" name="customer_phone" type="text" required placeholder="e.g. 012-3456789">
+                </div>
+                <div class="shop-field">
+                    <label for="co-address">Delivery Address (Optional)</label>
+                    <textarea id="co-address" name="customer_address" rows="2" placeholder="Street, Postcode, State"></textarea>
+                </div>
+                <div class="shop-field">
+                    <label for="co-notes">Notes (Optional)</label>
+                    <input id="co-notes" name="notes" type="text" placeholder="e.g. Colour / delivery timing">
+                </div>
+                <div class="shop-field">
+                    <label>Payment Method *</label>
+                    <div class="shop-pay-methods">
+                        {{#each shop.payment_methods}}
+                            <label class="shop-pay-option">
+                                <input type="radio" name="payment_method" value="{{ key }}" {{#if @first}}checked{{/if}}>
+                                <span>
+                                    <strong>{{ label }}</strong>
+                                    {{#if description}}<small>{{ description }}</small>{{/if}}
+                                </span>
+                            </label>
+                        {{/each}}
+                    </div>
+                </div>
+
+                <div id="shop-checkout-error" class="shop-error" hidden></div>
+
+                <button type="submit" id="shop-submit-btn" class="shop-btn shop-btn-primary shop-btn-full">
+                    Place Order
+                </button>
+            </form>
+        </div>
+
+        <div id="shop-order-success" class="shop-success-box" hidden></div>
+    </div>
+</aside>

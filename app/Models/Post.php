@@ -15,6 +15,7 @@ class Post extends Model
     protected $fillable = [
         'title',
         'slug',
+        'category',
         'excerpt',
         'body',
         'featured_image',

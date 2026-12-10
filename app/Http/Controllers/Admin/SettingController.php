@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\SiteMode;
+use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,6 +19,8 @@ class SettingController extends Controller
         return view('admin.settings.edit', [
             'settings' => Cms::allSettings(),
             'themes' => Cms::availableThemes(),
+            'modes' => SiteMode::all(),
+            'currentMode' => SiteMode::current(),
             'locales' => config('cms.locales', ['en' => 'English']),
         ]);
     }
@@ -46,9 +50,19 @@ class SettingController extends Controller
 
             'default_meta_title' => ['nullable', 'string', 'max:255'],
             'default_meta_description' => ['nullable', 'string', 'max:500'],
+
+            // Basic E-Commerce / Shop Checkout Settings (Client/Editor & Super Admin)
+            'shop_currency' => ['nullable', 'string', 'max:10'],
+            'shop_enable_whatsapp' => ['nullable', 'boolean'],
+            'shop_enable_duitnow' => ['nullable', 'boolean'],
+            'shop_duitnow_qr' => ['nullable', 'string', 'max:500'],
+            'shop_bank_name' => ['nullable', 'string', 'max:120'],
+            'shop_bank_account' => ['nullable', 'string', 'max:80'],
+            'shop_bank_holder' => ['nullable', 'string', 'max:140'],
         ];
 
         if ($isSuperAdmin) {
+            $rules['site_mode'] = ['nullable', 'string', Rule::in(SiteMode::keys())];
             $rules['active_theme'] = ['required', 'string', Rule::in($themeSlugs ?: ['starter'])];
             $rules['site_locale'] = ['required', 'string', Rule::in($localeKeys)];
         }
@@ -71,16 +85,55 @@ class SettingController extends Controller
             'social_linkedin' => 'social',
             'default_meta_title' => 'seo',
             'default_meta_description' => 'seo',
+            'shop_currency' => 'shop',
+            'shop_duitnow_qr' => 'shop',
+            'shop_bank_name' => 'shop',
+            'shop_bank_account' => 'shop',
+            'shop_bank_holder' => 'shop',
             'active_theme' => 'technical',
             'site_locale' => 'technical',
         ];
 
+        $previousMode = SiteMode::current();
+        $requestedMode = $isSuperAdmin ? (string) ($validated['site_mode'] ?? $previousMode) : $previousMode;
+
+        // Remove site_mode and booleans handled explicitly below
+        unset($validated['site_mode'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
+
         foreach ($validated as $key => $value) {
-            if ($key === 'site_logo') {
+            if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
                 $value = HtmlSanitizer::sanitizeImageUrl($value ?? '');
             }
 
+            if ($key === 'shop_currency') {
+                $value = trim((string) $value) ?: 'RM';
+            }
+
             Cms::setSetting($key, $value ?? '', $groupMap[$key] ?? 'general');
+        }
+
+        if ($request->has('shop_settings_present')) {
+            Cms::setSetting('shop_enable_whatsapp', $request->boolean('shop_enable_whatsapp') ? '1' : '0', 'shop');
+            Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
+        }
+
+        // Super Admin: apply website concept mode switch cleanly
+        if ($isSuperAdmin && SiteMode::exists($requestedMode)) {
+            $modeChanged = $requestedMode !== $previousMode;
+            $syncTheme = $modeChanged && $request->boolean('sync_mode_theme', true);
+
+            if ($modeChanged) {
+                SiteMode::apply(
+                    $requestedMode,
+                    switchTheme: $syncTheme,
+                    seedDemoIfEmpty: $request->boolean('seed_mode_demo', true),
+                );
+            } else {
+                Cms::setSetting('site_mode', $requestedMode, 'technical');
+                if (! empty($validated['active_theme'])) {
+                    ThemeManager::syncAssetsToPublic($validated['active_theme']);
+                }
+            }
         }
 
         Cms::flushMemoryCache();

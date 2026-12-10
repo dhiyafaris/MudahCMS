@@ -81,6 +81,36 @@ class ThemeStudioController extends Controller
             ->with('success', __('cms.studio.tokens_reset'));
     }
 
+    public function applyPreset(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'preset' => ['required', 'string', 'max:60'],
+        ]);
+
+        $activeSlug = Cms::activeTheme();
+        $previous = ThemeManager::getTokens($activeSlug);
+
+        if ($previous !== []) {
+            Revision::record(
+                Revision::TYPE_THEME_TOKENS,
+                $activeSlug,
+                'Design Tokens before preset ('.$activeSlug.')',
+                ['slug' => $activeSlug, 'tokens' => $previous],
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+        }
+
+        $applied = ThemeManager::applyPreset($activeSlug, $validated['preset']);
+        if ($applied === null) {
+            return back()->withErrors(['preset' => __('cms.studio.preset_not_found')]);
+        }
+
+        return redirect()
+            ->route('admin.design.customize')
+            ->with('success', __('cms.studio.preset_applied'));
+    }
+
     /**
      * Super Admin Theme Studio Index (list, scan status, duplicate, upload ZIP, activate).
      */

@@ -1,0 +1,55 @@
+<section class="gal-hero">
+    <div class="gal-container">
+        <h1 class="gal-title" {{{ cms.attr('gallery.hero_title', 'text', 'Gallery Heading', 'gallery') }}}>
+            {{ cms.text('gallery.hero_title', 'Selected Works & Visual Gallery') }}
+        </h1>
+        <p class="gal-subtitle" {{{ cms.attr('gallery.hero_subtitle', 'text', 'Gallery Subtitle', 'gallery') }}}>
+            {{ cms.text('gallery.hero_subtitle', 'Browse our curated portfolio by category. Click any photo to inspect in full-screen lightbox view.') }}
+        </p>
+
+        {{#if gallery_categories}}
+            <div class="gal-filters" id="gal-filters">
+                <button type="button" class="gal-filter-btn is-active" data-filter="all">All</button>
+                {{#each gallery_categories}}
+                    <button type="button" class="gal-filter-btn" data-filter="{{ name }}">{{ name }}</button>
+                {{/each}}
+            </div>
+        {{/if}}
+    </div>
+</section>
+
+<section class="gal-section">
+    <div class="gal-container">
+        {{#each gallery_items}}
+            {{#if @first}}<div class="gal-grid" id="gal-grid">{{/if}}
+                <figure class="gal-card" data-category="{{ category }}" data-index="{{ @index }}" data-src="{{ image_url }}" data-title="{{ title }}" data-caption="{{ caption }}">
+                    <button type="button" class="gal-card-trigger" aria-label="View {{ title }}">
+                        <img src="{{ image_url }}" alt="{{ title }}" loading="lazy">
+                        <figcaption class="gal-card-overlay">
+                            <span class="gal-cat-tag">{{ category }}</span>
+                            <strong>{{ title }}</strong>
+                            {{#if caption}}<small>{{ caption }}</small>{{/if}}
+                        </figcaption>
+                    </button>
+                </figure>
+            {{#if @last}}</div>{{/if}}
+        {{else}}
+            <div class="gal-empty">
+                No gallery photos yet. Upload your showcase items in <strong>Admin &rarr; Gallery / Portfolio</strong>.
+            </div>
+        {{/each}}
+    </div>
+</section>
+
+<div id="gal-lightbox" class="gal-lightbox" hidden role="dialog" aria-modal="true" aria-label="Image Lightbox">
+    <button type="button" class="gal-lb-close" id="gal-lb-close" aria-label="Close">&times;</button>
+    <button type="button" class="gal-lb-nav gal-lb-prev" id="gal-lb-prev" aria-label="Previous">&#8249;</button>
+    <div class="gal-lb-content">
+        <img id="gal-lb-img" src="" alt="">
+        <div class="gal-lb-meta">
+            <strong id="gal-lb-title"></strong>
+            <p id="gal-lb-caption"></p>
+        </div>
+    </div>
+    <button type="button" class="gal-lb-nav gal-lb-next" id="gal-lb-next" aria-label="Next">&#8250;</button>
+</div>

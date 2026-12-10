@@ -39,6 +39,11 @@
                         </div>
 
                         <div class="form-group">
+                            <label class="form-label" for="category">{{ __('cms.products.field_category') }} ({{ __('cms.common.optional') }})</label>
+                            <input id="category" type="text" name="category" value="{{ old('category', $post->category) }}" class="form-control" placeholder="e.g. Guides, News, Tips">
+                        </div>
+
+                        <div class="form-group">
                             <label class="form-label" for="excerpt">{{ __('cms.posts.field_excerpt') }}</label>
                             <textarea id="excerpt" name="excerpt" class="form-textarea" rows="3">{{ old('excerpt', $post->excerpt) }}</textarea>
                             <span class="form-help">{{ __('cms.posts.field_excerpt_help') }}</span>

@@ -131,7 +131,97 @@
             </div>
         </div>
 
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">{{ __('cms.shop.section_title') }}</h2>
+            </div>
+            <div class="card-body">
+                <input type="hidden" name="shop_settings_present" value="1">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="shop_currency">{{ __('cms.shop.currency') }}</label>
+                        <input id="shop_currency" type="text" name="shop_currency" value="{{ old('shop_currency', $settings['shop_currency'] ?? 'RM') }}" class="form-control" maxlength="10">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">{{ __('cms.orders.payment') }}</label>
+                        <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                <input type="checkbox" name="shop_enable_whatsapp" value="1" {{ old('shop_enable_whatsapp', ($settings['shop_enable_whatsapp'] ?? '1') !== '0') ? 'checked' : '' }}>
+                                <span>{{ __('cms.shop.enable_whatsapp') }}</span>
+                            </label>
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                <input type="checkbox" name="shop_enable_duitnow" value="1" {{ old('shop_enable_duitnow', ($settings['shop_enable_duitnow'] ?? '0') === '1') ? 'checked' : '' }}>
+                                <span>{{ __('cms.shop.enable_duitnow') }}</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="shop_bank_name">{{ __('cms.shop.bank_name') }}</label>
+                        <input id="shop_bank_name" type="text" name="shop_bank_name" value="{{ old('shop_bank_name', $settings['shop_bank_name'] ?? '') }}" class="form-control" placeholder="e.g. Maybank / CIMB">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shop_bank_account">{{ __('cms.shop.bank_account') }}</label>
+                        <input id="shop_bank_account" type="text" name="shop_bank_account" value="{{ old('shop_bank_account', $settings['shop_bank_account'] ?? '') }}" class="form-control" placeholder="e.g. 5123 4567 8901">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shop_bank_holder">{{ __('cms.shop.bank_holder') }}</label>
+                        <input id="shop_bank_holder" type="text" name="shop_bank_holder" value="{{ old('shop_bank_holder', $settings['shop_bank_holder'] ?? '') }}" class="form-control">
+                    </div>
+                </div>
+
+                <div class="form-group" data-image-picker style="margin-bottom:0;">
+                    <label class="form-label">{{ __('cms.shop.duitnow_qr') }}</label>
+                    @php($qrVal = old('shop_duitnow_qr', $settings['shop_duitnow_qr'] ?? ''))
+                    <input type="hidden" name="shop_duitnow_qr" value="{{ $qrVal }}">
+                    <div class="image-field-preview" data-image-preview style="max-width:200px;" {{ $qrVal ? '' : 'hidden' }}>
+                        <img src="{{ $qrVal }}" alt="DuitNow QR preview">
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>
+                        <button type="button" class="btn btn-danger-outline btn-sm" data-remove-image {{ $qrVal ? '' : 'hidden' }}>{{ __('cms.common.remove_image') }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         @if(auth()->user()->isSuperAdmin())
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">{{ __('cms.modes.section_title') }}</h2>
+                    <span class="badge badge-neutral">Super Admin</span>
+                </div>
+                <div class="card-body">
+                    <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.modes.section_help') }}</p>
+
+                    @php($selectedMode = old('site_mode', $currentMode ?? 'business'))
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px;">
+                        @foreach($modes as $slug => $mode)
+                            <label style="display:block;border:2px solid {{ $selectedMode === $slug ? '#2563eb' : 'var(--border)' }};border-radius:12px;padding:14px;cursor:pointer;background:{{ $selectedMode === $slug ? '#eff6ff' : '#fff' }};">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                                    <strong>{{ $mode['icon'] }} {{ __($mode['label_key']) }}</strong>
+                                    <input type="radio" name="site_mode" value="{{ $slug }}" {{ $selectedMode === $slug ? 'checked' : '' }}>
+                                </div>
+                                <div style="font-size:0.84rem;color:var(--text-muted);line-height:1.45;">{{ __($mode['desc_key']) }}</div>
+                            </label>
+                        @endforeach
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+                            <input type="checkbox" name="sync_mode_theme" value="1" checked>
+                            <span>{{ __('cms.modes.sync_theme_label') }}</span>
+                        </label>
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <input type="checkbox" name="seed_mode_demo" value="1" checked>
+                            <span>{{ __('cms.modes.seed_demo_label') }}</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title">{{ __('cms.settings.section_technical') }}</h2>

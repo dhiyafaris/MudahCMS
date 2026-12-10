@@ -1,0 +1,374 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\BioLink;
+use App\Models\GalleryItem;
+use App\Models\Page;
+use App\Models\Post;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+/**
+ * Manages Mudah CMS Website Concepts (Site Modes), First-Run Setup State,
+ * Theme Mapping, and Non-Destructive Sample Data Seeding.
+ */
+class SiteMode
+{
+    public const MODE_BUSINESS = 'business';
+    public const MODE_LANDING = 'landing';
+    public const MODE_LINK_IN_BIO = 'link-in-bio';
+    public const MODE_GALLERY = 'gallery';
+    public const MODE_ECOMMERCE = 'ecommerce';
+    public const MODE_BLOG = 'blog';
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public static function all(): array
+    {
+        return [
+            self::MODE_BUSINESS => [
+                'slug' => self::MODE_BUSINESS,
+                'theme' => 'starter',
+                'icon' => '🏢',
+                'label_key' => 'cms.modes.business_label',
+                'desc_key' => 'cms.modes.business_desc',
+                'modules' => ['posts', 'pages', 'media', 'submissions'],
+            ],
+            self::MODE_LANDING => [
+                'slug' => self::MODE_LANDING,
+                'theme' => 'landing',
+                'icon' => '🚀',
+                'label_key' => 'cms.modes.landing_label',
+                'desc_key' => 'cms.modes.landing_desc',
+                'modules' => ['pages', 'media', 'submissions'],
+            ],
+            self::MODE_LINK_IN_BIO => [
+                'slug' => self::MODE_LINK_IN_BIO,
+                'theme' => 'link-in-bio',
+                'icon' => '🔗',
+                'label_key' => 'cms.modes.link_in_bio_label',
+                'desc_key' => 'cms.modes.link_in_bio_desc',
+                'modules' => ['bio_links', 'media'],
+            ],
+            self::MODE_GALLERY => [
+                'slug' => self::MODE_GALLERY,
+                'theme' => 'gallery',
+                'icon' => '🖼️',
+                'label_key' => 'cms.modes.gallery_label',
+                'desc_key' => 'cms.modes.gallery_desc',
+                'modules' => ['gallery', 'media', 'pages'],
+            ],
+            self::MODE_ECOMMERCE => [
+                'slug' => self::MODE_ECOMMERCE,
+                'theme' => 'shop-basic',
+                'icon' => '🛍️',
+                'label_key' => 'cms.modes.ecommerce_label',
+                'desc_key' => 'cms.modes.ecommerce_desc',
+                'modules' => ['products', 'orders', 'media', 'pages'],
+            ],
+            self::MODE_BLOG => [
+                'slug' => self::MODE_BLOG,
+                'theme' => 'blog',
+                'icon' => '✍️',
+                'label_key' => 'cms.modes.blog_label',
+                'desc_key' => 'cms.modes.blog_desc',
+                'modules' => ['posts', 'pages', 'media'],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function keys(): array
+    {
+        return array_keys(self::all());
+    }
+
+    public static function exists(string $mode): bool
+    {
+        return array_key_exists($mode, self::all());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function find(string $mode): array
+    {
+        $all = self::all();
+
+        return $all[$mode] ?? $all[self::MODE_BUSINESS];
+    }
+
+    public static function current(): string
+    {
+        $mode = (string) Cms::setting('site_mode', self::MODE_BUSINESS);
+
+        return self::exists($mode) ? $mode : self::MODE_BUSINESS;
+    }
+
+    /**
+     * Determine whether first-run setup has been completed.
+     */
+    public static function isSetupCompleted(): bool
+    {
+        try {
+            if (! Schema::hasTable('settings') || ! Schema::hasTable('users')) {
+                return false;
+            }
+
+            $flag = Setting::query()->where('key', 'setup_completed')->value('value');
+            if ($flag === '1') {
+                return true;
+            }
+            if ($flag === '0') {
+                return false;
+            }
+
+            return User::query()->exists();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Apply a website concept mode: updates site_mode, optionally activates its
+     * built-in Zero-PHP theme, and seeds sample records ONLY if empty.
+     *
+     * @return array{ok: bool, mode: string, theme: string, errors: list<string>}
+     */
+    public static function apply(string $mode, bool $switchTheme = true, bool $seedDemoIfEmpty = true): array
+    {
+        if (! self::exists($mode)) {
+            $mode = self::MODE_BUSINESS;
+        }
+
+        $def = self::find($mode);
+        Cms::setSetting('site_mode', $mode, 'technical');
+
+        $errors = [];
+        $activeTheme = Cms::activeTheme();
+
+        if ($switchTheme) {
+            $themeSlug = (string) $def['theme'];
+            $res = ThemeManager::activate($themeSlug);
+            if ($res['ok']) {
+                $activeTheme = $themeSlug;
+            } else {
+                $errors = $res['errors'];
+            }
+        }
+
+        if ($seedDemoIfEmpty) {
+            self::seedSampleDataForMode($mode);
+        }
+
+        Cms::flushMemoryCache();
+
+        return [
+            'ok' => $errors === [],
+            'mode' => $mode,
+            'theme' => $activeTheme,
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Seed lightweight, non-destructive starter items for a concept if its table is empty.
+     */
+    public static function seedSampleDataForMode(string $mode): void
+    {
+        if ($mode === self::MODE_LINK_IN_BIO && Schema::hasTable('bio_links') && BioLink::query()->count() === 0) {
+            $whatsappUrl = Cms::whatsappUrl() ?: 'https://wa.me/60123456789';
+            $links = [
+                [
+                    'title' => 'Chat on WhatsApp',
+                    'subtitle' => 'Fast reply for orders & enquiries',
+                    'url' => $whatsappUrl,
+                    'icon' => '💬',
+                    'button_style' => BioLink::STYLE_HIGHLIGHT,
+                    'sort_order' => 1,
+                    'is_active' => true,
+                ],
+                [
+                    'title' => 'View Latest Updates & Articles',
+                    'subtitle' => 'Read our announcements and guides',
+                    'url' => url('/news'),
+                    'icon' => '📰',
+                    'button_style' => BioLink::STYLE_DEFAULT,
+                    'sort_order' => 2,
+                    'is_active' => true,
+                ],
+                [
+                    'title' => 'Our Services & Packages',
+                    'subtitle' => 'Explore what we offer for you',
+                    'url' => url('/services'),
+                    'icon' => '✨',
+                    'button_style' => BioLink::STYLE_DEFAULT,
+                    'sort_order' => 3,
+                    'is_active' => true,
+                ],
+                [
+                    'title' => 'About Us',
+                    'subtitle' => 'Get to know our story & location',
+                    'url' => url('/about-us'),
+                    'icon' => '📍',
+                    'button_style' => BioLink::STYLE_OUTLINE,
+                    'sort_order' => 4,
+                    'is_active' => true,
+                ],
+            ];
+
+            foreach ($links as $row) {
+                BioLink::create($row);
+            }
+        }
+
+        if ($mode === self::MODE_GALLERY && Schema::hasTable('gallery_items') && GalleryItem::query()->count() === 0) {
+            $items = [
+                [
+                    'title' => 'Modern Brand Showcase',
+                    'category' => 'Branding',
+                    'image_url' => '/themes/starter/images/hero-placeholder.svg',
+                    'caption' => 'Clean visual identity crafted for modern local businesses.',
+                    'sort_order' => 1,
+                    'is_published' => true,
+                ],
+                [
+                    'title' => 'Studio Workspace Setup',
+                    'category' => 'Editorial',
+                    'image_url' => '/themes/starter/images/about-placeholder.svg',
+                    'caption' => 'Behind the scenes of our creative production studio.',
+                    'sort_order' => 2,
+                    'is_published' => true,
+                ],
+                [
+                    'title' => 'Digital Launch Campaign',
+                    'category' => 'Web Design',
+                    'image_url' => '/themes/starter/images/sample-news-1.svg',
+                    'caption' => 'High-conversion launch visuals tailored for mobile audiences.',
+                    'sort_order' => 3,
+                    'is_published' => true,
+                ],
+                [
+                    'title' => 'Product Lookbook Feature',
+                    'category' => 'Branding',
+                    'image_url' => '/themes/starter/images/sample-news-2.svg',
+                    'caption' => 'Seasonal lookbook highlight with warm minimal tones.',
+                    'sort_order' => 4,
+                    'is_published' => true,
+                ],
+                [
+                    'title' => 'Client Project Highlight',
+                    'category' => 'Web Design',
+                    'image_url' => '/themes/starter/images/sample-page.svg',
+                    'caption' => 'Fast-loading showcase site built on Mudah CMS.',
+                    'sort_order' => 5,
+                    'is_published' => true,
+                ],
+            ];
+
+            foreach ($items as $item) {
+                GalleryItem::create($item);
+            }
+        }
+
+        if ($mode === self::MODE_ECOMMERCE && Schema::hasTable('products') && Product::query()->count() === 0) {
+            $products = [
+                [
+                    'name' => 'Signature Starter Bundle',
+                    'slug' => 'signature-starter-bundle',
+                    'category' => 'Bestseller',
+                    'price_sen' => 8900,
+                    'compare_price_sen' => 11900,
+                    'image_url' => '/themes/starter/images/hero-placeholder.svg',
+                    'short_description' => 'Our most popular everyday starter set, ready to ship nationwide.',
+                    'description' => 'Crafted with care and packed securely for delivery across Malaysia.',
+                    'stock_status' => Product::STOCK_IN_STOCK,
+                    'stock_qty' => 25,
+                    'is_featured' => true,
+                    'is_active' => true,
+                    'sort_order' => 1,
+                ],
+                [
+                    'name' => 'Artisan Gift Box',
+                    'slug' => 'artisan-gift-box',
+                    'category' => 'Gift Sets',
+                    'price_sen' => 12900,
+                    'compare_price_sen' => 14900,
+                    'image_url' => '/themes/starter/images/about-placeholder.svg',
+                    'short_description' => 'Thoughtfully curated box complete with custom greeting card.',
+                    'description' => 'Ideal for corporate gifting, festive seasons, and special occasions.',
+                    'stock_status' => Product::STOCK_IN_STOCK,
+                    'stock_qty' => 14,
+                    'is_featured' => true,
+                    'is_active' => true,
+                    'sort_order' => 2,
+                ],
+                [
+                    'name' => 'Limited Edition Pack',
+                    'slug' => 'limited-edition-pack',
+                    'category' => 'Limited',
+                    'price_sen' => 5500,
+                    'compare_price_sen' => null,
+                    'image_url' => '/themes/starter/images/sample-news-1.svg',
+                    'short_description' => 'Small-batch seasonal release — limited units remaining.',
+                    'description' => 'Available while stocks last. Order quickly via WhatsApp or DuitNow QR.',
+                    'stock_status' => Product::STOCK_LOW_STOCK,
+                    'stock_qty' => 4,
+                    'is_featured' => false,
+                    'is_active' => true,
+                    'sort_order' => 3,
+                ],
+                [
+                    'name' => 'Essential Refill Pack',
+                    'slug' => 'essential-refill-pack',
+                    'category' => 'Essentials',
+                    'price_sen' => 3900,
+                    'compare_price_sen' => null,
+                    'image_url' => '/themes/starter/images/sample-news-2.svg',
+                    'short_description' => 'Convenient value refill designed for returning customers.',
+                    'description' => 'Eco-friendly refill pouch with the same trusted quality.',
+                    'stock_status' => Product::STOCK_IN_STOCK,
+                    'stock_qty' => 40,
+                    'is_featured' => false,
+                    'is_active' => true,
+                    'sort_order' => 4,
+                ],
+            ];
+
+            foreach ($products as $prod) {
+                Product::create($prod);
+            }
+        }
+
+        if ($mode === self::MODE_BLOG && Schema::hasTable('posts')) {
+            // Backfill sample categories on uncategorized seeded posts so Blog category filters shine immediately
+            $uncategorized = Post::query()->whereNull('category')->orderBy('id')->get();
+            $sampleCategories = ['Guides', 'Updates', 'Tips'];
+            foreach ($uncategorized as $idx => $post) {
+                $post->update(['category' => $sampleCategories[$idx % count($sampleCategories)]]);
+            }
+        }
+
+        // Ensure core demo pages exist if empty (for business/landing/blog)
+        if (in_array($mode, [self::MODE_BUSINESS, self::MODE_LANDING, self::MODE_BLOG], true)
+            && Schema::hasTable('pages')
+            && Page::query()->count() === 0
+        ) {
+            Page::create([
+                'slug' => 'about-us',
+                'title' => 'About Us',
+                'body' => '<p>Welcome to our website. You can edit this page anytime from the Admin Panel.</p>',
+                'status' => Page::STATUS_PUBLISHED,
+                'show_in_nav' => true,
+                'nav_order' => 1,
+            ]);
+        }
+    }
+}

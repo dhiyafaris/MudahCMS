@@ -1,0 +1,11 @@
+<article class="lp-section">
+    <div class="lp-container lp-narrow">
+        <a href="{{ routes.news }}" class="lp-link">&larr; {{ lang('cms.front.back_to_news') }}</a>
+        <div class="lp-muted" style="margin-top:12px;">{{ post.published_date }} {{#if post.author_name}}&middot; {{ post.author_name }}{{/if}}</div>
+        <h1 class="lp-section-title" style="text-align:left;margin:10px 0 18px;">{{ post.title }}</h1>
+        {{#if post.featured_image}}
+            <img src="{{ post.featured_image }}" alt="{{ post.title }}" style="width:100%;border-radius:var(--theme-radius);margin-bottom:24px;">
+        {{/if}}
+        <div class="lp-prose">{{{ post.body }}}</div>
+    </div>
+</article>

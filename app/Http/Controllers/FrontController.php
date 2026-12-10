@@ -2,28 +2,132 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BioLink;
+use App\Models\GalleryItem;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\Product;
 use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\Payments\PaymentManager;
 use App\Support\PrivacyAnalytics;
 use App\Support\ThemeManager;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Schema;
 
 class FrontController extends Controller
 {
     public function home(Request $request): Response
     {
+        $categoryFilter = trim((string) $request->query('category', ''));
+        $searchQuery = trim((string) $request->query('q', ''));
+
         $latestPosts = Post::query()
             ->published()
+            ->with('author:id,name')
             ->latest('published_at')
             ->latest('id')
             ->limit(3)
             ->get()
             ->map(fn (Post $p) => $this->serializePostCard($p))
             ->all();
+
+        $blogQuery = Post::query()
+            ->published()
+            ->with('author:id,name')
+            ->when($categoryFilter !== '', fn ($q) => $q->where('category', $categoryFilter))
+            ->when($searchQuery !== '', fn ($q) => $q->where(function ($sub) use ($searchQuery) {
+                $sub->where('title', 'like', "%{$searchQuery}%")
+                    ->orWhere('excerpt', 'like', "%{$searchQuery}%");
+            }))
+            ->latest('published_at')
+            ->latest('id')
+            ->limit(12)
+            ->get();
+
+        $blogPosts = $blogQuery->map(fn (Post $p) => $this->serializePostCard($p))->all();
+        $featuredPost = $blogPosts[0] ?? null;
+        $otherBlogPosts = array_slice($blogPosts, 1);
+
+        $postCategories = Post::query()
+            ->published()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->map(fn (string $cat) => [
+                'name' => $cat,
+                'url' => route('home', ['category' => $cat]),
+                'is_active' => $cat === $categoryFilter,
+            ])
+            ->all();
+
+        $bioLinks = Schema::hasTable('bio_links')
+            ? BioLink::query()->active()->get()->map(fn (BioLink $link) => [
+                'id' => $link->id,
+                'title' => $link->title,
+                'subtitle' => (string) ($link->subtitle ?? ''),
+                'url' => route('bio.go', $link),
+                'raw_url' => $link->url,
+                'icon' => (string) ($link->icon ?? ''),
+                'button_style' => $link->button_style,
+                'is_highlight' => $link->button_style === BioLink::STYLE_HIGHLIGHT,
+                'is_outline' => $link->button_style === BioLink::STYLE_OUTLINE,
+            ])->all()
+            : [];
+
+        $galleryItems = Schema::hasTable('gallery_items')
+            ? GalleryItem::query()->published()->get()->map(fn (GalleryItem $item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'category' => (string) ($item->category ?? 'General'),
+                'image_url' => $item->resolvedImageUrl(),
+                'caption' => (string) ($item->caption ?? ''),
+            ])->all()
+            : [];
+
+        $galleryCategories = collect($galleryItems)
+            ->pluck('category')
+            ->filter()
+            ->unique()
+            ->values()
+            ->map(fn (string $cat) => ['name' => $cat])
+            ->all();
+
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $products = Schema::hasTable('products')
+            ? Product::query()->active()->get()->map(fn (Product $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'category' => (string) ($p->category ?? 'General'),
+                'price_sen' => $p->price_sen,
+                'price_formatted' => $p->formattedPrice($currency),
+                'compare_price_formatted' => $p->formattedComparePrice($currency),
+                'image_url' => $p->resolvedImageUrl(),
+                'short_description' => (string) ($p->short_description ?? ''),
+                'description' => (string) ($p->description ?? ''),
+                'stock_status' => $p->stock_status,
+                'is_available' => $p->isAvailable(),
+                'is_low_stock' => $p->stock_status === Product::STOCK_LOW_STOCK,
+                'is_out_of_stock' => $p->stock_status === Product::STOCK_OUT_OF_STOCK,
+                'is_featured' => (bool) $p->is_featured,
+            ])->all()
+            : [];
+
+        $productCategories = collect($products)
+            ->pluck('category')
+            ->filter()
+            ->unique()
+            ->values()
+            ->map(fn (string $cat) => ['name' => $cat])
+            ->all();
+
+        $paymentMethods = array_values(PaymentManager::availableMethods());
 
         $metaTitle = (string) Cms::setting('default_meta_title', Cms::setting('site_title', 'Website'));
         $metaDescription = (string) Cms::setting('default_meta_description', Cms::setting('site_tagline', ''));
@@ -32,6 +136,28 @@ class FrontController extends Controller
 
         $html = ThemeManager::renderPage('home', [
             'latest_posts' => $latestPosts,
+            'blog_posts' => $blogPosts,
+            'featured_post' => $featuredPost,
+            'other_blog_posts' => $otherBlogPosts,
+            'post_categories' => $postCategories,
+            'selected_category' => $categoryFilter,
+            'search_query' => $searchQuery,
+            'bio_links' => $bioLinks,
+            'gallery_items' => $galleryItems,
+            'gallery_categories' => $galleryCategories,
+            'products' => $products,
+            'product_categories' => $productCategories,
+            'shop' => [
+                'currency' => $currency,
+                'checkout_url' => route('cms.shop.checkout'),
+                'csrf_token' => csrf_token(),
+                'payment_methods' => $paymentMethods,
+                'has_duitnow' => collect($paymentMethods)->contains('key', 'duitnow_qr'),
+                'duitnow_qr' => (string) Cms::setting('shop_duitnow_qr', ''),
+                'bank_name' => (string) Cms::setting('shop_bank_name', ''),
+                'bank_account' => (string) Cms::setting('shop_bank_account', ''),
+                'bank_holder' => (string) Cms::setting('shop_bank_holder', ''),
+            ],
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
         ]);
@@ -39,17 +165,51 @@ class FrontController extends Controller
         return response($html);
     }
 
+    public function goBioLink(BioLink $bioLink): RedirectResponse
+    {
+        if (! $bioLink->is_active) {
+            abort(404);
+        }
+
+        $bioLink->increment('click_count');
+
+        return redirect()->away($bioLink->url);
+    }
+
     public function posts(Request $request): Response
     {
+        $categoryFilter = trim((string) $request->query('category', ''));
+        $searchQuery = trim((string) $request->query('q', ''));
+
         $paginator = Post::query()
             ->published()
             ->with('author:id,name')
+            ->when($categoryFilter !== '', fn ($q) => $q->where('category', $categoryFilter))
+            ->when($searchQuery !== '', fn ($q) => $q->where(function ($sub) use ($searchQuery) {
+                $sub->where('title', 'like', "%{$searchQuery}%")
+                    ->orWhere('excerpt', 'like', "%{$searchQuery}%");
+            }))
             ->latest('published_at')
             ->latest('id')
-            ->paginate(9);
+            ->paginate(9)
+            ->withQueryString();
 
         $posts = $paginator->getCollection()
             ->map(fn (Post $p) => $this->serializePostCard($p))
+            ->all();
+
+        $postCategories = Post::query()
+            ->published()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->map(fn (string $cat) => [
+                'name' => $cat,
+                'url' => route('news.index', ['category' => $cat]),
+                'is_active' => $cat === $categoryFilter,
+            ])
             ->all();
 
         $metaTitle = __('cms.front.news').' — '.Cms::setting('site_title', 'Website');
@@ -59,6 +219,9 @@ class FrontController extends Controller
 
         $html = ThemeManager::renderPage('posts-index', [
             'posts' => $posts,
+            'post_categories' => $postCategories,
+            'selected_category' => $categoryFilter,
+            'search_query' => $searchQuery,
             'pagination' => $paginator->hasPages() ? (string) $paginator->links() : '',
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
@@ -100,6 +263,7 @@ class FrontController extends Controller
                 'id' => $post->id,
                 'title' => $post->title,
                 'slug' => $post->slug,
+                'category' => (string) ($post->category ?? ''),
                 'excerpt' => (string) ($post->excerpt ?? ''),
                 'body' => $safeBody,
                 'featured_image' => $post->featuredImageUrl() ?: '',
@@ -162,10 +326,12 @@ class FrontController extends Controller
             'title' => $post->title,
             'initial' => strtoupper(substr($post->title, 0, 1)),
             'slug' => $post->slug,
+            'category' => (string) ($post->category ?? ''),
             'url' => $post->publicUrl(),
             'excerpt' => (string) ($post->excerpt ?? ''),
             'featured_image' => $post->featuredImageUrl() ?: '',
             'published_date' => ($post->published_at ?? $post->created_at)->format('d M Y'),
+            'author_name' => $post->author?->name ?? '',
         ];
     }
 }

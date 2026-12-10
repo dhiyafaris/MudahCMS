@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ meta_title }}</title>
+    {{#if meta_description}}
+        <meta name="description" content="{{ meta_description }}">
+    {{/if}}
+    <link rel="stylesheet" href="{{ theme_asset('css/style.css') }}">
+    {{{ slot.head }}}
+</head>
+<body>
+{{{ slot.body_start }}}
+
+<header class="shop-header">
+    <div class="shop-container shop-header-inner">
+        <a href="{{ routes.home }}" class="shop-brand">
+            {{#if site.logo}}
+                <img src="{{ site.logo }}" alt="{{ site.title }}" class="shop-brand-logo">
+            {{else}}
+                <span class="shop-brand-mark">{{ site.initial }}</span>
+            {{/if}}
+            <span>{{ site.title }}</span>
+        </a>
+
+        <nav class="shop-nav" aria-label="Shop Navigation">
+            <a href="{{ routes.home }}" class="{{#if is_home}}is-active{{/if}}">Catalog</a>
+            {{#each nav_pages}}
+                <a href="{{ url }}" class="{{#if is_active}}is-active{{/if}}">{{ title }}</a>
+            {{/each}}
+            <a href="{{ routes.news }}" class="{{#if is_news}}is-active{{/if}}">{{ lang('cms.front.news') }}</a>
+            <button type="button" id="shop-cart-toggle" class="shop-cart-btn">
+                🛒 Cart <span id="shop-cart-badge" class="shop-cart-badge">0</span>
+            </button>
+        </nav>
+    </div>
+</header>
+
+<main>
+    {{{ slot.content }}}
+</main>
+
+{{{ slot.footer_top }}}
+
+<footer class="shop-footer">
+    <div class="shop-container shop-footer-inner">
+        <span>&copy; {{ year }} {{ site.footer_text }}</span>
+        <div class="shop-footer-links">
+            {{#each site.socials}}
+                <a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>
+            {{/each}}
+            <a href="{{ routes.admin }}">Admin</a>
+        </div>
+    </div>
+</footer>
+
+<script src="{{ theme_asset('js/main.js') }}" defer></script>
+{{{ slot.body_end }}}
+</body>
+</html>

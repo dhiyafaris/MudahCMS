@@ -19,6 +19,36 @@
         </div>
     </div>
 
+    @if(!empty($theme['presets']))
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">{{ __('cms.studio.presets_title') }}</h2>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.studio.presets_help') }}</p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                    @foreach($theme['presets'] as $presetKey => $presetDef)
+                        @php
+                            $swatch = $presetDef['tokens']['accent_color'] ?? '#1d4ed8';
+                            $bgSwatch = $presetDef['tokens']['bg_color'] ?? '#ffffff';
+                        @endphp
+                        <form method="POST" action="{{ route('admin.design.preset') }}">
+                            @csrf
+                            <input type="hidden" name="preset" value="{{ $presetKey }}">
+                            <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:8px;">
+                                <span style="display:inline-flex;width:22px;height:22px;border-radius:999px;overflow:hidden;border:1px solid rgba(15,23,42,0.2);">
+                                    <span style="flex:1;background:{{ $swatch }};"></span>
+                                    <span style="flex:1;background:{{ $bgSwatch }};"></span>
+                                </span>
+                                <span>{{ $presetDef['label'] ?? $presetKey }}</span>
+                            </button>
+                        </form>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">{{ $theme['name'] ?? 'Active Theme' }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>

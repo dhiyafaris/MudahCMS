@@ -62,12 +62,18 @@ return [
     */
     'reserved_slugs' => [
         'admin',
+        'install',
         'login',
         'logout',
         'news',
         'blog',
+        'shop',
+        'gallery',
+        'links',
+        'go',
         'cms-api',
         'cms-forms',
+        'cms-shop',
         'cms-assets',
         'uploads',
         'themes',

@@ -1,0 +1,103 @@
+{
+  "name": "Link-in-Bio Hub",
+  "version": "1.0.0",
+  "author": "Mudah CMS",
+  "description": "Mobile-first Linktree-style Zero-PHP theme with circular profile avatar, customizable bio links, click tracking, and social links.",
+  "tokens": {
+    "accent_color": {
+      "label": "Accent / Highlight Button",
+      "type": "color",
+      "css_var": "--theme-accent",
+      "default": "#0f766e"
+    },
+    "accent_dark": {
+      "label": "Accent Hover Color",
+      "type": "color",
+      "css_var": "--theme-accent-dark",
+      "default": "#115e59"
+    },
+    "bg_color": {
+      "label": "Page Backdrop Color",
+      "type": "color",
+      "css_var": "--theme-bg",
+      "default": "#f1f5f9"
+    },
+    "tint_color": {
+      "label": "Link Card Surface Color",
+      "type": "color",
+      "css_var": "--theme-tint",
+      "default": "#ffffff"
+    },
+    "text_color": {
+      "label": "Main Text Color",
+      "type": "color",
+      "css_var": "--theme-text",
+      "default": "#0f172a"
+    },
+    "font_family": {
+      "label": "Typography Style",
+      "type": "select",
+      "css_var": "--theme-font",
+      "default": "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+      "options": {
+        "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif": "Modern Sans (System UI)",
+        "'Trebuchet MS', 'Segoe UI', sans-serif": "Friendly Rounded Sans",
+        "Georgia, 'Times New Roman', serif": "Classic Serif"
+      }
+    },
+    "card_radius": {
+      "label": "Link Button Roundness",
+      "type": "select",
+      "css_var": "--theme-radius",
+      "default": "18px",
+      "options": {
+        "8px": "Crisp (8px)",
+        "14px": "Rounded (14px)",
+        "18px": "Soft Card (18px)",
+        "999px": "Full Pill (999px)"
+      }
+    }
+  },
+  "presets": {
+    "clean_teal": {
+      "label": "Clean Teal",
+      "tokens": {
+        "accent_color": "#0f766e",
+        "accent_dark": "#115e59",
+        "bg_color": "#f1f5f9",
+        "tint_color": "#ffffff",
+        "text_color": "#0f172a"
+      }
+    },
+    "midnight_neon": {
+      "label": "Midnight Neon",
+      "tokens": {
+        "accent_color": "#6366f1",
+        "accent_dark": "#4f46e5",
+        "bg_color": "#0f172a",
+        "tint_color": "#1e293b",
+        "text_color": "#f8fafc"
+      }
+    },
+    "warm_matcha": {
+      "label": "Warm Matcha",
+      "tokens": {
+        "accent_color": "#4d7c0f",
+        "accent_dark": "#3f6212",
+        "bg_color": "#fefce8",
+        "tint_color": "#ffffff",
+        "text_color": "#1c1917"
+      }
+    },
+    "rose_studio": {
+      "label": "Rose Studio",
+      "tokens": {
+        "accent_color": "#e11d48",
+        "accent_dark": "#be123c",
+        "bg_color": "#fff1f2",
+        "tint_color": "#ffffff",
+        "text_color": "#1f2937"
+      }
+    }
+  }
+}

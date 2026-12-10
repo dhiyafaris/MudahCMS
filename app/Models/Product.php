@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+class Product extends Model
+{
+    public const STOCK_IN_STOCK = 'in_stock';
+    public const STOCK_LOW_STOCK = 'low_stock';
+    public const STOCK_OUT_OF_STOCK = 'out_of_stock';
+
+    protected $fillable = [
+        'name',
+        'slug',
+        'category',
+        'price_sen',
+        'compare_price_sen',
+        'image_url',
+        'short_description',
+        'description',
+        'stock_status',
+        'stock_qty',
+        'is_featured',
+        'is_active',
+        'sort_order',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'price_sen' => 'integer',
+            'compare_price_sen' => 'integer',
+            'stock_qty' => 'integer',
+            'is_featured' => 'boolean',
+            'is_active' => 'boolean',
+            'sort_order' => 'integer',
+        ];
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->orderBy('sort_order')->orderByDesc('id');
+    }
+
+    public function isAvailable(): bool
+    {
+        return $this->is_active && $this->stock_status !== self::STOCK_OUT_OF_STOCK;
+    }
+
+    public function formattedPrice(string $currency = 'RM'): string
+    {
+        return $currency.' '.number_format($this->price_sen / 100, 2);
+    }
+
+    public function formattedComparePrice(string $currency = 'RM'): string
+    {
+        if (! $this->compare_price_sen || $this->compare_price_sen <= $this->price_sen) {
+            return '';
+        }
+
+        return $currency.' '.number_format($this->compare_price_sen / 100, 2);
+    }
+
+    public function priceDecimal(): string
+    {
+        return number_format($this->price_sen / 100, 2, '.', '');
+    }
+
+    public function comparePriceDecimal(): string
+    {
+        return $this->compare_price_sen ? number_format($this->compare_price_sen / 100, 2, '.', '') : '';
+    }
+
+    public function resolvedImageUrl(): string
+    {
+        if (! $this->image_url) {
+            return '';
+        }
+
+        if (Str::startsWith($this->image_url, ['http://', 'https://', '/'])) {
+            return $this->image_url;
+        }
+
+        return asset($this->image_url);
+    }
+
+    public static function generateUniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'product';
+        $slug = $base;
+        $counter = 2;
+
+        while (static::query()
+            ->where('slug', $slug)
+            ->when($ignoreId, fn (Builder $q) => $q->where('id', '!=', $ignoreId))
+            ->exists()) {
+            $slug = $base.'-'.$counter++;
+        }
+
+        return $slug;
+    }
+}

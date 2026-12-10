@@ -3,11 +3,15 @@
 use App\Http\Controllers\AddonFormController;
 use App\Http\Controllers\Admin\AddonStudioController;
 use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Admin\BioLinkController;
 use App\Http\Controllers\Admin\ContentBlockController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PostController;
+use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\RevisionController;
 use App\Http\Controllers\Admin\SettingController;
@@ -18,7 +22,17 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
+use App\Http\Controllers\InstallController;
+use App\Http\Controllers\ShopCheckoutController;
 use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| First-Run Web Setup Wizard (Auto-locked 404 after installation completes)
+|--------------------------------------------------------------------------
+*/
+Route::get('/install', [InstallController::class, 'show'])->name('install.show');
+Route::post('/install', [InstallController::class, 'store'])->name('install.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -28,11 +42,17 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [FrontController::class, 'home'])->name('home');
 Route::get('/news', [FrontController::class, 'posts'])->name('news.index');
 Route::get('/news/{slug}', [FrontController::class, 'showPost'])->name('news.show');
+Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go');
 
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->middleware('throttle:10,1')
     ->name('cms.forms.submit');
+
+// Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
+Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
+    ->middleware('throttle:10,1')
+    ->name('cms.shop.checkout');
 
 /*
 |--------------------------------------------------------------------------
@@ -77,6 +97,27 @@ Route::prefix('admin')
         // Custom Pages
         Route::resource('pages', PageController::class)->except(['show']);
 
+        // Link-in-Bio Manager
+        Route::get('bio-links', [BioLinkController::class, 'index'])->name('bio-links.index');
+        Route::post('bio-links', [BioLinkController::class, 'store'])->name('bio-links.store');
+        Route::put('bio-links/{bioLink}', [BioLinkController::class, 'update'])->name('bio-links.update');
+        Route::patch('bio-links/{bioLink}/toggle', [BioLinkController::class, 'toggle'])->name('bio-links.toggle');
+        Route::delete('bio-links/{bioLink}', [BioLinkController::class, 'destroy'])->name('bio-links.destroy');
+
+        // Gallery / Portfolio Manager
+        Route::get('gallery', [GalleryController::class, 'index'])->name('gallery.index');
+        Route::post('gallery', [GalleryController::class, 'store'])->name('gallery.store');
+        Route::put('gallery/{galleryItem}', [GalleryController::class, 'update'])->name('gallery.update');
+        Route::delete('gallery/{galleryItem}', [GalleryController::class, 'destroy'])->name('gallery.destroy');
+
+        // Basic E-Commerce Products & Orders
+        Route::resource('products', ProductController::class)->except(['show']);
+        Route::patch('products/{product}/toggle', [ProductController::class, 'toggle'])->name('products.toggle');
+
+        Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
+        Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
+
         // Media Library
         Route::get('media', [MediaController::class, 'index'])->name('media.index');
         Route::post('media', [MediaController::class, 'store'])->name('media.store');
@@ -85,9 +126,10 @@ Route::prefix('admin')
         Route::get('media-json', [MediaController::class, 'listJson'])->name('media.json');
         Route::post('media-upload-json', [MediaController::class, 'uploadJson'])->name('media.upload-json');
 
-        // Visual Design Token Customizer (Client/Editor & Super Admin)
+        // Visual Design Token Customizer & Vibe Presets (Client/Editor & Super Admin)
         Route::get('design', [ThemeStudioController::class, 'customize'])->name('design.customize');
         Route::put('design', [ThemeStudioController::class, 'updateTokens'])->name('design.update');
+        Route::post('design/preset', [ThemeStudioController::class, 'applyPreset'])->name('design.preset');
         Route::post('design/reset', [ThemeStudioController::class, 'resetTokens'])->name('design.reset');
 
         // Add-ons Toggle & Safe Settings (Client/Editor & Super Admin)

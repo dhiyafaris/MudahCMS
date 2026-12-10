@@ -12,11 +12,13 @@
     <div id="admin-sidebar-backdrop" class="sidebar-backdrop"></div>
 
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
+        @php($activeSiteMode = \App\Support\SiteMode::current())
+        @php($activeModeDef = \App\Support\SiteMode::find($activeSiteMode))
         <div class="sidebar-brand">
             <a href="{{ route('admin.dashboard') }}" class="sidebar-brand-title">
                 {{ cms_setting('site_title', __('cms.app_name')) }}
             </a>
-            <span class="sidebar-brand-sub">{{ __('cms.app_name') }}</span>
+            <span class="sidebar-brand-sub">{{ __('cms.app_name') }} &middot; {{ $activeModeDef['icon'] }} {{ __($activeModeDef['label_key']) }}</span>
         </div>
 
         <nav class="sidebar-nav">
@@ -29,6 +31,24 @@
             </a>
 
             <div class="sidebar-section">{{ __('cms.nav.content_section') }}</div>
+            @if($activeSiteMode === \App\Support\SiteMode::MODE_LINK_IN_BIO)
+                <a href="{{ route('admin.bio-links.index') }}" class="sidebar-link {{ request()->routeIs('admin.bio-links.*') ? 'is-active' : '' }}">
+                    🔗 {{ __('cms.nav.bio_links') }}
+                </a>
+            @endif
+            @if($activeSiteMode === \App\Support\SiteMode::MODE_GALLERY)
+                <a href="{{ route('admin.gallery.index') }}" class="sidebar-link {{ request()->routeIs('admin.gallery.*') ? 'is-active' : '' }}">
+                    🖼️ {{ __('cms.nav.gallery') }}
+                </a>
+            @endif
+            @if($activeSiteMode === \App\Support\SiteMode::MODE_ECOMMERCE)
+                <a href="{{ route('admin.products.index') }}" class="sidebar-link {{ request()->routeIs('admin.products.*') ? 'is-active' : '' }}">
+                    🛍️ {{ __('cms.nav.products') }}
+                </a>
+                <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'is-active' : '' }}">
+                    🧾 {{ __('cms.nav.orders') }}
+                </a>
+            @endif
             <a href="{{ route('admin.posts.index') }}" class="sidebar-link {{ request()->routeIs('admin.posts.*') ? 'is-active' : '' }}">
                 {{ __('cms.nav.posts') }}
             </a>

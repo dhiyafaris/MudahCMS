@@ -53,7 +53,12 @@ class DatabaseSeeder extends Seeder
             ['key' => 'default_meta_description', 'value' => 'Discover our services, latest news, and updates. Built on a lightweight, zero-bloat custom CMS.', 'group' => 'seo'],
 
             ['key' => 'active_theme', 'value' => 'starter', 'group' => 'technical'],
+            ['key' => 'site_mode', 'value' => 'business', 'group' => 'technical'],
+            ['key' => 'setup_completed', 'value' => '1', 'group' => 'technical'],
             ['key' => 'site_locale', 'value' => 'en', 'group' => 'technical'],
+            ['key' => 'shop_currency', 'value' => 'RM', 'group' => 'shop'],
+            ['key' => 'shop_enable_whatsapp', 'value' => '1', 'group' => 'shop'],
+            ['key' => 'shop_enable_duitnow', 'value' => '0', 'group' => 'shop'],
         ];
 
         foreach ($defaultSettings as $item) {

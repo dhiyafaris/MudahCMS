@@ -57,5 +57,47 @@
         "22px": "Soft Pill (22px)"
       }
     }
+  },
+  "presets": {
+    "corporate_blue": {
+      "label": "Corporate Blue",
+      "tokens": {
+        "accent_color": "#1d4ed8",
+        "accent_dark": "#1e3a8a",
+        "bg_color": "#ffffff",
+        "tint_color": "#f8fafc",
+        "text_color": "#0f172a"
+      }
+    },
+    "emerald_trust": {
+      "label": "Emerald Trust",
+      "tokens": {
+        "accent_color": "#047857",
+        "accent_dark": "#065f46",
+        "bg_color": "#ffffff",
+        "tint_color": "#ecfdf5",
+        "text_color": "#0f172a"
+      }
+    },
+    "warm_artisan": {
+      "label": "Warm Artisan",
+      "tokens": {
+        "accent_color": "#b45309",
+        "accent_dark": "#78350f",
+        "bg_color": "#fffdf9",
+        "tint_color": "#fef3c7",
+        "text_color": "#1c1917"
+      }
+    },
+    "midnight_pro": {
+      "label": "Midnight Pro",
+      "tokens": {
+        "accent_color": "#38bdf8",
+        "accent_dark": "#0284c7",
+        "bg_color": "#0f172a",
+        "tint_color": "#1e293b",
+        "text_color": "#f8fafc"
+      }
+    }
   }
 }

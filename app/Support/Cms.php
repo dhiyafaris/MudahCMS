@@ -172,6 +172,11 @@ class Cms
         return 'starter';
     }
 
+    public static function siteMode(): string
+    {
+        return SiteMode::current();
+    }
+
     /**
      * Discover all valid theme folders in /themes.
      *

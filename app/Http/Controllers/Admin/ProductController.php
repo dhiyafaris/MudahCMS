@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Support\Cms;
+use App\Support\HtmlSanitizer;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class ProductController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $category = trim((string) $request->query('category', ''));
+
+        $products = Product::query()
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+            ->when($category !== '', fn ($q) => $q->where('category', $category))
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $categories = Product::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->all();
+
+        return view('admin.products.index', [
+            'products' => $products,
+            'categories' => $categories,
+            'search' => $search,
+            'selectedCategory' => $category,
+            'currency' => (string) Cms::setting('shop_currency', 'RM'),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.products.form', [
+            'product' => new Product([
+                'stock_status' => Product::STOCK_IN_STOCK,
+                'is_active' => true,
+                'sort_order' => 0,
+            ]),
+            'isEdit' => false,
+            'currency' => (string) Cms::setting('shop_currency', 'RM'),
+            'categories' => Product::query()->whereNotNull('category')->distinct()->pluck('category')->all(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validateProduct($request);
+        $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name']);
+
+        $product = Product::create($data);
+
+        return redirect()
+            ->route('admin.products.edit', $product)
+            ->with('success', __('cms.products.created'));
+    }
+
+    public function edit(Product $product): View
+    {
+        return view('admin.products.form', [
+            'product' => $product,
+            'isEdit' => true,
+            'currency' => (string) Cms::setting('shop_currency', 'RM'),
+            'categories' => Product::query()->whereNotNull('category')->distinct()->pluck('category')->all(),
+        ]);
+    }
+
+    public function update(Request $request, Product $product): RedirectResponse
+    {
+        $data = $this->validateProduct($request, $product);
+        $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
+
+        $product->update($data);
+
+        return redirect()
+            ->route('admin.products.edit', $product)
+            ->with('success', __('cms.products.updated'));
+    }
+
+    public function toggle(Product $product): RedirectResponse
+    {
+        $product->update(['is_active' => ! $product->is_active]);
+
+        return redirect()
+            ->route('admin.products.index')
+            ->with('success', __('cms.products.updated'));
+    }
+
+    public function destroy(Product $product): RedirectResponse
+    {
+        $product->delete();
+
+        return redirect()
+            ->route('admin.products.index')
+            ->with('success', __('cms.products.deleted'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateProduct(Request $request, ?Product $product = null): array
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'slug' => ['nullable', 'string', 'max:180'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
+            'compare_price' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'short_description' => ['nullable', 'string', 'max:300'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'stock_status' => ['required', Rule::in([
+                Product::STOCK_IN_STOCK,
+                Product::STOCK_LOW_STOCK,
+                Product::STOCK_OUT_OF_STOCK,
+            ])],
+            'stock_qty' => ['nullable', 'integer', 'min:0', 'max:999999'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ]);
+
+        return [
+            'name' => trim($validated['name']),
+            'slug' => trim((string) ($validated['slug'] ?? '')),
+            'category' => trim((string) ($validated['category'] ?? '')) ?: null,
+            'price_sen' => (int) round(((float) $validated['price']) * 100),
+            'compare_price_sen' => isset($validated['compare_price']) && $validated['compare_price'] !== '' && $validated['compare_price'] !== null
+                ? (int) round(((float) $validated['compare_price']) * 100)
+                : null,
+            'image_url' => HtmlSanitizer::sanitizeImageUrl($validated['image_url'] ?? '') ?: null,
+            'short_description' => trim((string) ($validated['short_description'] ?? '')) ?: null,
+            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+            'stock_status' => $validated['stock_status'],
+            'stock_qty' => $validated['stock_qty'] ?? null,
+            'is_featured' => $request->boolean('is_featured', false),
+            'is_active' => $request->boolean('is_active', true),
+            'sort_order' => (int) ($validated['sort_order'] ?? 0),
+        ];
+    }
+}

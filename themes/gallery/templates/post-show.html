@@ -1,0 +1,11 @@
+<article class="gal-section">
+    <div class="gal-container gal-narrow">
+        <a href="{{ routes.news }}" style="font-weight:700;color:var(--theme-accent);">&larr; {{ lang('cms.front.back_to_news') }}</a>
+        <h1 class="gal-title" style="margin:12px 0 8px;">{{ post.title }}</h1>
+        <small style="opacity:.7;">{{ post.published_date }}</small>
+        {{#if post.featured_image}}
+            <img src="{{ post.featured_image }}" alt="{{ post.title }}" style="width:100%;border-radius:var(--theme-radius);margin:20px 0;">
+        {{/if}}
+        <div class="gal-prose">{{{ post.body }}}</div>
+    </div>
+</article>

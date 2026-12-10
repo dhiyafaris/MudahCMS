@@ -155,6 +155,7 @@ class PostController extends Controller
                 'max:255',
                 Rule::unique('posts', 'slug')->ignore($post?->id),
             ],
+            'category' => ['nullable', 'string', 'max:80'],
             'excerpt' => ['nullable', 'string', 'max:600'],
             'body' => ['nullable', 'string'],
             'featured_image' => ['nullable', 'string', 'max:500'],

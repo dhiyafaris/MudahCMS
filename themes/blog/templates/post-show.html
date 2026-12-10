@@ -1,0 +1,25 @@
+<article class="blog-section">
+    <div class="blog-container blog-reading">
+        <a href="{{ routes.home }}" class="blog-read-link">&larr; {{ lang('cms.front.back_to_news') }}</a>
+
+        <header style="margin:18px 0 22px;">
+            <div class="blog-meta" style="margin-bottom:8px;">
+                {{#if post.category}}<span class="blog-badge">{{ post.category }}</span>{{/if}}
+                <span>{{ lang('cms.front.published_on') }} {{ post.published_date }}</span>
+                {{#if post.author_name}}<span>&middot; {{ post.author_name }}</span>{{/if}}
+            </div>
+            <h1 class="blog-article-title">{{ post.title }}</h1>
+            {{#if post.excerpt}}
+                <p class="blog-lead">{{ post.excerpt }}</p>
+            {{/if}}
+        </header>
+
+        {{#if post.featured_image}}
+            <figure style="margin:0 0 26px;">
+                <img src="{{ post.featured_image }}" alt="{{ post.title }}" style="width:100%;border-radius:var(--theme-radius);">
+            </figure>
+        {{/if}}
+
+        <div class="blog-prose">{{{ post.body }}}</div>
+    </div>
+</article>

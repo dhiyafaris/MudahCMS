@@ -1,0 +1,26 @@
+<section class="blog-section">
+    <div class="blog-container blog-narrow">
+        <h1 style="margin:0 0 20px;">{{ lang('cms.front.news') }}</h1>
+        {{#each posts}}
+            <article class="blog-item" style="margin-bottom:20px;">
+                {{#if featured_image}}
+                    <a href="{{ url }}" class="blog-item-thumb">
+                        <img src="{{ featured_image }}" alt="{{ title }}" loading="lazy">
+                    </a>
+                {{/if}}
+                <div class="blog-item-body">
+                    <div class="blog-meta">
+                        {{#if category}}<span class="blog-badge">{{ category }}</span>{{/if}}
+                        <span>{{ published_date }}</span>
+                    </div>
+                    <h2 class="blog-item-title"><a href="{{ url }}">{{ title }}</a></h2>
+                    {{#if excerpt}}<p class="blog-excerpt">{{ excerpt }}</p>{{/if}}
+                    <a href="{{ url }}" class="blog-read-link">{{ lang('cms.front.read_more') }} &rarr;</a>
+                </div>
+            </article>
+        {{else}}
+            <div class="blog-empty">{{ lang('cms.front.no_posts') }}</div>
+        {{/each}}
+        {{#if pagination}}<div style="margin-top:24px;">{{{ pagination }}}</div>{{/if}}
+    </div>
+</section>
