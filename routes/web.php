@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AddonFormController;
 use App\Http\Controllers\Admin\AddonStudioController;
+use App\Http\Controllers\Admin\AiThemeStudioController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BioLinkController;
 use App\Http\Controllers\Admin\ContentBlockController;
@@ -157,8 +158,16 @@ Route::prefix('admin')
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
 
-        // Super Admin / Developer ONLY (Code, ZIP Uploads, Theme Studio, Users, System)
+        // Super Admin / Developer ONLY (Code, ZIP Uploads, AI Theme Studio, Theme Studio, Users, System)
         Route::middleware('role:super_admin')->group(function () {
+            // AI Theme Connector & Studio (BYOK + Copy-Paste + External AI Tokens/MCP)
+            Route::get('ai-themes', [AiThemeStudioController::class, 'index'])->name('ai-themes.index');
+            Route::put('ai-themes/provider', [AiThemeStudioController::class, 'saveProvider'])->name('ai-themes.provider');
+            Route::post('ai-themes/generate', [AiThemeStudioController::class, 'generate'])->name('ai-themes.generate');
+            Route::post('ai-themes/import-json', [AiThemeStudioController::class, 'importJson'])->name('ai-themes.import-json');
+            Route::post('ai-themes/tokens', [AiThemeStudioController::class, 'createToken'])->name('ai-themes.tokens.create');
+            Route::delete('ai-themes/tokens/{token}', [AiThemeStudioController::class, 'revokeToken'])->name('ai-themes.tokens.revoke');
+
             // Theme Studio (Zero-PHP Blueprints)
             Route::get('themes', [ThemeStudioController::class, 'index'])->name('themes.index');
             Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->name('themes.activate');

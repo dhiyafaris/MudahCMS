@@ -201,21 +201,205 @@ class ThemeManager
     }
 
     /**
-     * Render a page template using the active Zero-PHP Theme, with automatic fallback to 'starter'.
+     * Resolve optional Super-Admin-only draft live preview theme (?preview_theme=slug).
+     */
+    public static function resolvePreviewTheme(): ?string
+    {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (! $user || ! $user->is_active || ! $user->isSuperAdmin()) {
+            return null;
+        }
+
+        $requested = trim((string) request()->query('preview_theme', ''));
+        if ($requested === '' || ! preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $requested)) {
+            return null;
+        }
+
+        $dir = self::themesPath().'/'.$requested;
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
+
+        return $scan['valid'] ? $requested : null;
+    }
+
+    /**
+     * Validate and install/update a Zero-PHP theme from a declarative file bundle
+     * (used by BYOK AI Designer, External AI REST/MCP API, and Copy-Paste JSON Import).
+     *
+     * @param  array<string, string>  $files  Map of relative paths (e.g. 'theme.json', 'templates/home.html', 'assets/css/style.css') to contents
+     * @return array{ok: bool, slug: string, published: bool, errors: list<string>, preview_url: string}
+     */
+    public static function applyBundle(string $slug, array $files, ?int $userId = null, bool $publish = false): array
+    {
+        $slug = Str::slug($slug);
+        if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'published' => false,
+                'errors' => ['Theme slug is invalid or reserved (built-in fallback "starter" cannot be overwritten by AI).'],
+                'preview_url' => '',
+            ];
+        }
+
+        if ($files === []) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'published' => false,
+                'errors' => ['Theme bundle contains no files.'],
+                'preview_url' => '',
+            ];
+        }
+
+        $allowedPrefixes = ['templates/', 'assets/css/', 'assets/js/'];
+        $allowedExts = ['json', 'html', 'css', 'js'];
+        $cleanFiles = [];
+        $errors = [];
+
+        foreach ($files as $rawPath => $content) {
+            if (! is_string($rawPath) || ! is_string($content)) {
+                $errors[] = 'Every bundle entry must map a file path string to text content.';
+                continue;
+            }
+
+            $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
+            if ($relPath === '' || str_contains($relPath, '..') || str_contains($relPath, "\0")) {
+                $errors[] = "Unsafe file path rejected: {$rawPath}";
+                continue;
+            }
+
+            $ext = strtolower(pathinfo($relPath, PATHINFO_EXTENSION));
+            if (! in_array($ext, $allowedExts, true)) {
+                $errors[] = "Disallowed file extension in bundle: {$relPath}";
+                continue;
+            }
+
+            $isManifest = $relPath === 'theme.json';
+            $isAllowedPath = $isManifest;
+            foreach ($allowedPrefixes as $prefix) {
+                if (str_starts_with($relPath, $prefix)) {
+                    $isAllowedPath = true;
+                    break;
+                }
+            }
+
+            if (! $isAllowedPath) {
+                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/, assets/js/): {$relPath}";
+                continue;
+            }
+
+            $cleanFiles[$relPath] = $content;
+        }
+
+        if ($errors !== []) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'published' => false,
+                'errors' => $errors,
+                'preview_url' => '',
+            ];
+        }
+
+        $targetDir = self::themesPath().'/'.$slug;
+        $stagingDir = storage_path('app/private/staging-ai-theme-'.Str::random(10));
+        File::ensureDirectoryExists($stagingDir);
+
+        try {
+            // If updating an existing custom theme, start from its existing files so partial edits work
+            if (File::isDirectory($targetDir)) {
+                File::copyDirectory($targetDir, $stagingDir);
+            }
+
+            foreach ($cleanFiles as $relPath => $content) {
+                $dest = $stagingDir.'/'.$relPath;
+                File::ensureDirectoryExists(dirname($dest));
+                File::put($dest, $content);
+            }
+
+            // Auto-scaffold optional secondary templates from starter if omitted on brand-new AI themes
+            $starterDir = self::themesPath().'/starter';
+            foreach (['templates/posts-index.html', 'templates/post-show.html', 'templates/page-show.html'] as $secondary) {
+                if (! File::isFile($stagingDir.'/'.$secondary) && File::isFile($starterDir.'/'.$secondary)) {
+                    File::ensureDirectoryExists(dirname($stagingDir.'/'.$secondary));
+                    File::copy($starterDir.'/'.$secondary, $stagingDir.'/'.$secondary);
+                }
+            }
+
+            // Full Zero-PHP Security & Syntax Scan BEFORE touching themes/<slug>
+            $scan = ExtensionSecurityScanner::validateThemeDirectory($stagingDir);
+            if (! $scan['valid']) {
+                return [
+                    'ok' => false,
+                    'slug' => $slug,
+                    'published' => false,
+                    'errors' => $scan['errors'],
+                    'preview_url' => '',
+                ];
+            }
+
+            // Record automatic Revision snapshots for every existing file being overwritten (1-Click Rollback!)
+            if (File::isDirectory($targetDir)) {
+                foreach ($cleanFiles as $relPath => $_) {
+                    $existingFile = $targetDir.'/'.$relPath;
+                    if (File::isFile($existingFile)) {
+                        \App\Models\Revision::record(
+                            \App\Models\Revision::TYPE_THEME_FILE,
+                            $slug.':'.$relPath,
+                            "AI Snapshot ({$slug}/{$relPath})",
+                            [
+                                'slug' => $slug,
+                                'file' => $relPath,
+                                'content' => (string) File::get($existingFile),
+                            ],
+                            $userId,
+                            (int) config('cms.max_revisions', 20)
+                        );
+                    }
+                }
+            }
+
+            File::ensureDirectoryExists($targetDir);
+            File::copyDirectory($stagingDir, $targetDir);
+            self::syncAssetsToPublic($slug);
+
+            $published = false;
+            if ($publish) {
+                $act = self::activate($slug);
+                $published = $act['ok'];
+            }
+
+            return [
+                'ok' => true,
+                'slug' => $slug,
+                'published' => $published,
+                'errors' => [],
+                'preview_url' => route('home', ['preview_theme' => $slug]),
+            ];
+        } finally {
+            File::deleteDirectory($stagingDir);
+        }
+    }
+
+    /**
+     * Render a page template using the active Zero-PHP Theme (or Super Admin preview theme),
+     * with automatic fallback to 'starter'.
      *
      * @param  array<string, mixed>  $pageContext
      */
     public static function renderPage(string $templateName, array $pageContext): string
     {
-        $active = Cms::activeTheme();
+        $preview = self::resolvePreviewTheme();
+        $active = $preview ?? Cms::activeTheme();
+        $isPreview = $preview !== null;
 
         try {
-            return self::renderWithTheme($active, $templateName, $pageContext);
+            return self::renderWithTheme($active, $templateName, $pageContext, $isPreview);
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering [{$templateName}]: ".$e->getMessage());
 
             if ($active !== 'starter') {
-                return self::renderWithTheme('starter', $templateName, $pageContext);
+                return self::renderWithTheme('starter', $templateName, $pageContext, false);
             }
 
             throw $e;
@@ -306,7 +490,7 @@ class ThemeManager
     /**
      * @param  array<string, mixed>  $pageContext
      */
-    private static function renderWithTheme(string $slug, string $templateName, array $pageContext): string
+    private static function renderWithTheme(string $slug, string $templateName, array $pageContext, bool $isPreview = false): string
     {
         $dir = self::themesPath().'/'.$slug;
         $layoutPath = $dir.'/templates/layout.html';
@@ -343,7 +527,32 @@ class ThemeManager
             AddonManager::renderSlot('head_end'),
         ]));
 
-        $bodyStartSlot = AddonManager::renderSlot('body_start');
+        $previewBanner = '';
+        if ($isPreview) {
+            $csrf = csrf_token();
+            $activateUrl = route('admin.themes.activate', $slug);
+            $exitUrl = route('home');
+            $studioUrl = route('admin.ai-themes.index');
+            $safeSlug = e($slug);
+            $previewBanner = <<<HTML
+<div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
+    <span>👁️ Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
+    <span style="display:inline-flex;align-items:center;gap:8px;">
+        <form method="POST" action="{$activateUrl}" style="margin:0;">
+            <input type="hidden" name="_token" value="{$csrf}">
+            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">Publish Theme Live</button>
+        </form>
+        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">AI Studio</a>
+        <a href="{$exitUrl}" style="color:#fca5a5;text-decoration:none;padding:6px 10px;">Exit Preview &times;</a>
+    </span>
+</div>
+HTML;
+        }
+
+        $bodyStartSlot = implode("\n", array_filter([
+            $previewBanner,
+            AddonManager::renderSlot('body_start'),
+        ]));
         $footerTopSlot = AddonManager::renderSlot('footer_top');
         $bodyEndSlot = implode("\n", array_filter([
             AddonManager::renderSlot('body_end'),

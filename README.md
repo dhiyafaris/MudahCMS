@@ -103,6 +103,16 @@ Declare `"tokens"` and `"presets"` in `theme.json` so clients can customize bran
 
 ---
 
+## AI Theme Studio & Connector (Bring Your Own AI)
+
+Because Mudah CMS themes are strictly **Zero-PHP** and validated by the built-in Security & Syntax Scanner, Super Admins can safely connect their own AI in **Admin Panel → AI Theme Studio (`/admin/ai-themes`)**:
+
+1. **BYOK AI Theme Designer:** Connect **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, or any **OpenAI-compatible endpoint** (API keys stored encrypted in SQLite). Describe your design in English or Bahasa Melayu — includes automatic self-healing syntax retry, iterative refinement, **Draft Live Preview (`/?preview_theme=<slug>`)**, **1-Click Publish**, and automatic **Version History** snapshots before overwriting.
+2. **Free Copy-Paste AI Mode (Zero API Key):** Copy the official Mudah CMS prompt into ChatGPT, Gemini, or Claude web, then paste the returned JSON bundle to validate, preview, and publish.
+3. **External AI Agents (REST API + MCP JSON-RPC 2.0):** Issue revocable SHA-256 Bearer tokens so external AI tools (**Claude Desktop, Cursor, Windsurf, Custom GPT, Antigravity**) can call `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, or connect directly to `POST /api/ai/v1/mcp`.
+
+---
+
 ## Building Safe Zero-PHP & Zero-JS Add-ons
 
 Create an add-on via **Admin Panel → Add-ons**, upload a validated `.zip`, or run:

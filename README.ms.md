@@ -103,6 +103,16 @@ Isytiharkan `"tokens"` dan `"presets"` dalam `theme.json` supaya klien boleh men
 
 ---
 
+## Studio Tema AI & Penyambung AI (Sambung AI Anda Sendiri)
+
+Oleh kerana semua tema Mudah CMS adalah **Sifar-PHP** dan wajib lulus Pengimbas Keselamatan & Sintaks, Super Admin boleh menyambungkan AI sendiri dengan selamat di **Panel Admin → Studio Tema AI (`/admin/ai-themes`)**:
+
+1. **Pereka Tema AI BYOK:** Sambungkan **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, atau mana-mana **endpoint OpenAI-compatible** (API key disimpan *encrypted* dalam SQLite). Terangkan rekaan anda dalam Bahasa Melayu atau Inggeris — dilengkapi *auto-retry* pembaikan sintaks, suntingan berulang, **Pratonton Langsung Draf (`/?preview_theme=<slug>`)**, **Terbit 1-Klik**, dan salinan **Sejarah Versi** automatik sebelum timpa fail lama.
+2. **Mod Salin-Tampal AI Percuma (Tanpa API Key):** Salin prompt rasmi Mudah CMS ke ChatGPT, Gemini, atau Claude versi web, kemudian tampal hasil JSON di sini untuk disahkan, dipratonton dan diterbitkan.
+3. **Ejen AI Luar (REST API + MCP JSON-RPC 2.0):** Jana token Bearer SHA-256 yang boleh dibatalkan bila-bila masa supaya alat AI luar (**Claude Desktop, Cursor, Windsurf, Custom GPT, Antigravity**) boleh memanggil `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, atau sambung terus ke `POST /api/ai/v1/mcp`.
+
+---
+
 ## Membina Add-on Sifar-PHP & Sifar-JS
 
 Cipta add-on melalui **Panel Admin → Add-on**, muat naik `.zip` yang disahkan, atau jalankan:

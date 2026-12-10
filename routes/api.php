@@ -1,0 +1,24 @@
+<?php
+
+use App\Http\Controllers\Api\AiThemeApiController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| External AI Theme Connector API (REST + MCP JSON-RPC 2.0)
+|--------------------------------------------------------------------------
+| Authenticated via Super Admin SHA-256 Bearer tokens (ai.token middleware).
+*/
+Route::prefix('ai/v1')
+    ->name('api.ai.')
+    ->middleware(['ai.token', 'throttle:30,1'])
+    ->group(function () {
+        Route::get('/theme-spec', [AiThemeApiController::class, 'spec'])->name('spec');
+        Route::get('/themes', [AiThemeApiController::class, 'index'])->name('themes.index');
+        Route::get('/themes/{slug}', [AiThemeApiController::class, 'show'])->name('themes.show');
+        Route::post('/themes', [AiThemeApiController::class, 'store'])->name('themes.store');
+        Route::post('/themes/{slug}/publish', [AiThemeApiController::class, 'publish'])->name('themes.publish');
+
+        // Model Context Protocol (MCP) JSON-RPC 2.0 endpoint
+        Route::post('/mcp', [AiThemeApiController::class, 'mcp'])->name('mcp');
+    });

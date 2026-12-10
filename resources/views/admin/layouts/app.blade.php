@@ -84,6 +84,9 @@
 
             @if(auth()->user()->isSuperAdmin())
                 <div class="sidebar-section">{{ __('cms.nav.developer_section') }}</div>
+                <a href="{{ route('admin.ai-themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.ai-themes.*') ? 'is-active' : '' }}">
+                    ✨ {{ __('cms.nav.ai_themes') }}
+                </a>
                 <a href="{{ route('admin.themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.themes.*') ? 'is-active' : '' }}">
                     {{ __('cms.nav.themes') }}
                 </a>
