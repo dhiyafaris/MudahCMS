@@ -1,29 +1,244 @@
-# Contributing to Mudah CMS
+# Contributing to Mudah CMS / Panduan Sumbangan Mudah CMS
 
-Thank you for your interest in contributing to **Mudah CMS**!
+> *Designed for teams and creators who want a fast, low-maintenance website — without heavy plugin stacks, complex database setup, or risky server-side theme code.*
 
-## Core Principles
+Jump to language / Pilih bahasa:
+- [English Contributor Guide](#english-guide)
+- [Panduan Sumbangan (Bahasa Melayu)](#panduan-bahasa-melayu)
 
-1. **Zero-Bloat:** Avoid adding heavy third-party PHP packages, JS frameworks, or external CDN dependencies. Keep both the Admin Panel and Starter Theme pure HTML/CSS/Vanilla JS.
-2. **Zero-PHP Extension Sandbox:**
-   - Themes (`themes/<slug>/`) must use declarative `templates/*.html`, `theme.json`, and `assets/` — never PHP.
-   - Add-ons (`addons/<slug>/`) must be strictly **Zero-PHP and Zero-JS** (`addon.json`, `template.html`, `style.css`).
-3. **Shared cPanel Friendly:** Never require SSH commands, MySQL, or symlinks (`storage:link`) for deployment.
-4. **Localization Ready:** Put all user-facing UI strings inside `lang/en/cms.php` and `lang/ms/cms.php`.
+---
 
-## Local Setup & Running Tests
+<a id="english-guide"></a>
+## English Contributor Guide
+
+Thank you for wanting to improve **Mudah CMS**! We welcome pull requests for **core improvements**, **Zero-PHP Themes**, **Zero-PHP / Zero-JS Add-ons**, **Payment Gateway Drivers**, **translations**, and **documentation**.
+
+### 1. Core Principles (Please Read First)
+1. **Zero-Bloat:** Avoid heavy third-party PHP packages, frontend build frameworks, or external CDN scripts. Keep Admin UI & built-in themes pure HTML, CSS, and Vanilla JS (zero `npm` build step).
+2. **Zero-PHP Sandbox Integrity:**
+   - **Themes (`themes/<slug>/`)** use ONLY `theme.json`, `templates/*.html`, and static `assets/` (`css/`, `js/`, `images/`). Never add `.php`, `<?php`, `<?=`, `<%`, or Blade syntax.
+   - **Add-ons (`addons/<slug>/`)** are strictly **Zero-PHP AND Zero-JS** (`addon.json`, `template.html`, `style.css`).
+3. **Shared cPanel Friendly:** Never require SSH, MySQL, or symlinks (`storage:link`) to run Mudah CMS.
+4. **Bilingual Synchronization:** Keep `lang/en/cms.php` and `lang/ms/cms.php` in sync whenever adding UI copy.
+5. **Security & Privacy First:** Respect Role-Based Access Control (Super Admin vs Client/Editor), encrypt BYOK secrets, hash API tokens with SHA-256, and keep analytics cookie-free.
+
+---
+
+### 2. Local Development Setup
+
+Requires **PHP 8.3+** (`pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, `zip`) and **Composer**.
 
 ```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-touch database/database.sqlite
-php artisan migrate --seed
+# 1. Fork the repository on GitHub, then clone your fork
+git clone https://github.com/<your-username>/MudahCMS.git
+cd MudahCMS
+
+# 2. Install dependencies, generate key, migrate & seed SQLite
+composer run mudah:install
+
+# 3. Run the full test suite (all tests must pass)
 php artisan test
+
+# 4. Start local dev server
+php artisan serve
 ```
 
-Make sure all PHPUnit tests pass (`php artisan test`) before opening a Pull Request.
+Create a feature branch before making changes:
+```bash
+git checkout -b feat/my-contribution
+```
 
-## License
+---
 
-By contributing to Mudah CMS, you agree that your contributions will be licensed under the **Apache License 2.0** (see `LICENSE` and `NOTICE`).
+### 3. Contributing a Theme (`themes/<slug>/`)
+
+Themes in Mudah CMS are **100% Zero-PHP** declarative blueprints that work across all 6 Website Concepts (`business`, `landing`, `link-in-bio`, `gallery`, `ecommerce`, `blog`).
+
+#### Step 1: Scaffold a New Theme
+```bash
+php artisan cms:make-theme my-theme-slug --name="My Theme Name"
+```
+*(Or duplicate an existing theme in **Admin Panel → Theme Studio**, or draft one via **Admin Panel → AI Theme Studio**!)*
+
+#### Step 2: Required Theme Structure
+```text
+themes/<slug>/
+├── theme.json                 # Manifest, Design Tokens & One-Click Vibe Presets
+├── templates/
+│   ├── layout.html            # Base HTML5 layout (MUST include all 5 {{{ slot.* }}} tags)
+│   ├── home.html              # Homepage template
+│   ├── posts-index.html       # Articles / News listing
+│   ├── post-show.html         # Single article view
+│   └── page-show.html         # Custom page view
+└── assets/
+    ├── css/style.css          # Responsive CSS using :root variables from theme.json
+    ├── js/main.js             # Optional pure Vanilla JS (no external CDN bloat)
+    └── images/                # Optional SVG/WebP/PNG static placeholders
+```
+
+#### Step 3: Theme Guidelines
+- **Required Layout Slots in `templates/layout.html`:**
+  - `{{{ slot.head }}}` inside `<head>` (injects Design Token CSS vars & Add-on CSS)
+  - `{{{ slot.body_start }}}` right after `<body>` (injects Announcement Bar & Preview Banner)
+  - `{{{ slot.content }}}` inside `<main>`
+  - `{{{ slot.footer_top }}}` before `<footer>`
+  - `{{{ slot.body_end }}}` right before `</body>` (injects Floating WhatsApp & Visual Inline Toolbar)
+- **Visual Inline Editing:** Add `{{{ cms.attr('section.key', 'text', 'Readable Label', 'section') }}}` and `{{ cms.text('section.key', 'Default Text') }}` so non-technical clients can click-to-edit live.
+- **Design Tokens & Vibe Presets:** Declare `"tokens"` (colors, fonts, card radius) and at least 2–4 `"presets"` in `theme.json` so clients can switch color moods in 1 click under **Admin → Design & Colors**.
+- **Never overwrite `themes/starter`:** It is the protected crash-proof fallback theme.
+
+#### Step 4: Validate Your Theme Before Submitting
+```bash
+php artisan tinker --execute="var_export(\App\Support\ExtensionSecurityScanner::validateThemeDirectory(base_path('themes/my-theme-slug')));"
+```
+Confirm `'valid' => true` and `'errors' => []`, then sync public assets with `ThemeManager::syncAssetsToPublic('my-theme-slug')` and test live in your browser (desktop + mobile)!
+
+---
+
+### 4. Contributing Add-ons & Plugins
+
+Mudah CMS separates extensions into **two clear categories** so untrusted uploads can never execute PHP on a user's server:
+
+#### A. Zero-PHP & Zero-JS Add-ons (`addons/<slug>/`) — UI Widgets, Banners & Declarative Forms
+Use this for announcement bars, floating buttons, FAQ accordions, promo cards, badges, or declarative forms that save straight into SQLite **Form Inbox**.
+
+1. Scaffold your add-on:
+   ```bash
+   php artisan cms:make-addon my-addon --name="My Add-on" --slot=shortcode
+   ```
+2. Keep strictly these 3 files inside `addons/<slug>/`:
+   - `addon.json` — metadata (`name`, `version`, `author`, `description`), `slots` (`head_end`, `body_start`, `body_end`, `footer_top`, or `shortcode`), `settings` schema (auto-renders Client/Editor settings UI!), and optional declarative `form.fields` schema.
+   - `template.html` — pure declarative HTML using `SafeTemplateEngine` tags (`{{ settings.heading }}`, `{{ site.whatsapp_url }}`, etc.). **Zero PHP and Zero `<script>` / `on*=` JS handlers!**
+   - `style.css` — scoped CSS (prefix class names like `.cms-addon-my-addon-*` to avoid clashing with themes).
+3. Validate with the Security Scanner:
+   ```bash
+   php artisan tinker --execute="var_export(\App\Support\ExtensionSecurityScanner::validateAddonDirectory(base_path('addons/my-addon')));"
+   ```
+
+#### B. Server-Side Modular Plugins (e.g. Payment Gateway Drivers)
+Features that require server-side PHP, encrypted API secrets, or HTTPS webhooks (such as **ToyyibPay**, **Billplz**, **CHIP-IN**, or **Stripe**) **must NOT** be placed in `addons/`. Instead:
+1. Implement [`App\Support\Payments\PaymentDriverInterface`](app/Support/Payments/PaymentDriverInterface.php) (`key()`, `label()`, `isEnabled()`, `initiate(Order $order, array $context)`).
+2. Register the driver via `App\Support\Payments\PaymentManager::register($driver)` (either inside an optional Composer package's ServiceProvider or as an opt-in module toggled off by default in Settings).
+3. Always store gateway secret keys encrypted with `Crypt::encryptString()`, verify webhook signatures strictly, and include PHPUnit feature tests using `Http::fake()`.
+
+---
+
+### 5. Contributing Translations
+- Copy `lang/en/cms.php` to `lang/<code>/cms.php` (e.g. `lang/id/cms.php`).
+- Register the locale in `config/cms.php` under `'locales'`.
+- Verify admin pages and `/install` render cleanly without missing keys.
+
+---
+
+### 6. Pull Request Checklist
+Before opening a Pull Request to `main`:
+- [ ] All PHPUnit tests pass (`php artisan test`) — add new feature tests for new behavior!
+- [ ] Any new Theme or Add-on passes `ExtensionSecurityScanner`.
+- [ ] Both `lang/en/cms.php` and `lang/ms/cms.php` are updated for new UI strings.
+- [ ] `.env`, `database/database.sqlite`, and `vendor/` are **NOT** included in your commit.
+- [ ] Include a clear PR description (and screenshots if adding a Theme or UI feature!).
+
+---
+
+<a id="panduan-bahasa-melayu"></a>
+## Panduan Sumbangan (Bahasa Melayu)
+
+Terima kasih kerana berminat untuk menyumbang kepada **Mudah CMS**! Kami sangat mengalu-alukan *Pull Request* (PR) untuk **penambahbaikan teras**, **Tema Sifar-PHP**, **Add-on Sifar-PHP & Sifar-JS**, **Pemandu Gerbang Bayaran (Payment Driver)**, **terjemahan**, dan **dokumentasi**.
+
+### 1. Prinsip Utama Projek
+1. **Ringan & Tanpa Beban (*Zero-Bloat*):** Elakkan pakej PHP berat, framework JS berat, atau skrip CDN luar. Kekalkan Panel Admin & tema terbina menggunakan HTML, CSS, dan Vanilla JS tulen (tiada langkah build `npm`).
+2. **Keselamatan Sandbox Sifar-PHP:**
+   - **Tema (`themes/<slug>/`)** hanya mengandungi `theme.json`, `templates/*.html`, dan `assets/` (`css/`, `js/`, `images/`). Dilarang memasukkan `.php`, `<?php`, `<?=`, `<%`, atau sintaks Blade.
+   - **Add-on (`addons/<slug>/`)** wajib **Sifar-PHP DAN Sifar-JS** (`addon.json`, `template.html`, `style.css`).
+3. **Mesra cPanel Shared Hosting:** Jangan jadikan SSH, MySQL, atau symlink (`storage:link`) sebagai syarat wajib.
+4. **Dwibahasa Selari:** Setiap teks antara muka baharu mesti dikemas kini dalam kedua-dua `lang/en/cms.php` dan `lang/ms/cms.php`.
+5. **Keselamatan & Privasi:** Patuhi sempadan peranan (Super Admin vs Klien/Editor), sulitkan API key dengan `Crypt::encryptString()`, simpan token API sebagai hash SHA-256, dan kekalkan analitik tanpa cookie.
+
+---
+
+### 2. Persediaan Pembangunan Tempatan (Local)
+
+Memerlukan **PHP 8.3+** (`pdo_sqlite`, `gd`, `fileinfo`, `mbstring`, `xml`, `zip`) dan **Composer**.
+
+```bash
+# 1. Fork repositori ini di GitHub, kemudian clone fork anda
+git clone https://github.com/<nama-github-anda>/MudahCMS.git
+cd MudahCMS
+
+# 2. Pasang kebergantungan, jana kunci, migrasi & muat data demo SQLite
+composer run mudah:install
+
+# 3. Jalankan semua ujian PHPUnit (semua mesti lulus)
+php artisan test
+
+# 4. Jalankan pelayan tempatan
+php artisan serve
+```
+
+Cipta branch baharu sebelum membuat perubahan:
+```bash
+git checkout -b feat/sumbangan-saya
+```
+
+---
+
+### 3. Cara Menyumbang Tema Baharu (`themes/<slug>/`)
+
+Semua tema dalam Mudah CMS adalah **100% Sifar-PHP** dan menyokong kesemua 6 Konsep Laman Web (`business`, `landing`, `link-in-bio`, `gallery`, `ecommerce`, `blog`).
+
+1. **Jana rangka tema baharu:**
+   ```bash
+   php artisan cms:make-theme nama-tema --name="Nama Tema Anda"
+   ```
+   *(Anda juga boleh duplikasi tema sedia ada dalam **Panel Admin → Studio Tema**, atau bina draf menggunakan **Studio Tema AI**.)*
+2. **Struktur fail wajib dalam `themes/<slug>/`:**
+   - `theme.json` — maklumat tema, `"tokens"` (pemboleh ubah CSS warna/fon/bentuk kad), dan sekurang-kurangnya 2–4 `"presets"` warna 1-klik.
+   - `templates/layout.html` — wajib mengandungi semua 5 slot: `{{{ slot.head }}}`, `{{{ slot.body_start }}}`, `{{{ slot.content }}}`, `{{{ slot.footer_top }}}`, dan `{{{ slot.body_end }}}`.
+   - `templates/home.html`, `templates/posts-index.html`, `templates/post-show.html`, `templates/page-show.html`.
+   - `assets/css/style.css` (+ pilihan `assets/js/main.js` Vanilla JS tulen).
+3. **Sokong Suntingan Visual Inline:** Gunakan `{{{ cms.attr(...) }}}` dan `{{ cms.text(...) }}` supaya pengguna boleh klik terus pada teks/gambar untuk sunting.
+4. **Jangan ubah/timpa `themes/starter`:** Ia ialah tema sandaran (*auto-fallback*) perlindungan kerosakan.
+5. **Sahkan dengan Pengimbas Keselamatan:**
+   ```bash
+   php artisan tinker --execute="var_export(\App\Support\ExtensionSecurityScanner::validateThemeDirectory(base_path('themes/nama-tema')));"
+   ```
+   Pastikan `'valid' => true` dan `'errors' => []` sebelum membuka PR.
+
+---
+
+### 4. Cara Menyumbang Add-on & Plugin
+
+Mudah CMS memisahkan sambungan kepada **2 kategori jelas** demi keselamatan:
+
+#### A. Add-on Sifar-PHP & Sifar-JS (`addons/<slug>/`) — Widget UI, Banner & Borang Deklaratif
+Sesuai untuk bar pengumuman, butang terapung, akordion FAQ, kad promosi, atau borang yang menyimpan mesej terus ke **Peti Masuk Borang** SQLite.
+1. Jana rangka add-on:
+   ```bash
+   php artisan cms:make-addon nama-addon --name="Nama Add-on" --slot=shortcode
+   ```
+2. Hanya benarkan 3 fail: `addon.json` (metadata, `slots`, `settings`, dan pilihan `form.fields`), `template.html` (HTML deklaratif tanpa PHP & tanpa `<script>` / `on*=`), dan `style.css` (guna awalan kelas unik seperti `.cms-addon-nama-*`).
+3. Uji dengan pengimbas keselamatan:
+   ```bash
+   php artisan tinker --execute="var_export(\App\Support\ExtensionSecurityScanner::validateAddonDirectory(base_path('addons/nama-addon')));"
+   ```
+
+#### B. Plugin Sisi-Pelayan Modular (cth: Gerbang Bayaran / Payment Gateway)
+Ciri yang memerlukan PHP di pelayan, kunci API rahsia, atau *webhook* HTTPS (seperti **ToyyibPay**, **Billplz**, **CHIP-IN**, atau **Stripe**) **TIDAK boleh** diletakkan dalam folder `addons/`. Sebaliknya:
+1. Laksanakan kontrak [`App\Support\Payments\PaymentDriverInterface`](app/Support/Payments/PaymentDriverInterface.php).
+2. Daftar pemandu bayaran melalui `App\Support\Payments\PaymentManager::register($driver)` (sama ada sebagai pakej Composer pilihan atau modul *opt-in* yang dimatikan secara lalai dalam Tetapan).
+3. Pastikan kunci rahsia disulitkan dengan `Crypt::encryptString()`, sahkan *signature webhook*, dan sertakan ujian PHPUnit menggunakan `Http::fake()`.
+
+---
+
+### 5. Senarai Semak Sebelum Hantar Pull Request
+- [ ] Semua ujian PHPUnit lulus (`php artisan test`) — tambah ujian baharu untuk ciri baharu.
+- [ ] Sebarang Tema atau Add-on baharu lulus `ExtensionSecurityScanner`.
+- [ ] Kedua-dua `lang/en/cms.php` dan `lang/ms/cms.php` dikemas kini untuk teks baharu.
+- [ ] Fail `.env`, `database/database.sqlite`, dan `vendor/` **TIDAK** dimasukkan dalam commit.
+- [ ] Sertakan penerangan PR yang jelas (dan tangkapan skrin jika menyumbang Tema atau rekaan UI).
+
+---
+
+## License / Lesen
+
+By contributing to Mudah CMS, you agree that your contributions will be licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).

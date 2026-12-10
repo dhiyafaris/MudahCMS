@@ -151,6 +151,12 @@ Default UI language is **English** (`lang/en/cms.php`) with full **Bahasa Melayu
 
 ---
 
+## Contributing
+
+We welcome contributions — including **bug fixes**, **Zero-PHP Themes**, **Zero-PHP/Zero-JS Add-ons**, **modular payment drivers**, and **translations**! Read the full bilingual contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
 ## License & Attribution
 
 Copyright 2026 **Mudah CMS (DhiyaFaris)**.

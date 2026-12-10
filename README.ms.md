@@ -151,6 +151,12 @@ Bahasa lalai antara muka ialah **Bahasa Inggeris** (`lang/en/cms.php`) dengan so
 
 ---
 
+## Sumbangan (Contributing)
+
+Kami mengalu-alukan sumbangan komuniti — termasuk **pembaikan pepijat**, **Tema Sifar-PHP**, **Add-on Sifar-PHP/Sifar-JS**, **pemandu gerbang bayaran modular**, dan **terjemahan**! Baca panduan lengkap dwibahasa di [CONTRIBUTING.md](CONTRIBUTING.md#panduan-bahasa-melayu).
+
+---
+
 ## Lesen & Atribusi
 
 Hak Cipta 2026 **Mudah CMS (DhiyaFaris)**.
