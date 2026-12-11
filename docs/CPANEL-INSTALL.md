@@ -30,7 +30,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.1`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.2`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -127,7 +127,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.1`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.2`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).

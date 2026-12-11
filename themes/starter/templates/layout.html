@@ -41,11 +41,13 @@
                 </a>
             {{/each}}
 
-            <a href="{{ routes.news }}" class="nav-link {{#if is_news}}is-active{{/if}}">
-                {{ lang('cms.front.news') }}
-            </a>
+            {{#if show_blog_in_nav}}
+                <a href="{{ routes.news }}" class="nav-link {{#if is_news}}is-active{{/if}}">
+                    {{ site.blog_label }}
+                </a>
+            {{/if}}
 
-            {{#if site.whatsapp_url}}
+            {{#if show_whatsapp_in_nav}}
                 <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn-theme btn-theme-primary btn-theme-sm">
                     {{ lang('cms.front.whatsapp_us') }}
                 </a>
@@ -62,55 +64,80 @@
 {{#if show_footer}}
 {{{ slot.footer_top }}}
 
-<footer class="site-footer">
-    <div class="container footer-grid">
-        <div>
-            <div class="footer-brand">{{ site.title }}</div>
-            <p class="footer-desc" {{{ cms.attr('footer.about', 'text', 'Footer Description', 'footer') }}}>
-                {{ cms.text('footer.about', 'Reliable business solutions tailored to your goals.') }}
-            </p>
-            {{#if site.socials}}
+<footer class="site-footer footer-size-{{ footer.size }} footer-align-{{ footer.align }}">
+    <div class="container {{ footer.grid_class }}">
+        <div class="footer-col-brand">
+            <div class="footer-brand-row">
+                {{#if footer.logo_url}}
+                    <img src="{{ footer.logo_url }}" alt="{{ site.title }}" class="footer-mini-logo" style="height:{{ footer.logo_height }}px;max-height:{{ footer.logo_height }}px;width:auto;">
+                {{/if}}
+                <div class="footer-brand">{{ site.title }}</div>
+            </div>
+            {{#if footer.has_custom_description}}
+                <p class="footer-desc">{{ footer.description }}</p>
+            {{else}}
+                <p class="footer-desc" {{{ cms.attr('footer.about', 'text', 'Footer Description', 'footer') }}}>
+                    {{ cms.text('footer.about', 'Reliable business solutions tailored to your goals.') }}
+                </p>
+            {{/if}}
+            {{#if footer.show_socials}}
                 <div class="social-links">
                     {{#each site.socials}}
-                        <a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>
+                        <a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ label }}">
+                            {{{ icon_svg }}}
+                            <span>{{ label }}</span>
+                        </a>
                     {{/each}}
                 </div>
             {{/if}}
         </div>
 
-        <div>
-            <h3 class="footer-heading">Navigation</h3>
+        {{#if footer.has_nav_col}}
+        <div class="footer-col-links">
+            <h3 class="footer-heading">{{ lang('cms.footer.nav_heading') }}</h3>
             <ul class="footer-links">
-                <li><a href="{{ routes.home }}">{{ lang('cms.front.home') }}</a></li>
-                {{#each nav_pages}}
-                    <li><a href="{{ url }}">{{ title }}</a></li>
+                {{#if footer.show_auto_nav}}
+                    <li><a href="{{ routes.home }}">{{ lang('cms.front.home') }}</a></li>
+                    {{#each nav_pages}}
+                        <li><a href="{{ url }}">{{ title }}</a></li>
+                    {{/each}}
+                    {{#if show_blog_in_nav}}
+                        <li><a href="{{ routes.news }}">{{ site.blog_label }}</a></li>
+                    {{/if}}
+                {{/if}}
+                {{#each footer.custom_links}}
+                    <li>
+                        <a href="{{ url }}" {{#if new_tab}}target="_blank" rel="noopener noreferrer"{{/if}}>{{ label }}</a>
+                    </li>
                 {{/each}}
-                <li><a href="{{ routes.news }}">{{ lang('cms.front.news') }}</a></li>
             </ul>
         </div>
+        {{/if}}
 
-        <div>
-            <h3 class="footer-heading">Contact</h3>
+        {{#if footer.show_contact}}
+        <div class="footer-col-contact">
+            <h3 class="footer-heading">{{ lang('cms.footer.contact_heading') }}</h3>
             <ul class="footer-contact">
                 {{#if site.phone}}
-                    <li><strong>Phone:</strong> <a href="{{ site.phone_href }}">{{ site.phone }}</a></li>
+                    <li><strong>{{ lang('cms.settings.phone') }}:</strong> <a href="{{ site.phone_href }}">{{ site.phone }}</a></li>
                 {{/if}}
                 {{#if site.whatsapp_url}}
                     <li><strong>WhatsApp:</strong> <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer">{{ site.whatsapp }}</a></li>
                 {{/if}}
                 {{#if site.email}}
-                    <li><strong>Email:</strong> <a href="mailto:{{ site.email }}">{{ site.email }}</a></li>
+                    <li><strong>{{ lang('cms.settings.email') }}:</strong> <a href="mailto:{{ site.email }}">{{ site.email }}</a></li>
                 {{/if}}
                 {{#if site.address}}
-                    <li><strong>Address:</strong> {{ site.address }}</li>
+                    <li><strong>{{ lang('cms.settings.address') }}:</strong> {{ site.address }}</li>
                 {{/if}}
             </ul>
         </div>
+        {{/if}}
     </div>
 
     <div class="footer-bottom">
         <div class="container footer-bottom-inner">
-            <span>&copy; {{ year }} {{ site.footer_text }}</span>
+            <span>&copy; {{ year }} {{ footer.copyright }}</span>
         </div>
     </div>
 </footer>

@@ -246,11 +246,12 @@ class AddonManager
     }
 
     /**
-     * Save validated configuration values for an add-on.
+     * Save validated configuration values (and optional custom form fields) for an add-on.
      *
      * @param  array<string, mixed>  $values
+     * @param  array<int, array<string, mixed>>|null  $customFields
      */
-    public static function saveConfig(string $slug, array $values): void
+    public static function saveConfig(string $slug, array $values, ?array $customFields = null, bool $resetFormFields = false): void
     {
         $addon = self::find($slug);
         if (! $addon) {
@@ -272,10 +273,214 @@ class AddonManager
         }
 
         $state = AddonState::firstOrNew(['slug' => $slug]);
+        $existingConfig = is_array($state->config) ? $state->config : [];
+
+        if (! $resetFormFields) {
+            if ($customFields !== null) {
+                $sanitizedFields = self::sanitizeFormFields($customFields);
+                if ($sanitizedFields !== []) {
+                    $clean['custom_fields'] = $sanitizedFields;
+                }
+            } elseif (! empty($existingConfig['custom_fields']) && is_array($existingConfig['custom_fields'])) {
+                $clean['custom_fields'] = $existingConfig['custom_fields'];
+            }
+        }
+
         $state->config = $clean;
         $state->save();
 
         self::flushCache();
+    }
+
+    /**
+     * Resolve effective form fields for a declarative Form Add-on (custom user fields override addon.json defaults).
+     *
+     * @param  array<string, mixed>  $addon
+     * @return array<string, array<string, mixed>>
+     */
+    public static function resolveFormFields(array $addon): array
+    {
+        $custom = $addon['config']['custom_fields'] ?? null;
+        if (is_array($custom) && $custom !== []) {
+            return $custom;
+        }
+
+        $schemaFields = $addon['form_schema']['fields'] ?? null;
+
+        return is_array($schemaFields) ? $schemaFields : [];
+    }
+
+    /**
+     * Validate and normalize user-defined form fields from the Custom Form Builder UI.
+     *
+     * @param  array<int|string, mixed>  $rawFields
+     * @return array<string, array<string, mixed>>
+     */
+    public static function sanitizeFormFields(array $rawFields): array
+    {
+        $allowedTypes = ['text', 'email', 'tel', 'number', 'textarea', 'select', 'checkbox'];
+        $clean = [];
+        $usedKeys = [];
+
+        foreach ($rawFields as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $label = HtmlSanitizer::sanitizePlainText((string) ($row['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+
+            $rawKey = trim((string) ($row['key'] ?? ''));
+            $baseKey = preg_replace('/[^a-z0-9_]+/', '_', strtolower($rawKey !== '' ? $rawKey : Str::slug($label, '_'))) ?: 'field';
+            $baseKey = trim($baseKey, '_') ?: 'field';
+            if (in_array($baseKey, ['_token', '_method', '_hp_website'], true)) {
+                $baseKey = 'field_'.$baseKey;
+            }
+
+            $key = $baseKey;
+            $suffix = 2;
+            while (isset($usedKeys[$key])) {
+                $key = $baseKey.'_'.$suffix++;
+            }
+            $usedKeys[$key] = true;
+
+            $type = (string) ($row['type'] ?? 'text');
+            if (! in_array($type, $allowedTypes, true)) {
+                $type = 'text';
+            }
+
+            $fieldDef = [
+                'label' => Str::limit($label, 120, ''),
+                'type' => $type,
+                'required' => ! empty($row['required']),
+                'max' => $type === 'textarea' ? 3000 : 255,
+                'placeholder' => Str::limit(HtmlSanitizer::sanitizePlainText((string) ($row['placeholder'] ?? '')), 160, ''),
+            ];
+
+            if ($type === 'select') {
+                $optsRaw = $row['options'] ?? '';
+                $options = [];
+                if (is_array($optsRaw)) {
+                    foreach ($optsRaw as $ok => $ov) {
+                        $ol = HtmlSanitizer::sanitizePlainText((string) $ov);
+                        if ($ol !== '') {
+                            $options[(string) $ok] = $ol;
+                        }
+                    }
+                } else {
+                    foreach (preg_split('/[\r\n,]+/', (string) $optsRaw) ?: [] as $part) {
+                        $ol = HtmlSanitizer::sanitizePlainText($part);
+                        if ($ol !== '') {
+                            $options[$ol] = $ol;
+                        }
+                    }
+                }
+                if ($options === []) {
+                    $options = ['Option 1' => 'Option 1', 'Option 2' => 'Option 2'];
+                }
+                $fieldDef['options'] = $options;
+            }
+
+            $clean[$key] = $fieldDef;
+            if (count($clean) >= 20) {
+                break;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Validate and install/update a Zero-PHP & Zero-JS Add-on from an AI-generated file bundle.
+     *
+     * @param  array<string, string>  $files  Map of relative paths ('addon.json', 'template.html', 'style.css') to contents
+     * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
+     */
+    public static function applyBundle(string $slug, array $files, bool $enable = false): array
+    {
+        $slug = Str::slug($slug);
+        if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'enabled' => false,
+                'errors' => ['Add-on slug is invalid or reserved (built-in "contact-form" cannot be overwritten by AI).'],
+            ];
+        }
+
+        $allowedFiles = ['addon.json', 'template.html', 'style.css'];
+        $cleanFiles = [];
+        $errors = [];
+
+        foreach ($files as $rawPath => $content) {
+            if (! is_string($rawPath) || ! is_string($content)) {
+                $errors[] = 'Every bundle entry must map a file path to text content.';
+                continue;
+            }
+            $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
+            if (! in_array($relPath, $allowedFiles, true)) {
+                $errors[] = "Disallowed file in add-on bundle (only addon.json, template.html, style.css allowed): {$relPath}";
+                continue;
+            }
+            $cleanFiles[$relPath] = $content;
+        }
+
+        if ($errors !== []) {
+            return ['ok' => false, 'slug' => $slug, 'enabled' => false, 'errors' => $errors];
+        }
+
+        if (! isset($cleanFiles['addon.json']) || ! isset($cleanFiles['template.html'])) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'enabled' => false,
+                'errors' => ['Add-on bundle must include both addon.json and template.html.'],
+            ];
+        }
+
+        $stagingDir = storage_path('app/private/staging-ai-addon-'.Str::random(10));
+        File::ensureDirectoryExists($stagingDir);
+
+        try {
+            foreach ($cleanFiles as $relPath => $content) {
+                File::put($stagingDir.'/'.$relPath, $content);
+            }
+            if (! File::isFile($stagingDir.'/style.css')) {
+                File::put($stagingDir.'/style.css', "/* {$slug} add-on styles */\n");
+            }
+
+            // Strict Zero-PHP & Zero-JS Security + SafeTemplateEngine Syntax Scan
+            $scan = ExtensionSecurityScanner::validateAddonDirectory($stagingDir);
+            if (! $scan['valid']) {
+                return [
+                    'ok' => false,
+                    'slug' => $slug,
+                    'enabled' => false,
+                    'errors' => $scan['errors'],
+                ];
+            }
+
+            $targetDir = self::addonsPath().'/'.$slug;
+            File::ensureDirectoryExists($targetDir);
+            File::copyDirectory($stagingDir, $targetDir);
+            self::flushCache();
+
+            $isEnabled = false;
+            if ($enable) {
+                $res = self::setEnabled($slug, true);
+                $isEnabled = $res['ok'];
+            }
+
+            return [
+                'ok' => true,
+                'slug' => $slug,
+                'enabled' => $isEnabled,
+                'errors' => [],
+            ];
+        } finally {
+            File::deleteDirectory($stagingDir);
+        }
     }
 
     /**
@@ -369,30 +574,24 @@ CSS;
     }
 
     /**
-     * Build declarative Zero-PHP form rendering helpers when an add-on defines a "form" schema.
+     * Render sanitized HTML fields for any declarative Form Add-on (shared by Add-ons and Page Builder Contact Form).
      *
      * @param  array<string, mixed>  $addon
-     * @return array<string, mixed>
      */
-    private static function buildFormContext(array $addon): array
+    public static function renderFormFieldsHtml(array $addon, string $fieldClass = 'cms-form-field'): string
     {
-        $schema = $addon['form_schema'];
-        if (! is_array($schema) || empty($schema['fields'])) {
-            return [];
+        $fields = self::resolveFormFields($addon);
+        if ($fields === []) {
+            return '';
         }
 
-        $slug = $addon['slug'];
-        $action = route('cms.forms.submit', $slug);
-        $csrf = '<input type="hidden" name="_token" value="'.e(csrf_token()).'">';
-        $honeypot = '<div style="position:absolute;left:-9999px;opacity:0;height:0;overflow:hidden;" aria-hidden="true">'
-            .'<label>Leave empty <input type="text" name="_hp_website" tabindex="-1" autocomplete="off"></label></div>';
-
+        $slug = (string) $addon['slug'];
         $oldInput = session()->getOldInput();
         $errorBag = session('errors');
         $formBag = $errorBag ? $errorBag->getBag('addon_form_'.$slug) : null;
 
         $fieldsHtml = '';
-        foreach ($schema['fields'] as $fieldName => $def) {
+        foreach ($fields as $fieldName => $def) {
             $label = e((string) ($def['label'] ?? Str::headline($fieldName)));
             $type = (string) ($def['type'] ?? 'text');
             $required = ! empty($def['required']);
@@ -404,13 +603,19 @@ CSS;
 
             $errHtml = '';
             if ($formBag && $formBag->has($fieldName)) {
-                $errHtml = '<div class="cms-form-err">'.e($formBag->first($fieldName)).'</div>';
+                $errHtml = '<div class="cms-form-err" style="color:#dc2626;font-size:0.84rem;margin-top:4px;">'.e($formBag->first($fieldName)).'</div>';
+            }
+
+            if ($type === 'checkbox') {
+                $checked = ! empty($oldInput[$fieldName]) ? ' checked' : '';
+                $fieldsHtml .= "<div class=\"{$fieldClass}\"><label for=\"{$id}\" style=\"display:inline-flex;align-items:center;gap:8px;cursor:pointer;\"><input id=\"{$id}\" type=\"checkbox\" name=\"".e($fieldName)."\" value=\"1\" style=\"width:18px;height:18px;\"{$checked}{$reqAttr}><span>{$label}{$reqMark}</span></label>{$errHtml}</div>\n";
+                continue;
             }
 
             if ($type === 'textarea') {
                 $inputHtml = "<textarea id=\"{$id}\" name=\"".e($fieldName)."\" rows=\"4\" placeholder=\"{$placeholder}\"{$reqAttr}>{$val}</textarea>";
             } elseif ($type === 'select' && is_array($def['options'] ?? null)) {
-                $opts = '';
+                $opts = '<option value="">-- '.e($placeholder !== '' ? html_entity_decode($placeholder, ENT_QUOTES, 'UTF-8') : 'Select').' --</option>';
                 foreach ($def['options'] as $optVal => $optLabel) {
                     $selected = ((string) $optVal === (string) ($oldInput[$fieldName] ?? '')) ? ' selected' : '';
                     $opts .= '<option value="'.e((string) $optVal).'"'.$selected.'>'.e((string) $optLabel).'</option>';
@@ -421,14 +626,39 @@ CSS;
                 $inputHtml = "<input id=\"{$id}\" type=\"{$safeType}\" name=\"".e($fieldName)."\" value=\"{$val}\" placeholder=\"{$placeholder}\"{$reqAttr}>";
             }
 
-            $fieldsHtml .= "<div class=\"cms-form-field\"><label for=\"{$id}\">{$label}{$reqMark}</label>{$inputHtml}{$errHtml}</div>\n";
+            $fieldsHtml .= "<div class=\"{$fieldClass}\"><label for=\"{$id}\">{$label}{$reqMark}</label>{$inputHtml}{$errHtml}</div>\n";
         }
+
+        return $fieldsHtml;
+    }
+
+    /**
+     * Build declarative Zero-PHP form rendering helpers when an add-on defines a "form" schema.
+     *
+     * @param  array<string, mixed>  $addon
+     * @return array<string, mixed>
+     */
+    private static function buildFormContext(array $addon): array
+    {
+        $fields = self::resolveFormFields($addon);
+        if ($fields === []) {
+            return [];
+        }
+
+        $slug = $addon['slug'];
+        $action = route('cms.forms.submit', $slug);
+        $csrf = '<input type="hidden" name="_token" value="'.e(csrf_token()).'">';
+        $honeypot = '<div style="position:absolute;left:-9999px;opacity:0;height:0;overflow:hidden;" aria-hidden="true">'
+            .'<label>Leave empty <input type="text" name="_hp_website" tabindex="-1" autocomplete="off"></label></div>';
+
+        $errorBag = session('errors');
+        $formBag = $errorBag ? $errorBag->getBag('addon_form_'.$slug) : null;
 
         return [
             'action' => $action,
             'csrf' => $csrf,
             'honeypot' => $honeypot,
-            'fields_html' => $fieldsHtml,
+            'fields_html' => self::renderFormFieldsHtml($addon, 'cms-form-field'),
             'success' => session('addon_form_success_'.$slug, ''),
             'has_errors' => $formBag && $formBag->any(),
         ];
@@ -446,6 +676,69 @@ CSS;
         }
 
         return $defaults;
+    }
+
+    /**
+     * Human-friendly localized labels for each allowed Add-on placement slot.
+     *
+     * @return array<string, string>
+     */
+    public static function slotOptions(): array
+    {
+        return [
+            'body_end' => __('cms.studio.slot_body_end'),
+            'body_start' => __('cms.studio.slot_body_start'),
+            'footer_top' => __('cms.studio.slot_footer_top'),
+            'shortcode' => __('cms.studio.slot_shortcode'),
+            'head_end' => __('cms.studio.slot_head_end'),
+        ];
+    }
+
+    public static function slotLabel(string $slot): string
+    {
+        $options = self::slotOptions();
+
+        return $options[$slot] ?? $slot;
+    }
+
+    /**
+     * Super Admin helper: safely update an add-on's primary display placement slot in addon.json.
+     *
+     * @return array{ok: bool, errors: list<string>}
+     */
+    public static function updatePrimarySlot(string $slug, string $slot): array
+    {
+        if (! in_array($slot, ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS, true)) {
+            return ['ok' => false, 'errors' => ['Invalid add-on placement slot.']];
+        }
+
+        $addon = self::find($slug);
+        if (! $addon) {
+            return ['ok' => false, 'errors' => ['Add-on not found.']];
+        }
+
+        $manifestPath = $addon['path'].'/addon.json';
+        if (! File::isFile($manifestPath)) {
+            return ['ok' => false, 'errors' => ['addon.json is missing.']];
+        }
+
+        $decoded = json_decode((string) File::get($manifestPath), true);
+        if (! is_array($decoded)) {
+            return ['ok' => false, 'errors' => ['addon.json contains invalid JSON.']];
+        }
+
+        $decoded['slots'] = [$slot];
+        $encoded = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+
+        $errors = ExtensionSecurityScanner::validateSingleFile('addon', 'addon.json', $encoded);
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        File::put($manifestPath, $encoded);
+        self::flushCache();
+
+        return ['ok' => true, 'errors' => []];
     }
 
     /**

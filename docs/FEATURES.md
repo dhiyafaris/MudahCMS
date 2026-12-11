@@ -1,0 +1,98 @@
+# Mudah CMS — Full Features & Architecture Guide / Panduan Ciri Lengkap
+
+> *All-in-one visual website building — fast to launch, safe to customize, and simple enough for anyone to manage.*
+> *Pembinaan laman web visual all-in-one — pantas dilancarkan, selamat diubah suai, dan mudah diurus oleh sesiapa sahaja.*
+
+Jump to language / Pilih bahasa:
+- [English Guide](#english-guide)
+- [Panduan Bahasa Melayu](#panduan-bahasa-melayu)
+
+---
+
+<a id="english-guide"></a>
+## English Guide
+
+### Comparison vs Traditional PHP CMS Platforms
+
+| Feature | Typical Traditional CMS | Mudah CMS |
+| :--- | :--- | :--- |
+| **Editing Experience** | Heavy third-party page builders & bloated shortcodes | **All-in-One Visual Section Page Builder (`/admin/builder`)**: 23 modular sections, Desktop/Tablet/Mobile live preview, drag-to-reorder, Undo/Redo, Hide Header/Footer toggles, Page/Section Link Picker, plus a **complete pure-Vanilla WYSIWYG Editor** for Pages & Articles |
+| **Multi-Purpose Layouts** | Separate rigid themes for every website type | **1 Universal Theme (`themes/starter`) + 6 One-Click Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery/Portfolio, Online Shop, Blog*) + **Active Website Modules** + **Header Menu Controls** + **Custom Blog Name & URL Slug** |
+| **Design, Footer & Gallery** | Hardcoded footers & basic image lists | **Complete Footer Customizer** (*mini logo + height, colors, compact/normal/spacious sizing, alignment, social icons, custom links*), **6 Mood Presets**, **Dual Google Fonts Auto-Import**, and **Gallery Display Settings & Lightbox** (*Prev/Next buttons, counter, keyboard arrows, swipe*) |
+| **Themes & Add-ons Sandbox** | Arbitrary PHP theme & plugin files on server | **Zero-PHP Declarative Sandbox** — Themes use safe HTML (`templates/*.html`) + JSON + CSS; Add-ons are strictly **Zero-PHP & Zero-JS** with a visual **Custom Form Builder** for `Contact & Lead Form` |
+| **Pre-Activation Security** | Activates uploaded code without static checks | **Built-in Security & Syntax Scanner** rejects `.php`, `<?php`, `<script>` (in add-ons), Zip Slip, and invalid tags before install/save |
+| **Admin Hardening & 2FA** | Requires multiple external security plugins | **Built-in 2FA** (local-SVG QR TOTP + Email/Telegram 6-Digit OTP + 8 Recovery Codes), **5-Attempt Brute-Force Lockout + Alerts**, **Custom Admin Login URL**, **Security Audit Log**, **HTTP Security Headers**, and **Log Out All Other Devices** |
+| **Crash Protection** | Fatal PHP error = White Screen of Death | Fault-isolated add-ons; broken custom themes auto-fallback to `starter`; stale `bootstrap/cache` manifests auto-heal after cPanel upgrades |
+| **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via ZIP (zero `npm`, zero terminal) |
+| **Notifications & Guide** | External SMTP plugins & external manuals | **Built-in Email (cPanel Auto Mail or Custom SMTP) & Telegram Bot Alerts** + **Built-in 10-Chapter Bilingual CMS User Guide (`/admin/guide`)** |
+| **Recovery & Analytics** | External backup plugins + cookie banners | **Auto Version History** (20 snapshots, 1-Click Rollback) + **One-Click SQLite Backup** + **Cookie-Free Privacy Analytics** + **Zero-Emoji Minimal SVG UI** |
+
+### Visual Page Builder, Modules & Content Tools
+- **23 Modular Sections:** Hero, Split Image + Text, Profile / Bio Header, Feature Cards, Icon Grid, Stats Counter, Pricing Table, Testimonials, FAQ Accordion, Call-to-Action Banner, Rich Text, Image Banner, Video Embed, Spacer/Divider, Bio Links List, Gallery Grid (configurable columns, aspect ratio, spacing, card style, sort order, hover zoom, Prev/Next keyboard Lightbox), Shop Products Grid (Cart Drawer + WhatsApp / DuitNow QR Checkout), Latest Blog Posts, Contact Form (customizable fields), and more.
+- **Dual Role Separation:**
+  - **Super Admin:** Active Website Modules, Custom Blog Label & URL Slug, Client Section Structure Lock, Theme Studio, AI Studio & API Tokens, Add-on code/ZIP/Display Placement, Users, Notifications, Admin Security & Custom Login URL, Audit Log, Backups, Run Database Updates, Clear Cache.
+  - **Client / Editor:** Visual Page Builder, Pages & Header Menu Controls, Posts & WYSIWYG Editor, Media, Bio Links, Gallery & Display Settings, Products, Orders, Form Inbox & Custom Form Fields Builder, Visitor Stats, Design Tokens / Mood Presets / Google Fonts / Complete Footer Customizer, Add-on toggles/settings, Built-in Guide, own Profile & 2FA.
+
+### AI Studio — Themes & Add-ons (`/admin/ai-studio`)
+- **2-Tab Workspace (`AI Theme Studio` + `AI Add-on Studio`)** with a shared encrypted **BYOK AI Provider** bar supporting **Google Gemini** (`gemini-3.5-flash-lite` default + automatic HTTP 404 model recovery), **OpenAI**, **Anthropic Claude**, **OpenRouter**, and any **OpenAI-compatible endpoint**.
+- **Live Loading Overlay:** Animated spinner, step-by-step progress status, elapsed timer, and double-submit protection during AI generation/scanning.
+- **Free Copy-Paste AI Mode (Zero API Key):** Customize Slug, Author (*Theme Author* / *Add-on Author*), Display Placement, and Design Brief live, copy the official `=== FILE: ... ===` prompt (with WCAG AA contrast rules), paste into ChatGPT / Gemini / Claude web, and import in 1 click.
+- **External AI Agents (REST + MCP JSON-RPC 2.0):** Issue revocable SHA-256 Bearer tokens for `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, and `POST /api/ai/v1/mcp`.
+- **Draft Live Preview:** Inspect draft themes privately via `/?preview_theme=<slug>` before publishing live.
+
+### Admin Security Hardening & 2FA
+- **Two-Factor Authentication (My Profile → 2FA):** RFC 6238 Authenticator App (100% local pure-PHP SVG QR), 6-Digit Email/Telegram OTP (5-minute expiry), 8 Bcrypt-hashed Recovery Codes, plus optional Mandatory 2FA policy for all admins.
+- **Brute-Force Protection:** 5 failed logins trigger a 15-minute lockout + instant Email & Telegram alert + Security Audit Log entry.
+- **Custom Admin URL:** Change `/admin` (and `/login`) to any private path (returns `404` on `/admin`). Emergency recovery: `MUDAH_ADMIN_PATH=admin` in `.env`, `php artisan cms:reset-admin-path`, or `php artisan cms:reset-2fa user@email.com`.
+- **HTTP Security Headers & Session Control:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` (on HTTPS), rolling 200-entry Audit Log, and **Log Out All Other Devices**.
+
+### Instant Notifications (Email & Telegram Bot)
+- Triggers on **Contact Form Submissions**, **New Shop Orders**, **2FA OTPs**, and **Brute-Force Lockouts**.
+- **Email:** **cPanel Auto Mail** (zero SMTP config via server `sendmail`) or **Custom SMTP** (encrypted credentials + Test Email button).
+- **Telegram Bot:** Instant free alerts via `@BotFather` (encrypted Bot Token + Test Telegram button). Non-blocking dispatch guarantees visitor forms and orders never fail.
+
+### Building Safe Zero-PHP Themes & Zero-JS Add-ons
+- **Themes (`themes/<slug>/`):** Use Theme Studio, AI Studio, ZIP upload, or `php artisan cms:make-theme client-acme --name="Acme Corp"`. Uses safe Handlebars-style tags (`{{ site.title }}`, `{{{ slot.content }}}`, `{{#if show_header}}...{{/if}}`, `{{#each items}}...{{/each}}`) and CSS tokens.
+- **Add-ons (`addons/<slug>/`):** Strictly `addon.json`, `template.html`, and `style.css` (PHP & JS blocked). Create via AI Add-on Studio, Add-ons panel, ZIP upload, or `php artisan cms:make-addon promo-card --name="Promo Card" --slot=body_end`. Super Admins can switch any add-on's **Display Placement** (`body_end`, `body_start`, `footer_top`, `shortcode`, `head_end`) directly under **Add-ons → Settings**. Built-in add-ons: `announcement-bar`, `whatsapp-float`, and `contact-form`.
+
+---
+
+<a id="panduan-bahasa-melayu"></a>
+## Panduan Bahasa Melayu
+
+### Perbandingan vs Platform CMS PHP Tradisional
+
+| Ciri | CMS Tradisional Biasa | Mudah CMS |
+| :--- | :--- | :--- |
+| **Pengalaman Suntingan** | Pembina halaman pihak ketiga yang berat & lambat | **Pembina Halaman Visual All-in-One (`/admin/builder`)**: 23 seksyen modular, pratonton Desktop/Tablet/Mobile, heret susunan, Undo/Redo, suis Sembunyi Header/Footer, Pemilih Pautan Halaman, serta **Editor WYSIWYG Vanilla Lengkap** untuk Halaman & Artikel |
+| **Pelbagai Jenis Laman** | Terpaksa pasang tema berlainan setiap kali | **1 Tema Universal (`themes/starter`) + 6 Blueprint Pemula 1-Klik** (*Bisnes, Landing Page, Link-in-Bio, Galeri/Portfolio, Kedai Online, Blog*) + **Modul Laman Web Aktif** + **Kawalan Menu Header** + **Nama & Slug URL Blog Tersuai** |
+| **Reka Bentuk, Footer & Galeri** | Footer kaku & senarai gambar asas | **Penyesuai Footer Lengkap** (*mini logo + ketinggian, warna, saiz padat/normal/luas, jajaran, ikon sosial, pautan tersuai*), **6 Preset Suasana**, **Auto-Import Dwi Google Fonts**, dan **Tetapan Paparan Galeri & Lightbox** (*butang Prev/Next, pembilang, anak panah kekunci, swipe*) |
+| **Sandbox Tema & Add-on** | Fail tema & plugin PHP bebas di pelayan | **Sandbox Deklaratif Sifar-PHP** — Tema hanya guna HTML selamat + JSON + CSS; Add-on **Sifar-PHP & Sifar-JS** bersama **Pembina Medan Borang Tersuai** untuk `Borang Hubungi` |
+| **Keselamatan Sebelum Aktif** | Mengaktifkan kod muat naik tanpa semakan statik | **Pengimbas Keselamatan & Sintaks Terbina** menolak `.php`, `<?php`, `<script>` (dalam add-on), Zip Slip, dan tag rosak sebelum pasang/simpan |
+| **Keselamatan Admin & 2FA** | Perlu pasang pelbagai plugin keselamatan luar | **2FA Terbina** (TOTP QR SVG tempatan + OTP 6-Digit Emel/Telegram + 8 Kod Pemulihan), **Sekatan Brute-Force 5 Cubaan + Amaran**, **URL Admin Tersuai**, **Log Audit Keselamatan**, **HTTP Security Headers**, dan **Log Keluar Peranti Lain** |
+| **Perlindungan Kerosakan** | Ralat PHP = Skrin Putih | Add-on terasing (*fault-isolated*); tema rosak automatik kembali ke `starter`; cache `bootstrap/cache` lapuk dibaiki automatik selepas naik taraf cPanel |
+| **Pangkalan Data & Hosting** | Perlu setup MySQL + SSH / alat luar | **SQLite Satu Fail** (`database.sqlite`) + pemasangan **satu folder `public_html` cPanel** melalui ZIP (sifar `npm`, sifar terminal) |
+| **Notifikasi & Panduan** | Plugin SMTP luar & manual luar | **Notifikasi Emel (cPanel Auto Mail / SMTP Tersuai) & Bot Telegram Terbina** + **Panduan Pengguna CMS 10-Bab Dwibahasa Terbina (`/admin/guide`)** |
+| **Pemulihan & Analitik** | Plugin sandaran luar + banner cookie | **Sejarah Versi Automatik** (20 salinan, Pulih 1-Klik) + **Sandaran SQLite 1-Klik** + **Analitik Privasi Tanpa Cookie** + **UI Ikon SVG Sifar Emoji** |
+
+### Pembina Halaman Visual, Modul & Peranan Dual Login
+- **23 Seksyen Modular:** Hero, Gambar & Teks Berbelah, Profil / Header Bio, Kad Ciri, Grid Ikon, Statistik, Jadual Harga, Testimoni, Akordion FAQ, Banner CTA, Teks Berformat, Banner Gambar, Video Embed, Pembahagi, Senarai Pautan Bio, Grid Galeri (lajur, nisbah gambar, gaya kad, zum hover, Lightbox Prev/Next papan kekunci), Grid Produk Kedai (Bakul Belian + Checkout WhatsApp / DuitNow QR), Artikel Blog Terkini, Borang Hubungi (medan tersuai), dan lain-lain.
+- **Pemisahan Peranan:**
+  - **Super Admin:** Modul Aktif, Nama & Slug URL Blog Tersuai, Kunci Struktur Seksyen Klien, Studio Tema, Studio AI & Token API, kod/ZIP/Lokasi Paparan Add-on, Pengguna, Notifikasi, Keselamatan & URL Admin Tersuai, Log Audit, Sandaran, Kemas Kini Pangkalan Data, Kosongkan Cache.
+  - **Klien / Editor:** Visual Page Builder, Halaman & Kawalan Menu Header, Artikel & Editor WYSIWYG, Media, Pautan Bio, Galeri & Tetapan Paparan, Produk, Pesanan, Peti Masuk Borang & Pembina Medan Borang Tersuai, Statistik Pelawat, Reka Bentuk / Preset / Google Fonts / Penyesuai Footer Lengkap, suis & tetapan Add-on, Panduan CMS, Profil & 2FA sendiri.
+
+### Studio AI — Tema & Add-on (`/admin/ai-studio`)
+- **Ruang Kerja 2-Tab (`Studio Tema AI` + `Studio Add-on AI`)** dengan bar **Penyedia AI (BYOK)** berkongsi tersulit: **Google Gemini** (`gemini-3.5-flash-lite` + auto-pulih ralat HTTP 404), **OpenAI**, **Anthropic Claude**, **OpenRouter**, dan sebarang **endpoint OpenAI-compatible**.
+- **Animasi Loading Langsung:** Spinner animasi, status langkah semasa, pemasa masa berlalu, dan perlindungan klik berganda semasa AI menjana & mengimbas keselamatan.
+- **Mod Salin-Tampal AI Percuma (Tanpa API Key):** Tetapkan Slug, Pengarang (*Tema* / *Add-on*), Lokasi Paparan, dan Permintaan Rekaan, salin prompt `=== FILE: ... ===` (dengan piawai kontras WCAG AA), tampal ke ChatGPT / Gemini / Claude web, dan import dalam 1 klik.
+- **Ejen AI Luar (REST + MCP JSON-RPC 2.0):** Jana token Bearer SHA-256 untuk `/api/ai/v1/theme-spec`, `/api/ai/v1/themes`, `/api/ai/v1/themes/{slug}/publish`, dan `/api/ai/v1/mcp`.
+- **Pratonton Langsung Draf:** Semak draf tema secara peribadi melalui `/?preview_theme=<slug>` sebelum diterbitkan.
+
+### Keselamatan Admin, 2FA & Notifikasi Pantas
+- **2FA (Profil Saya → 2FA):** Aplikasi Authenticator (QR SVG PHP tulen 100% tempatan), OTP 6-Digit Emel/Telegram, 8 Kod Pemulihan, serta pilihan Wajib 2FA untuk semua admin.
+- **Sekatan Brute-Force & URL Admin Tersuai:** 5 cubaan gagal = sekatan 15 minit + amaran Emel/Telegram + Log Audit Keselamatan. Reset kecemasan: `MUDAH_ADMIN_PATH=admin` dalam `.env`, `php artisan cms:reset-admin-path`, atau `php artisan cms:reset-2fa emel@anda.com`.
+- **Notifikasi Emel & Bot Telegram:** Untuk Borang Hubungi, Pesanan Kedai Baharu, OTP 2FA, dan amaran Brute-Force. Menyokong **cPanel Auto Mail** (tanpa setting SMTP), **SMTP Tersuai**, dan **Bot Telegram** (`@BotFather`) dengan butang ujian & simpanan tersulit.
+
+### Membina Tema Sifar-PHP & Add-on Sifar-JS
+- **Tema (`themes/<slug>/`):** Guna Studio Tema, Studio AI, muat naik ZIP, atau `php artisan cms:make-theme tema-klien --name="Tema Klien"`.
+- **Add-on (`addons/<slug>/`):** Hanya `addon.json`, `template.html`, dan `style.css` (PHP & JS disekat). Cipta melalui Studio Add-on AI, panel Add-on, muat naik ZIP, atau `php artisan cms:make-addon kad-promo --name="Kad Promo" --slot=body_end`. Super Admin boleh tukar **Lokasi Paparan** (`body_end`, `body_start`, `footer_top`, `shortcode`, `head_end`) terus di **Add-on → Tetapan**. Add-on terbina: `announcement-bar`, `whatsapp-float`, dan `contact-form`.

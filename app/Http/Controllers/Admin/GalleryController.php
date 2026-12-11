@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\GalleryItem;
+use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,29 @@ class GalleryController extends Controller
             'items' => $items,
             'categories' => $categories,
             'selectedCategory' => $category,
+            'gallerySettings' => Cms::gallerySettings(),
         ]);
+    }
+
+    public function updateSettings(Request $request): RedirectResponse
+    {
+        Cms::saveGallerySettings([
+            'gallery_columns' => $request->input('gallery_columns', 3),
+            'gallery_aspect_ratio' => $request->input('gallery_aspect_ratio', '4/3'),
+            'gallery_gap' => $request->input('gallery_gap', 'normal'),
+            'gallery_card_style' => $request->input('gallery_card_style', 'bordered'),
+            'gallery_sort' => $request->input('gallery_sort', 'manual'),
+            'gallery_show_filters' => $request->boolean('gallery_show_filters'),
+            'gallery_show_title' => $request->boolean('gallery_show_title'),
+            'gallery_show_category' => $request->boolean('gallery_show_category'),
+            'gallery_show_caption' => $request->boolean('gallery_show_caption'),
+            'gallery_hover_zoom' => $request->boolean('gallery_hover_zoom'),
+            'gallery_enable_lightbox' => $request->boolean('gallery_enable_lightbox'),
+        ]);
+
+        return redirect()
+            ->route('admin.gallery.index')
+            ->with('success', __('cms.gallery.settings_saved'));
     }
 
     public function store(Request $request): RedirectResponse

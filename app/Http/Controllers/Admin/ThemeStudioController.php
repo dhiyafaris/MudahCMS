@@ -28,6 +28,9 @@ class ThemeStudioController extends Controller
             'tokens' => $tokens,
             'fontLibrary' => ThemeManager::fontLibrary(),
             'typoLayout' => ThemeManager::getTypographyAndLayout(),
+            'footerConfig' => ThemeManager::getFooterConfig(),
+            'siteLogoUrl' => Cms::siteLogoUrl() ?: '',
+            'socialsCount' => count(Cms::socialLinks()),
             'revisions' => Revision::query()
                 ->where('resource_type', Revision::TYPE_THEME_TOKENS)
                 ->where('resource_key', $activeSlug)
@@ -69,6 +72,26 @@ class ThemeStudioController extends Controller
             ]));
         }
 
+        if ($request->has('footer_config_present')) {
+            ThemeManager::saveFooterConfig([
+                'logo_mode' => $request->input('footer_logo_mode', 'none'),
+                'logo_url' => $request->input('footer_logo_url', ''),
+                'logo_height' => $request->input('footer_logo_height', 32),
+                'description' => $request->input('footer_description', ''),
+                'copyright' => $request->input('footer_copyright', ''),
+                'link_labels' => $request->input('footer_link_labels', []),
+                'link_urls' => $request->input('footer_link_urls', []),
+                'link_new_tabs' => $request->input('footer_link_new_tabs', []),
+                'show_auto_nav' => $request->boolean('footer_show_auto_nav'),
+                'show_contact' => $request->boolean('footer_show_contact'),
+                'show_socials' => $request->boolean('footer_show_socials'),
+                'bg_color' => $request->input('footer_bg_color', '#0f172a'),
+                'text_color' => $request->input('footer_text_color', '#cbd5e1'),
+                'size' => $request->input('footer_size', 'normal'),
+                'align' => $request->input('footer_align', 'left'),
+            ]);
+        }
+
         Cms::flushMemoryCache();
 
         return redirect()
@@ -104,6 +127,7 @@ class ThemeStudioController extends Controller
             'card_style' => 'bordered',
             'button_style' => 'rounded',
         ]);
+        ThemeManager::resetFooterConfig();
         Cms::flushMemoryCache();
 
         return redirect()

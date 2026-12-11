@@ -41,9 +41,12 @@ class SectionRenderer
                 continue;
             }
 
-            $bg = in_array($data['bg'] ?? 'default', SectionCatalog::BACKGROUNDS, true) ? $data['bg'] : 'default';
-            $align = in_array($data['align'] ?? 'left', SectionCatalog::ALIGNS, true) ? $data['align'] : 'left';
-            $pad = in_array($data['padding'] ?? 'normal', SectionCatalog::PADDINGS, true) ? $data['padding'] : 'normal';
+            $rawBg = (string) ($data['bg'] ?? 'default');
+            $rawAlign = (string) ($data['align'] ?? 'left');
+            $rawPad = (string) ($data['padding'] ?? 'normal');
+            $bg = in_array($rawBg, SectionCatalog::BACKGROUNDS, true) ? $rawBg : 'default';
+            $align = in_array($rawAlign, SectionCatalog::ALIGNS, true) ? $rawAlign : 'left';
+            $pad = in_array($rawPad, SectionCatalog::PADDINGS, true) ? $rawPad : 'normal';
             $anchor = ! empty($data['anchor']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $data['anchor']) : '';
             if ($anchor === '' && $type === 'products') {
                 $anchor = 'shop-catalog';
@@ -447,7 +450,8 @@ class SectionRenderer
     private static function renderGallery(array $d): string
     {
         $source = (string) ($d['source'] ?? 'sqlite');
-        $showFilters = (bool) ($d['show_filters'] ?? true);
+        $gs = Cms::gallerySettings();
+        $showFilters = ((bool) ($d['show_filters'] ?? true)) && $gs['show_filters'];
 
         $items = [];
         if ($source === 'custom' && ! empty($d['items']) && is_array($d['items'])) {
@@ -464,7 +468,14 @@ class SectionRenderer
                 ];
             }
         } elseif (Schema::hasTable('gallery_items')) {
-            $items = GalleryItem::query()->published()->get()->map(fn (GalleryItem $g) => [
+            $query = GalleryItem::query()->where('is_published', true);
+            match ($gs['sort']) {
+                'newest' => $query->orderByDesc('id'),
+                'oldest' => $query->orderBy('id'),
+                'title' => $query->orderBy('title'),
+                default => $query->orderBy('sort_order')->orderByDesc('id'),
+            };
+            $items = $query->get()->map(fn (GalleryItem $g) => [
                 'title' => $g->title,
                 'category' => (string) ($g->category ?: 'General'),
                 'image_url' => $g->resolvedImageUrl(),
@@ -486,14 +497,46 @@ class SectionRenderer
             return '<div class="mc-container">'.self::renderSectionHeader($d).'<div class="mc-empty-note">No gallery photos yet — add items in Admin &rarr; Gallery / Portfolio.</div></div>';
         }
 
-        $grid = '<div class="mc-gallery-grid" data-mc-gallery-grid>';
+        $ratioSlug = str_replace('/', '-', $gs['aspect_ratio']);
+        $gridClasses = implode(' ', array_filter([
+            'mc-gallery-grid',
+            'mc-gal-cols-'.$gs['columns'],
+            'mc-gal-gap-'.$gs['gap'],
+            'mc-gal-style-'.$gs['card_style'],
+            'mc-gal-ratio-'.$ratioSlug,
+            $gs['hover_zoom'] ? 'mc-gal-zoom' : '',
+        ]));
+
+        $showMeta = $gs['show_category'] || $gs['show_title'] || $gs['show_caption'];
+        $grid = '<div class="'.e($gridClasses).'" data-mc-gallery-grid>';
         foreach ($items as $it) {
-            $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
-                .'<button type="button" class="mc-gal-trigger" data-mc-lightbox-src="'.e($it['image_url']).'" data-mc-lightbox-title="'.e($it['title']).'" data-mc-lightbox-caption="'.e($it['caption']).'">'
-                .'<img src="'.e($it['image_url']).'" alt="'.e($it['title']).'" loading="lazy">'
-                .'<span class="mc-gal-meta"><span class="mc-gal-cat">'.e($it['category']).'</span><strong>'.e($it['title']).'</strong>'
-                .($it['caption'] !== '' ? '<small>'.e($it['caption']).'</small>' : '')
-                .'</span></button></figure>';
+            $metaHtml = '';
+            if ($showMeta) {
+                $metaInner = '';
+                if ($gs['show_category'] && $it['category'] !== '') {
+                    $metaInner .= '<span class="mc-gal-cat">'.e($it['category']).'</span>';
+                }
+                if ($gs['show_title'] && $it['title'] !== '') {
+                    $metaInner .= '<strong>'.e($it['title']).'</strong>';
+                }
+                if ($gs['show_caption'] && $it['caption'] !== '') {
+                    $metaInner .= '<small>'.e($it['caption']).'</small>';
+                }
+                if ($metaInner !== '') {
+                    $metaHtml = '<span class="mc-gal-meta">'.$metaInner.'</span>';
+                }
+            }
+
+            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'" alt="'.e($it['title']).'" loading="lazy"></span>';
+
+            if ($gs['enable_lightbox']) {
+                $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
+                    .'<button type="button" class="mc-gal-trigger" data-mc-lightbox-src="'.e($it['image_url']).'" data-mc-lightbox-title="'.e($it['title']).'" data-mc-lightbox-caption="'.e($it['caption']).'" data-mc-lightbox-category="'.e($it['category']).'">'
+                    .$imgTag.$metaHtml.'</button></figure>';
+            } else {
+                $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
+                    .'<div class="mc-gal-static">'.$imgTag.$metaHtml.'</div></figure>';
+            }
         }
         $grid .= '</div>';
 
@@ -620,21 +663,27 @@ class SectionRenderer
     {
         $csrf = csrf_token();
         $action = route('cms.forms.submit', 'contact-form');
-        $success = session('cms_form_success');
+        $success = session('addon_form_success_contact-form') ?: session('cms_form_success');
         $successHtml = is_string($success) && $success !== ''
             ? '<div class="mc-checkout-msg" role="status" style="margin-bottom:14px;">'.e($success).'</div>'
             : '';
 
+        $addon = \App\Support\AddonManager::find('contact-form');
+        $btnLabel = (string) ($addon['config']['button_label'] ?? 'Send Message');
+        $fieldsHtml = $addon
+            ? \App\Support\AddonManager::renderFormFieldsHtml($addon, 'mc-field')
+            : '<div class="mc-field"><label>Full Name *</label><input type="text" name="name" required placeholder="Your name"></div>'
+                .'<div class="mc-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@example.com"></div>'
+                .'<div class="mc-field"><label>Phone / WhatsApp</label><input type="text" name="phone" placeholder="+60 12-345 6789"></div>'
+                .'<div class="mc-field"><label>Message *</label><textarea name="message" rows="4" required placeholder="How can we help you?"></textarea></div>';
+
         return '<div class="mc-container mc-narrow">'.self::renderSectionHeader($d)
             .$successHtml
-            .'<form method="POST" action="'.e($action).'" class="mc-form-card">'
+            .'<form id="addon-form-contact-form" method="POST" action="'.e($action).'" class="mc-form-card">'
             .'<input type="hidden" name="_token" value="'.e($csrf).'">'
             .'<input type="text" name="_hp_website" style="display:none" tabindex="-1" autocomplete="off">'
-            .'<div class="mc-field"><label>Full Name *</label><input type="text" name="name" required placeholder="Your name"></div>'
-            .'<div class="mc-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@example.com"></div>'
-            .'<div class="mc-field"><label>Phone / WhatsApp</label><input type="text" name="phone" placeholder="+60 12-345 6789"></div>'
-            .'<div class="mc-field"><label>Message *</label><textarea name="message" rows="4" required placeholder="How can we help you?"></textarea></div>'
-            .'<button type="submit" class="mc-btn mc-btn-primary">Send Message</button>'
+            .$fieldsHtml
+            .'<button type="submit" class="mc-btn mc-btn-primary">'.e($btnLabel).'</button>'
             .'</form></div>';
     }
 
@@ -749,7 +798,7 @@ class SectionRenderer
                 .'</div></article>';
         }
 
-        $moreLink = '<div class="mc-actions" style="margin-top:24px;"><a href="'.e(route('news.index')).'" class="mc-btn mc-btn-outline">'.e(__('cms.dashboard.view_all_posts')).' &rarr;</a></div>';
+        $moreLink = '<div class="mc-actions" style="margin-top:24px;"><a href="'.e(Cms::blogUrl()).'" class="mc-btn mc-btn-outline">'.e(__('cms.dashboard.view_all_posts')).' &rarr;</a></div>';
 
         return '<div class="mc-container">'.self::renderSectionHeader($d).$filterBar."<div class=\"mc-grid mc-cols-3\">{$cards}</div>{$moreLink}</div>";
     }
@@ -757,15 +806,25 @@ class SectionRenderer
     private static function renderGalleryLightboxMarkup(): string
     {
         return <<<'HTML'
-<div id="mc-lightbox" class="mc-lightbox" hidden role="dialog" aria-modal="true">
-    <button type="button" class="mc-lb-close" data-mc-lb-close aria-label="Close">&times;</button>
+<div id="mc-lightbox" class="mc-lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
+    <div class="mc-lb-topbar">
+        <span id="mc-lb-counter" class="mc-lb-counter"></span>
+        <button type="button" class="mc-lb-close" data-mc-lb-close aria-label="Close">&times;</button>
+    </div>
+    <button type="button" class="mc-lb-nav mc-lb-prev" data-mc-lb-prev aria-label="Previous image">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
     <div class="mc-lb-inner">
         <img id="mc-lb-img" src="" alt="">
         <div class="mc-lb-text">
+            <span id="mc-lb-category" class="mc-lb-cat" hidden></span>
             <strong id="mc-lb-title"></strong>
             <p id="mc-lb-caption"></p>
         </div>
     </div>
+    <button type="button" class="mc-lb-nav mc-lb-next" data-mc-lb-next aria-label="Next image">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
 </div>
 HTML;
     }

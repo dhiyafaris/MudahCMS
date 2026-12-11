@@ -235,6 +235,171 @@
             </div>
         </div>
 
+        @php
+            $fc = $footerConfig ?? [];
+            $fLogoMode = old('footer_logo_mode', $fc['logo_mode'] ?? 'none');
+            $fLogoUrl = old('footer_logo_url', $fc['logo_url'] ?? '');
+            $fLogoHeight = (int) old('footer_logo_height', $fc['logo_height'] ?? 32);
+            $fDesc = old('footer_description', $fc['description'] ?? '');
+            $fCopyright = old('footer_copyright', $fc['copyright'] ?? '');
+            $fBgColor = old('footer_bg_color', $fc['bg_color'] ?? '#0f172a');
+            $fTextColor = old('footer_text_color', $fc['text_color'] ?? '#cbd5e1');
+            $fSize = old('footer_size', $fc['size'] ?? 'normal');
+            $fAlign = old('footer_align', $fc['align'] ?? 'left');
+            $fShowAutoNav = (bool) ($fc['show_auto_nav'] ?? true);
+            $fShowContact = (bool) ($fc['show_contact'] ?? true);
+            $fShowSocials = (bool) ($fc['show_socials'] ?? true);
+            $fLinks = is_array($fc['links'] ?? null) ? $fc['links'] : [];
+        @endphp
+
+        <div class="card" id="footer-customizer">
+            <div class="card-header">
+                <h2 class="card-title">{!! cms_icon('layout', 16) !!} {{ __('cms.footer.title') }}</h2>
+                <span class="badge badge-neutral">{{ __('cms.footer.badge') }}</span>
+            </div>
+            <div class="card-body">
+                <input type="hidden" name="footer_config_present" value="1">
+                <p style="margin-top:0;margin-bottom:18px;color:var(--text-muted);font-size:0.93rem;">
+                    {{ __('cms.footer.subtitle') }}
+                </p>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="footer_logo_mode">{{ __('cms.footer.logo_mode') }}</label>
+                        <select id="footer_logo_mode" name="footer_logo_mode" class="form-select">
+                            <option value="none" {{ $fLogoMode === 'none' ? 'selected' : '' }}>{{ __('cms.footer.logo_none') }}</option>
+                            <option value="site" {{ $fLogoMode === 'site' ? 'selected' : '' }}>{{ __('cms.footer.logo_site') }}</option>
+                            <option value="custom" {{ $fLogoMode === 'custom' ? 'selected' : '' }}>{{ __('cms.footer.logo_custom') }}</option>
+                        </select>
+                        <span class="form-help">{{ __('cms.footer.logo_help') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="footer_logo_height">{{ __('cms.footer.logo_height') }}</label>
+                        <select id="footer_logo_height" name="footer_logo_height" class="form-select">
+                            @foreach([24 => '24px (Mini)', 32 => '32px (Small)', 40 => '40px (Medium)', 52 => '52px (Large)', 64 => '64px (XL)'] as $hPx => $hLabel)
+                                <option value="{{ $hPx }}" {{ $fLogoHeight === $hPx ? 'selected' : '' }}>{{ $hLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group" id="footer-custom-logo-wrap" data-image-picker {{ $fLogoMode === 'custom' ? '' : 'hidden' }}>
+                    <label class="form-label">{{ __('cms.footer.custom_logo_label') }}</label>
+                    <input type="hidden" name="footer_logo_url" value="{{ $fLogoUrl }}">
+                    <div class="image-field-preview" data-image-preview style="max-width:220px;" {{ $fLogoUrl ? '' : 'hidden' }}>
+                        <img src="{{ $fLogoUrl ? \App\Support\Cms::resolvePublicUrl($fLogoUrl) : '' }}" alt="Footer mini logo preview">
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary btn-sm" data-choose-image>
+                            {{ __('cms.common.choose_image') }}
+                        </button>
+                        <button type="button" class="btn btn-danger-outline btn-sm" data-remove-image {{ $fLogoUrl ? '' : 'hidden' }}>
+                            {{ __('cms.common.remove_image') }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="footer_bg_color">{{ __('cms.footer.bg_color') }}</label>
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <input id="footer_bg_color" type="color" name="footer_bg_color" value="{{ $fBgColor }}" data-color-picker style="width:62px;height:46px;padding:3px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:#fff;">
+                            <span class="badge badge-neutral" data-color-hex style="font-family:monospace;">{{ $fBgColor }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="footer_text_color">{{ __('cms.footer.text_color') }}</label>
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <input id="footer_text_color" type="color" name="footer_text_color" value="{{ $fTextColor }}" data-color-picker style="width:62px;height:46px;padding:3px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:#fff;">
+                            <span class="badge badge-neutral" data-color-hex style="font-family:monospace;">{{ $fTextColor }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">{{ __('cms.footer.size') }}</label>
+                        <div class="align-choice-grid">
+                            @foreach(['compact' => __('cms.footer.size_compact'), 'normal' => __('cms.footer.size_normal'), 'spacious' => __('cms.footer.size_spacious')] as $szVal => $szLabel)
+                                <label class="align-choice {{ $fSize === $szVal ? 'is-selected' : '' }}">
+                                    <input type="radio" name="footer_size" value="{{ $szVal }}" {{ $fSize === $szVal ? 'checked' : '' }}>
+                                    <span>{{ $szLabel }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">{{ __('cms.footer.alignment') }}</label>
+                        <div class="align-choice-grid">
+                            @foreach(['left' => __('cms.design.align_left'), 'center' => __('cms.design.align_center'), 'right' => __('cms.design.align_right')] as $alVal => $alLabel)
+                                <label class="align-choice {{ $fAlign === $alVal ? 'is-selected' : '' }}">
+                                    <input type="radio" name="footer_align" value="{{ $alVal }}" {{ $fAlign === $alVal ? 'checked' : '' }}>
+                                    <span>{{ $alLabel }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="footer_description">{{ __('cms.footer.description') }}</label>
+                        <textarea id="footer_description" name="footer_description" class="form-textarea" rows="2" placeholder="{{ __('cms.footer.description_placeholder') }}">{{ $fDesc }}</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="footer_copyright">{{ __('cms.footer.copyright') }}</label>
+                        <input id="footer_copyright" type="text" name="footer_copyright" value="{{ $fCopyright }}" class="form-control" placeholder="My Business Sdn Bhd. All rights reserved.">
+                        <span class="form-help">{{ __('cms.footer.copyright_help') }}</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">{{ __('cms.footer.visibility_title') }}</label>
+                    <div style="display:flex;flex-wrap:wrap;gap:20px;">
+                        <label class="form-check">
+                            <input type="checkbox" name="footer_show_auto_nav" value="1" {{ $fShowAutoNav ? 'checked' : '' }}>
+                            <span>{{ __('cms.footer.show_auto_nav') }}</span>
+                        </label>
+                        <label class="form-check">
+                            <input type="checkbox" name="footer_show_contact" value="1" {{ $fShowContact ? 'checked' : '' }}>
+                            <span>{{ __('cms.footer.show_contact') }}</span>
+                        </label>
+                        <label class="form-check">
+                            <input type="checkbox" name="footer_show_socials" value="1" {{ $fShowSocials ? 'checked' : '' }}>
+                            <span>
+                                {{ __('cms.footer.show_socials', ['count' => $socialsCount ?? 0]) }}
+                                <a href="{{ route('admin.settings.edit') }}#social-settings" style="font-weight:700;margin-left:4px;">({{ __('cms.footer.manage_socials') }})</a>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+                        <label class="form-label" style="margin:0;">{{ __('cms.footer.custom_links_title') }}</label>
+                        <button type="button" id="add-footer-link-btn" class="btn btn-secondary btn-sm">+ {{ __('cms.footer.add_link') }}</button>
+                    </div>
+                    <span class="form-help" style="margin-top:0;margin-bottom:10px;">{{ __('cms.footer.custom_links_help') }}</span>
+
+                    <div id="footer-links-repeater" style="display:grid;gap:10px;">
+                        @foreach($fLinks as $lIdx => $fLink)
+                            <div class="footer-link-row" data-footer-link-row style="display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:8px;align-items:center;">
+                                <input type="text" name="footer_link_labels[{{ $lIdx }}]" value="{{ $fLink['label'] }}" class="form-control" placeholder="{{ __('cms.footer.link_label_placeholder') }}">
+                                <input type="text" name="footer_link_urls[{{ $lIdx }}]" value="{{ $fLink['url'] }}" class="form-control" placeholder="/privacy-policy or https://...">
+                                <label class="form-check" style="margin:0;white-space:nowrap;font-size:13px;">
+                                    <input type="checkbox" name="footer_link_new_tabs[{{ $lIdx }}]" value="1" {{ !empty($fLink['new_tab']) ? 'checked' : '' }}>
+                                    <span>{{ __('cms.footer.new_tab') }}</span>
+                                </label>
+                                <button type="button" class="btn btn-danger-outline btn-sm" data-remove-footer-link>&times;</button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div style="margin-bottom:24px;">
             <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
         </div>
@@ -247,13 +412,56 @@
                 if (badge) badge.textContent = input.value;
             });
         });
-        document.querySelectorAll('.align-choice input[type="radio"]').forEach(function (radio) {
-            radio.addEventListener('change', function () {
-                document.querySelectorAll('.align-choice').forEach(function (lbl) {
-                    lbl.classList.toggle('is-selected', lbl.contains(radio) && radio.checked);
+        document.querySelectorAll('.align-choice-grid').forEach(function (grid) {
+            grid.querySelectorAll('.align-choice input[type="radio"]').forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    grid.querySelectorAll('.align-choice').forEach(function (lbl) {
+                        const r = lbl.querySelector('input[type="radio"]');
+                        lbl.classList.toggle('is-selected', !!(r && r.checked));
+                    });
                 });
             });
         });
+        (function () {
+            const logoModeSelect = document.getElementById('footer_logo_mode');
+            const customLogoWrap = document.getElementById('footer-custom-logo-wrap');
+            if (logoModeSelect && customLogoWrap) {
+                logoModeSelect.addEventListener('change', function () {
+                    customLogoWrap.hidden = logoModeSelect.value !== 'custom';
+                });
+            }
+
+            const repeater = document.getElementById('footer-links-repeater');
+            const addBtn = document.getElementById('add-footer-link-btn');
+            if (!repeater || !addBtn) return;
+
+            let nextIndex = repeater.querySelectorAll('[data-footer-link-row]').length;
+
+            const bindRemove = (row) => {
+                const btn = row.querySelector('[data-remove-footer-link]');
+                if (btn) btn.addEventListener('click', () => row.remove());
+            };
+            repeater.querySelectorAll('[data-footer-link-row]').forEach(bindRemove);
+
+            addBtn.addEventListener('click', function () {
+                const idx = nextIndex++;
+                const row = document.createElement('div');
+                row.className = 'footer-link-row';
+                row.setAttribute('data-footer-link-row', '');
+                row.style.cssText = 'display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:8px;align-items:center;';
+                row.innerHTML = `
+                    <input type="text" name="footer_link_labels[${idx}]" class="form-control" placeholder="{{ __('cms.footer.link_label_placeholder') }}">
+                    <input type="text" name="footer_link_urls[${idx}]" class="form-control" placeholder="/privacy-policy or https://...">
+                    <label class="form-check" style="margin:0;white-space:nowrap;font-size:13px;">
+                        <input type="checkbox" name="footer_link_new_tabs[${idx}]" value="1">
+                        <span>{{ __('cms.footer.new_tab') }}</span>
+                    </label>
+                    <button type="button" class="btn btn-danger-outline btn-sm" data-remove-footer-link>&times;</button>
+                `;
+                bindRemove(row);
+                repeater.appendChild(row);
+            });
+        })();
     </script>
 
     @if($revisions->isNotEmpty())

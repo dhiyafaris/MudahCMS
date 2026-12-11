@@ -55,7 +55,7 @@ class Post extends Model
 
     public function publicUrl(): string
     {
-        return route('news.show', $this->slug);
+        return \App\Support\Cms::blogUrl($this->slug);
     }
 
     public function featuredImageUrl(): ?string

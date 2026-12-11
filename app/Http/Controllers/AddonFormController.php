@@ -33,15 +33,25 @@ class AddonFormController extends Controller
                 ->with('addon_form_success_'.$slug, $successMessage);
         }
 
-        $fieldsSchema = $addon['form_schema']['fields'];
+        $fieldsSchema = AddonManager::resolveFormFields($addon);
+        if ($fieldsSchema === []) {
+            abort(404);
+        }
+
         $rules = [];
         $attributes = [];
 
         foreach ($fieldsSchema as $fieldName => $def) {
+            $type = (string) ($def['type'] ?? 'text');
+            if ($type === 'checkbox') {
+                $rules[$fieldName] = ! empty($def['required']) ? ['accepted'] : ['nullable'];
+                $attributes[$fieldName] = (string) ($def['label'] ?? $fieldName);
+                continue;
+            }
+
             $fieldRules = [];
             $fieldRules[] = ! empty($def['required']) ? 'required' : 'nullable';
 
-            $type = (string) ($def['type'] ?? 'text');
             if ($type === 'email') {
                 $fieldRules[] = 'email';
             } elseif ($type === 'number') {
@@ -70,10 +80,15 @@ class AddonFormController extends Controller
                 ->withErrors($validator, 'addon_form_'.$slug);
         }
 
+        $validated = $validator->validated();
         $cleanData = [];
-        foreach ($validator->validated() as $key => $val) {
-            $label = (string) ($fieldsSchema[$key]['label'] ?? $key);
-            $cleanData[$label] = HtmlSanitizer::sanitizePlainText((string) $val);
+        foreach ($fieldsSchema as $key => $def) {
+            $label = (string) ($def['label'] ?? $key);
+            if (($def['type'] ?? 'text') === 'checkbox') {
+                $cleanData[$label] = ! empty($validated[$key]) ? 'Yes' : 'No';
+            } else {
+                $cleanData[$label] = HtmlSanitizer::sanitizePlainText((string) ($validated[$key] ?? ''));
+            }
         }
 
         $submission = FormSubmission::create([
@@ -88,6 +103,7 @@ class AddonFormController extends Controller
 
         return redirect()
             ->to(url()->previous().$anchor)
-            ->with('addon_form_success_'.$slug, $successMessage);
+            ->with('addon_form_success_'.$slug, $successMessage)
+            ->with('cms_form_success', $successMessage);
     }
 }

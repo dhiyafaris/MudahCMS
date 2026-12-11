@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\BioLinkController;
 use App\Http\Controllers\Admin\ContentBlockController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryController;
+use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PageBuilderController;
@@ -27,11 +28,13 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\ShopCheckoutController;
+use App\Support\Cms;
 use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Route;
 
 $adminPrefix = SecurityService::resolveAdminPrefix();
 $isCustomAdminPath = $adminPrefix !== SecurityService::DEFAULT_ADMIN_PREFIX;
+$blogSlug = Cms::resolveBlogSlugForRoutes();
 
 /*
 |--------------------------------------------------------------------------
@@ -47,8 +50,8 @@ Route::post('/install', [InstallController::class, 'store'])->name('install.stor
 |--------------------------------------------------------------------------
 */
 Route::get('/', [FrontController::class, 'home'])->name('home');
-Route::get('/news', [FrontController::class, 'posts'])->name('news.index');
-Route::get('/news/{slug}', [FrontController::class, 'showPost'])->name('news.show');
+Route::get('/'.$blogSlug, [FrontController::class, 'posts'])->name('news.index');
+Route::get('/'.$blogSlug.'/{slug}', [FrontController::class, 'showPost'])->name('news.show');
 Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go');
 
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
@@ -103,8 +106,12 @@ Route::prefix($adminPrefix)
     ->middleware(['auth', 'active', '2fa.setup'])
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('guide', [GuideController::class, 'index'])->name('guide.index');
 
         // News & Blog
+        Route::put('posts/blog-settings', [PostController::class, 'updateBlogSettings'])
+            ->middleware('role:super_admin')
+            ->name('posts.blog-settings');
         Route::resource('posts', PostController::class)->except(['show']);
         Route::patch('posts/{post}/toggle-status', [PostController::class, 'toggleStatus'])->name('posts.toggle-status');
 
@@ -116,7 +123,9 @@ Route::prefix($adminPrefix)
         Route::put('builder/{page}', [PageBuilderController::class, 'save'])->name('builder.save');
         Route::post('builder/{page}/blueprint', [PageBuilderController::class, 'applyBlueprint'])->name('builder.blueprint');
 
-        // Custom Pages
+        // Custom Pages & Website Menu Controls
+        Route::put('pages/menu-settings', [PageController::class, 'updateMenuSettings'])->name('pages.menu-settings');
+        Route::patch('pages/{page}/toggle-nav', [PageController::class, 'toggleNav'])->name('pages.toggle-nav');
         Route::resource('pages', PageController::class)->except(['show']);
 
         // Link-in-Bio Manager
@@ -128,6 +137,7 @@ Route::prefix($adminPrefix)
 
         // Gallery / Portfolio Manager
         Route::get('gallery', [GalleryController::class, 'index'])->name('gallery.index');
+        Route::put('gallery/settings', [GalleryController::class, 'updateSettings'])->name('gallery.settings');
         Route::post('gallery', [GalleryController::class, 'store'])->name('gallery.store');
         Route::put('gallery/{galleryItem}', [GalleryController::class, 'update'])->name('gallery.update');
         Route::delete('gallery/{galleryItem}', [GalleryController::class, 'destroy'])->name('gallery.destroy');
@@ -190,13 +200,16 @@ Route::prefix($adminPrefix)
 
         // Super Admin / Developer ONLY (Code, ZIP Uploads, AI Theme Studio, Theme Studio, Users, System)
         Route::middleware('role:super_admin')->group(function () {
-            // AI Theme Connector & Studio (BYOK + Copy-Paste + External AI Tokens/MCP)
-            Route::get('ai-themes', [AiThemeStudioController::class, 'index'])->name('ai-themes.index');
-            Route::put('ai-themes/provider', [AiThemeStudioController::class, 'saveProvider'])->name('ai-themes.provider');
-            Route::post('ai-themes/generate', [AiThemeStudioController::class, 'generate'])->name('ai-themes.generate');
-            Route::post('ai-themes/import-json', [AiThemeStudioController::class, 'importJson'])->name('ai-themes.import-json');
-            Route::post('ai-themes/tokens', [AiThemeStudioController::class, 'createToken'])->name('ai-themes.tokens.create');
-            Route::delete('ai-themes/tokens/{token}', [AiThemeStudioController::class, 'revokeToken'])->name('ai-themes.tokens.revoke');
+            // AI Studio (Tab 1: AI Theme Studio + Tab 2: AI Add-on Studio)
+            Route::get('ai-studio', [AiThemeStudioController::class, 'index'])->name('ai-themes.index');
+            Route::put('ai-studio/provider', [AiThemeStudioController::class, 'saveProvider'])->name('ai-themes.provider');
+            Route::post('ai-studio/generate', [AiThemeStudioController::class, 'generate'])->name('ai-themes.generate');
+            Route::post('ai-studio/import-json', [AiThemeStudioController::class, 'importJson'])->name('ai-themes.import-json');
+            Route::post('ai-studio/addons/generate', [AiThemeStudioController::class, 'generateAddon'])->name('ai-addons.generate');
+            Route::post('ai-studio/addons/import', [AiThemeStudioController::class, 'importAddon'])->name('ai-addons.import');
+            Route::post('ai-studio/tokens', [AiThemeStudioController::class, 'createToken'])->name('ai-themes.tokens.create');
+            Route::delete('ai-studio/tokens/{token}', [AiThemeStudioController::class, 'revokeToken'])->name('ai-themes.tokens.revoke');
+            Route::get('ai-themes', fn () => redirect()->route('admin.ai-themes.index', request()->query()));
 
             // Theme Studio (Zero-PHP Blueprints)
             Route::get('themes', [ThemeStudioController::class, 'index'])->name('themes.index');
@@ -238,9 +251,12 @@ Route::prefix($adminPrefix)
 
 /*
 |--------------------------------------------------------------------------
-| Custom Pages Route (Must remain last to avoid collisions)
+| Custom Pages & Dynamic Blog Post Fallback Routes (Must remain last)
 |--------------------------------------------------------------------------
 */
+Route::get('/{prefix}/{slug}', [FrontController::class, 'showDynamicPost'])
+    ->where(['prefix' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+']);
+
 Route::get('/{slug}', [FrontController::class, 'showPage'])
     ->where('slug', '[a-z0-9-]+')
     ->name('pages.show');

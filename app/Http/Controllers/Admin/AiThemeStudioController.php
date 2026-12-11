@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiApiToken;
+use App\Support\AddonManager;
+use App\Support\Ai\AiAddonSpec;
 use App\Support\Ai\AiThemeClient;
 use App\Support\Ai\AiThemeSpec;
+use App\Support\ExtensionSecurityScanner;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
@@ -16,9 +19,9 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * Super Admin AI Theme Studio:
- * 1. BYOK AI Theme Designer & Iterative Refiner (Gemini, OpenAI, Claude, OpenRouter, Custom)
- * 2. Free Copy-Paste Prompt & JSON Import Mode
+ * Super Admin AI Studio (2 Tabs: AI Theme Studio + AI Add-on Studio):
+ * 1. BYOK AI Theme & Add-on Designer (Gemini, OpenAI, Claude, OpenRouter, Custom)
+ * 2. Free Copy-Paste Prompt & Bundle Import Mode
  * 3. External AI Connector (Scoped API Tokens + MCP / REST Connection Kit)
  */
 class AiThemeStudioController extends Controller
@@ -29,8 +32,12 @@ class AiThemeStudioController extends Controller
         $customThemes = array_filter($themes, fn (array $t) => $t['slug'] !== 'starter');
         $currentMode = SiteMode::current();
         $defaultAuthor = trim((string) ($request->user()?->name ?: 'Custom Studio'));
+        $activeTab = in_array((string) $request->query('tab', session('ai_active_tab', 'themes')), ['themes', 'addons'], true)
+            ? (string) $request->query('tab', session('ai_active_tab', 'themes'))
+            : 'themes';
 
         return view('admin.ai-themes.index', [
+            'activeTab' => $activeTab,
             'providers' => AiThemeClient::providers(),
             'aiConfig' => AiThemeClient::configSummary(),
             'modes' => SiteMode::all(),
@@ -38,8 +45,12 @@ class AiThemeStudioController extends Controller
             'defaultAuthor' => $defaultAuthor,
             'themes' => $themes,
             'customThemes' => $customThemes,
+            'addons' => AddonManager::all(),
+            'allowedSlots' => ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS,
+            'slotOptions' => AddonManager::slotOptions(),
             'tokens' => AiApiToken::query()->with('user:id,name')->latest('id')->get(),
             'copyPrompt' => AiThemeSpec::copyPastePrompt('', $currentMode, 'ai-custom-theme', $defaultAuthor),
+            'addonCopyPrompt' => AiAddonSpec::copyPastePrompt('', 'shortcode', 'ai-custom-addon', $defaultAuthor),
             'apiBaseUrl' => url('/api/ai/v1'),
             'mcpEndpoint' => url('/api/ai/v1/mcp'),
         ]);
@@ -63,8 +74,12 @@ class AiThemeStudioController extends Controller
             $request->boolean('clear_key')
         );
 
+        $returnTab = (string) $request->input('return_tab', 'themes');
+        $params = $returnTab === 'addons' ? ['tab' => 'addons'] : [];
+
         return redirect()
-            ->route('admin.ai-themes.index')
+            ->route('admin.ai-themes.index', $params)
+            ->with('ai_active_tab', $returnTab === 'addons' ? 'addons' : 'themes')
             ->with('success', __('cms.ai.provider_saved'));
     }
 
@@ -257,6 +272,146 @@ class AiThemeStudioController extends Controller
         if (is_array($decoded)) {
             $decoded['author'] = $cleanAuthor;
             $files['theme.json'] = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+        }
+
+        return $files;
+    }
+
+    /**
+     * Super Admin ONLY: Generate a Zero-PHP & Zero-JS Add-on via BYOK AI (with 1-pass auto-repair).
+     */
+    public function generateAddon(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'addon_slug' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9_-]+$/'],
+            'addon_author' => ['nullable', 'string', 'max:100'],
+            'addon_slot' => ['required', Rule::in(ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS)],
+            'addon_prompt' => ['required', 'string', 'min:8', 'max:2000'],
+            'enable_now' => ['nullable', 'boolean'],
+        ]);
+
+        $slug = Str::slug($validated['addon_slug']);
+        if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
+            return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_slug' => __('cms.ai.addon_reserved_slug')]);
+        }
+
+        $slot = $validated['addon_slot'];
+        $author = trim((string) (($validated['addon_author'] ?? '') ?: ($request->user()?->name ?: 'Custom Studio')));
+        $enableNow = $request->boolean('enable_now', false);
+        $systemPrompt = AiAddonSpec::systemPrompt($slot, $author);
+        $userPrompt = "Add-on slug: {$slug}\nAdd-on author: {$author}\nPlacement slot: {$slot}\nDesign brief:\n{$validated['addon_prompt']}";
+
+        try {
+            $rawResponse = AiThemeClient::complete($systemPrompt, $userPrompt, false);
+        } catch (Throwable $e) {
+            return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => $e->getMessage()]);
+        }
+
+        $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $author);
+
+        if (! $attempt['ok']) {
+            $repairPrompt = "Your previous add-on output failed Mudah CMS Zero-PHP & Zero-JS validation with these errors:\n- "
+                .implode("\n- ", $attempt['errors'])
+                ."\n\nFix ALL errors above (ZERO PHP, ZERO JS, NO <script> or on*= handlers, valid addon.json, balanced {{#if}}/{{#each}} tags) and output ONLY the corrected === FILE: ... === block for slug '{$slug}'.";
+
+            try {
+                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
+                $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $author);
+            } catch (Throwable $e) {
+                return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => 'Repair attempt failed: '.$e->getMessage()]);
+            }
+        }
+
+        if (! $attempt['ok']) {
+            return back()->withInput()->with('ai_active_tab', 'addons')->withErrors([
+                'addon_prompt' => __('cms.ai.addon_validation_failed').' '.implode(' | ', $attempt['errors']),
+            ]);
+        }
+
+        $msgKey = $attempt['enabled'] ? 'cms.ai.addon_generated_enabled' : 'cms.ai.addon_generated_draft';
+
+        return redirect()
+            ->route('admin.ai-themes.index', ['tab' => 'addons'])
+            ->with('ai_active_tab', 'addons')
+            ->with('success', __($msgKey, ['slug' => $attempt['slug']]))
+            ->with('ai_addon_slug', $attempt['slug']);
+    }
+
+    /**
+     * Super Admin ONLY: Free Copy-Paste Mode for AI-generated Zero-PHP & Zero-JS Add-ons.
+     */
+    public function importAddon(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'import_addon_slug' => ['nullable', 'string', 'max:60'],
+            'import_addon_author' => ['nullable', 'string', 'max:100'],
+            'addon_bundle' => ['required', 'string', 'min:20'],
+            'enable_now' => ['nullable', 'boolean'],
+        ]);
+
+        $parsed = AiAddonSpec::parseBundleFromText($validated['addon_bundle']);
+        if (! $parsed['ok']) {
+            return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_bundle' => $parsed['error']]);
+        }
+
+        $slug = Str::slug((string) (($validated['import_addon_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
+        if ($slug === '') {
+            $slug = 'ai-addon-'.strtolower(Str::random(5));
+        }
+
+        $files = $this->applyAddonAuthorOverride($parsed['files'], trim((string) ($validated['import_addon_author'] ?? '')));
+        $applied = AddonManager::applyBundle($slug, $files, $request->boolean('enable_now', false));
+
+        if (! $applied['ok']) {
+            return back()->withInput()->with('ai_active_tab', 'addons')->withErrors([
+                'addon_bundle' => __('cms.ai.addon_validation_failed').' '.implode(' | ', $applied['errors']),
+            ]);
+        }
+
+        $msgKey = $applied['enabled'] ? 'cms.ai.addon_generated_enabled' : 'cms.ai.addon_generated_draft';
+
+        return redirect()
+            ->route('admin.ai-themes.index', ['tab' => 'addons'])
+            ->with('ai_active_tab', 'addons')
+            ->with('success', __($msgKey, ['slug' => $applied['slug']]))
+            ->with('ai_addon_slug', $applied['slug']);
+    }
+
+    /**
+     * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
+     */
+    private function parseAndApplyAddon(string $slug, string $rawResponse, bool $enable, string $author = ''): array
+    {
+        $parsed = AiAddonSpec::parseBundleFromText($rawResponse);
+        if (! $parsed['ok']) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'enabled' => false,
+                'errors' => [$parsed['error'] ?? 'Invalid add-on bundle.'],
+            ];
+        }
+
+        $files = $this->applyAddonAuthorOverride($parsed['files'], $author);
+
+        return AddonManager::applyBundle($slug, $files, $enable);
+    }
+
+    /**
+     * @param  array<string, string>  $files
+     * @return array<string, string>
+     */
+    private function applyAddonAuthorOverride(array $files, string $author): array
+    {
+        $cleanAuthor = trim($author);
+        if ($cleanAuthor === '' || ! isset($files['addon.json'])) {
+            return $files;
+        }
+
+        $decoded = json_decode($files['addon.json'], true);
+        if (is_array($decoded)) {
+            $decoded['author'] = $cleanAuthor;
+            $files['addon.json'] = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
         }
 
         return $files;

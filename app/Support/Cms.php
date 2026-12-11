@@ -226,6 +226,204 @@ class Cms
     }
 
     /**
+     * Custom label for the Posts/Blog/News section (configurable by Super Admin).
+     */
+    public static function clientBrandName(): string
+    {
+        $custom = trim((string) self::setting('client_brand_name', ''));
+
+        return $custom !== '' ? $custom : (string) __('cms.app_name');
+    }
+
+    public static function blogLabel(): string
+    {
+        $custom = trim((string) self::setting('blog_label', ''));
+
+        return $custom !== '' ? $custom : (string) __('cms.nav.posts');
+    }
+
+    /**
+     * Custom public URL slug for the Posts/Blog/News index (default: "news").
+     */
+    public static function blogSlug(): string
+    {
+        $raw = (string) self::setting('blog_slug', 'news');
+
+        return self::sanitizeBlogSlug($raw) ?? 'news';
+    }
+
+    /**
+     * Build the public URL for the blog/news index or a specific post using the active custom slug.
+     */
+    public static function blogUrl(?string $postSlug = null): string
+    {
+        $path = '/'.self::blogSlug();
+        if ($postSlug !== null && $postSlug !== '') {
+            $path .= '/'.ltrim($postSlug, '/');
+        }
+
+        return url($path);
+    }
+
+    /**
+     * Safe slug resolver used at route-registration time (never crashes pre-migration).
+     */
+    public static function resolveBlogSlugForRoutes(): string
+    {
+        try {
+            if (! Schema::hasTable('settings')) {
+                return 'news';
+            }
+
+            $stored = (string) (Setting::query()->where('key', 'blog_slug')->value('value') ?? '');
+
+            return self::sanitizeBlogSlug($stored) ?? 'news';
+        } catch (Throwable) {
+            return 'news';
+        }
+    }
+
+    public static function sanitizeBlogSlug(string $raw): ?string
+    {
+        $slug = strtolower(trim($raw, " \t\n\r\0\x0B/"));
+        if ($slug === '') {
+            return 'news';
+        }
+
+        if (! preg_match('/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]?$/', $slug)) {
+            return null;
+        }
+
+        $reserved = [
+            'admin', 'login', 'logout', '2fa', 'install', 'go', 'api', 'up',
+            'cms-forms', 'cms-shop', 'cms-api', 'cms-assets', 'theme-assets',
+            'themes', 'addons', 'uploads', 'storage', 'vendor', 'public',
+        ];
+
+        $adminPrefix = \App\Support\Security\SecurityService::resolveAdminPrefix();
+        $reserved[] = $adminPrefix;
+
+        if (in_array($slug, $reserved, true)) {
+            return null;
+        }
+
+        return $slug;
+    }
+
+    public static function menuShowsBlog(): bool
+    {
+        return self::moduleEnabled('blog') && self::setting('menu_show_blog', '1') !== '0';
+    }
+
+    public static function menuShowsWhatsapp(): bool
+    {
+        return self::setting('menu_show_whatsapp', '1') !== '0';
+    }
+
+    /**
+     * Read Gallery / Portfolio display & lightbox customization settings.
+     *
+     * @return array{
+     *     columns: int,
+     *     aspect_ratio: string,
+     *     gap: string,
+     *     card_style: string,
+     *     sort: string,
+     *     show_filters: bool,
+     *     show_title: bool,
+     *     show_category: bool,
+     *     show_caption: bool,
+     *     hover_zoom: bool,
+     *     enable_lightbox: bool
+     * }
+     */
+    public static function gallerySettings(): array
+    {
+        $cols = (int) self::setting('gallery_columns', '3');
+        if (! in_array($cols, [2, 3, 4], true)) {
+            $cols = 3;
+        }
+
+        $ratio = (string) self::setting('gallery_aspect_ratio', '4/3');
+        if (! in_array($ratio, ['4/3', '1/1', '16/9', '3/4', 'auto'], true)) {
+            $ratio = '4/3';
+        }
+
+        $gap = (string) self::setting('gallery_gap', 'normal');
+        if (! in_array($gap, ['compact', 'normal', 'spacious'], true)) {
+            $gap = 'normal';
+        }
+
+        $cardStyle = (string) self::setting('gallery_card_style', 'bordered');
+        if (! in_array($cardStyle, ['bordered', 'elevated', 'minimal'], true)) {
+            $cardStyle = 'bordered';
+        }
+
+        $sort = (string) self::setting('gallery_sort', 'manual');
+        if (! in_array($sort, ['manual', 'newest', 'oldest', 'title'], true)) {
+            $sort = 'manual';
+        }
+
+        return [
+            'columns' => $cols,
+            'aspect_ratio' => $ratio,
+            'gap' => $gap,
+            'card_style' => $cardStyle,
+            'sort' => $sort,
+            'show_filters' => self::setting('gallery_show_filters', '1') !== '0',
+            'show_title' => self::setting('gallery_show_title', '1') !== '0',
+            'show_category' => self::setting('gallery_show_category', '1') !== '0',
+            'show_caption' => self::setting('gallery_show_caption', '1') !== '0',
+            'hover_zoom' => self::setting('gallery_hover_zoom', '1') !== '0',
+            'enable_lightbox' => self::setting('gallery_enable_lightbox', '1') !== '0',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public static function saveGallerySettings(array $input): void
+    {
+        $cols = (int) ($input['gallery_columns'] ?? 3);
+        if (! in_array($cols, [2, 3, 4], true)) {
+            $cols = 3;
+        }
+
+        $ratio = (string) ($input['gallery_aspect_ratio'] ?? '4/3');
+        if (! in_array($ratio, ['4/3', '1/1', '16/9', '3/4', 'auto'], true)) {
+            $ratio = '4/3';
+        }
+
+        $gap = (string) ($input['gallery_gap'] ?? 'normal');
+        if (! in_array($gap, ['compact', 'normal', 'spacious'], true)) {
+            $gap = 'normal';
+        }
+
+        $cardStyle = (string) ($input['gallery_card_style'] ?? 'bordered');
+        if (! in_array($cardStyle, ['bordered', 'elevated', 'minimal'], true)) {
+            $cardStyle = 'bordered';
+        }
+
+        $sort = (string) ($input['gallery_sort'] ?? 'manual');
+        if (! in_array($sort, ['manual', 'newest', 'oldest', 'title'], true)) {
+            $sort = 'manual';
+        }
+
+        self::setSetting('gallery_columns', (string) $cols, 'gallery');
+        self::setSetting('gallery_aspect_ratio', $ratio, 'gallery');
+        self::setSetting('gallery_gap', $gap, 'gallery');
+        self::setSetting('gallery_card_style', $cardStyle, 'gallery');
+        self::setSetting('gallery_sort', $sort, 'gallery');
+        self::setSetting('gallery_show_filters', ! empty($input['gallery_show_filters']) ? '1' : '0', 'gallery');
+        self::setSetting('gallery_show_title', ! empty($input['gallery_show_title']) ? '1' : '0', 'gallery');
+        self::setSetting('gallery_show_category', ! empty($input['gallery_show_category']) ? '1' : '0', 'gallery');
+        self::setSetting('gallery_show_caption', ! empty($input['gallery_show_caption']) ? '1' : '0', 'gallery');
+        self::setSetting('gallery_hover_zoom', ! empty($input['gallery_hover_zoom']) ? '1' : '0', 'gallery');
+        self::setSetting('gallery_enable_lightbox', ! empty($input['gallery_enable_lightbox']) ? '1' : '0', 'gallery');
+        self::flushMemoryCache();
+    }
+
+    /**
      * Discover all valid theme folders in /themes.
      *
      * @return array<string, array<string, mixed>>
@@ -268,9 +466,22 @@ class Cms
         return $themes;
     }
 
-    public static function themeAsset(string $path): string
+    public static function themeAsset(string $path, ?string $slug = null): string
     {
-        return asset('theme-assets/'.self::activeTheme().'/'.ltrim($path, '/'));
+        $theme = $slug ?: self::activeTheme();
+        $cleanPath = ltrim($path, '/');
+        $rel = 'theme-assets/'.$theme.'/'.$cleanPath;
+        $url = asset($rel);
+        $full = public_path($rel);
+
+        if (is_file($full)) {
+            $mtime = @filemtime($full);
+            if ($mtime) {
+                return $url.'?v='.$mtime;
+            }
+        }
+
+        return $url;
     }
 
     public static function navPages(): Collection

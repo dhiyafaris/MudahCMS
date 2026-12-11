@@ -349,7 +349,7 @@ class SafeTemplateEngine
     {
         return match ($name) {
             'home' => route('home'),
-            'news.index' => route('news.index'),
+            'news.index' => Cms::blogUrl(),
             'admin.dashboard' => route('admin.dashboard'),
             'login' => route('login'),
             default => '#',

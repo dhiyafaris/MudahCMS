@@ -22,6 +22,7 @@ class AddonStudioController extends Controller
         return view('admin.addons.index', [
             'addons' => AddonManager::all(),
             'allowedSlots' => ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS,
+            'slotOptions' => AddonManager::slotOptions(),
         ]);
     }
 
@@ -51,6 +52,9 @@ class AddonStudioController extends Controller
 
         return view('admin.addons.settings', [
             'addon' => $addon,
+            'formFields' => AddonManager::resolveFormFields($addon),
+            'hasCustomFormFields' => ! empty($addon['config']['custom_fields']),
+            'slotOptions' => AddonManager::slotOptions(),
         ]);
     }
 
@@ -59,11 +63,46 @@ class AddonStudioController extends Controller
         $addon = AddonManager::find($slug);
         abort_unless($addon !== null, 404);
 
-        AddonManager::saveConfig($slug, $request->input('config', []));
+        // Super Admin ONLY: allow changing display placement slot directly without editing addon.json
+        if ($request->user()?->isSuperAdmin() && $request->filled('addon_slot')) {
+            $request->validate([
+                'addon_slot' => ['required', Rule::in(ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS)],
+            ]);
+            $slotRes = AddonManager::updatePrimarySlot($slug, (string) $request->input('addon_slot'));
+            if (! $slotRes['ok']) {
+                return back()->withInput()->withErrors(['addon_slot' => $slotRes['errors']]);
+            }
+        }
+
+        $resetFields = $request->boolean('reset_form_fields', false);
+        $customFields = null;
+
+        if (! $resetFields && $request->has('form_fields_present')) {
+            $rawLabels = (array) $request->input('ff_label', []);
+            $rawKeys = (array) $request->input('ff_key', []);
+            $rawTypes = (array) $request->input('ff_type', []);
+            $rawPlaceholders = (array) $request->input('ff_placeholder', []);
+            $rawOptions = (array) $request->input('ff_options', []);
+            $rawRequired = (array) $request->input('ff_required', []);
+
+            $customFields = [];
+            foreach ($rawLabels as $idx => $label) {
+                $customFields[] = [
+                    'key' => (string) ($rawKeys[$idx] ?? ''),
+                    'label' => (string) $label,
+                    'type' => (string) ($rawTypes[$idx] ?? 'text'),
+                    'placeholder' => (string) ($rawPlaceholders[$idx] ?? ''),
+                    'options' => (string) ($rawOptions[$idx] ?? ''),
+                    'required' => ! empty($rawRequired[$idx]),
+                ];
+            }
+        }
+
+        AddonManager::saveConfig($slug, $request->input('config', []), $customFields, $resetFields);
 
         return redirect()
             ->route('admin.addons.settings', $slug)
-            ->with('success', __('cms.studio.addon_settings_saved'));
+            ->with('success', $resetFields ? __('cms.forms.fields_reset_success') : __('cms.studio.addon_settings_saved'));
     }
 
     /**

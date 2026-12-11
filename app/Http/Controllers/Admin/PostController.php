@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\Revision;
+use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -31,7 +34,46 @@ class PostController extends Controller
             'posts' => $posts,
             'search' => $search,
             'status' => $status,
+            'blogLabel' => Cms::blogLabel(),
+            'blogSlug' => Cms::blogSlug(),
         ]);
+    }
+
+    public function updateBlogSettings(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->isSuperAdmin(), 403);
+
+        $validated = $request->validate([
+            'blog_label' => ['required', 'string', 'max:50'],
+            'blog_slug' => ['required', 'string', 'max:40'],
+        ]);
+
+        $cleanSlug = Cms::sanitizeBlogSlug($validated['blog_slug']);
+        if ($cleanSlug === null) {
+            return back()
+                ->withInput()
+                ->withErrors(['blog_slug' => __('cms.posts.blog_slug_invalid')]);
+        }
+
+        if (Page::query()->where('slug', $cleanSlug)->exists()) {
+            return back()
+                ->withInput()
+                ->withErrors(['blog_slug' => __('cms.posts.blog_slug_conflict')]);
+        }
+
+        Cms::setSetting('blog_label', trim($validated['blog_label']), 'general');
+        Cms::setSetting('blog_slug', $cleanSlug, 'technical');
+        Cms::flushMemoryCache();
+
+        try {
+            Artisan::call('route:clear');
+        } catch (\Throwable) {
+            // Safe fallback on restricted shared hosting
+        }
+
+        return redirect()
+            ->route('admin.posts.index')
+            ->with('success', __('cms.posts.blog_settings_saved'));
     }
 
     public function create(): View

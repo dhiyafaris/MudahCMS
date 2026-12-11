@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\Revision;
+use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,34 @@ class PageController extends Controller
             'pages' => $pages,
             'search' => $search,
             'status' => $status,
+            'menuShowsBlog' => Cms::setting('menu_show_blog', '1') !== '0',
+            'menuShowsWhatsapp' => Cms::setting('menu_show_whatsapp', '1') !== '0',
+            'blogModuleEnabled' => Cms::moduleEnabled('blog'),
+            'blogLabel' => Cms::blogLabel(),
+            'hasWhatsapp' => Cms::whatsappUrl() !== null,
         ]);
+    }
+
+    public function toggleNav(Page $page): RedirectResponse
+    {
+        if ($page->is_home) {
+            return back()->with('success', __('cms.pages.home_always_in_menu'));
+        }
+
+        $page->update([
+            'show_in_nav' => ! $page->show_in_nav,
+        ]);
+
+        return back()->with('success', __('cms.pages.menu_toggled'));
+    }
+
+    public function updateMenuSettings(Request $request): RedirectResponse
+    {
+        Cms::setSetting('menu_show_blog', $request->boolean('menu_show_blog') ? '1' : '0', 'general');
+        Cms::setSetting('menu_show_whatsapp', $request->boolean('menu_show_whatsapp') ? '1' : '0', 'general');
+        Cms::flushMemoryCache();
+
+        return back()->with('success', __('cms.pages.menu_settings_saved'));
     }
 
     public function create(): View
@@ -138,7 +166,10 @@ class PageController extends Controller
         $rawSlug = Str::slug((string) $request->input('slug', ''));
         $request->merge(['slug' => $rawSlug]);
 
-        $reserved = config('cms.reserved_slugs', []);
+        $reserved = array_values(array_unique(array_merge(
+            (array) config('cms.reserved_slugs', []),
+            [Cms::blogSlug()]
+        )));
 
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],

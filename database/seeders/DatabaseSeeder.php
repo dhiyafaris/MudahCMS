@@ -145,7 +145,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // Enable safe Zero-PHP starter add-ons out of the box
-        foreach (['contact-form' => true, 'faq-accordion' => true, 'whatsapp-float' => true, 'announcement-bar' => false] as $addonSlug => $enabled) {
+        foreach (['contact-form' => true, 'whatsapp-float' => true, 'announcement-bar' => false] as $addonSlug => $enabled) {
             \App\Models\AddonState::firstOrCreate(
                 ['slug' => $addonSlug],
                 ['is_enabled' => $enabled]

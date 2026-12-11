@@ -61,7 +61,7 @@ class AiThemeSpec
             'context_variables' => [
                 'common' => ['locale', 'year', 'site_mode', 'can_edit', 'is_home', 'is_news', 'meta_title', 'meta_description', 'site.{title,initial,tagline,logo,footer_text,phone,phone_href,whatsapp,whatsapp_url,email,address,socials}', 'nav_pages[].{title,slug,url,is_active}', 'routes.{home,news,admin}'],
                 'business' => ['latest_posts[].{title,url,excerpt,featured_image,published_date,initial}'],
-                'landing' => ['Use cms.text/richtext/image/attr + {{{ addon(\'faq-accordion\') }}} + {{{ addon(\'contact-form\') }}}'],
+                'landing' => ['Use cms.text/richtext/image/attr + {{{ addon(\'contact-form\') }}}'],
                 'link-in-bio' => ['bio_links[].{title,subtitle,url,icon,is_highlight,is_outline}'],
                 'gallery' => ['gallery_items[].{title,category,image_url,caption}', 'gallery_categories[].{name}'],
                 'ecommerce' => ['products[].{id,name,category,price_sen,price_formatted,compare_price_formatted,image_url,short_description,is_available,is_low_stock,is_out_of_stock}', 'product_categories[].{name}', 'shop.{currency,checkout_url,csrf_token,payment_methods}'],

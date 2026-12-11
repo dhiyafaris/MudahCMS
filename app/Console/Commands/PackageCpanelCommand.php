@@ -80,6 +80,10 @@ class PackageCpanelCommand extends Command
                 continue;
             }
 
+            if (str_starts_with($relative, 'bootstrap/cache/') && str_ends_with($relative, '.php')) {
+                continue;
+            }
+
             if ($isUpgrade && in_array($relative, ['.env', 'database/database.sqlite', 'database/database.sqlite-wal', 'database/database.sqlite-shm'], true)) {
                 continue;
             }

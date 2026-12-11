@@ -22,6 +22,8 @@ class HtmlSanitizer
         'i' => [],
         'u' => [],
         's' => [],
+        'del' => [],
+        'mark' => ['style'],
         'h2' => ['class', 'style'],
         'h3' => ['class', 'style'],
         'h4' => ['class', 'style'],
@@ -34,10 +36,16 @@ class HtmlSanitizer
         'img' => ['src', 'alt', 'title', 'class'],
         'figure' => ['class', 'style'],
         'figcaption' => ['style'],
-        'pre' => [],
-        'code' => [],
+        'pre' => ['class'],
+        'code' => ['class'],
         'span' => ['class', 'style'],
         'div' => ['class', 'style'],
+        'table' => ['class', 'style'],
+        'thead' => [],
+        'tbody' => [],
+        'tr' => [],
+        'th' => ['style', 'colspan', 'rowspan'],
+        'td' => ['style', 'colspan', 'rowspan'],
     ];
 
     private const DROP_WITH_CONTENT = [
@@ -168,8 +176,18 @@ class HtmlSanitizer
                     }
 
                     if ($attrName === 'style') {
-                        if (preg_match('/text-align\s*:\s*(left|center|right|justify)\b/i', $value, $m)) {
-                            $child->setAttribute('style', 'text-align: '.strtolower($m[1]).';');
+                        $safeStyles = [];
+                        if (preg_match('/(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)\b/i', $value, $m)) {
+                            $safeStyles[] = 'text-align: '.strtolower($m[1]);
+                        }
+                        if (preg_match('/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i', $value, $m)) {
+                            $safeStyles[] = 'color: '.strtolower($m[1]);
+                        }
+                        if (preg_match('/(?:^|;)\s*background-color\s*:\s*(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i', $value, $m)) {
+                            $safeStyles[] = 'background-color: '.strtolower($m[1]);
+                        }
+                        if ($safeStyles !== []) {
+                            $child->setAttribute('style', implode('; ', $safeStyles).';');
                         } else {
                             $attrsToRemove[] = $attr->name;
                         }

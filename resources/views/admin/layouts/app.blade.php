@@ -1,12 +1,15 @@
+@php
+    $panelBrand = auth()->user()?->isSuperAdmin() ? __('cms.app_name') : \App\Support\Cms::clientBrandName();
+@endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', __('cms.app_name')) }}</title>
+    <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', $panelBrand) }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}?v={{ @filemtime(public_path('cms-assets/admin.css')) ?: 1 }}">
 </head>
 <body>
 <div class="admin-shell">
@@ -18,9 +21,9 @@
         @endphp
         <div class="sidebar-brand">
             <a href="{{ route('admin.dashboard') }}" class="sidebar-brand-title">
-                {{ cms_setting('site_title', __('cms.app_name')) }}
+                {{ cms_setting('site_title', $panelBrand) }}
             </a>
-            <span class="sidebar-brand-sub">{{ __('cms.app_name') }}</span>
+            <span class="sidebar-brand-sub">{{ $panelBrand }}</span>
         </div>
 
         <nav class="sidebar-nav">
@@ -38,7 +41,7 @@
             </a>
             @if($enabledModules['blog'])
                 <a href="{{ route('admin.posts.index') }}" class="sidebar-link {{ request()->routeIs('admin.posts.*') ? 'is-active' : '' }}">
-                    {!! cms_icon('news', 15) !!} {{ __('cms.nav.posts') }}
+                    {!! cms_icon('news', 15) !!} {{ \App\Support\Cms::blogLabel() }}
                 </a>
             @endif
             <a href="{{ route('admin.media.index') }}" class="sidebar-link {{ request()->routeIs('admin.media.*') ? 'is-active' : '' }}">
@@ -82,6 +85,9 @@
             <a href="{{ route('admin.settings.edit') }}" class="sidebar-link {{ request()->routeIs('admin.settings.*') ? 'is-active' : '' }}">
                 {!! cms_icon('settings', 15) !!} {{ __('cms.nav.settings') }}
             </a>
+            <a href="{{ route('admin.guide.index') }}" class="sidebar-link {{ request()->routeIs('admin.guide.*') ? 'is-active' : '' }}">
+                {!! cms_icon('book', 15) !!} {{ __('cms.nav.guide') }}
+            </a>
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="sidebar-link">
                 {!! cms_icon('globe', 15) !!} {{ __('cms.nav.view_website') }} {!! cms_icon('arrow-up-right', 13) !!}
             </a>
@@ -89,7 +95,7 @@
             @if(auth()->user()->isSuperAdmin())
                 <div class="sidebar-section">{{ __('cms.nav.developer_section') }}</div>
                 <a href="{{ route('admin.ai-themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.ai-themes.*') ? 'is-active' : '' }}">
-                    {!! cms_icon('sparkles', 15) !!} {{ __('cms.nav.ai_themes') }}
+                    {!! cms_icon('sparkles', 15) !!} {{ __('cms.nav.ai_studio') }}
                 </a>
                 <a href="{{ route('admin.themes.index') }}" class="sidebar-link {{ request()->routeIs('admin.themes.*') ? 'is-active' : '' }}">
                     {!! cms_icon('code', 15) !!} {{ __('cms.nav.themes') }}
@@ -159,7 +165,7 @@
                 <footer class="admin-brand-footer" data-cms-admin-footer>
                     <span>&copy; {{ date('Y') }} <a href="{{ config('cms.github_url', 'https://github.com/dhiyafaris/MudahCMS') }}" target="_blank" rel="noopener noreferrer">{{ __('cms.app_name') }}</a></span>
                     <span>&middot;</span>
-                    <span>v{{ config('cms.version', '1.0.3') }}</span>
+                    <span>v{{ config('cms.version', '1.1.2') }}</span>
                 </footer>
             @endif
         </main>

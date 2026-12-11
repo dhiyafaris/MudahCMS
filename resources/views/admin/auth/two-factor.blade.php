@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ __('cms.security.2fa_challenge_title') }} — {{ __('cms.app_name') }}</title>
+    <title>{{ __('cms.security.2fa_challenge_title') }} — {{ cms_setting('site_title', \App\Support\Cms::clientBrandName()) }}</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M8 23V9h3.4l4.6 7.4L20.6 9H24v14h-3.1v-8.8L16.8 20h-1.6l-4.1-5.8V23H8z' fill='%23fff'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
 </head>

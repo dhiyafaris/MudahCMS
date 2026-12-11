@@ -1,19 +1,97 @@
 @extends('admin.layouts.app')
 
-@section('title', __('cms.ai.title'))
+@section('title', __('cms.nav.ai_studio'))
 
 @section('content')
+    @php
+        $currentTab = $activeTab ?? 'themes';
+    @endphp
+
     <div class="page-header">
         <div>
-            <h1 class="page-title">{!! cms_icon('sparkles', 22) !!} {{ __('cms.ai.title') }}</h1>
-            <p class="page-subtitle">{{ __('cms.ai.subtitle') }}</p>
+            <h1 class="page-title">{!! cms_icon('sparkles', 22) !!} {{ __('cms.nav.ai_studio') }}</h1>
+            <p class="page-subtitle">{{ __('cms.ai.studio_subtitle') }}</p>
         </div>
         <div class="btn-group">
             <a href="{{ route('admin.themes.index') }}" class="btn btn-secondary">{{ __('cms.nav.themes') }}</a>
+            <a href="{{ route('admin.addons.index') }}" class="btn btn-secondary">{{ __('cms.nav.addons') }}</a>
             <a href="{{ route('admin.revisions.index') }}" class="btn btn-secondary">{{ __('cms.nav.revisions') }}</a>
         </div>
     </div>
 
+    <div class="card" style="margin-bottom:20px;">
+        <div class="card-body" style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;" role="tablist" aria-label="AI Studio Mode">
+            <button type="button" role="tab" data-ai-tab-btn="themes" aria-selected="{{ $currentTab === 'themes' ? 'true' : 'false' }}" class="btn {{ $currentTab === 'themes' ? 'btn-primary' : 'btn-secondary' }}">
+                {!! cms_icon('palette', 15) !!} {{ __('cms.ai.tab_themes') }}
+            </button>
+            <button type="button" role="tab" data-ai-tab-btn="addons" aria-selected="{{ $currentTab === 'addons' ? 'true' : 'false' }}" class="btn {{ $currentTab === 'addons' ? 'btn-primary' : 'btn-secondary' }}">
+                {!! cms_icon('puzzle', 15) !!} {{ __('cms.ai.tab_addons') }}
+            </button>
+        </div>
+    </div>
+
+    {{-- Shared BYOK AI Provider Configuration (Accessible in both AI Theme Studio & AI Add-on Studio) --}}
+    <details class="card" id="ai-provider-card" {{ ! $aiConfig['has_key'] ? 'open' : '' }}>
+        <summary class="card-header" style="cursor:pointer;list-style:none;user-select:none;">
+            <div style="display:flex;flex-direction:column;gap:2px;">
+                <h2 class="card-title" style="display:flex;align-items:center;gap:8px;">
+                    {!! cms_icon('key', 16) !!} {{ __('cms.ai.provider_heading') }}
+                </h2>
+                <span style="font-size:0.82rem;color:var(--text-muted);font-weight:400;">{{ __('cms.ai.provider_shared_note') }}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                <span class="badge {{ $aiConfig['has_key'] ? 'badge-success' : 'badge-warning' }}">
+                    {{ $aiConfig['has_key'] ? __('cms.ai.key_configured', ['provider' => $providers[$aiConfig['provider']]['label'] ?? $aiConfig['provider']]) : __('cms.ai.key_missing') }}
+                </span>
+                <span class="btn btn-secondary btn-sm">{{ __('cms.ai.provider_toggle_btn') }}</span>
+            </div>
+        </summary>
+        <div class="card-body">
+            <form method="POST" action="{{ route('admin.ai-themes.provider') }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="return_tab" id="ai-provider-return-tab" value="{{ $currentTab }}">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="ai_provider">{{ __('cms.ai.field_provider') }}</label>
+                        <select id="ai_provider" name="ai_provider" class="form-select">
+                            @foreach($providers as $pKey => $pDef)
+                                <option value="{{ $pKey }}" data-default-model="{{ $pDef['default_model'] }}" {{ old('ai_provider', $aiConfig['provider']) === $pKey ? 'selected' : '' }}>
+                                    {{ $pDef['label'] }} (default: {{ $pDef['default_model'] }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ai_model">{{ __('cms.ai.field_model') }}</label>
+                        <input id="ai_model" type="text" name="ai_model" value="{{ old('ai_model', $aiConfig['model']) }}" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ai_api_key">{{ __('cms.ai.field_api_key') }}</label>
+                        <input id="ai_api_key" type="password" name="ai_api_key" class="form-control" placeholder="{{ $aiConfig['has_key'] ? '•••••••••••••••• (Saved Encrypted — leave blank to keep)' : 'Paste your API key' }}" autocomplete="off">
+                        <span class="form-help">{{ __('cms.ai.field_api_key_help') }}</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ai_base_url">{{ __('cms.ai.field_base_url') }}</label>
+                        <input id="ai_base_url" type="url" name="ai_base_url" value="{{ old('ai_base_url', $aiConfig['base_url']) }}" class="form-control" placeholder="https://api.groq.com/openai/v1/chat/completions">
+                    </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                    @if($aiConfig['has_key'])
+                        <label style="display:flex;align-items:center;gap:8px;color:#b91c1c;cursor:pointer;">
+                            <input type="checkbox" name="clear_key" value="1">
+                            <span>{{ __('cms.ai.clear_key_label') }}</span>
+                        </label>
+                    @else
+                        <span></span>
+                    @endif
+                    <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
+                </div>
+            </form>
+        </div>
+    </details>
+
+    <div data-ai-tab-panel="themes" {{ $currentTab === 'themes' ? '' : 'hidden' }}>
     @if(session('ai_preview_slug'))
         @php
             $previewSlug = (string) session('ai_preview_slug');
@@ -78,7 +156,7 @@
             </span>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('admin.ai-themes.generate') }}">
+            <form method="POST" action="{{ route('admin.ai-themes.generate') }}" data-ai-loading-form="theme">
                 @csrf
                 <div class="form-grid">
                     <div class="form-group">
@@ -135,65 +213,16 @@
         </div>
     </div>
 
-    {{-- Section 2: BYOK AI Provider Configuration (Encrypted API Key) --}}
+    {{-- Section 2: Free Copy-Paste Mode (No API Key Needed) --}}
     <div class="card">
         <div class="card-header">
-            <h2 class="card-title">2. {{ __('cms.ai.provider_heading') }}</h2>
-        </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('admin.ai-themes.provider') }}">
-                @csrf
-                @method('PUT')
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label class="form-label" for="ai_provider">{{ __('cms.ai.field_provider') }}</label>
-                        <select id="ai_provider" name="ai_provider" class="form-select">
-                            @foreach($providers as $pKey => $pDef)
-                                <option value="{{ $pKey }}" {{ old('ai_provider', $aiConfig['provider']) === $pKey ? 'selected' : '' }}>
-                                    {{ $pDef['label'] }} (default: {{ $pDef['default_model'] }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="ai_model">{{ __('cms.ai.field_model') }}</label>
-                        <input id="ai_model" type="text" name="ai_model" value="{{ old('ai_model', $aiConfig['model']) }}" class="form-control" required>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="ai_api_key">{{ __('cms.ai.field_api_key') }}</label>
-                        <input id="ai_api_key" type="password" name="ai_api_key" class="form-control" placeholder="{{ $aiConfig['has_key'] ? '•••••••••••••••• (Saved Encrypted — leave blank to keep)' : 'Paste your API key' }}" autocomplete="off">
-                        <span class="form-help">{{ __('cms.ai.field_api_key_help') }}</span>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="ai_base_url">{{ __('cms.ai.field_base_url') }}</label>
-                        <input id="ai_base_url" type="url" name="ai_base_url" value="{{ old('ai_base_url', $aiConfig['base_url']) }}" class="form-control" placeholder="https://api.groq.com/openai/v1/chat/completions">
-                    </div>
-                </div>
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                    @if($aiConfig['has_key'])
-                        <label style="display:flex;align-items:center;gap:8px;color:#b91c1c;cursor:pointer;">
-                            <input type="checkbox" name="clear_key" value="1">
-                            <span>{{ __('cms.ai.clear_key_label') }}</span>
-                        </label>
-                    @else
-                        <span></span>
-                    @endif
-                    <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- Section 3: Free Copy-Paste Mode (No API Key Needed) --}}
-    <div class="card">
-        <div class="card-header">
-            <h2 class="card-title">3. {{ __('cms.ai.copypaste_heading') }}</h2>
+            <h2 class="card-title">2. {{ __('cms.ai.copypaste_heading') }}</h2>
             <span class="badge badge-success">Free • Zero API Key</span>
         </div>
         <div class="card-body">
             <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.copypaste_help') }}</p>
 
-            <form method="POST" action="{{ route('admin.ai-themes.import-json') }}">
+            <form method="POST" action="{{ route('admin.ai-themes.import-json') }}" data-ai-loading-form="import">
                 @csrf
                 <div class="form-grid" style="margin-bottom:10px;">
                     <div class="form-group">
@@ -291,10 +320,10 @@
     })();
     </script>
 
-    {{-- Section 4: External AI Connector (Scoped Bearer Tokens + REST / MCP Endpoints) --}}
+    {{-- Section 3: External AI Connector (Scoped Bearer Tokens + REST / MCP Endpoints) --}}
     <div class="card">
         <div class="card-header">
-            <h2 class="card-title">4. {{ __('cms.ai.external_heading') }}</h2>
+            <h2 class="card-title">3. {{ __('cms.ai.external_heading') }}</h2>
             <span class="badge badge-neutral">REST + MCP JSON-RPC 2.0</span>
         </div>
         <div class="card-body">
@@ -416,4 +445,409 @@
             </table>
         </div>
     </div>
+    </div>{{-- /Tab 1: AI Theme Studio --}}
+
+    {{-- Tab 2: AI Add-on Studio (Zero-PHP & Zero-JS Sandboxed Add-ons) --}}
+    <div data-ai-tab-panel="addons" {{ $currentTab === 'addons' ? '' : 'hidden' }}>
+        @if(session('ai_addon_slug'))
+            @php($newAddonSlug = (string) session('ai_addon_slug'))
+            <div class="card" style="border:2px solid #10b981;background:#ecfdf5;">
+                <div class="card-body" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                    <div>
+                        <strong>{{ __('cms.ai.addon_ready_banner', ['slug' => $newAddonSlug]) }}</strong>
+                        <div style="font-size:0.88rem;color:#065f46;">{{ __('cms.ai.addon_ready_help', ['slug' => $newAddonSlug]) }}</div>
+                    </div>
+                    <div class="btn-group">
+                        <a href="{{ route('admin.addons.settings', $newAddonSlug) }}" class="btn btn-primary btn-sm">{{ __('cms.studio.configure') }}</a>
+                        <a href="{{ route('admin.addons.editor', $newAddonSlug) }}" class="btn btn-secondary btn-sm">{{ __('cms.studio.open_editor') }}</a>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Section A: BYOK AI Add-on Generator --}}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">1. {{ __('cms.ai.addon_byok_heading') }}</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                    <span class="badge {{ $aiConfig['has_key'] ? 'badge-success' : 'badge-warning' }}">
+                        {{ $aiConfig['has_key'] ? __('cms.ai.key_configured', ['provider' => $providers[$aiConfig['provider']]['label'] ?? $aiConfig['provider']]) : __('cms.ai.key_missing') }}
+                    </span>
+                    <span class="badge badge-success">Zero-PHP &bull; Zero-JS</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.addon_byok_desc') }}</p>
+                <form method="POST" action="{{ route('admin.ai-addons.generate') }}" data-ai-loading-form="addon">
+                    @csrf
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="addon_slug">{{ __('cms.ai.addon_field_slug') }}</label>
+                            <input id="addon_slug" type="text" name="addon_slug" value="{{ old('addon_slug', 'ai-custom-addon') }}" class="form-control" placeholder="e.g. business-hours-card" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="addon_author">{{ __('cms.ai.addon_field_author') }}</label>
+                            <input id="addon_author" type="text" name="addon_author" value="{{ old('addon_author', $defaultAuthor) }}" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="addon_slot">{{ __('cms.ai.addon_field_slot') }}</label>
+                            <select id="addon_slot" name="addon_slot" class="form-select">
+                                @foreach($slotOptions as $slotKey => $slotLabel)
+                                    <option value="{{ $slotKey }}" {{ old('addon_slot', 'body_end') === $slotKey ? 'selected' : '' }}>{{ $slotLabel }}</option>
+                                @endforeach
+                            </select>
+                            <span class="form-help">{{ __('cms.ai.addon_slot_help') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="ai-addon-prompt-input">{{ __('cms.ai.addon_field_prompt') }}</label>
+                        <textarea id="ai-addon-prompt-input" name="addon_prompt" class="form-textarea" rows="4" placeholder="e.g. Create a clean Business Operating Hours & Location card with configurable hours, address, and WhatsApp button." required>{{ old('addon_prompt') }}</textarea>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Build a clean Business Operating Hours & Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.';document.getElementById('addon_slot').value='footer_top';">Operating Hours Card</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.';document.getElementById('addon_slot').value='body_start';">Promo Ribbon Banner</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Design a minimalist Trust Badges & Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.';document.getElementById('addon_slot').value='footer_top';">Trust Badges Strip</button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                        <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+                            <input type="checkbox" name="enable_now" value="1" {{ old('enable_now', true) ? 'checked' : '' }}>
+                            <span>{{ __('cms.ai.addon_enable_now') }}</span>
+                        </label>
+                        <button type="submit" class="btn btn-primary">{!! cms_icon('sparkles', 15) !!} {{ __('cms.ai.addon_generate_btn') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- Section B: Free Copy-Paste AI Add-on Mode --}}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">2. {{ __('cms.ai.addon_copypaste_heading') }}</h2>
+                <span class="badge badge-success">Free &bull; Zero API Key</span>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.addon_copypaste_desc') }}</p>
+                <form method="POST" action="{{ route('admin.ai-addons.import') }}" data-ai-loading-form="import">
+                    @csrf
+                    <div class="form-grid" style="margin-bottom:10px;">
+                        <div class="form-group">
+                            <label class="form-label" for="cp-addon-slug">{{ __('cms.ai.addon_field_slug') }}</label>
+                            <input id="cp-addon-slug" type="text" name="import_addon_slug" class="form-control" value="{{ old('import_addon_slug', 'ai-custom-addon') }}" placeholder="e.g. business-hours">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cp-addon-author">{{ __('cms.ai.addon_field_author') }}</label>
+                            <input id="cp-addon-author" type="text" name="import_addon_author" class="form-control" value="{{ old('import_addon_author', $defaultAuthor) }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cp-addon-slot">{{ __('cms.ai.addon_field_slot') }}</label>
+                            <select id="cp-addon-slot" class="form-select">
+                                @foreach($slotOptions as $slotKey => $slotLabel)
+                                    <option value="{{ $slotKey }}" {{ $slotKey === 'shortcode' ? 'selected' : '' }}>{{ $slotLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="cp-addon-idea">{{ __('cms.ai.addon_field_prompt') }}</label>
+                        <input id="cp-addon-idea" type="text" class="form-control" value="Build a clean Business Operating Hours & Location card with a subtle open-hours badge and WhatsApp quick link.">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">{{ __('cms.ai.step_copy_prompt') }}</label>
+                        <textarea id="ai-addon-copy-prompt" readonly class="form-textarea" rows="6" style="font-family:monospace;font-size:0.8rem;">{{ $addonCopyPrompt }}</textarea>
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;">
+                            <button type="button" id="ai-addon-copy-btn" class="btn btn-secondary btn-sm">
+                                {!! cms_icon('copy', 14) !!} <span>{{ __('cms.ai.copy_prompt_btn') }}</span>
+                            </button>
+                            <span id="ai-addon-copy-feedback" style="font-size:0.84rem;font-weight:600;color:#059669;display:none;">{{ __('cms.common.copied') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="addon_bundle">{{ __('cms.ai.addon_paste_label') }}</label>
+                        <textarea id="addon_bundle" name="addon_bundle" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="Paste the AI code block here (=== FILE: addon.json ===, template.html, style.css)" required>{{ old('addon_bundle') }}</textarea>
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <input type="checkbox" name="enable_now" value="1" checked>
+                            <span>{{ __('cms.ai.addon_enable_now') }}</span>
+                        </label>
+                        <button type="submit" class="btn btn-primary">{{ __('cms.ai.addon_import_btn') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- Section C: Installed Add-ons Quick Overview --}}
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">{{ __('cms.ai.addon_list_heading') }}</h2>
+                <a href="{{ route('admin.addons.index') }}" class="btn btn-secondary btn-sm">{{ __('cms.nav.addons') }} &rarr;</a>
+            </div>
+            <div class="table-responsive">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Add-on</th>
+                            <th>Slots / Shortcode</th>
+                            <th>Status</th>
+                            <th>{{ __('cms.common.actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($addons as $aSlug => $aMeta)
+                            <tr>
+                                <td>
+                                    <strong>{{ $aMeta['name'] }}</strong> <code>addons/{{ $aSlug }}</code>
+                                    <div style="font-size:0.84rem;color:var(--text-muted);">{{ $aMeta['description'] }}</div>
+                                </td>
+                                <td>
+                                    @foreach($aMeta['slots'] as $sName)
+                                        <span class="badge badge-neutral" style="margin-bottom:3px;">{{ $slotOptions[$sName] ?? $sName }}</span>
+                                    @endforeach
+                                    @if(in_array('shortcode', $aMeta['slots'], true))
+                                        <div style="font-size:12px;margin-top:2px;"><code>[addon:{{ $aSlug }}]</code></div>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if(!$aMeta['is_valid'])
+                                        <span class="badge badge-danger">{{ __('cms.studio.invalid_badge') }}</span>
+                                    @elseif($aMeta['is_enabled'])
+                                        <span class="badge badge-success">{{ __('cms.status.active') }}</span>
+                                    @else
+                                        <span class="badge badge-neutral">{{ __('cms.status.inactive') }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a href="{{ route('admin.addons.settings', $aSlug) }}" class="btn btn-secondary btn-sm">{{ __('cms.studio.configure') }}</a>
+                                        <a href="{{ route('admin.addons.editor', $aSlug) }}" class="btn btn-secondary btn-sm">{{ __('cms.studio.open_editor') }}</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>{{-- /Tab 2: AI Add-on Studio --}}
+
+    <script>
+    (function () {
+        // 2-Tab Switcher
+        var tabBtns = document.querySelectorAll('[data-ai-tab-btn]');
+        var tabPanels = document.querySelectorAll('[data-ai-tab-panel]');
+        var returnTabInput = document.getElementById('ai-provider-return-tab');
+        tabBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = btn.getAttribute('data-ai-tab-btn');
+                tabBtns.forEach(function (b) {
+                    var active = b.getAttribute('data-ai-tab-btn') === target;
+                    b.classList.toggle('btn-primary', active);
+                    b.classList.toggle('btn-secondary', !active);
+                    b.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                tabPanels.forEach(function (p) {
+                    p.hidden = p.getAttribute('data-ai-tab-panel') !== target;
+                });
+                if (returnTabInput) {
+                    returnTabInput.value = target;
+                }
+                try {
+                    var url = new URL(window.location.href);
+                    url.searchParams.set('tab', target);
+                    window.history.replaceState({}, '', url.toString());
+                } catch (_) {}
+            });
+        });
+
+        // Auto-sync Model Name when switching AI Provider
+        var providerSelect = document.getElementById('ai_provider');
+        var modelInput = document.getElementById('ai_model');
+        if (providerSelect && modelInput) {
+            providerSelect.addEventListener('change', function () {
+                var selected = providerSelect.options[providerSelect.selectedIndex];
+                var defModel = selected ? selected.getAttribute('data-default-model') : '';
+                if (defModel) {
+                    modelInput.value = defModel;
+                }
+            });
+        }
+
+        // Copy-Paste Add-on Prompt Builder
+        var aSlug = document.getElementById('cp-addon-slug');
+        var aAuthor = document.getElementById('cp-addon-author');
+        var aSlot = document.getElementById('cp-addon-slot');
+        var aIdea = document.getElementById('cp-addon-idea');
+        var aPrompt = document.getElementById('ai-addon-copy-prompt');
+        var aCopyBtn = document.getElementById('ai-addon-copy-btn');
+        var aFeedback = document.getElementById('ai-addon-copy-feedback');
+        if (!aSlug || !aPrompt) return;
+
+        var baseTemplate = aPrompt.value;
+        var defSlug = 'ai-custom-addon';
+        var defAuthor = aAuthor ? (aAuthor.value || 'Custom Studio') : 'Custom Studio';
+        var defIdea = 'Build a clean Business Operating Hours & Location card with a subtle open-hours badge and WhatsApp quick link.';
+        var defSlot = 'shortcode';
+
+        function rebuildAddonPrompt() {
+            var s = (aSlug.value || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || defSlug;
+            var au = (aAuthor && aAuthor.value ? aAuthor.value : '').replace(/[\r\n"]+/g, ' ').trim() || 'Custom Studio';
+            var sl = (aSlot && aSlot.value) || defSlot;
+            var id = (aIdea && aIdea.value ? aIdea.value : '').trim() || defIdea;
+            aPrompt.value = baseTemplate
+                .split(defSlug).join(s)
+                .split(defAuthor).join(au)
+                .split('"' + defSlot + '"').join('"' + sl + '"')
+                .split('Placement slot: ' + defSlot).join('Placement slot: ' + sl)
+                .replace(defIdea, id);
+        }
+
+        aSlug.addEventListener('input', rebuildAddonPrompt);
+        if (aAuthor) aAuthor.addEventListener('input', rebuildAddonPrompt);
+        if (aSlot) aSlot.addEventListener('change', rebuildAddonPrompt);
+        if (aIdea) aIdea.addEventListener('input', rebuildAddonPrompt);
+
+        if (aCopyBtn) {
+            aCopyBtn.addEventListener('click', function () {
+                var done = function () {
+                    if (aFeedback) {
+                        aFeedback.style.display = 'inline';
+                        setTimeout(function () { aFeedback.style.display = 'none'; }, 2200);
+                    }
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(aPrompt.value).then(done).catch(function () {
+                        aPrompt.select();
+                        document.execCommand('copy');
+                        done();
+                    });
+                } else {
+                    aPrompt.select();
+                    document.execCommand('copy');
+                    done();
+                }
+            });
+        }
+    })();
+    </script>
+
+    {{-- Live AI Generation & Security-Scan Loading Overlay --}}
+    <div id="ai-loading-overlay" class="ai-loading-overlay" role="status" aria-live="polite" hidden>
+        <div class="ai-loading-modal">
+            <div class="ai-loading-spinner-wrap" aria-hidden="true">
+                <span class="ai-loading-ring"></span>
+                <span class="ai-loading-core">{!! cms_icon('sparkles', 24) !!}</span>
+            </div>
+            <h3 id="ai-loading-title" class="ai-loading-title">{{ __('cms.ai.loading_theme_title') }}</h3>
+            <p id="ai-loading-step" class="ai-loading-step">{{ __('cms.ai.loading_step_1') }}</p>
+            <div class="ai-loading-bar" aria-hidden="true">
+                <div class="ai-loading-bar-fill"></div>
+            </div>
+            <div class="ai-loading-meta">
+                <span>{{ __('cms.ai.loading_elapsed') }}:</span>
+                <span id="ai-loading-timer" class="ai-loading-timer">0:00</span>
+            </div>
+            <p class="ai-loading-note">{{ __('cms.ai.loading_wait_note') }}</p>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        var overlay = document.getElementById('ai-loading-overlay');
+        var titleEl = document.getElementById('ai-loading-title');
+        var stepEl = document.getElementById('ai-loading-step');
+        var timerEl = document.getElementById('ai-loading-timer');
+        if (!overlay || !titleEl || !stepEl || !timerEl) return;
+
+        var titles = {
+            theme: @json(__('cms.ai.loading_theme_title')),
+            addon: @json(__('cms.ai.loading_addon_title')),
+            import: @json(__('cms.ai.loading_import_title'))
+        };
+        var steps = [
+            @json(__('cms.ai.loading_step_1')),
+            @json(__('cms.ai.loading_step_2')),
+            @json(__('cms.ai.loading_step_3')),
+            @json(__('cms.ai.loading_step_4'))
+        ];
+        var workingLabel = @json(__('cms.ai.loading_btn_working'));
+
+        var tickInterval = null;
+        var activeBtn = null;
+        var activeBtnOriginalHtml = '';
+
+        function formatElapsed(seconds) {
+            var mins = Math.floor(seconds / 60);
+            var secs = seconds % 60;
+            return mins + ':' + (secs < 10 ? '0' : '') + secs;
+        }
+
+        function resetOverlay() {
+            if (tickInterval) {
+                clearInterval(tickInterval);
+                tickInterval = null;
+            }
+            overlay.hidden = true;
+            if (activeBtn) {
+                activeBtn.disabled = false;
+                if (activeBtnOriginalHtml) {
+                    activeBtn.innerHTML = activeBtnOriginalHtml;
+                }
+                activeBtn = null;
+                activeBtnOriginalHtml = '';
+            }
+        }
+
+        document.querySelectorAll('form[data-ai-loading-form]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                    return;
+                }
+                var kind = form.getAttribute('data-ai-loading-form') || 'theme';
+                titleEl.textContent = titles[kind] || titles.theme;
+                stepEl.textContent = kind === 'import' ? steps[2] : steps[0];
+                timerEl.textContent = '0:00';
+                overlay.hidden = false;
+
+                var submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn && !submitBtn.disabled) {
+                    activeBtn = submitBtn;
+                    activeBtnOriginalHtml = submitBtn.innerHTML;
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<span class="ai-btn-spinner" aria-hidden="true"></span>' + workingLabel;
+                }
+
+                var startedAt = Date.now();
+                if (tickInterval) clearInterval(tickInterval);
+                tickInterval = setInterval(function () {
+                    var secs = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+                    timerEl.textContent = formatElapsed(secs);
+                    if (kind !== 'import') {
+                        if (secs < 4) {
+                            stepEl.textContent = steps[0];
+                        } else if (secs < 14) {
+                            stepEl.textContent = steps[1];
+                        } else if (secs < 28) {
+                            stepEl.textContent = steps[2];
+                        } else {
+                            stepEl.textContent = steps[3];
+                        }
+                    }
+                }, 1000);
+            });
+        });
+
+        // Cleanly reset overlay & button if browser restores page from bfcache (Back button)
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                resetOverlay();
+            }
+        });
+    })();
+    </script>
 @endsection

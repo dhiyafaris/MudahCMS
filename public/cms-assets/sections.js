@@ -27,15 +27,56 @@
         const lbImg = document.getElementById('mc-lb-img');
         const lbTitle = document.getElementById('mc-lb-title');
         const lbCaption = document.getElementById('mc-lb-caption');
+        const lbCategory = document.getElementById('mc-lb-category');
+        const lbCounter = document.getElementById('mc-lb-counter');
+        const prevBtn = lightbox.querySelector('[data-mc-lb-prev]');
+        const nextBtn = lightbox.querySelector('[data-mc-lb-next]');
+
+        let lbItems = [];
+        let lbIndex = 0;
+
+        const renderLightboxAt = (idx) => {
+            if (!lbItems.length) return;
+            lbIndex = ((idx % lbItems.length) + lbItems.length) % lbItems.length;
+            const el = lbItems[lbIndex];
+            lbImg.src = el.dataset.mcLightboxSrc || '';
+            lbImg.alt = el.dataset.mcLightboxTitle || '';
+            lbTitle.textContent = el.dataset.mcLightboxTitle || '';
+            lbCaption.textContent = el.dataset.mcLightboxCaption || '';
+            if (lbCategory) {
+                const cat = el.dataset.mcLightboxCategory || '';
+                lbCategory.textContent = cat;
+                lbCategory.hidden = cat === '';
+            }
+            if (lbCounter) {
+                lbCounter.textContent = `${lbIndex + 1} / ${lbItems.length}`;
+                lbCounter.hidden = lbItems.length <= 1;
+            }
+            const showNav = lbItems.length > 1;
+            if (prevBtn) prevBtn.hidden = !showNav;
+            if (nextBtn) nextBtn.hidden = !showNav;
+        };
 
         document.addEventListener('click', (e) => {
             const trigger = e.target.closest('[data-mc-lightbox-src]');
             if (trigger) {
                 if (trigger.closest('[data-builder-section]')) return;
-                lbImg.src = trigger.dataset.mcLightboxSrc || '';
-                lbTitle.textContent = trigger.dataset.mcLightboxTitle || '';
-                lbCaption.textContent = trigger.dataset.mcLightboxCaption || '';
+                const scope = trigger.closest('[data-mc-gallery-grid]') || document;
+                lbItems = Array.from(scope.querySelectorAll('[data-mc-lightbox-src]')).filter((el) => {
+                    const card = el.closest('.mc-gal-card');
+                    return !card || !card.hidden;
+                });
+                const idx = lbItems.indexOf(trigger);
+                renderLightboxAt(idx >= 0 ? idx : 0);
                 lightbox.hidden = false;
+                return;
+            }
+            if (e.target.closest('[data-mc-lb-prev]')) {
+                renderLightboxAt(lbIndex - 1);
+                return;
+            }
+            if (e.target.closest('[data-mc-lb-next]')) {
+                renderLightboxAt(lbIndex + 1);
                 return;
             }
             if (e.target === lightbox || e.target.closest('[data-mc-lb-close]')) {
@@ -44,8 +85,31 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !lightbox.hidden) lightbox.hidden = true;
+            if (lightbox.hidden) return;
+            if (e.key === 'Escape') {
+                lightbox.hidden = true;
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                renderLightboxAt(lbIndex - 1);
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                renderLightboxAt(lbIndex + 1);
+            }
         });
+
+        let touchStartX = 0;
+        lightbox.addEventListener('touchstart', (e) => {
+            if (e.changedTouches && e.changedTouches[0]) {
+                touchStartX = e.changedTouches[0].screenX;
+            }
+        }, { passive: true });
+        lightbox.addEventListener('touchend', (e) => {
+            if (!e.changedTouches || !e.changedTouches[0] || lbItems.length <= 1) return;
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            if (Math.abs(dx) > 45) {
+                renderLightboxAt(dx > 0 ? lbIndex - 1 : lbIndex + 1);
+            }
+        }, { passive: true });
     }
 
     // 2. Products Filters + Cart Drawer + Checkout

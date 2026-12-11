@@ -77,6 +77,7 @@ class SettingController extends Controller
         if ($isSuperAdmin) {
             $rules['active_theme'] = ['required', 'string', Rule::in($themeSlugs ?: ['starter'])];
             $rules['site_locale'] = ['required', 'string', Rule::in($localeKeys)];
+            $rules['client_brand_name'] = ['nullable', 'string', 'max:80'];
 
             if ($request->has('notifications_settings_present')) {
                 $rules['notify_on_contact'] = ['nullable', 'boolean'];
@@ -141,6 +142,7 @@ class SettingController extends Controller
             'shop_bank_holder' => 'shop',
             'active_theme' => 'technical',
             'site_locale' => 'technical',
+            'client_brand_name' => 'technical',
         ];
 
         // Handle dynamic Social Media links array when present in form

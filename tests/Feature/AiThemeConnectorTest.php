@@ -81,8 +81,9 @@ class AiThemeConnectorTest extends TestCase
         $editor = User::where('email', 'client@example.com')->firstOrFail();
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
 
-        $this->actingAs($editor)->get('/admin/ai-themes')->assertForbidden();
-        $this->actingAs($admin)->get('/admin/ai-themes')->assertOk()->assertSee('AI Theme Studio');
+        $this->actingAs($editor)->get('/admin/ai-studio')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/ai-studio')->assertOk()->assertSee('AI Theme Studio');
+        $this->actingAs($admin)->get('/admin/ai-themes')->assertRedirect('/admin/ai-studio');
     }
 
     public function test_byok_key_is_encrypted_and_self_healing_retry_saves_draft_with_super_admin_preview(): void
@@ -93,11 +94,11 @@ class AiThemeConnectorTest extends TestCase
         $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
 
         // Save BYOK Gemini key -> stored encrypted in SQLite
-        $this->actingAs($admin)->put('/admin/ai-themes/provider', [
+        $this->actingAs($admin)->put('/admin/ai-studio/provider', [
             'ai_provider' => AiThemeClient::PROVIDER_GEMINI,
-            'ai_model' => 'gemini-2.5-flash',
+            'ai_model' => 'gemini-3.5-flash-lite',
             'ai_api_key' => 'secret-gemini-key-999',
-        ])->assertRedirect('/admin/ai-themes');
+        ])->assertRedirect('/admin/ai-studio');
 
         $rawStored = Setting::where('key', 'ai_api_key_enc')->value('value');
         $this->assertNotEmpty($rawStored);
@@ -116,11 +117,11 @@ class AiThemeConnectorTest extends TestCase
                 ->push(['candidates' => [['content' => ['parts' => [['text' => "```json\n".json_encode($goodBundle)."\n```"]]]]]], 200),
         ]);
 
-        $this->actingAs($admin)->post('/admin/ai-themes/generate', [
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
             'slug' => $slug,
             'target_mode' => 'landing',
             'prompt' => 'Build a warm Malaysian artisan coffee landing page.',
-        ])->assertRedirect('/admin/ai-themes')->assertSessionHas('ai_preview_slug', $slug);
+        ])->assertRedirect('/admin/ai-studio')->assertSessionHas('ai_preview_slug', $slug);
 
         $this->assertDirectoryExists(base_path('themes/'.$slug));
         // Still draft: active theme remains starter
@@ -158,7 +159,7 @@ class AiThemeConnectorTest extends TestCase
         // 1. PHP injection inside AI JSON output -> BLOCKED
         $evil = $this->validBundle($slug, 'Evil');
         $evil['files']['templates/home.html'] = '<h1><?php system("whoami"); ?></h1>';
-        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
             'import_slug' => $slug,
             'bundle_json' => json_encode($evil),
         ])->assertSessionHasErrors('bundle_json');
@@ -166,21 +167,21 @@ class AiThemeConnectorTest extends TestCase
 
         // 2. Trying to overwrite built-in fallback "starter" -> BLOCKED
         $starterAttempt = $this->validBundle('starter', 'Hijack');
-        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
             'import_slug' => 'starter',
             'bundle_json' => json_encode($starterAttempt),
         ])->assertSessionHasErrors('bundle_json');
 
         // 3. Valid Copy-Paste JSON import -> Succeeds
         $v1 = $this->validBundle($slug, 'Version One Heading');
-        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
             'import_slug' => $slug,
             'bundle_json' => "```json\n".json_encode($v1)."\n```",
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/ai-themes');
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/ai-studio');
 
         // 4. Updating same theme -> automatically records Revision snapshot for 1-click rollback
         $v2 = $this->validBundle($slug, 'Version Two Heading');
-        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
             'import_slug' => $slug,
             'bundle_json' => json_encode($v2),
         ])->assertSessionHasNoErrors();
@@ -257,7 +258,7 @@ class AiThemeConnectorTest extends TestCase
         $this->get('/')->assertOk()->assertSee('REST AI Hero');
 
         // 5. Revoke token -> immediate 401
-        $this->actingAs($admin)->delete("/admin/ai-themes/tokens/{$issued['model']->id}")->assertRedirect();
+        $this->actingAs($admin)->delete("/admin/ai-studio/tokens/{$issued['model']->id}")->assertRedirect();
         $this->withToken($bearer)->getJson('/api/ai/v1/themes')->assertUnauthorized();
     }
 
@@ -316,10 +317,10 @@ body { background: var(--color-bg); }
 ```
 BUNDLE;
 
-        $this->actingAs($admin)->post('/admin/ai-themes/import-json', [
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
             'import_author' => 'DhiyaFaris Studio',
             'bundle_json' => $delimited,
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/ai-themes')->assertSessionHas('ai_preview_slug', $slug);
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/ai-studio')->assertSessionHas('ai_preview_slug', $slug);
 
         $this->assertDirectoryExists(base_path('themes/'.$slug));
 

@@ -49,7 +49,6 @@ class SafeExtensionSystemTest extends TestCase
 
         $res = $this->get('/');
         $res->assertOk();
-        $res->assertSee('Frequently Asked Questions'); // faq-accordion active
         $res->assertSee('Send Us a Message');          // contact-form active
         $res->assertSee('cms-addon-wa-float');         // whatsapp-float active
     }

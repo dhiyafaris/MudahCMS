@@ -64,7 +64,7 @@ class PageBuilderController extends Controller
             ];
         }
         if (Cms::moduleEnabled('blog')) {
-            $linkTargets[] = ['label' => __('cms.front.news').' (/news)', 'url' => '/news'];
+            $linkTargets[] = ['label' => Cms::blogLabel().' (/'.Cms::blogSlug().')', 'url' => '/'.Cms::blogSlug()];
         }
         $linkTargets[] = ['label' => 'Section: #contact (Contact Form)', 'url' => '#contact'];
         $linkTargets[] = ['label' => 'Section: #features (Features)', 'url' => '#features'];

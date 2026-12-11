@@ -13,6 +13,21 @@ if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php'))
 // Register the Composer autoloader...
 require __DIR__.'/../vendor/autoload.php';
 
+// Self-heal stale bootstrap/cache manifests (e.g. after cPanel ZIP upgrades removing dev packages)
+$servicesCache = __DIR__.'/../bootstrap/cache/services.php';
+if (is_file($servicesCache)) {
+    $cachedServices = @include $servicesCache;
+    if (is_array($cachedServices) && is_array($cachedServices['providers'] ?? null)) {
+        foreach ($cachedServices['providers'] as $providerClass) {
+            if (is_string($providerClass) && ! class_exists($providerClass)) {
+                @unlink($servicesCache);
+                @unlink(__DIR__.'/../bootstrap/cache/packages.php');
+                break;
+            }
+        }
+    }
+}
+
 // Bootstrap Laravel and handle the request...
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';

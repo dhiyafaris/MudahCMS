@@ -147,14 +147,21 @@
 
     <div class="card">
         <div class="card-header">
-            <h2 class="card-title">{{ __('cms.dashboard.quick_guide_title') }}</h2>
+            <h2 class="card-title">{!! cms_icon('book', 16) !!} {{ __('cms.dashboard.quick_guide_title') }}</h2>
+            <a href="{{ route('admin.guide.index') }}" class="btn btn-primary btn-sm">
+                {!! cms_icon('book', 14) !!} {{ __('cms.guide.open_full_guide') }} &rarr;
+            </a>
         </div>
         <div class="card-body">
-            <ol style="margin:0;padding-left:22px;display:grid;gap:10px;">
+            <ol style="margin:0 0 16px;padding-left:22px;display:grid;gap:10px;">
                 <li>{{ __('cms.dashboard.quick_guide_1') }}</li>
                 <li>{{ __('cms.dashboard.quick_guide_2') }}</li>
                 <li>{{ __('cms.dashboard.quick_guide_3') }}</li>
             </ol>
+            <p style="margin:0;color:var(--text-muted);font-size:0.93rem;">
+                {{ __('cms.guide.dashboard_hint') }}
+                <a href="{{ route('admin.guide.index') }}" style="font-weight:700;">{{ __('cms.guide.open_full_guide') }} &rarr;</a>
+            </p>
         </div>
     </div>
 @endsection

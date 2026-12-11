@@ -28,7 +28,7 @@ class AiThemeClient
         return [
             self::PROVIDER_GEMINI => [
                 'label' => 'Google Gemini',
-                'default_model' => 'gemini-2.5-flash',
+                'default_model' => 'gemini-3.5-flash-lite',
                 'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
             ],
             self::PROVIDER_OPENAI => [
@@ -61,8 +61,13 @@ class AiThemeClient
             $provider = self::PROVIDER_GEMINI;
         }
 
+        $cleanModel = trim($model);
+        if ($provider === self::PROVIDER_GEMINI) {
+            $cleanModel = ltrim((string) preg_replace('#^models/#i', '', $cleanModel), '/');
+        }
+
         Cms::setSetting('ai_provider', $provider, 'ai');
-        Cms::setSetting('ai_model', trim($model) ?: $providers[$provider]['default_model'], 'ai');
+        Cms::setSetting('ai_model', $cleanModel !== '' ? $cleanModel : $providers[$provider]['default_model'], 'ai');
         Cms::setSetting('ai_base_url', trim((string) ($baseUrl ?? '')), 'ai');
 
         if ($clearKey) {
@@ -110,7 +115,7 @@ class AiThemeClient
     /**
      * Send system + user prompt to the configured BYOK AI provider and return raw text response.
      */
-    public static function complete(string $systemPrompt, string $userPrompt): string
+    public static function complete(string $systemPrompt, string $userPrompt, bool $expectJson = true): string
     {
         $cfg = self::configSummary();
         $apiKey = self::decryptedApiKey();
@@ -120,7 +125,7 @@ class AiThemeClient
         }
 
         return match ($cfg['provider']) {
-            self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt),
+            self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $expectJson),
             self::PROVIDER_ANTHROPIC => self::callAnthropic($cfg['model'], $apiKey, $systemPrompt, $userPrompt),
             self::PROVIDER_OPENROUTER => self::callOpenAiCompatible(
                 'https://openrouter.ai/api/v1/chat/completions',
@@ -147,9 +152,25 @@ class AiThemeClient
         };
     }
 
-    private static function callGemini(string $model, string $apiKey, string $systemPrompt, string $userPrompt): string
-    {
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.urlencode($model).':generateContent?key='.urlencode($apiKey);
+    private static function callGemini(
+        string $model,
+        string $apiKey,
+        string $systemPrompt,
+        string $userPrompt,
+        bool $expectJson = true,
+        bool $allowFallback = true
+    ): string {
+        $cleanModel = ltrim((string) preg_replace('#^models/#i', '', trim($model)), '/');
+        if ($cleanModel === '') {
+            $cleanModel = self::providers()[self::PROVIDER_GEMINI]['default_model'];
+        }
+
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.urlencode($cleanModel).':generateContent?key='.urlencode($apiKey);
+
+        $generationConfig = ['temperature' => 0.4];
+        if ($expectJson) {
+            $generationConfig['responseMimeType'] = 'application/json';
+        }
 
         $response = Http::timeout(90)->acceptJson()->post($url, [
             'systemInstruction' => [
@@ -158,14 +179,28 @@ class AiThemeClient
             'contents' => [
                 ['role' => 'user', 'parts' => [['text' => $userPrompt]]],
             ],
-            'generationConfig' => [
-                'temperature' => 0.4,
-                'responseMimeType' => 'application/json',
-            ],
+            'generationConfig' => $generationConfig,
         ]);
 
         if (! $response->successful()) {
-            $err = $response->json('error.message') ?: $response->body();
+            $err = (string) ($response->json('error.message') ?: $response->body());
+
+            // Auto-recover when Google retires an older Gemini model (HTTP 404) by switching to the recommended model
+            if ($allowFallback && $response->status() === 404) {
+                $fallbackModel = self::providers()[self::PROVIDER_GEMINI]['default_model'];
+                if (preg_match('/(?:use|try)\s+models\/([a-zA-Z0-9._-]+)/i', $err, $m)) {
+                    $fallbackModel = trim($m[1]);
+                }
+
+                if ($fallbackModel !== '' && strcasecmp($fallbackModel, $cleanModel) !== 0) {
+                    $retryResult = self::callGemini($fallbackModel, $apiKey, $systemPrompt, $userPrompt, $expectJson, false);
+                    Cms::setSetting('ai_model', $fallbackModel, 'ai');
+                    Cms::flushMemoryCache();
+
+                    return $retryResult;
+                }
+            }
+
             throw new RuntimeException('Gemini API error (HTTP '.$response->status().'): '.$err);
         }
 

@@ -236,6 +236,204 @@ class ThemeManager
     }
 
     /**
+     * Read Complete Footer Customizer settings (mini logo, description, links, colors, size, alignment, social icons).
+     *
+     * @return array{
+     *     logo_mode: string,
+     *     logo_url: string,
+     *     logo_height: int,
+     *     description: string,
+     *     copyright: string,
+     *     links: list<array{label: string, url: string, new_tab: bool}>,
+     *     show_auto_nav: bool,
+     *     show_contact: bool,
+     *     show_socials: bool,
+     *     bg_color: string,
+     *     text_color: string,
+     *     size: string,
+     *     align: string
+     * }
+     */
+    public static function getFooterConfig(): array
+    {
+        $siteTitle = (string) Cms::setting('site_title', 'Website');
+        $logoMode = (string) Cms::setting('footer_logo_mode', 'none');
+        if (! in_array($logoMode, ['none', 'site', 'custom'], true)) {
+            $logoMode = 'none';
+        }
+
+        $logoHeight = (int) Cms::setting('footer_logo_height', '32');
+        $logoHeight = max(20, min(80, $logoHeight ?: 32));
+
+        $rawLinks = (string) Cms::setting('footer_links', '[]');
+        $decoded = json_decode($rawLinks, true);
+        $links = [];
+        if (is_array($decoded)) {
+            foreach ($decoded as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $label = trim((string) ($row['label'] ?? ''));
+                $url = trim((string) ($row['url'] ?? ''));
+                if ($label === '' || $url === '') {
+                    continue;
+                }
+                $links[] = [
+                    'label' => $label,
+                    'url' => $url,
+                    'new_tab' => ! empty($row['new_tab']),
+                ];
+            }
+        }
+
+        $bgColor = (string) Cms::setting('footer_bg_color', '#0f172a');
+        if (! preg_match('/^#[0-9a-fA-F]{3,8}$/', $bgColor)) {
+            $bgColor = '#0f172a';
+        }
+
+        $textColor = (string) Cms::setting('footer_text_color', '#cbd5e1');
+        if (! preg_match('/^#[0-9a-fA-F]{3,8}$/', $textColor)) {
+            $textColor = '#cbd5e1';
+        }
+
+        $size = (string) Cms::setting('footer_size', 'normal');
+        if (! in_array($size, ['compact', 'normal', 'spacious'], true)) {
+            $size = 'normal';
+        }
+
+        $align = (string) Cms::setting('footer_align', 'left');
+        if (! in_array($align, ['left', 'center', 'right'], true)) {
+            $align = 'left';
+        }
+
+        return [
+            'logo_mode' => $logoMode,
+            'logo_url' => (string) Cms::setting('footer_logo_url', ''),
+            'logo_height' => $logoHeight,
+            'description' => (string) Cms::setting('footer_description', ''),
+            'copyright' => (string) Cms::setting('footer_text', $siteTitle),
+            'links' => $links,
+            'show_auto_nav' => Cms::setting('footer_show_auto_nav', '1') !== '0',
+            'show_contact' => Cms::setting('footer_show_contact', '1') !== '0',
+            'show_socials' => Cms::setting('footer_show_socials', '1') !== '0',
+            'bg_color' => $bgColor,
+            'text_color' => $textColor,
+            'size' => $size,
+            'align' => $align,
+        ];
+    }
+
+    /**
+     * Validate and save Complete Footer Customizer settings.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public static function saveFooterConfig(array $input): void
+    {
+        $logoMode = (string) ($input['logo_mode'] ?? 'none');
+        if (! in_array($logoMode, ['none', 'site', 'custom'], true)) {
+            $logoMode = 'none';
+        }
+
+        $logoUrl = trim((string) ($input['logo_url'] ?? ''));
+        if ($logoUrl !== '' && preg_match('/^\s*javascript:/i', $logoUrl)) {
+            $logoUrl = '';
+        }
+
+        $logoHeight = max(20, min(80, (int) ($input['logo_height'] ?? 32)));
+        $description = trim(strip_tags((string) ($input['description'] ?? '')));
+        $copyright = trim(strip_tags((string) ($input['copyright'] ?? '')));
+
+        $bgColor = trim((string) ($input['bg_color'] ?? '#0f172a'));
+        if (! preg_match('/^#[0-9a-fA-F]{3,8}$/', $bgColor)) {
+            $bgColor = '#0f172a';
+        }
+
+        $textColor = trim((string) ($input['text_color'] ?? '#cbd5e1'));
+        if (! preg_match('/^#[0-9a-fA-F]{3,8}$/', $textColor)) {
+            $textColor = '#cbd5e1';
+        }
+
+        $size = (string) ($input['size'] ?? 'normal');
+        if (! in_array($size, ['compact', 'normal', 'spacious'], true)) {
+            $size = 'normal';
+        }
+
+        $align = (string) ($input['align'] ?? 'left');
+        if (! in_array($align, ['left', 'center', 'right'], true)) {
+            $align = 'left';
+        }
+
+        $cleanLinks = [];
+        $rawLabels = is_array($input['link_labels'] ?? null) ? $input['link_labels'] : [];
+        $rawUrls = is_array($input['link_urls'] ?? null) ? $input['link_urls'] : [];
+        $rawNewTabs = is_array($input['link_new_tabs'] ?? null) ? $input['link_new_tabs'] : [];
+
+        if (is_array($input['links'] ?? null)) {
+            foreach ($input['links'] as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $label = trim(strip_tags((string) ($row['label'] ?? '')));
+                $url = trim((string) ($row['url'] ?? ''));
+                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                    continue;
+                }
+                $cleanLinks[] = [
+                    'label' => substr($label, 0, 80),
+                    'url' => substr($url, 0, 500),
+                    'new_tab' => ! empty($row['new_tab']),
+                ];
+            }
+        } else {
+            $count = max(count($rawLabels), count($rawUrls));
+            for ($i = 0; $i < $count; $i++) {
+                $label = trim(strip_tags((string) ($rawLabels[$i] ?? '')));
+                $url = trim((string) ($rawUrls[$i] ?? ''));
+                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                    continue;
+                }
+                $cleanLinks[] = [
+                    'label' => substr($label, 0, 80),
+                    'url' => substr($url, 0, 500),
+                    'new_tab' => ! empty($rawNewTabs[$i]),
+                ];
+                if (count($cleanLinks) >= 20) {
+                    break;
+                }
+            }
+        }
+
+        Cms::setSetting('footer_logo_mode', $logoMode, 'design');
+        Cms::setSetting('footer_logo_url', $logoUrl, 'design');
+        Cms::setSetting('footer_logo_height', (string) $logoHeight, 'design');
+        Cms::setSetting('footer_description', substr($description, 0, 400), 'design');
+        if ($copyright !== '') {
+            Cms::setSetting('footer_text', substr($copyright, 0, 255), 'general');
+        }
+        Cms::setSetting('footer_links', json_encode($cleanLinks, JSON_UNESCAPED_SLASHES), 'design');
+        Cms::setSetting('footer_show_auto_nav', ! empty($input['show_auto_nav']) ? '1' : '0', 'design');
+        Cms::setSetting('footer_show_contact', ! empty($input['show_contact']) ? '1' : '0', 'design');
+        Cms::setSetting('footer_show_socials', ! empty($input['show_socials']) ? '1' : '0', 'design');
+        Cms::setSetting('footer_bg_color', $bgColor, 'design');
+        Cms::setSetting('footer_text_color', $textColor, 'design');
+        Cms::setSetting('footer_size', $size, 'design');
+        Cms::setSetting('footer_align', $align, 'design');
+    }
+
+    public static function resetFooterConfig(): void
+    {
+        foreach ([
+            'footer_logo_mode', 'footer_logo_url', 'footer_logo_height', 'footer_description',
+            'footer_links', 'footer_show_auto_nav', 'footer_show_contact', 'footer_show_socials',
+            'footer_bg_color', 'footer_text_color', 'footer_size', 'footer_align',
+        ] as $key) {
+            \App\Models\Setting::query()->where('key', $key)->delete();
+        }
+        Cms::flushMemoryCache();
+    }
+
+    /**
      * Get merged Design Tokens (theme.json defaults + saved overrides) for a theme.
      *
      * @return array<string, string>
@@ -424,6 +622,45 @@ class ThemeManager
         if ($headerStyle === 'centered') {
             $extraCss[] = "@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }";
         }
+
+        // Complete Footer Customizer CSS variables (colors, logo size, spacing, alignment)
+        $footer = self::getFooterConfig();
+        $footerPadTop = match ($footer['size']) {
+            'compact' => '28px',
+            'spacious' => '84px',
+            default => '56px',
+        };
+        $footerPadBottom = match ($footer['size']) {
+            'compact' => '22px',
+            'spacious' => '64px',
+            default => '44px',
+        };
+        $footerBottomPad = match ($footer['size']) {
+            'compact' => '12px',
+            'spacious' => '24px',
+            default => '18px',
+        };
+        $rules['--footer-bg'] = "    --footer-bg: {$footer['bg_color']};";
+        $rules['--footer-text'] = "    --footer-text: {$footer['text_color']};";
+        $rules['--footer-logo-h'] = "    --footer-logo-h: {$footer['logo_height']}px;";
+        $rules['--footer-pad-top'] = "    --footer-pad-top: {$footerPadTop};";
+        $rules['--footer-pad-bottom'] = "    --footer-pad-bottom: {$footerPadBottom};";
+        $rules['--footer-bottom-pad'] = "    --footer-bottom-pad: {$footerBottomPad};";
+
+        $extraCss[] = '.site-footer { background: var(--footer-bg); color: var(--footer-text); padding-top: var(--footer-pad-top); }';
+        $extraCss[] = '.site-footer .footer-brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }';
+        $extraCss[] = '.site-footer .footer-mini-logo { height: var(--footer-logo-h, 32px) !important; max-height: var(--footer-logo-h, 32px) !important; width: auto !important; max-width: 180px; object-fit: contain; border-radius: 6px; display: block; flex-shrink: 0; }';
+        $extraCss[] = '.site-footer .footer-brand, .site-footer .footer-heading { color: var(--footer-text); }';
+        $extraCss[] = '.site-footer .footer-desc, .site-footer .footer-bottom, .site-footer .footer-links a, .site-footer .footer-contact, .site-footer .footer-contact a { color: color-mix(in srgb, var(--footer-text) 82%, transparent); }';
+        $extraCss[] = '.site-footer .footer-links a:hover, .site-footer .footer-contact a:hover { color: var(--footer-text); }';
+        $extraCss[] = '.site-footer .footer-bottom { border-top-color: color-mix(in srgb, var(--footer-text) 16%, transparent); padding: var(--footer-bottom-pad) 0; }';
+        $extraCss[] = '.site-footer .footer-grid { padding-bottom: var(--footer-pad-bottom); }';
+        $extraCss[] = '.site-footer .footer-grid.is-cols-2 { grid-template-columns: 1.35fr 1fr; }';
+        $extraCss[] = '.site-footer .footer-grid.is-cols-1 { grid-template-columns: 1fr; }';
+        $extraCss[] = '@media (max-width: 900px) { .site-footer .footer-grid.is-cols-2 { grid-template-columns: 1fr; } }';
+        $extraCss[] = '.site-footer .social-links a { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--footer-text) 12%, transparent); color: var(--footer-text); }';
+        $extraCss[] = '.site-footer.footer-align-center { text-align: center; } .site-footer.footer-align-center .footer-brand-row, .site-footer.footer-align-center .social-links, .site-footer.footer-align-center .footer-bottom-inner { justify-content: center; }';
+        $extraCss[] = '.site-footer.footer-align-right { text-align: right; } .site-footer.footer-align-right .footer-brand-row, .site-footer.footer-align-right .social-links, .site-footer.footer-align-right .footer-bottom-inner { justify-content: flex-end; }';
 
         $out = [];
         if ($googleFonts !== []) {
@@ -691,13 +928,11 @@ class ThemeManager
             throw new \RuntimeException("Missing layout.html for theme [{$slug}].");
         }
 
-        if (! File::isDirectory(public_path('theme-assets/'.$slug)) && File::isDirectory($dir.'/assets')) {
-            self::syncAssetsToPublic($slug);
-        }
+        self::ensureFreshPublicAssets($slug);
 
         $engine = new SafeTemplateEngine(
             addonRenderer: fn (string $addonSlug): string => AddonManager::renderAddon($addonSlug),
-            themeAssetResolver: fn (string $path): string => asset('theme-assets/'.$slug.'/'.ltrim($path, '/')),
+            themeAssetResolver: fn (string $path): string => Cms::themeAsset($path, $slug),
         );
 
         $hideHeader = ! empty($pageContext['hide_header']);
@@ -821,6 +1056,26 @@ HTML;
     }
 
     /**
+     * Ensure public/theme-assets/<slug> exists and stays up-to-date when themes/<slug>/assets changes.
+     */
+    private static function ensureFreshPublicAssets(string $slug): void
+    {
+        $source = self::themesPath().'/'.$slug.'/assets';
+        if (! File::isDirectory($source)) {
+            return;
+        }
+
+        $target = public_path('theme-assets/'.$slug);
+        $srcCss = $source.'/css/style.css';
+        $dstCss = $target.'/css/style.css';
+
+        if (! File::isDirectory($target)
+            || (is_file($srcCss) && (! is_file($dstCss) || @filemtime($srcCss) > @filemtime($dstCss)))) {
+            self::syncAssetsToPublic($slug);
+        }
+    }
+
+    /**
      * Duplicate an existing theme (default: 'starter') into a brand-new isolated client theme.
      *
      * @return array{ok: bool, slug: string, error?: string}
@@ -899,14 +1154,11 @@ HTML;
             throw new \RuntimeException("Missing Zero-PHP HTML templates for theme [{$slug}].");
         }
 
-        // Ensure public assets exist for this theme
-        if (! File::isDirectory(public_path('theme-assets/'.$slug)) && File::isDirectory($dir.'/assets')) {
-            self::syncAssetsToPublic($slug);
-        }
+        self::ensureFreshPublicAssets($slug);
 
         $engine = new SafeTemplateEngine(
             addonRenderer: fn (string $addonSlug): string => AddonManager::renderAddon($addonSlug),
-            themeAssetResolver: fn (string $path): string => asset('theme-assets/'.$slug.'/'.ltrim($path, '/')),
+            themeAssetResolver: fn (string $path): string => Cms::themeAsset($path, $slug),
         );
 
         $siteContext = self::buildSiteContext($slug);
@@ -980,8 +1232,14 @@ HTML;
         $siteTitle = (string) Cms::setting('site_title', 'Website');
         $phone = (string) Cms::setting('phone', '');
         $whatsapp = (string) Cms::setting('whatsapp', '');
+        $whatsappUrl = Cms::whatsappUrl() ?: '';
+        $siteLogoUrl = Cms::siteLogoUrl() ?: '';
 
-        $socials = Cms::socialLinks();
+        $socials = array_map(static function (array $item): array {
+            $item['icon_svg'] = Icons::socialSvg(($item['url'] ?? '').' '.($item['label'] ?? ''), 16);
+
+            return $item;
+        }, Cms::socialLinks());
 
         $navPages = Cms::navPages()->map(fn ($p) => [
             'title' => $p->title,
@@ -990,6 +1248,22 @@ HTML;
             'is_active' => request()->is($p->slug),
         ])->all();
 
+        $footer = self::getFooterConfig();
+        $footerLogoUrl = '';
+        if ($footer['logo_mode'] === 'site') {
+            $footerLogoUrl = $siteLogoUrl;
+        } elseif ($footer['logo_mode'] === 'custom' && $footer['logo_url'] !== '') {
+            $footerLogoUrl = Cms::resolvePublicUrl($footer['logo_url']);
+        }
+
+        $hasCustomLinks = count($footer['links']) > 0;
+        $hasNavCol = $footer['show_auto_nav'] || $hasCustomLinks;
+        $hasContactInfo = $phone !== '' || $whatsappUrl !== '' || (string) Cms::setting('email', '') !== '' || (string) Cms::setting('address', '') !== '';
+        $showContactCol = $footer['show_contact'] && $hasContactInfo;
+        $colCount = 1 + ($hasNavCol ? 1 : 0) + ($showContactCol ? 1 : 0);
+
+        $blogSlug = Cms::blogSlug();
+
         return [
             'locale' => app()->getLocale(),
             'year' => date('Y'),
@@ -997,27 +1271,47 @@ HTML;
             'active_theme' => $themeSlug,
             'site_mode' => Cms::siteMode(),
             'is_home' => request()->routeIs('home'),
-            'is_news' => request()->routeIs('news.*'),
+            'is_news' => request()->routeIs('news.*') || request()->is($blogSlug) || request()->is($blogSlug.'/*'),
             'show_header' => true,
             'show_footer' => true,
+            'show_blog_in_nav' => Cms::menuShowsBlog(),
+            'show_whatsapp_in_nav' => Cms::menuShowsWhatsapp() && $whatsappUrl !== '',
             'site' => [
                 'title' => $siteTitle,
                 'initial' => strtoupper(substr($siteTitle, 0, 1)),
                 'tagline' => (string) Cms::setting('site_tagline', ''),
-                'logo' => Cms::siteLogoUrl() ?: '',
+                'logo' => $siteLogoUrl,
                 'footer_text' => (string) Cms::setting('footer_text', $siteTitle),
+                'blog_label' => Cms::blogLabel(),
+                'blog_slug' => $blogSlug,
                 'phone' => $phone,
                 'phone_href' => $phone !== '' ? 'tel:'.preg_replace('/[^0-9+]/', '', $phone) : '',
                 'whatsapp' => $whatsapp,
-                'whatsapp_url' => Cms::whatsappUrl() ?: '',
+                'whatsapp_url' => $whatsappUrl,
                 'email' => (string) Cms::setting('email', ''),
                 'address' => (string) Cms::setting('address', ''),
                 'socials' => $socials,
             ],
+            'footer' => [
+                'logo_url' => $footerLogoUrl,
+                'logo_height' => $footer['logo_height'],
+                'description' => $footer['description'],
+                'has_custom_description' => $footer['description'] !== '',
+                'copyright' => $footer['copyright'],
+                'custom_links' => $footer['links'],
+                'has_custom_links' => $hasCustomLinks,
+                'show_auto_nav' => $footer['show_auto_nav'],
+                'has_nav_col' => $hasNavCol,
+                'show_contact' => $showContactCol,
+                'show_socials' => $footer['show_socials'] && count($socials) > 0,
+                'size' => $footer['size'],
+                'align' => $footer['align'],
+                'grid_class' => $colCount === 1 ? 'footer-grid is-cols-1' : ($colCount === 2 ? 'footer-grid is-cols-2' : 'footer-grid'),
+            ],
             'nav_pages' => $navPages,
             'routes' => [
                 'home' => route('home'),
-                'news' => route('news.index'),
+                'news' => Cms::blogUrl(),
                 'admin' => route('admin.dashboard'),
             ],
         ];

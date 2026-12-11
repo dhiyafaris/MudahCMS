@@ -54,6 +54,10 @@
                 <div class="form-group" style="margin-bottom:0;">
                     <label class="form-label" for="footer_text">{{ __('cms.settings.footer_text') }}</label>
                     <input id="footer_text" type="text" name="footer_text" value="{{ old('footer_text', $settings['footer_text'] ?? '') }}" class="form-control">
+                    <span class="form-help">
+                        {{ __('cms.footer.settings_shortcut_help') }}
+                        <a href="{{ route('admin.design.customize') }}#footer-customizer" style="font-weight:700;">{{ __('cms.footer.open_customizer_link') }} &rarr;</a>
+                    </span>
                 </div>
             </div>
         </div>
@@ -474,6 +478,12 @@
                                 @endforeach
                             </select>
                         </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="client_brand_name">{{ __('cms.settings.client_brand_label') }}</label>
+                        <input id="client_brand_name" type="text" name="client_brand_name" value="{{ old('client_brand_name', $settings['client_brand_name'] ?? '') }}" class="form-control" maxlength="80" placeholder="{{ __('cms.settings.client_brand_placeholder') }}">
+                        <span class="form-help">{{ __('cms.settings.client_brand_help') }}</span>
                     </div>
 
                     <div style="padding:14px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface-subtle);">

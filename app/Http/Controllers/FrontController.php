@@ -228,12 +228,12 @@ class FrontController extends Controller
             ->pluck('category')
             ->map(fn (string $cat) => [
                 'name' => $cat,
-                'url' => route('news.index', ['category' => $cat]),
+                'url' => Cms::blogUrl().'?category='.urlencode($cat),
                 'is_active' => $cat === $categoryFilter,
             ])
             ->all();
 
-        $metaTitle = __('cms.front.news').' — '.Cms::setting('site_title', 'Website');
+        $metaTitle = Cms::blogLabel().' — '.Cms::setting('site_title', 'Website');
         $metaDescription = (string) Cms::setting('default_meta_description', '');
 
         PrivacyAnalytics::record($request, $metaTitle);
@@ -249,6 +249,15 @@ class FrontController extends Controller
         ]);
 
         return response($html);
+    }
+
+    public function showDynamicPost(Request $request, string $prefix, string $slug): Response
+    {
+        if ($prefix !== Cms::blogSlug()) {
+            abort(404);
+        }
+
+        return $this->showPost($request, $slug);
     }
 
     public function showPost(Request $request, string $slug): Response
@@ -303,6 +312,10 @@ class FrontController extends Controller
 
     public function showPage(Request $request, string $slug): Response
     {
+        if ($slug === Cms::blogSlug()) {
+            return $this->posts($request);
+        }
+
         $query = Page::query()->where('slug', $slug);
 
         if (! Cms::canInlineEdit()) {

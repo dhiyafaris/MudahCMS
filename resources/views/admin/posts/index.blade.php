@@ -1,17 +1,81 @@
 @extends('admin.layouts.app')
 
-@section('title', __('cms.posts.title'))
+@section('title', $blogLabel)
 
 @section('content')
     <div class="page-header">
         <div>
-            <h1 class="page-title">{{ __('cms.posts.title') }}</h1>
-            <p class="page-subtitle">{{ __('cms.posts.subtitle') }}</p>
+            <h1 class="page-title">{{ $blogLabel }}</h1>
+            <p class="page-subtitle">{{ __('cms.posts.subtitle') }} (<code>/{{ $blogSlug }}</code>)</p>
         </div>
         <a href="{{ route('admin.posts.create') }}" class="btn btn-primary">
             + {{ __('cms.posts.new_post') }}
         </a>
     </div>
+
+    @if(auth()->user()->isSuperAdmin())
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">{!! cms_icon('settings', 16) !!} {{ __('cms.posts.blog_settings_title') }}</h2>
+                <span class="badge badge-neutral">Super Admin</span>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;margin-bottom:14px;color:var(--text-muted);font-size:0.93rem;">
+                    {{ __('cms.posts.blog_settings_desc') }}
+                </p>
+
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+                    @foreach([['Blog', 'blog'], ['News', 'news'], ['Articles', 'articles'], ['Updates', 'updates']] as [$pLabel, $pSlug])
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            onclick="document.getElementById('blog_label').value='{{ $pLabel }}';document.getElementById('blog_slug').value='{{ $pSlug }}';"
+                        >
+                            {{ $pLabel }} (<code>/{{ $pSlug }}</code>)
+                        </button>
+                    @endforeach
+                </div>
+
+                <form method="POST" action="{{ route('admin.posts.blog-settings') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-grid">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" for="blog_label">{{ __('cms.posts.blog_label_field') }}</label>
+                            <input
+                                id="blog_label"
+                                type="text"
+                                name="blog_label"
+                                value="{{ old('blog_label', $blogLabel) }}"
+                                class="form-control"
+                                placeholder="Blog"
+                                maxlength="50"
+                                required
+                            >
+                            <span class="form-help">{{ __('cms.posts.blog_label_help') }}</span>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label" for="blog_slug">{{ __('cms.posts.blog_slug_field') }}</label>
+                            <input
+                                id="blog_slug"
+                                type="text"
+                                name="blog_slug"
+                                value="{{ old('blog_slug', $blogSlug) }}"
+                                class="form-control"
+                                placeholder="blog"
+                                maxlength="40"
+                                required
+                            >
+                            <span class="form-help">{{ __('cms.posts.blog_slug_help', ['url' => url('/'.$blogSlug)]) }}</span>
+                        </div>
+                    </div>
+                    <div style="margin-top:16px;">
+                        <button type="submit" class="btn btn-primary btn-sm">{{ __('cms.posts.blog_settings_save') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
     <div class="card">
         <div class="card-body">
@@ -49,7 +113,7 @@
                                 <tr>
                                     <td>
                                         <strong>{{ $post->title }}</strong>
-                                        <div style="font-size:13px;color:var(--text-muted);">/news/{{ $post->slug }}</div>
+                                        <div style="font-size:13px;color:var(--text-muted);">/{{ $blogSlug }}/{{ $post->slug }}</div>
                                     </td>
                                     <td>
                                         <span class="badge {{ $post->isPublished() ? 'badge-success' : 'badge-warning' }}">

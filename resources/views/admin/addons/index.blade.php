@@ -30,13 +30,13 @@
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="addon-slot">Display Slot</label>
+                            <label class="form-label" for="addon-slot">{{ __('cms.studio.placement_label') }}</label>
                             <select id="addon-slot" name="slot" class="form-select">
-                                @foreach($allowedSlots as $slot)
-                                    <option value="{{ $slot }}">{{ $slot }}</option>
+                                @foreach($slotOptions as $slotKey => $slotLabel)
+                                    <option value="{{ $slotKey }}" {{ old('slot', 'body_end') === $slotKey ? 'selected' : '' }}>{{ $slotLabel }}</option>
                                 @endforeach
                             </select>
-                            <span class="form-help"><code>shortcode</code> lets you embed with <code>[addon:slug]</code> inside any Page/Post, or use layout slots like <code>body_start</code> / <code>body_end</code>.</span>
+                            <span class="form-help"><code>shortcode</code> lets you embed with <code>[addon:slug]</code> inside any Page/Post, or pick an Auto-display slot like <code>body_start</code> / <code>body_end</code>.</span>
                         </div>
                         <button type="submit" class="btn btn-primary">+ Create Safe Add-on</button>
                     </form>
@@ -93,10 +93,10 @@
                             </td>
                             <td>
                                 @foreach($addon['slots'] as $slot)
-                                    <span class="badge badge-neutral">{{ $slot }}</span>
+                                    <span class="badge badge-neutral" style="margin-bottom:4px;">{{ $slotOptions[$slot] ?? $slot }}</span>
                                 @endforeach
                                 @if(in_array('shortcode', $addon['slots'], true))
-                                    <div style="margin-top:6px;font-size:13px;"><code>[addon:{{ $slug }}]</code></div>
+                                    <div style="margin-top:4px;font-size:13px;"><code>[addon:{{ $slug }}]</code></div>
                                 @endif
                             </td>
                             <td>
@@ -115,7 +115,7 @@
                                         </button>
                                     </form>
 
-                                    @if(!empty($addon['settings_schema']))
+                                    @if(!empty($addon['settings_schema']) || auth()->user()->isSuperAdmin())
                                         <a href="{{ route('admin.addons.settings', $slug) }}" class="btn btn-primary btn-sm">
                                             {{ __('cms.studio.configure') }}
                                         </a>

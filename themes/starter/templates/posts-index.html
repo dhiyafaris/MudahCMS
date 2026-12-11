@@ -1,10 +1,8 @@
 <section class="page-banner">
     <div class="container">
-        <h1 class="page-banner-title" {{{ cms.attr('news.heading', 'text', 'News Page Title', 'news') }}}>
-            {{ cms.text('news.heading', 'News & Blog') }}
-        </h1>
+        <h1 class="page-banner-title">{{ site.blog_label }}</h1>
         <p class="page-banner-desc" {{{ cms.attr('news.intro', 'text', 'News Page Intro', 'news') }}}>
-            {{ cms.text('news.intro', 'Stay informed with our latest announcements, insights, and company news.') }}
+            {{ cms.text('news.intro', 'Stay informed with our latest announcements, insights, and updates.') }}
         </p>
     </div>
 </section>
