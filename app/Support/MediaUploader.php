@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
+use function Illuminate\Support\defer;
+
 class MediaUploader
 {
     public static function uploadImage(UploadedFile $file, ?int $userId = null, ?string $altText = null): Media
@@ -49,7 +51,7 @@ class MediaUploader
 
         $relativePath = $subDir.'/'.$filename;
 
-        return Media::create([
+        $media = Media::create([
             'filename' => $filename,
             'original_name' => $file->getClientOriginalName(),
             'path' => $relativePath,
@@ -61,6 +63,11 @@ class MediaUploader
             'height' => $height,
             'uploaded_by' => $userId,
         ]);
+
+        // Smaller WebP copies after the response, so the upload itself stays quick.
+        defer(fn () => ImageVariants::generate($media));
+
+        return $media;
     }
 
     public static function deleteMedia(Media $media): void
@@ -69,6 +76,7 @@ class MediaUploader
         if (File::isFile($fullPath)) {
             File::delete($fullPath);
         }
+        ImageVariants::delete($media);
 
         $media->delete();
     }

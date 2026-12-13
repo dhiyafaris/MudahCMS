@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schedule;
 
 // Sites with a cron job (php artisan schedule:run) clean up on time; others clean up when an admin opens the dashboard or inbox.
 Schedule::call(fn () => \App\Models\FormSubmission::pruneExpired(force: true))->daily()->name('cms-form-retention');
+Schedule::call(fn () => \App\Support\Backup\BackupManager::runDailyIfDue())->hourly()->name('cms-auto-backup');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

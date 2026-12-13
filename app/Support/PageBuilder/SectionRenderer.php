@@ -8,6 +8,7 @@ use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\Cms;
+use App\Support\ImageVariants;
 use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
 use Illuminate\Support\Facades\Schema;
@@ -197,7 +198,7 @@ class SectionRenderer
             .'</div>';
 
         $media = ($img !== '' && $layout !== 'compact')
-            ? '<div class="mc-hero-media"><img src="'.e($img).'" alt="'.e(self::altText($img, $title)).'" loading="eager"></div>'
+            ? '<div class="mc-hero-media"><img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 50vw, 100vw').' alt="'.e(self::altText($img, $title)).'" loading="eager"></div>'
             : '';
 
         $wrapClass = $layout === 'split' && $media !== '' ? 'mc-hero-split' : 'mc-hero-centered';
@@ -259,7 +260,7 @@ class SectionRenderer
         $btnUrl = self::resolveHref((string) ($d['button_url'] ?? ''));
 
         $media = $img !== ''
-            ? '<div class="mc-split-media"><img src="'.e($img).'" alt="'.e(self::altText($img, $title)).'" loading="lazy"></div>'
+            ? '<div class="mc-split-media"><img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 50vw, 100vw').' alt="'.e(self::altText($img, $title)).'" loading="lazy"></div>'
             : '<div class="mc-split-media mc-split-empty">No image selected</div>';
 
         $copy = '<div class="mc-split-copy">'
@@ -445,7 +446,7 @@ class SectionRenderer
             return '<div class="mc-container mc-narrow"><div class="mc-empty-note">Select an image in the Section tab.</div></div>';
         }
 
-        $imgTag = '<img src="'.e($img).'" alt="'.e(self::altText($img, $caption)).'" loading="lazy" class="mc-figure-img">';
+        $imgTag = '<img src="'.e($img).'"'.ImageVariants::attributes($img).' alt="'.e(self::altText($img, $caption)).'" loading="lazy" class="mc-figure-img">';
         if ($linkUrl !== '') {
             $resolvedLink = self::resolveHref($linkUrl);
             $ext = str_starts_with($resolvedLink, 'http') ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -540,7 +541,7 @@ class SectionRenderer
                 }
             }
 
-            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'" alt="'.e(self::altText((string) $it['image_url'], (string) $it['title'])).'" loading="lazy"></span>';
+            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'"'.ImageVariants::attributes((string) $it['image_url'], '(min-width: 900px) 33vw, 50vw').' alt="'.e(self::altText((string) $it['image_url'], (string) $it['title'])).'" loading="lazy"></span>';
 
             if ($gs['enable_lightbox']) {
                 $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
@@ -737,7 +738,7 @@ class SectionRenderer
 
             $grid .= '<article class="mc-product-card" data-category="'.e($cat).'">'
                 .'<div class="mc-product-img">'
-                .($img ? '<img src="'.e($img).'" alt="'.e($p->name).'" loading="lazy">' : '<div class="mc-product-fallback">'.e($p->name).'</div>')
+                .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 50vw').' alt="'.e($p->name).'" loading="lazy">' : '<div class="mc-product-fallback">'.e($p->name).'</div>')
                 .($p->stock_status === Product::STOCK_LOW_STOCK ? '<span class="mc-badge mc-badge-warn">Low Stock</span>' : '')
                 .($p->stock_status === Product::STOCK_OUT_OF_STOCK ? '<span class="mc-badge mc-badge-danger">Out of Stock</span>' : '')
                 .'</div><div class="mc-product-body">'
@@ -802,7 +803,7 @@ class SectionRenderer
             $initial = strtoupper(substr($post->title, 0, 1) ?: 'N');
             $cards .= '<article class="mc-news-card">'
                 .'<a href="'.e($post->publicUrl()).'" class="mc-news-thumb">'
-                .($img ? '<img src="'.e($img).'" alt="'.e($post->title).'" loading="lazy">' : '<div class="mc-news-fallback">'.e($initial).'</div>')
+                .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 100vw').' alt="'.e($post->title).'" loading="lazy">' : '<div class="mc-news-fallback">'.e($initial).'</div>')
                 .'</a><div class="mc-news-body">'
                 .'<time class="mc-news-date">'.e($date).'</time>'
                 .'<h3 class="mc-card-title"><a href="'.e($post->publicUrl()).'">'.e($post->title).'</a></h3>'

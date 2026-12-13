@@ -46,9 +46,104 @@
                         {!! cms_icon('refresh', 15) !!} {{ __('cms.system.cache_btn') }}
                     </button>
                 </form>
+
+                @if($imageCopies !== null)
+                    <div id="image-copies" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+                        <strong>{{ __('cms.system.images_title') }}</strong>
+                        <p style="margin:4px 0 10px;color:var(--text-muted);">{{ __('cms.system.images_desc', ['count' => $imageCopies['missing']]) }}</p>
+                        @if($imageCopies['missing'] > 0)
+                            <form method="POST" action="{{ route('admin.system.images') }}">
+                                @csrf
+                                <button type="submit" class="btn btn-secondary">{{ __('cms.system.images_btn') }}</button>
+                            </form>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
     </div>
+
+    @if($canBackupSqlite)
+        <div class="card" id="saved-backups">
+            <div class="card-header">
+                <h2 class="card-title">{!! cms_icon('database', 16) !!} {{ __('cms.system.saved_title') }}</h2>
+                <form method="POST" action="{{ route('admin.system.backups.save') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.system.save_now_btn') }}</button>
+                </form>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.saved_desc', ['auto' => \App\Support\Backup\BackupManager::KEEP_AUTO, 'manual' => \App\Support\Backup\BackupManager::KEEP_MANUAL]) }}</p>
+
+                <form method="POST" action="{{ route('admin.system.backups.auto') }}" style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+                    @csrf
+                    <input type="hidden" name="backup_auto" value="0">
+                    <label class="form-check" style="margin:0;">
+                        <input type="checkbox" name="backup_auto" value="1" @checked($autoBackup)>
+                        <span>{{ __('cms.system.auto_label') }}</span>
+                    </label>
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.common.save') }}</button>
+                </form>
+
+                @if(count($savedBackups) > 0)
+                    <div class="table-responsive" style="margin-bottom:16px;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('cms.system.saved_when') }}</th>
+                                    <th>{{ __('cms.system.saved_kind') }}</th>
+                                    <th>{{ __('cms.system.database_size') }}</th>
+                                    <th>{{ __('cms.common.actions') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($savedBackups as $backup)
+                                    <tr>
+                                        <td>{{ \Illuminate\Support\Carbon::createFromTimestamp($backup['time'])->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</td>
+                                        <td><span class="badge badge-neutral">{{ __('cms.system.kind_'.$backup['kind']) }}</span></td>
+                                        <td>{{ number_format($backup['size'] / 1048576, 2) }} MB</td>
+                                        <td>
+                                            <form method="POST" action="{{ route('admin.system.backups.delete', $backup['name']) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p style="color:var(--text-muted);">{{ __('cms.system.saved_empty') }}</p>
+                @endif
+
+                <h3 style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }}</p>
+                <form method="POST" action="{{ route('admin.system.backups.restore') }}" enctype="multipart/form-data" data-confirm="{{ __('cms.system.restore_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                    @csrf
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label" for="saved_backup">{{ __('cms.system.restore_from_saved') }}</label>
+                        <select id="saved_backup" name="saved_backup" class="form-select">
+                            <option value="">-</option>
+                            @foreach($savedBackups as $backup)
+                                <option value="{{ $backup['name'] }}">{{ \Illuminate\Support\Carbon::createFromTimestamp($backup['time'])->timezone(config('app.timezone'))->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label" for="backup_file">{{ __('cms.system.restore_from_file') }}</label>
+                        <input id="backup_file" type="file" name="backup_file" accept=".sqlite,application/x-sqlite3,application/octet-stream" class="form-control">
+                    </div>
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label" for="restore_pw">{{ __('cms.security.confirm_password_label') }}</label>
+                        <input id="restore_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger-outline">{{ __('cms.system.restore_btn') }}</button>
+                </form>
+            </div>
+        </div>
+    @endif
 
     <div class="card">
         <div class="card-header">

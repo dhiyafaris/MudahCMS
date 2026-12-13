@@ -260,6 +260,11 @@ Route::prefix($adminPrefix)
 
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
             Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1')->name('system.backup');
+            Route::post('system/backups', [SystemController::class, 'saveBackup'])->middleware('throttle:5,1')->name('system.backups.save');
+            Route::post('system/backups/auto', [SystemController::class, 'toggleAutoBackup'])->name('system.backups.auto');
+            Route::post('system/backups/restore', [SystemController::class, 'restoreBackup'])->middleware('throttle:3,1')->name('system.backups.restore');
+            Route::post('system/images', [SystemController::class, 'createImageCopies'])->middleware('throttle:10,1')->name('system.images');
+            Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[A-Za-z0-9._-]{1,80}')->name('system.backups.delete');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
             Route::post('system/security-logs/clear', [SystemController::class, 'clearSecurityLogs'])->name('system.security-logs.clear');

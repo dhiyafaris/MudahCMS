@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use App\Models\SecurityLog;
+use App\Support\Backup\BackupManager;
 use App\Support\Cms;
+use App\Support\ImageVariants;
+use App\Support\Security\SecurityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -21,11 +25,11 @@ class SystemController extends Controller
 {
     public function index(): View
     {
-        $dbPath = $this->sqliteDatabasePath();
+        $dbPath = BackupManager::databasePath();
         $dbSize = ($dbPath && File::isFile($dbPath)) ? File::size($dbPath) : 0;
 
-        $securityLogs = \Illuminate\Support\Facades\Schema::hasTable('security_logs')
-            ? \App\Models\SecurityLog::query()->latest('id')->limit(60)->get()
+        $securityLogs = Schema::hasTable('security_logs')
+            ? SecurityLog::query()->latest('id')->limit(60)->get()
             : collect();
 
         return view('admin.system.index', [
@@ -37,9 +41,12 @@ class SystemController extends Controller
                 'database_size' => $this->formatBytes($dbSize),
                 'active_theme' => Cms::activeTheme(),
                 'uploads_count' => Media::count(),
-                'admin_path' => '/'.\App\Support\Security\SecurityService::resolveAdminPrefix(),
+                'admin_path' => '/'.SecurityService::resolveAdminPrefix(),
             ],
             'canBackupSqlite' => $dbPath !== null && File::isFile($dbPath),
+            'savedBackups' => BackupManager::list(),
+            'imageCopies' => ImageVariants::supported() ? ['missing' => ImageVariants::missingCount()] : null,
+            'autoBackup' => BackupManager::autoEnabled(),
             'pendingMigrations' => $this->pendingMigrations(),
             'securityLogs' => $securityLogs,
         ]);
@@ -98,40 +105,29 @@ class SystemController extends Controller
 
     public function backupDatabase(Request $request): BinaryFileResponse|RedirectResponse
     {
-        $validated = $request->validate(['current_password' => ['required', 'string']]);
-        if (! Hash::check($validated['current_password'], (string) $request->user()->password)) {
-            return back()->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        if ($failed = $this->requirePassword($request)) {
+            return $failed;
         }
 
-        $dbPath = $this->sqliteDatabasePath();
-        if (! $dbPath || ! File::isFile($dbPath)) {
+        if (! BackupManager::available()) {
             return back()->withErrors(['backup' => 'SQLite database file not found.']);
         }
 
         $backupDir = storage_path('app/private/backups');
-        if (! File::isDirectory($backupDir)) {
-            File::makeDirectory($backupDir, 0755, true);
-        }
+        File::ensureDirectoryExists($backupDir, 0755);
 
         $downloadName = 'cms-backup-'.now()->format('Y-m-d-His').'.sqlite';
         // Unique temp name: two backups in the same second must not share (or delete) one file.
         $tempFile = $backupDir.'/'.Str::random(16).'-'.$downloadName;
 
-        // Clean up any stale temporary backups older than 1 hour
+        // Clean up stale temporary downloads older than 1 hour (saved backups live in a subfolder).
         foreach (File::files($backupDir) as $oldFile) {
             if (time() - $oldFile->getMTime() > 3600) {
                 @File::delete($oldFile->getPathname());
             }
         }
 
-        try {
-            // VACUUM INTO guarantees a consistent, clean snapshot even under WAL mode
-            $escaped = str_replace("'", "''", $tempFile);
-            DB::statement("VACUUM INTO '{$escaped}'");
-        } catch (Throwable) {
-            // Fallback to direct file copy if SQLite version lacks VACUUM INTO
-            File::copy($dbPath, $tempFile);
-        }
+        BackupManager::snapshotTo($tempFile);
 
         SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
@@ -142,6 +138,114 @@ class SystemController extends Controller
             ->deleteFileAfterSend(true);
     }
 
+    /** "Save backup now": a copy kept on the server, listed under Saved backups. */
+    public function saveBackup(Request $request): RedirectResponse
+    {
+        if (! BackupManager::available()) {
+            return back()->withErrors(['backup' => 'SQLite database file not found.']);
+        }
+
+        $name = BackupManager::create('manual');
+        SecurityLog::record('backup_saved', 'info', $request->user(), $request->user()?->email, "Saved a backup on the server ({$name}).");
+
+        return redirect()->to(route('admin.system.index').'#saved-backups')->with('success', __('cms.system.backup_saved'));
+    }
+
+    public function toggleAutoBackup(Request $request): RedirectResponse
+    {
+        $on = $request->boolean('backup_auto');
+        Cms::setSetting('backup_auto', $on ? '1' : '0', 'technical');
+        SecurityLog::record('backup_auto_changed', 'info', $request->user(), $request->user()?->email, 'Daily automatic backup turned '.($on ? 'on' : 'off').'.');
+        if ($on) {
+            BackupManager::runDailyIfDue();
+        }
+
+        return redirect()->to(route('admin.system.index').'#saved-backups')->with('success', __('cms.common.saved_success'));
+    }
+
+    public function deleteSavedBackup(Request $request, string $backup): RedirectResponse
+    {
+        $path = BackupManager::path($backup);
+        abort_if($path === null, 404);
+        File::delete($path);
+        SecurityLog::record('backup_deleted', 'warning', $request->user(), $request->user()?->email, "Deleted saved backup {$backup}.");
+
+        return redirect()->to(route('admin.system.index').'#saved-backups')->with('success', __('cms.system.backup_deleted'));
+    }
+
+    /**
+     * Replace the whole database with a saved backup or an uploaded .sqlite file. Needs the
+     * password, checks the file, saves a safety copy first, then signs everyone out.
+     */
+    public function restoreBackup(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'saved_backup' => ['nullable', 'string', 'max:80'],
+            'backup_file' => ['nullable', 'file', 'max:'.(BackupManager::MAX_RESTORE_BYTES / 1024)],
+        ]);
+        if ($failed = $this->requirePassword($request)) {
+            return $failed;
+        }
+        if (! BackupManager::available()) {
+            return back()->withErrors(['restore' => 'SQLite database file not found.']);
+        }
+
+        $upload = null;
+        if ($request->hasFile('backup_file')) {
+            $upload = storage_path('app/private/backups/upload-'.Str::random(16).'.sqlite');
+            File::ensureDirectoryExists(dirname($upload), 0755);
+            File::copy($request->file('backup_file')->getRealPath(), $upload);
+            $source = $upload;
+            $label = 'uploaded file '.Str::limit((string) $request->file('backup_file')->getClientOriginalName(), 80);
+        } else {
+            $source = BackupManager::path((string) $request->input('saved_backup', ''));
+            $label = 'saved backup '.$request->input('saved_backup');
+        }
+
+        try {
+            if ($source === null) {
+                return back()->withErrors(['restore' => __('cms.system.restore_pick')]);
+            }
+            if ($problem = BackupManager::inspect($source)) {
+                return back()->withErrors(['restore' => $problem]);
+            }
+
+            $email = (string) $request->user()?->email;
+            $safety = BackupManager::restore($source);
+        } finally {
+            if ($upload !== null) {
+                File::delete($upload);
+            }
+        }
+
+        SecurityLog::record('backup_restored', 'warning', null, $email, "Restored the database from {$label}. Safety copy: {$safety}.");
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->with('status', __('cms.system.restore_done'));
+    }
+
+    /** Creates smaller WebP copies for older uploads, a few per click so shared hosting never times out. */
+    public function createImageCopies(): RedirectResponse
+    {
+        [$done, $left] = ImageVariants::generateMissing();
+
+        return redirect()->to(route('admin.system.index').'#image-copies')
+            ->with('success', __('cms.system.images_done', ['done' => $done, 'left' => $left]));
+    }
+
+    private function requirePassword(Request $request): ?RedirectResponse
+    {
+        $password = (string) $request->input('current_password', '');
+        if ($password !== '' && Hash::check($password, (string) $request->user()->password)) {
+            return null;
+        }
+
+        return back()->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+    }
+
     public function clearCache(): RedirectResponse
     {
         Artisan::call('optimize:clear');
@@ -150,20 +254,6 @@ class SystemController extends Controller
         return redirect()
             ->route('admin.system.index')
             ->with('success', __('cms.system.cache_cleared'));
-    }
-
-    private function sqliteDatabasePath(): ?string
-    {
-        if (config('database.default') !== 'sqlite') {
-            return null;
-        }
-
-        $configured = (string) config('database.connections.sqlite.database', database_path('database.sqlite'));
-        if ($configured === ':memory:') {
-            return null;
-        }
-
-        return $configured;
     }
 
     private function formatBytes(int $bytes): string

@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Support\Backup;
+
+use App\Models\SecurityLog;
+use App\Support\Cms;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+use function Illuminate\Support\defer;
+
+/**
+ * SQLite backups kept on the server (storage/app/private/backups/saved, never web-served and
+ * never packed into release ZIPs), the daily automatic backup, and restore.
+ */
+final class BackupManager
+{
+    /** Automatic backups kept; older ones are deleted. */
+    public const KEEP_AUTO = 7;
+
+    /** "Save backup now" copies kept. */
+    public const KEEP_MANUAL = 10;
+
+    /** Safety copies made right before a restore. */
+    public const KEEP_SAFETY = 3;
+
+    /** Restored files may not be larger than this. */
+    public const MAX_RESTORE_BYTES = 200 * 1024 * 1024;
+
+    /** Tables a Mudah CMS database must have to be restored. */
+    private const REQUIRED_TABLES = ['users', 'settings', 'pages', 'migrations'];
+
+    private const NAME_PATTERN = '/^cms-(auto|manual|safety)-\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?\.sqlite$/';
+
+    public static function databasePath(): ?string
+    {
+        if (config('database.default') !== 'sqlite') {
+            return null;
+        }
+
+        $path = (string) config('database.connections.sqlite.database', database_path('database.sqlite'));
+
+        return $path === '' || $path === ':memory:' ? null : $path;
+    }
+
+    public static function available(): bool
+    {
+        $path = self::databasePath();
+
+        return $path !== null && File::isFile($path);
+    }
+
+    public static function directory(): string
+    {
+        return storage_path('app/private/backups/saved');
+    }
+
+    /** A consistent copy of the live database at $target (VACUUM INTO, or a file copy on old SQLite). */
+    public static function snapshotTo(string $target): void
+    {
+        $source = self::databasePath();
+        if ($source === null || ! File::isFile($source)) {
+            throw new RuntimeException('SQLite database file not found.');
+        }
+
+        File::ensureDirectoryExists(dirname($target), 0755);
+        try {
+            DB::statement('VACUUM INTO '.DB::getPdo()->quote($target));
+        } catch (Throwable) {
+            File::copy($source, $target);
+        }
+    }
+
+    /** Save a backup on the server and trim old ones. Returns the file name. */
+    public static function create(string $kind): string
+    {
+        if (! in_array($kind, ['auto', 'manual', 'safety'], true)) {
+            throw new RuntimeException('Unknown backup kind.');
+        }
+
+        $base = 'cms-'.$kind.'-'.now()->format('Y-m-d-His');
+        $name = $base.'.sqlite';
+        for ($i = 2; File::exists(self::directory().'/'.$name); $i++) {
+            $name = $base.'-'.$i.'.sqlite';
+        }
+
+        self::snapshotTo(self::directory().'/'.$name);
+        self::rotate();
+
+        return $name;
+    }
+
+    /**
+     * @return list<array{name: string, kind: string, size: int, time: int}>
+     */
+    public static function list(): array
+    {
+        if (! File::isDirectory(self::directory())) {
+            return [];
+        }
+
+        $items = [];
+        foreach (File::files(self::directory()) as $file) {
+            $name = $file->getFilename();
+            if (preg_match(self::NAME_PATTERN, $name, $m) === 1) {
+                $items[] = ['name' => $name, 'kind' => $m[1], 'size' => (int) $file->getSize(), 'time' => (int) $file->getMTime()];
+            }
+        }
+        usort($items, fn ($a, $b) => [$b['time'], $b['name']] <=> [$a['time'], $a['name']]);
+
+        return $items;
+    }
+
+    /** Full path of a saved backup, or null for anything that isn't one (no paths from requests). */
+    public static function path(string $name): ?string
+    {
+        if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+            return null;
+        }
+        $path = self::directory().'/'.$name;
+
+        return File::isFile($path) ? $path : null;
+    }
+
+    public static function autoEnabled(): bool
+    {
+        return Cms::setting('backup_auto', '0') === '1';
+    }
+
+    /**
+     * The daily automatic backup without cron: called on admin visits (and by the scheduler when a
+     * cPanel cron runs it). Runs after the response, at most once a day.
+     */
+    public static function runDailyIfDue(): void
+    {
+        if (! self::autoEnabled() || ! self::available()) {
+            return;
+        }
+
+        $latest = collect(self::list())->firstWhere('kind', 'auto');
+        if ($latest && $latest['time'] > now()->subHours(23)->timestamp) {
+            return;
+        }
+
+        if (! Cache::add('cms:auto-backup-running', true, now()->addMinutes(10))) {
+            return;
+        }
+
+        defer(function () {
+            try {
+                $name = self::create('auto');
+                SecurityLog::record('backup_auto', 'info', null, null, "Automatic backup saved ({$name}).");
+            } catch (Throwable $e) {
+                Log::warning('Mudah CMS automatic backup failed: '.$e->getMessage());
+            } finally {
+                Cache::forget('cms:auto-backup-running');
+            }
+        });
+    }
+
+    /**
+     * Checks that a file is a healthy Mudah CMS SQLite database. Returns an error message, or null.
+     */
+    public static function inspect(string $path): ?string
+    {
+        if (! File::isFile($path) || File::size($path) === 0 || File::size($path) > self::MAX_RESTORE_BYTES) {
+            return __('cms.system.restore_bad_file');
+        }
+
+        $handle = fopen($path, 'rb');
+        $header = $handle ? (string) fread($handle, 16) : '';
+        if ($handle) {
+            fclose($handle);
+        }
+        if ($header !== "SQLite format 3\0") {
+            return __('cms.system.restore_bad_file');
+        }
+
+        try {
+            $pdo = new PDO('sqlite:'.$path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $check = (string) $pdo->query('PRAGMA quick_check')->fetchColumn();
+            $tables = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN);
+            $admins = in_array('users', $tables, true)
+                ? (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'super_admin' AND is_active = 1")->fetchColumn()
+                : 0;
+            $pdo = null;
+        } catch (Throwable) {
+            return __('cms.system.restore_bad_file');
+        }
+
+        if ($check !== 'ok') {
+            return __('cms.system.restore_damaged');
+        }
+        if (array_diff(self::REQUIRED_TABLES, $tables) !== []) {
+            return __('cms.system.restore_not_cms');
+        }
+        if ($admins === 0) {
+            return __('cms.system.restore_no_admin');
+        }
+
+        return null;
+    }
+
+    /**
+     * Replace the live database with $source (already inspected). A safety backup is saved first;
+     * database updates run afterwards so an older backup gets this version's tables.
+     * Returns the safety backup's name.
+     */
+    public static function restore(string $source): string
+    {
+        $target = self::databasePath();
+        if ($target === null || ! File::isFile($target)) {
+            throw new RuntimeException('SQLite database file not found.');
+        }
+
+        $safety = self::create('safety');
+
+        // Copy next to the live file first, so the swap itself is one rename on the same disk.
+        $staging = dirname($target).'/.restore-'.Str::random(12).'.sqlite';
+        File::copy($source, $staging);
+
+        DB::disconnect();
+        foreach (['-wal', '-shm', '-journal'] as $suffix) {
+            File::delete($target.$suffix);
+        }
+        if (! @rename($staging, $target)) {
+            File::copy($staging, $target);
+            File::delete($staging);
+        }
+        DB::reconnect();
+
+        Artisan::call('migrate', ['--force' => true]);
+        // Logins saved inside the backup must not come back to life: everyone signs in again.
+        if (DB::getSchemaBuilder()->hasTable('sessions')) {
+            DB::table('sessions')->delete();
+        }
+        Cms::flushMemoryCache();
+        Cache::flush();
+
+        return $safety;
+    }
+
+    private static function rotate(): void
+    {
+        foreach (['auto' => self::KEEP_AUTO, 'manual' => self::KEEP_MANUAL, 'safety' => self::KEEP_SAFETY] as $kind => $keep) {
+            $old = array_slice(array_values(array_filter(self::list(), fn ($b) => $b['kind'] === $kind)), $keep);
+            foreach ($old as $backup) {
+                File::delete(self::directory().'/'.$backup['name']);
+            }
+        }
+    }
+}
