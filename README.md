@@ -16,8 +16,9 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 - **Design, Footer, Gallery & Custom Forms:** 6 Mood Presets, Dual Google Fonts Auto-Import, Complete Footer Customizer, Gallery Display Settings & Prev/Next Keyboard Lightbox, Custom Blog Name & URL Slug, Header Menu Controls, and visual Custom Form Fields Builder.
 - **Zero-PHP Themes & Zero-JS Add-ons:** Strict pre-activation Security & Syntax Scanner blocks `.php`, `<?php`, `<script>` (in add-ons), and broken tags — with automatic `starter` fallback and 20-snapshot Version History rollback.
 - **AI Studio (`/admin/ai-studio`):** 2-tab **AI Theme Studio** & **AI Add-on Studio** with shared encrypted BYOK API keys (Gemini, OpenAI, Claude, OpenRouter, custom endpoints), Free Copy-Paste AI Mode, and REST / MCP JSON-RPC 2.0 connector.
-- **Built-in Security, 2FA & Alerts:** Pure-PHP RFC 6238 TOTP (local SVG QR), Email/Telegram 6-Digit OTP, 8 Recovery Codes, 5-attempt Brute-Force Lockout, Custom Admin URL, Security Audit Log, plus Email (cPanel Auto Mail / SMTP) & Telegram Bot notifications.
-- **Single-File SQLite & cPanel Ready:** Zero-terminal ZIP deployment, 1-click SQLite Backup, 1-click Database Updates, Cookie-Free Privacy Analytics, Bilingual UI (**English** & **Bahasa Melayu**), and Built-in 10-Chapter User Guide (`/admin/guide`).
+- **Built-in Security, 2FA & Alerts:** Pure-PHP RFC 6238 TOTP (local SVG QR), Email/Telegram 6-Digit OTP, 8 Recovery Codes, 5-attempt Brute-Force Lockout, Custom Admin URL, strict nonce-based Content Security Policy, Forgot Password by email, signed-in devices list, Security Audit Log, plus Email (cPanel Auto Mail / SMTP) & Telegram Bot notifications.
+- **Shop, Orders & SEO:** WhatsApp Checkout and DuitNow QR / Bank Transfer, stock counts with low-stock alerts, a private order status page and email receipts for buyers, CSV export of Orders and Form Inbox, automatic `sitemap.xml` / `robots.txt`, and Open Graph share tags.
+- **Single-File SQLite & cPanel Ready:** Zero-terminal ZIP deployment, 1-click SQLite Backup plus optional daily auto-backup (no cron) and safe Restore, 1-click Database Updates, smaller WebP copies of uploads for phones, Cookie-Free Privacy Analytics, Bilingual UI (**English** & **Bahasa Melayu**), and Built-in 10-Chapter User Guide (`/admin/guide`).
 
 ## Built for Freelancers & Agencies (Dual Login)
 
@@ -46,6 +47,7 @@ php artisan serve
 
 ## Documentation
 
+- **What's New (Changelog):** [CHANGELOG.md](CHANGELOG.md#english). Upgrading from v1.1.2 or older? Read [Upgrading to v1.1.3](docs/CPANEL-INSTALL.md#upgrading-to-v113-read-first) first.
 - **Full Features, Comparison, AI Studio & Security Guide:** [docs/FEATURES.md](docs/FEATURES.md#english-guide)
 - **cPanel Installation & Upgrade Guide (EN / BM):** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#english-guide)
 - **Contributing Themes, Add-ons & Code:** [CONTRIBUTING.md](CONTRIBUTING.md)

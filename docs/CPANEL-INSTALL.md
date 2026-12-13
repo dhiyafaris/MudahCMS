@@ -90,13 +90,13 @@ v1.1.3 closes many security holes, so a few things now work differently. Go thro
    - Themes made by AI Studio or the AI API can no longer contain JavaScript.
 7. **AI API tokens.** Tokens made before this version never expire. Consider revoking them and making new ones (they can now expire and be limited to chosen themes). "Allow publishing" is now off unless ticked.
 8. **Behind Cloudflare?** Add `TRUSTED_PROXIES=cloudflare` to `.env` so sign-in limits see each visitor's real IP. Leave it empty otherwise.
-9. **Forgot password** appears on the sign-in page only when site email is on (Settings > Notifications). Without email, a Super Admin can run `php artisan cms:reset-password user@example.com` in Terminal.
+9. **Forgot password** appears on the sign-in page only when site email is on (Site Settings > Notifications). Without email, a Super Admin can run `php artisan cms:reset-password user@example.com` in Terminal.
 10. **Worth doing once:**
-    - **System > Saved Backups:** tick the daily automatic backup.
-    - **System > Smaller images:** click **Create smaller copies** until it reaches 0.
+    - **System & Backup > Saved Backups:** tick the daily automatic backup.
+    - **System & Backup > Smaller images for phones:** click **Create smaller copies** until it reaches 0.
     - **Media:** add alt text to images marked *Alt text missing*.
-    - **Settings > Shop:** check the **Low stock at** number (default 3).
-    - **Settings > Security:** choose whether old Form Inbox messages are deleted after 6, 12 or 24 months (default: never).
+    - **Site Settings > E-Commerce & Checkout:** check the **Low stock at** number (default 3).
+    - **Site Settings > Admin Security:** choose whether old Form Inbox messages are deleted after 6, 12 or 24 months (default: never).
 
 ---
 
@@ -213,13 +213,13 @@ v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi s
    - Tema yang dibuat oleh Studio AI atau API AI tidak lagi boleh mengandungi JavaScript.
 7. **Token API AI.** Token yang dibuat sebelum versi ini tidak pernah tamat tempoh. Pertimbangkan untuk membatalkannya dan membuat yang baharu (kini boleh tamat tempoh dan dihadkan kepada tema tertentu). "Benarkan penerbitan" kini dimatikan kecuali ditandakan.
 8. **Guna Cloudflare?** Tambah `TRUSTED_PROXIES=cloudflare` dalam `.env` supaya had log masuk melihat IP sebenar setiap pelawat. Biarkan kosong jika tidak.
-9. **Lupa kata laluan** hanya dipaparkan di halaman log masuk apabila e-mel laman dihidupkan (Tetapan > Notifikasi). Tanpa e-mel, Super Admin boleh menjalankan `php artisan cms:reset-password pengguna@contoh.com` dalam Terminal.
+9. **Lupa kata laluan** hanya dipaparkan di halaman log masuk apabila e-mel laman dihidupkan (Tetapan Laman > Notifikasi). Tanpa e-mel, Super Admin boleh menjalankan `php artisan cms:reset-password pengguna@contoh.com` dalam Terminal.
 10. **Elok dibuat sekali:**
-    - **Sistem > Sandaran Tersimpan:** tandakan sandaran automatik harian.
-    - **Sistem > Gambar lebih kecil:** klik **Cipta salinan lebih kecil** sehingga berbaki 0.
+    - **Sistem & Sandaran > Sandaran Tersimpan:** tandakan sandaran automatik harian.
+    - **Sistem & Sandaran > Gambar lebih kecil untuk telefon:** klik **Cipta salinan lebih kecil** sehingga berbaki 0.
     - **Media:** tambah teks alt pada gambar bertanda *Teks alt tiada*.
-    - **Tetapan > Kedai:** semak nombor **Stok rendah pada** (lalai 3).
-    - **Tetapan > Keselamatan:** pilih sama ada mesej lama Peti Borang dipadam selepas 6, 12 atau 24 bulan (lalai: jangan padam).
+    - **Tetapan Laman > E-Commerce & Checkout:** semak nombor **Stok rendah pada** (lalai 3).
+    - **Tetapan Laman > Keselamatan Admin:** pilih sama ada mesej lama Peti Borang dipadam selepas 6, 12 atau 24 bulan (lalai: jangan padam).
 
 ---
 

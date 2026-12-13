@@ -70,7 +70,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
   - Two fields with the same label no longer overwrite each other.
 - **Order status page for buyers:** after checkout the buyer gets a private link showing their items, total, order and payment status and, while unpaid, how to pay. It never shows their name, phone or address, and stops working after 90 days.
 - **Email receipts:** when site email is on, the cart asks for an optional email and sends the buyer a receipt with that link.
-- **Low-stock alerts:** set "Low stock at" in Settings > Shop (default 3). A product that drops to that count is marked Low Stock and you get one alert.
+- **Low-stock alerts:** set "Low stock at" in Site Settings > E-Commerce & Checkout (default 3). A product that drops to that count is marked Low Stock and you get one alert.
 - **Export CSV** for Orders and the Form Inbox (Excel-safe; every export is logged).
 
 #### New
@@ -78,20 +78,20 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
   - A Super Admin can reset another user's 2FA from Users > Edit (for a lost phone). It needs your password and signs that user out everywhere.
   - My Account lists your signed-in devices, and you can sign out any one of them.
 - **AI tokens** can be limited to chosen theme slugs.
-- **Backups & restore (System):** "Save backup now", an optional daily automatic backup (no cron needed, last 7 kept), and restore from a saved backup or an uploaded `.sqlite` file. A safety copy is always saved before a restore.
+- **Backups & restore (System & Backup):** "Save backup now", an optional daily automatic backup (no cron needed, last 7 kept), and restore from a saved backup or an uploaded `.sqlite` file. A safety copy is always saved before a restore.
 - **Forgot password?** Password reset by email, shown when site email is on. A reset never skips 2FA. Without email: `php artisan cms:reset-password you@example.com`.
 - **SEO:**
   - `/sitemap.xml` lists the home page, published pages and blog posts.
   - `/robots.txt` points search engines to it.
   - Pages carry a canonical link plus Open Graph / Twitter share tags, so links shared on WhatsApp, Facebook and X show a title, description and image.
   - Published posts carry Article data for Google.
-- **Form message clean-up (PDPA):** in Settings > Security, a Super Admin can delete Form Inbox messages older than 6, 12 or 24 months. The default is Never, and orders are never deleted.
+- **Form message clean-up (PDPA):** in Site Settings > Admin Security, a Super Admin can delete Form Inbox messages older than 6, 12 or 24 months. The default is Never, and orders are never deleted.
 - **Cloudflare / proxy support:** set `TRUSTED_PROXIES=cloudflare` in `.env` so login limits see each visitor's real IP.
 
 #### Speed & housekeeping
 - **Faster pages:** themes and add-ons are security-scanned once per page load instead of up to 21 times, and the home page loads only what it shows.
 - **No waiting on alerts:** email and Telegram alerts are sent after the page responds, so visitors never wait on them.
-- **Smaller images on phones:** uploads get WebP copies (480, 960 and 1600 px) that browsers pick automatically. System has a button to create them for older images.
+- **Smaller images on phones:** uploads get WebP copies (480, 960 and 1600 px) that browsers pick automatically. System & Backup has a button to create them for older images.
 - **Accessibility:**
   - Uploads no longer use the file name as alt text. The Media Library marks images without alt text, and pages use the alt text you write there.
   - The cart and gallery viewer keep keyboard focus inside, close with Escape and return focus when closed.
@@ -161,7 +161,7 @@ Keluaran besar untuk keselamatan dan pembaikan pepijat, serta alat untuk akaun, 
   - Dua medan dengan label yang sama tidak lagi menimpa satu sama lain.
 - **Halaman status pesanan untuk pembeli:** selepas checkout, pembeli mendapat pautan peribadi yang menunjukkan item, jumlah, status pesanan dan bayaran, serta cara membayar selagi belum dibayar. Ia tidak pernah memaparkan nama, telefon atau alamat mereka, dan tamat selepas 90 hari.
 - **Resit e-mel:** apabila e-mel laman dihidupkan, bakul meminta e-mel (pilihan) dan menghantar resit kepada pembeli bersama pautan tersebut.
-- **Amaran stok rendah:** tetapkan "Stok rendah pada" di Tetapan > Kedai (lalai 3). Produk yang jatuh ke jumlah itu ditanda Stok Rendah dan anda menerima satu amaran.
+- **Amaran stok rendah:** tetapkan "Stok rendah pada" di Tetapan Laman > E-Commerce & Checkout (lalai 3). Produk yang jatuh ke jumlah itu ditanda Stok Rendah dan anda menerima satu amaran.
 - **Eksport CSV** untuk Pesanan dan Peti Borang (selamat untuk Excel; setiap eksport direkodkan).
 
 #### Baharu
@@ -169,20 +169,20 @@ Keluaran besar untuk keselamatan dan pembaikan pepijat, serta alat untuk akaun, 
   - Super Admin boleh menetapkan semula 2FA pengguna lain di Pengguna > Sunting (untuk telefon hilang). Ia memerlukan kata laluan anda dan melog keluar pengguna itu daripada semua peranti.
   - Akaun Saya menyenaraikan peranti yang sedang log masuk, dan anda boleh log keluar mana-mana satu.
 - **Token AI** boleh dihadkan kepada slug tema yang dipilih.
-- **Sandaran & pemulihan (Sistem):** "Simpan sandaran sekarang", sandaran automatik harian (pilihan, tanpa cron, 7 terakhir disimpan), dan pemulihan daripada sandaran tersimpan atau fail `.sqlite` yang dimuat naik. Salinan keselamatan sentiasa disimpan sebelum pemulihan.
+- **Sandaran & pemulihan (Sistem & Sandaran):** "Simpan sandaran sekarang", sandaran automatik harian (pilihan, tanpa cron, 7 terakhir disimpan), dan pemulihan daripada sandaran tersimpan atau fail `.sqlite` yang dimuat naik. Salinan keselamatan sentiasa disimpan sebelum pemulihan.
 - **Lupa kata laluan?** Tetapan semula kata laluan melalui e-mel, dipaparkan apabila e-mel laman dihidupkan. Tetapan semula tidak pernah melangkau 2FA. Tanpa e-mel: `php artisan cms:reset-password anda@contoh.com`.
 - **SEO:**
   - `/sitemap.xml` menyenaraikan halaman utama, halaman yang diterbitkan dan artikel blog.
   - `/robots.txt` menunjukkan enjin carian kepadanya.
   - Halaman membawa pautan kanonik serta tag perkongsian Open Graph / Twitter, jadi pautan yang dikongsi di WhatsApp, Facebook dan X memaparkan tajuk, penerangan dan gambar.
   - Artikel yang diterbitkan membawa data Article untuk Google.
-- **Pembersihan mesej borang (PDPA):** di Tetapan > Keselamatan, Super Admin boleh memadam mesej Peti Borang yang lebih lama daripada 6, 12 atau 24 bulan. Lalainya Jangan padam, dan pesanan tidak pernah dipadam.
+- **Pembersihan mesej borang (PDPA):** di Tetapan Laman > Keselamatan Admin, Super Admin boleh memadam mesej Peti Borang yang lebih lama daripada 6, 12 atau 24 bulan. Lalainya Jangan padam, dan pesanan tidak pernah dipadam.
 - **Sokongan Cloudflare / proksi:** tetapkan `TRUSTED_PROXIES=cloudflare` dalam `.env` supaya had log masuk melihat IP sebenar setiap pelawat.
 
 #### Kelajuan & penyelenggaraan
 - **Halaman lebih pantas:** tema dan add-on diimbas keselamatan sekali bagi setiap muatan halaman, bukan sehingga 21 kali, dan halaman utama hanya memuatkan apa yang dipaparkan.
 - **Tiada menunggu amaran:** amaran e-mel dan Telegram dihantar selepas halaman menjawab, jadi pelawat tidak perlu menunggu.
-- **Gambar lebih kecil di telefon:** muat naik mendapat salinan WebP (480, 960 dan 1600 px) yang dipilih oleh pelayar secara automatik. Sistem mempunyai butang untuk menciptanya bagi gambar lama.
+- **Gambar lebih kecil di telefon:** muat naik mendapat salinan WebP (480, 960 dan 1600 px) yang dipilih oleh pelayar secara automatik. Sistem & Sandaran mempunyai butang untuk menciptanya bagi gambar lama.
 - **Kebolehcapaian:**
   - Muat naik tidak lagi menggunakan nama fail sebagai teks alt. Pustaka Media menanda gambar tanpa teks alt, dan halaman menggunakan teks alt yang anda tulis di situ.
   - Bakul dan paparan galeri mengekalkan fokus papan kekunci di dalamnya, ditutup dengan Escape dan memulangkan fokus apabila ditutup.
