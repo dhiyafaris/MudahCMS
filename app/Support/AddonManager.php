@@ -227,7 +227,10 @@ class AddonManager
      */
     public static function setEnabled(string $slug, bool $enabled): array
     {
-        $dir = self::addonsPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(self::addonsPath(), $slug);
+        if ($dir === null) {
+            return ['ok' => false, 'errors' => ['Invalid add-on slug.']];
+        }
         if ($enabled) {
             $scan = ExtensionSecurityScanner::validateAddonDirectory($dir);
             if (! $scan['valid']) {

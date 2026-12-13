@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -331,13 +332,17 @@ class ThemeStudioController extends Controller
             return back()->withErrors(['theme' => __('cms.studio.cannot_delete_active')]);
         }
 
-        $dir = ThemeManager::themesPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(ThemeManager::themesPath(), $slug);
+        if ($dir === null) {
+            abort(404);
+        }
         if (File::isDirectory($dir)) {
             File::deleteDirectory($dir);
         }
 
-        foreach ([public_path('theme-assets/'.$slug), public_path('themes/'.$slug)] as $publicDir) {
-            if (File::isDirectory($publicDir)) {
+        foreach ([public_path('theme-assets'), public_path('themes')] as $publicBase) {
+            $publicDir = ExtensionSlug::directory($publicBase, $slug);
+            if ($publicDir !== null && File::isDirectory($publicDir)) {
                 File::deleteDirectory($publicDir);
             }
         }

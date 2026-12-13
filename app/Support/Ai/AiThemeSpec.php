@@ -2,6 +2,7 @@
 
 namespace App\Support\Ai;
 
+use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Support\Facades\File;
@@ -251,8 +252,8 @@ PROMPT;
      */
     public static function readThemeContextFiles(string $slug): array
     {
-        $dir = ThemeManager::themesPath().'/'.$slug;
-        if (! File::isDirectory($dir)) {
+        $dir = ExtensionSlug::directory(ThemeManager::themesPath(), $slug);
+        if ($dir === null || ! File::isDirectory($dir)) {
             return [];
         }
 

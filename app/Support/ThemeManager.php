@@ -89,7 +89,10 @@ class ThemeManager
      */
     public static function activate(string $slug, bool $syncMode = true): array
     {
-        $dir = self::themesPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        if ($dir === null) {
+            return ['ok' => false, 'errors' => ['Invalid theme slug.']];
+        }
         $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
 
         if (! $scan['valid']) {
@@ -696,7 +699,7 @@ class ThemeManager
         }
 
         $requested = trim((string) request()->query('preview_theme', ''));
-        if ($requested === '' || ! preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $requested)) {
+        if (! ExtensionSlug::isValid($requested)) {
             return null;
         }
 
@@ -748,7 +751,7 @@ class ThemeManager
             }
 
             $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
-            if ($relPath === '' || str_contains($relPath, '..') || str_contains($relPath, "\0")) {
+            if (! ExtensionSlug::isSafeRelativePath($relPath)) {
                 $errors[] = "Unsafe file path rejected: {$rawPath}";
                 continue;
             }
@@ -1045,6 +1048,10 @@ HTML;
      */
     public static function syncAssetsToPublic(string $slug): void
     {
+        if (ExtensionSlug::directory(self::themesPath(), $slug) === null) {
+            return;
+        }
+
         $source = self::themesPath().'/'.$slug.'/assets';
         if (! File::isDirectory($source)) {
             return;
@@ -1087,11 +1094,17 @@ HTML;
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid theme slug.'];
         }
 
-        $sourceDir = self::themesPath().'/'.$sourceSlug;
+        $sourceDir = ExtensionSlug::directory(self::themesPath(), $sourceSlug);
         $targetDir = self::themesPath().'/'.$newSlug;
 
-        if (! File::isDirectory($sourceDir)) {
-            return ['ok' => false, 'slug' => $newSlug, 'error' => "Source theme '{$sourceSlug}' not found."];
+        if ($sourceDir === null || ! File::isDirectory($sourceDir)) {
+            return ['ok' => false, 'slug' => $newSlug, 'error' => 'Source theme not found.'];
+        }
+
+        // Never copy a theme that would fail the Zero-PHP scan (it would also reach public/theme-assets).
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($sourceDir);
+        if (! $scan['valid']) {
+            return ['ok' => false, 'slug' => $newSlug, 'error' => implode(' ', $scan['errors'])];
         }
         if (File::exists($targetDir)) {
             return ['ok' => false, 'slug' => $newSlug, 'error' => "Theme '{$newSlug}' already exists."];
@@ -1122,8 +1135,8 @@ HTML;
      */
     public static function listEditableFiles(string $slug): array
     {
-        $dir = self::themesPath().'/'.$slug;
-        if (! File::isDirectory($dir)) {
+        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        if ($dir === null || ! File::isDirectory($dir)) {
             return [];
         }
 

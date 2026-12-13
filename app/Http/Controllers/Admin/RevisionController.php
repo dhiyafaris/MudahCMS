@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,6 +108,9 @@ class RevisionController extends Controller
                 $slug = (string) ($payload['slug'] ?? '');
                 $file = (string) ($payload['file'] ?? '');
                 $content = (string) ($payload['content'] ?? '');
+                if (! ExtensionSlug::isValid($slug) || ! ExtensionSlug::isSafeRelativePath($file)) {
+                    return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
+                }
                 $errors = ExtensionSecurityScanner::validateSingleFile('theme', $file, $content);
                 if ($errors !== []) {
                     return back()->withErrors(['revision' => $errors]);

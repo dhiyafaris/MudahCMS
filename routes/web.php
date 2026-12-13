@@ -29,6 +29,7 @@ use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\ShopCheckoutController;
 use App\Support\Cms;
+use App\Support\ExtensionSlug;
 use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Route;
 
@@ -56,6 +57,7 @@ Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go
 
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
+    ->where('slug', ExtensionSlug::PATTERN)
     ->middleware('throttle:10,1')
     ->name('cms.forms.submit');
 
@@ -166,9 +168,9 @@ Route::prefix($adminPrefix)
 
         // Add-ons Toggle & Safe Settings (Client/Editor & Super Admin)
         Route::get('addons', [AddonStudioController::class, 'index'])->name('addons.index');
-        Route::post('addons/{slug}/toggle', [AddonStudioController::class, 'toggle'])->name('addons.toggle');
-        Route::get('addons/{slug}/settings', [AddonStudioController::class, 'settings'])->name('addons.settings');
-        Route::put('addons/{slug}/settings', [AddonStudioController::class, 'updateSettings'])->name('addons.settings.update');
+        Route::post('addons/{slug}/toggle', [AddonStudioController::class, 'toggle'])->where('slug', ExtensionSlug::PATTERN)->name('addons.toggle');
+        Route::get('addons/{slug}/settings', [AddonStudioController::class, 'settings'])->where('slug', ExtensionSlug::PATTERN)->name('addons.settings');
+        Route::put('addons/{slug}/settings', [AddonStudioController::class, 'updateSettings'])->where('slug', ExtensionSlug::PATTERN)->name('addons.settings.update');
 
         // Form Inbox & Cookie-Free Privacy Analytics (Client/Editor & Super Admin)
         Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
@@ -213,19 +215,19 @@ Route::prefix($adminPrefix)
 
             // Theme Studio (Zero-PHP Blueprints)
             Route::get('themes', [ThemeStudioController::class, 'index'])->name('themes.index');
-            Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->name('themes.activate');
+            Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->where('slug', ExtensionSlug::PATTERN)->name('themes.activate');
             Route::post('themes/duplicate', [ThemeStudioController::class, 'duplicate'])->name('themes.duplicate');
             Route::post('themes/upload', [ThemeStudioController::class, 'uploadZip'])->name('themes.upload');
-            Route::get('themes/{slug}/editor', [ThemeStudioController::class, 'editor'])->name('themes.editor');
-            Route::put('themes/{slug}/editor', [ThemeStudioController::class, 'saveFile'])->name('themes.editor.save');
-            Route::delete('themes/{slug}', [ThemeStudioController::class, 'destroy'])->name('themes.destroy');
+            Route::get('themes/{slug}/editor', [ThemeStudioController::class, 'editor'])->where('slug', ExtensionSlug::PATTERN)->name('themes.editor');
+            Route::put('themes/{slug}/editor', [ThemeStudioController::class, 'saveFile'])->where('slug', ExtensionSlug::PATTERN)->name('themes.editor.save');
+            Route::delete('themes/{slug}', [ThemeStudioController::class, 'destroy'])->where('slug', ExtensionSlug::PATTERN)->name('themes.destroy');
 
             // Add-on Studio Code/Create/Upload/Delete
             Route::post('addons/create', [AddonStudioController::class, 'store'])->name('addons.store');
             Route::post('addons/upload', [AddonStudioController::class, 'uploadZip'])->name('addons.upload');
-            Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->name('addons.editor');
-            Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->name('addons.editor.save');
-            Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->name('addons.destroy');
+            Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor');
+            Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor.save');
+            Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->where('slug', ExtensionSlug::PATTERN)->name('addons.destroy');
 
             // Analytics Admin Controls
             Route::post('analytics/toggle', [AnalyticsController::class, 'toggle'])->name('analytics.toggle');
