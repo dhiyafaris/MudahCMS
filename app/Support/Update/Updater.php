@@ -1,0 +1,528 @@
+<?php
+
+namespace App\Support\Update;
+
+use App\Support\Backup\BackupManager;
+use App\Support\Cms;
+use Closure;
+use Illuminate\Foundation\Console\DownCommand;
+use Illuminate\Foundation\Console\UpCommand;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Cookie;
+use Throwable;
+use ZipArchive;
+
+/**
+ * One-click update, in small steps the admin page drives one request at a time, so slow
+ * shared hosting never times out and the live site keeps running until the very end:
+ *
+ *   start   download the upgrade ZIP and its signature, check both           -> ready
+ *   stage   unpack into a side folder, a batch per request (live site untouched) -> staged
+ *   swap    copy the database, "Updating" page on, move old files aside and new
+ *           files in (renames, a second or two), then check the site starts      -> swapped
+ *   finish  (already the new version) run database updates, check the site      -> done
+ *
+ * Any failure puts the old files and database back and takes the "Updating" page down.
+ * The old files and database are kept afterwards, so "Undo last update" can go back.
+ *
+ * NOTE for future versions: finish() runs on the NEW code with the state the OLD code wrote,
+ * so the state file layout and the status names must stay compatible.
+ */
+class Updater
+{
+    public const BACKUP_VALID_SECONDS = 1800;
+
+    private const BATCH = 400;
+
+    /** Replaces the loopback site check in tests. Receives the path to check and returns true when the site answered. */
+    public ?Closure $healthCheck = null;
+
+    /** Tests turn off Laravel's maintenance mode so the test app itself is never taken down. */
+    public bool $useMaintenanceMode = true;
+
+    private string $root;
+
+    private string $work;
+
+    public function __construct(?string $root = null, ?string $work = null)
+    {
+        $this->root = rtrim(str_replace('\\', '/', $root ?? base_path()), '/');
+        $this->work = rtrim(str_replace('\\', '/', $work ?? storage_path('app/private/update')), '/');
+    }
+
+    // ---------------------------------------------------------------- state
+
+    public function state(): array
+    {
+        $raw = @file_get_contents($this->work.'/state.json');
+        $state = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($state) ? $state : ['status' => 'idle'];
+    }
+
+    private function save(array $state): array
+    {
+        File::ensureDirectoryExists($this->work, 0755);
+        File::put($this->work.'/state.json', json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        return $state;
+    }
+
+    /** Called when a full backup has been sent to this admin's browser. */
+    public function recordBackup(int $userId): void
+    {
+        $state = $this->state();
+        $state['backup_at'] = now()->getTimestamp();
+        $state['backup_user'] = $userId;
+        $this->save($state);
+    }
+
+    public function backupFresh(int $userId): bool
+    {
+        $state = $this->state();
+
+        return (int) ($state['backup_user'] ?? 0) === $userId
+            && now()->getTimestamp() - (int) ($state['backup_at'] ?? 0) <= self::BACKUP_VALID_SECONDS;
+    }
+
+    public function busy(): bool
+    {
+        return in_array($this->state()['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapped'], true);
+    }
+
+    public function canUndo(): bool
+    {
+        $state = $this->state();
+
+        return ($state['status'] ?? '') === 'done' && is_file($this->work.'/rollback/moved.json');
+    }
+
+    // ---------------------------------------------------------------- checks
+
+    /**
+     * Problems that make a one-click update unsafe on this server. Empty when it can go ahead.
+     *
+     * @return list<string>
+     */
+    public function preflight(int $downloadBytes, bool $checkLoopback = true): array
+    {
+        $problems = [];
+        if (! class_exists(ZipArchive::class)) {
+            $problems[] = __('cms.update.need_zip');
+        }
+        if (! UpdatePackage::signingReady()) {
+            $problems[] = __('cms.update.need_signing');
+        }
+        if (! BackupManager::available()) {
+            $problems[] = __('cms.update.need_database');
+        }
+        foreach (['', 'app', 'bootstrap/cache', 'config', 'public', 'resources', 'routes', 'vendor'] as $dir) {
+            if (! $this->canWriteIn($this->root.($dir === '' ? '' : '/'.$dir))) {
+                $problems[] = __('cms.update.need_write', ['folder' => $dir === '' ? '/' : $dir]);
+
+                break;
+            }
+        }
+        if ($downloadBytes > 0 && function_exists('disk_free_space')) {
+            $free = @disk_free_space($this->root);
+            if (is_float($free) && $free < $downloadBytes * 8) {
+                $problems[] = __('cms.update.need_space', ['mb' => (int) ceil($downloadBytes * 8 / 1048576)]);
+            }
+        }
+        if ($checkLoopback && $problems === [] && ! $this->siteAnswers('/up')) {
+            $problems[] = __('cms.update.need_loopback');
+        }
+
+        return $problems;
+    }
+
+    private function canWriteIn(string $dir): bool
+    {
+        if (! is_dir($dir)) {
+            return false;
+        }
+        $probe = $dir.'/.mudah-write-test-'.Str::random(8);
+        $ok = @file_put_contents($probe, 'x') !== false;
+        @unlink($probe);
+
+        return $ok;
+    }
+
+    /** Asks the site itself for $path, passing the "Updating" page with the bypass cookie when it is up. */
+    private function siteAnswers(string $path): bool
+    {
+        if ($this->healthCheck !== null) {
+            return (bool) ($this->healthCheck)($path);
+        }
+
+        try {
+            $request = Http::timeout(20)->withoutRedirecting()->withHeaders(['User-Agent' => 'MudahCMS-Updater']);
+            $secret = (string) ($this->state()['secret'] ?? '');
+            if ($secret !== '') {
+                $request = $request->withCookies(
+                    ['laravel_maintenance' => MaintenanceModeBypassCookie::create($secret)->getValue()],
+                    (string) parse_url(url('/'), PHP_URL_HOST)
+                );
+            }
+            $status = $request->get(url($path))->status();
+
+            return $status >= 200 && $status < 400;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- steps
+
+    /** Downloads and checks the release. Leaves the live site untouched. */
+    public function start(array $release, int $userId): void
+    {
+        if ($this->busy()) {
+            throw new RuntimeException(__('cms.update.already_running'));
+        }
+        if (! $this->backupFresh($userId)) {
+            throw new RuntimeException(__('cms.update.backup_first'));
+        }
+        if (empty($release['sig_url'])) {
+            throw new RuntimeException(__('cms.update.unsigned'));
+        }
+
+        $state = $this->state();
+        // A new update replaces the previous update's undo copy.
+        File::deleteDirectory($this->work.'/rollback');
+        File::deleteDirectory($this->work.'/staging');
+        File::ensureDirectoryExists($this->work, 0755);
+
+        $zipPath = $this->work.'/package.zip';
+        $this->download((string) $release['zip_url'], $zipPath);
+        $signature = Http::timeout(30)->withHeaders(['User-Agent' => 'MudahCMS-Updater'])->get((string) $release['sig_url']);
+        if (! $signature->successful() || ! UpdatePackage::verifySignature($zipPath, $signature->body())) {
+            File::delete($zipPath);
+            throw new RuntimeException(__('cms.update.bad_signature'));
+        }
+
+        $this->prepare($zipPath, (string) $release['version'], $userId, $state);
+    }
+
+    /** Checks an already-verified ZIP and gets ready to unpack it. Split out so tests can skip the download. */
+    public function prepare(string $zipPath, string $version, int $userId, ?array $state = null): void
+    {
+        try {
+            $files = UpdatePackage::inspect($zipPath, $version);
+        } catch (RuntimeException $e) {
+            File::delete($zipPath);
+            throw $e;
+        }
+        File::put($this->work.'/files.json', json_encode($files));
+
+        $state ??= $this->state();
+        $this->save([
+            'status' => 'ready',
+            'from' => (string) config('cms.version'),
+            'to' => $version,
+            'user' => $userId,
+            'zip' => $zipPath,
+            'staged' => 0,
+            'total' => count($files),
+            'started_at' => now()->getTimestamp(),
+            'backup_at' => $state['backup_at'] ?? null,
+            'backup_user' => $state['backup_user'] ?? null,
+        ]);
+    }
+
+    private function download(string $url, string $target): void
+    {
+        File::delete($target);
+        try {
+            $response = Http::timeout(180)
+                ->withHeaders(['User-Agent' => 'MudahCMS-Updater'])
+                ->withOptions(['sink' => $target])
+                ->get($url);
+        } catch (Throwable) {
+            File::delete($target);
+            throw new RuntimeException(__('cms.update.download_failed'));
+        }
+        if (! $response->successful() || ! is_file($target) || filesize($target) < 1024) {
+            File::delete($target);
+            throw new RuntimeException(__('cms.update.download_failed'));
+        }
+    }
+
+    /**
+     * Runs the next step. Returns the new state; on failure the site is put back first and the
+     * state says 'failed' with the reason.
+     */
+    public function step(): array
+    {
+        $state = $this->state();
+
+        try {
+            return match ($state['status'] ?? 'idle') {
+                'ready', 'staging' => $this->stage($state),
+                'staged' => $this->swap($state),
+                'swapped' => $this->finish($state),
+                default => throw new RuntimeException(__('cms.update.nothing_running')),
+            };
+        } catch (Throwable $e) {
+            return $this->fail($e->getMessage());
+        }
+    }
+
+    private function stage(array $state): array
+    {
+        $files = $this->files();
+        $from = (int) ($state['staged'] ?? 0);
+        $batch = array_slice($files, $from, self::BATCH);
+
+        $zip = new ZipArchive;
+        if ($zip->open((string) $state['zip'], ZipArchive::RDONLY) !== true) {
+            throw new RuntimeException(__('cms.update.download_failed'));
+        }
+        $ok = $batch === [] || $zip->extractTo($this->work.'/staging', $batch);
+        $zip->close();
+        if (! $ok) {
+            throw new RuntimeException(__('cms.update.unpack_failed'));
+        }
+
+        $state['staged'] = $from + count($batch);
+        $state['status'] = 'staging';
+        if ($state['staged'] >= count($files)) {
+            foreach ($files as $rel) {
+                if (! is_file($this->work.'/staging/'.$rel) || is_dir($this->root.'/'.$rel)) {
+                    throw new RuntimeException(__('cms.update.unpack_failed'));
+                }
+            }
+            $state['status'] = 'staged';
+        }
+
+        return $this->save($state);
+    }
+
+    private function swap(array $state): array
+    {
+        @set_time_limit(300);
+        ignore_user_abort(true);
+        $this->preload();
+
+        BackupManager::snapshotTo($this->work.'/rollback/database.sqlite');
+
+        $state['secret'] = Str::random(40);
+        $this->save($state);
+        // Also loads the HTTP client classes before their files may be replaced below.
+        if (! $this->siteAnswers('/up')) {
+            throw new RuntimeException(__('cms.update.check_failed_before'));
+        }
+        $this->maintenance(true, $state['secret']);
+
+        $moved = $created = [];
+        try {
+            foreach ($this->files() as $rel) {
+                $live = $this->root.'/'.$rel;
+                File::ensureDirectoryExists(dirname($live), 0755);
+                if (is_file($live)) {
+                    $aside = $this->work.'/rollback/files/'.$rel;
+                    File::ensureDirectoryExists(dirname($aside), 0755);
+                    if (! @rename($live, $aside)) {
+                        throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
+                    }
+                    $moved[] = $rel;
+                } else {
+                    $created[] = $rel;
+                }
+                if (! @rename($this->work.'/staging/'.$rel, $live)) {
+                    if (! is_file($live)) {
+                        $created = array_values(array_diff($created, [$rel]));
+                    }
+                    throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
+                }
+            }
+        } catch (Throwable $e) {
+            $this->putFilesBack($moved, $created);
+            throw $e;
+        }
+
+        File::put($this->work.'/rollback/moved.json', json_encode($moved));
+        File::put($this->work.'/rollback/created.json', json_encode($created));
+        File::deleteDirectory($this->work.'/staging');
+        $this->forgetCompiledCode();
+
+        // fail() puts the old files back: moved.json says which.
+        if (! $this->siteAnswers('/up')) {
+            throw new RuntimeException(__('cms.update.check_failed_after', ['version' => $state['to'] ?? '']));
+        }
+
+        $state['status'] = 'swapped';
+
+        return $this->save($state);
+    }
+
+    /** Runs on the new version: database updates, then a last look at the home page. */
+    private function finish(array $state): array
+    {
+        Artisan::call('migrate', ['--force' => true]);
+        Artisan::call('optimize:clear');
+        Cms::flushMemoryCache();
+
+        if (! $this->siteAnswers('/') || ! $this->siteAnswers('/up')) {
+            throw new RuntimeException(__('cms.update.check_failed_after', ['version' => $state['to'] ?? '']));
+        }
+
+        $this->maintenance(false);
+        File::delete((string) ($state['zip'] ?? ''));
+        File::delete($this->work.'/files.json');
+        unset($state['secret'], $state['zip']);
+        $state['status'] = 'done';
+        $state['finished_at'] = now()->getTimestamp();
+        // The backup was made for this update; the next one needs a new backup.
+        unset($state['backup_at'], $state['backup_user']);
+
+        return $this->save($state);
+    }
+
+    /** Goes back to the version before the last update, files and database. */
+    public function undo(): array
+    {
+        if (! $this->canUndo()) {
+            throw new RuntimeException(__('cms.update.nothing_to_undo'));
+        }
+        @set_time_limit(300);
+        ignore_user_abort(true);
+        $this->preload();
+        $state = $this->state();
+        $state['secret'] = Str::random(40);
+        $this->save($state);
+        $this->maintenance(true, $state['secret']);
+
+        try {
+            $this->restoreEverything();
+        } catch (Throwable $e) {
+            $this->maintenance(false);
+            throw $e;
+        }
+        $this->maintenance(false);
+
+        File::deleteDirectory($this->work.'/rollback');
+        $state = ['status' => 'undone', 'from' => $state['to'] ?? null, 'to' => $state['from'] ?? null, 'finished_at' => now()->getTimestamp()];
+
+        return $this->save($state);
+    }
+
+    /** Puts the site back as it was, takes the "Updating" page down and records why. */
+    private function fail(string $reason): array
+    {
+        $state = $this->state();
+        $restored = true;
+        try {
+            if (is_file($this->work.'/rollback/moved.json')) {
+                // The files were already swapped (and database updates may have run).
+                $this->restoreEverything();
+            }
+        } catch (Throwable $e) {
+            $restored = false;
+            $reason .= ' '.__('cms.update.restore_failed', ['error' => $e->getMessage()]);
+        } finally {
+            $this->maintenance(false);
+        }
+
+        File::deleteDirectory($this->work.'/staging');
+        if ($restored) {
+            // Kept otherwise: the old files are still in rollback/files for a manual repair.
+            File::deleteDirectory($this->work.'/rollback');
+        }
+        File::delete((string) ($state['zip'] ?? ''));
+        File::delete($this->work.'/files.json');
+
+        return $this->save([
+            'status' => 'failed',
+            'from' => $state['from'] ?? null,
+            'to' => $state['to'] ?? null,
+            'error' => $reason,
+            'finished_at' => now()->getTimestamp(),
+        ]);
+    }
+
+    private function restoreEverything(): void
+    {
+        $moved = json_decode((string) @file_get_contents($this->work.'/rollback/moved.json'), true) ?: [];
+        $created = json_decode((string) @file_get_contents($this->work.'/rollback/created.json'), true) ?: [];
+        $this->putFilesBack($moved, $created);
+        $this->forgetCompiledCode();
+
+        $database = $this->work.'/rollback/database.sqlite';
+        if (is_file($database)) {
+            BackupManager::replaceLiveDatabase($database);
+        }
+        Cms::flushMemoryCache();
+    }
+
+    /** @param list<string> $moved @param list<string> $created */
+    private function putFilesBack(array $moved, array $created): void
+    {
+        foreach ($created as $rel) {
+            @unlink($this->root.'/'.$rel);
+        }
+        $failed = [];
+        foreach (array_reverse($moved) as $rel) {
+            $aside = $this->work.'/rollback/files/'.$rel;
+            if (is_file($aside) && ! @rename($aside, $this->root.'/'.$rel)) {
+                $failed[] = $rel;
+            }
+        }
+        if ($failed !== []) {
+            throw new RuntimeException(__('cms.update.files_not_restored', ['files' => implode(', ', array_slice($failed, 0, 5))]));
+        }
+    }
+
+    /**
+     * Loads, while the old files are still in place, the classes used after files are swapped,
+     * so one request never mixes a class from the old version with one from the new.
+     */
+    private function preload(): void
+    {
+        foreach ([BackupManager::class, Cms::class, MaintenanceModeBypassCookie::class,
+            UpCommand::class, DownCommand::class,
+            JsonResponse::class, Cookie::class] as $class) {
+            class_exists($class);
+        }
+    }
+
+    /** Cached lists of packages, settings and compiled PHP still describe the old files. */
+    private function forgetCompiledCode(): void
+    {
+        foreach (['packages.php', 'services.php', 'config.php', 'events.php', 'routes-v7.php'] as $cache) {
+            @unlink($this->root.'/bootstrap/cache/'.$cache);
+        }
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+    }
+
+    private function maintenance(bool $down, string $secret = ''): void
+    {
+        if (! $this->useMaintenanceMode) {
+            return;
+        }
+        if ($down) {
+            Artisan::call('down', ['--secret' => $secret, '--retry' => 30]);
+        } else {
+            Artisan::call('up');
+        }
+    }
+
+    /** @return list<string> */
+    private function files(): array
+    {
+        $files = json_decode((string) @file_get_contents($this->work.'/files.json'), true);
+        if (! is_array($files)) {
+            throw new RuntimeException(__('cms.update.nothing_running'));
+        }
+
+        return $files;
+    }
+}

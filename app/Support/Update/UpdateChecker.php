@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Support\Update;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+/**
+ * Asks GitHub for the newest published release (drafts and pre-releases are never offered)
+ * and remembers the answer for 12 hours, so the API is called at most twice a day.
+ */
+class UpdateChecker
+{
+    private const CACHE_KEY = 'mudah-update-latest';
+
+    public static function repository(): string
+    {
+        return (string) config('cms.update_repository', 'dhiyafaris/MudahCMS');
+    }
+
+    public static function currentVersion(): string
+    {
+        return (string) config('cms.version');
+    }
+
+    /**
+     * @return array{version: string, notes_url: string, zip_url: string, zip_size: int, sig_url: ?string, checked_at: int}|array{error: string, checked_at: int}|null
+     */
+    public static function latest(bool $refresh = false): ?array
+    {
+        if ($refresh) {
+            Cache::forget(self::CACHE_KEY);
+        }
+
+        return Cache::remember(self::CACHE_KEY, now()->addHours(12), fn () => self::fetch());
+    }
+
+    /** The newer release when there is one, otherwise null (also when the check failed). */
+    public static function available(): ?array
+    {
+        $latest = self::latest();
+
+        return isset($latest['version']) && version_compare($latest['version'], self::currentVersion(), '>')
+            ? $latest
+            : null;
+    }
+
+    private static function fetch(): array
+    {
+        $repo = self::repository();
+        try {
+            $response = Http::timeout(8)
+                ->acceptJson()
+                ->withHeaders(['User-Agent' => 'MudahCMS-Updater'])
+                ->get("https://api.github.com/repos/{$repo}/releases/latest");
+            if (! $response->successful()) {
+                return ['error' => 'GitHub answered '.$response->status().'.', 'checked_at' => time()];
+            }
+
+            return self::parse((array) $response->json(), $repo) + ['checked_at' => time()];
+        } catch (Throwable) {
+            return ['error' => 'Could not reach GitHub.', 'checked_at' => time()];
+        }
+    }
+
+    /** Only well-formed releases of this repository, with an upgrade ZIP, are accepted. */
+    public static function parse(array $release, string $repo): array
+    {
+        $tag = (string) ($release['tag_name'] ?? '');
+        if (! preg_match('/^v?(\d+\.\d+\.\d+)$/', $tag, $m) || ! empty($release['draft']) || ! empty($release['prerelease'])) {
+            return ['error' => 'The latest release has no usable version number.'];
+        }
+        $version = $m[1];
+        $zipName = "mudah-cms-{$version}-upgrade.zip";
+        $prefix = "https://github.com/{$repo}/releases/download/";
+
+        $zip = $sig = null;
+        foreach ((array) ($release['assets'] ?? []) as $asset) {
+            $url = (string) ($asset['browser_download_url'] ?? '');
+            if (! str_starts_with($url, $prefix)) {
+                continue;
+            }
+            if (($asset['name'] ?? '') === $zipName) {
+                $zip = ['url' => $url, 'size' => (int) ($asset['size'] ?? 0)];
+            } elseif (($asset['name'] ?? '') === $zipName.'.sig') {
+                $sig = $url;
+            }
+        }
+        if ($zip === null) {
+            return ['error' => "Release {$version} has no upgrade ZIP."];
+        }
+
+        return [
+            'version' => $version,
+            'notes_url' => "https://github.com/{$repo}/releases/tag/{$tag}",
+            'zip_url' => $zip['url'],
+            'zip_size' => $zip['size'],
+            'sig_url' => $sig,
+        ];
+    }
+}

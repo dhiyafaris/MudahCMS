@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
 use App\Http\Controllers\Admin\TwoFactorController;
+use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
@@ -267,6 +268,11 @@ Route::prefix($adminPrefix)
             Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[A-Za-z0-9._-]{1,80}')->name('system.backups.delete');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
+            Route::post('system/update/check', [UpdateController::class, 'check'])->middleware('throttle:6,1,update-check')->name('system.update.check');
+            Route::post('system/update/full-backup', [UpdateController::class, 'fullBackup'])->middleware('throttle:5,1,update-backup')->name('system.update.full-backup');
+            Route::post('system/update/start', [UpdateController::class, 'start'])->middleware('throttle:5,1,update-start')->name('system.update.start');
+            Route::post('system/update/step', [UpdateController::class, 'step'])->middleware('throttle:240,1,update-step')->name('system.update.step');
+            Route::post('system/update/undo', [UpdateController::class, 'undo'])->middleware('throttle:3,1,update-undo')->name('system.update.undo');
             Route::post('system/security-logs/clear', [SystemController::class, 'clearSecurityLogs'])->name('system.security-logs.clear');
 
             // Notification Test Endpoints (Super Admin ONLY)

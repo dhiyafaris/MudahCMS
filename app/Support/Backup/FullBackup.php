@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Support\Backup;
+
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use ZipArchive;
+
+/**
+ * One ZIP with everything a site owner needs to rebuild their site on top of a fresh copy of
+ * the same version: the database, uploaded files, their own themes and add-ons, and .env
+ * (which holds the key that unlocks 2FA codes and saved secrets).
+ */
+class FullBackup
+{
+    /** Folders copied as they are. Program files are not included: they come from the release ZIP. */
+    private const FOLDERS = ['public/uploads', 'themes', 'addons'];
+
+    public static function available(): bool
+    {
+        return class_exists(ZipArchive::class) && BackupManager::available();
+    }
+
+    /** Builds the ZIP in a private folder and returns its path. The caller deletes it after sending. */
+    public static function build(): string
+    {
+        if (! self::available()) {
+            throw new RuntimeException('Full backups need the PHP zip extension and the SQLite database file.');
+        }
+
+        @set_time_limit(300);
+        $dir = storage_path('app/private/backups');
+        File::ensureDirectoryExists($dir, 0755);
+        $token = Str::random(16);
+        $zipPath = $dir.'/full-'.$token.'.zip';
+        $dbCopy = $dir.'/full-'.$token.'.sqlite';
+
+        try {
+            BackupManager::snapshotTo($dbCopy);
+
+            $zip = new ZipArchive;
+            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException('Could not create the backup ZIP.');
+            }
+            $zip->addFile($dbCopy, 'database/database.sqlite');
+            if (File::isFile(base_path('.env'))) {
+                $zip->addFile(base_path('.env'), '.env');
+            }
+            foreach (self::FOLDERS as $folder) {
+                self::addFolder($zip, $folder);
+            }
+            $zip->addFromString('RESTORE.txt', self::instructions());
+            if (! $zip->close()) {
+                throw new RuntimeException('Could not finish the backup ZIP.');
+            }
+        } catch (\Throwable $e) {
+            File::delete($zipPath);
+            throw $e instanceof RuntimeException ? $e : new RuntimeException($e->getMessage(), 0, $e);
+        } finally {
+            File::delete($dbCopy);
+        }
+
+        return $zipPath;
+    }
+
+    private static function addFolder(ZipArchive $zip, string $folder): void
+    {
+        $root = base_path($folder);
+        if (! File::isDirectory($root)) {
+            return;
+        }
+
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (! $file->isFile() || $file->isLink()) {
+                continue;
+            }
+            $name = $folder.'/'.ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($root))), '/');
+            $zip->addFile($file->getPathname(), $name);
+            // Photos are already compressed: storing them as they are keeps big backups fast.
+            if (preg_match('/\.(jpe?g|png|gif|webp|avif|mp4|webm|zip|pdf)$/i', $name)) {
+                $zip->setCompressionName($name, ZipArchive::CM_STORE);
+            }
+        }
+    }
+
+    private static function instructions(): string
+    {
+        $version = (string) config('cms.version');
+        $made = now()->format('Y-m-d H:i');
+
+        return <<<TXT
+        Mudah CMS full backup (version {$version}, made {$made})
+
+        Keep this file private: .env holds your site's secret key.
+
+        To rebuild the site:
+        1. Upload and extract mudah-cms-{$version}.zip (the same version) as for a new site,
+           but do not run the setup wizard.
+        2. Extract this backup over it, replacing files: .env, database/database.sqlite,
+           public/uploads, themes and addons.
+        3. Open the site and sign in with your usual account.
+
+        Sandaran penuh Mudah CMS. Simpan fail ini secara peribadi: .env mengandungi kunci rahsia laman.
+        Untuk membina semula: pasang mudah-cms-{$version}.zip (versi yang sama) tanpa wizard pemasangan,
+        ekstrak sandaran ini di atasnya (gantikan fail), kemudian log masuk seperti biasa.
+        TXT;
+    }
+}
