@@ -18,6 +18,13 @@
         </div>
     </div>
 
+    @if(auth()->user()->isSuperAdmin() && \App\Support\Installer::hasPendingReleaseKey())
+        <div class="alert alert-danger" role="alert">
+            <strong>{{ __('cms.install.shared_key_title') }}</strong><br>
+            {{ __('cms.install.shared_key_body') }}
+        </div>
+    @endif
+
     <div class="hero-cta-card">
         <div>
             <h2>{{ __('cms.builder.hero_cta_title') }}</h2>

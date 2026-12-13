@@ -29,7 +29,7 @@
                         <button
                             type="button"
                             class="btn btn-secondary btn-sm"
-                            onclick="document.getElementById('blog_label').value='{{ $pLabel }}';document.getElementById('blog_slug').value='{{ $pSlug }}';"
+                            data-fill="{{ json_encode(['#blog_label' => $pLabel, '#blog_slug' => $pSlug]) }}"
                         >
                             {{ $pLabel }} (<code>/{{ $pSlug }}</code>)
                         </button>
@@ -136,7 +136,7 @@
                                             <a href="{{ $post->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.view') }}
                                             </a>
-                                            <form method="POST" action="{{ route('admin.posts.destroy', $post) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                            <form method="POST" action="{{ route('admin.posts.destroy', $post) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger-outline btn-sm">

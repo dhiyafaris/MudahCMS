@@ -16,8 +16,9 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 - **Reka Bentuk, Footer, Galeri & Borang Tersuai:** 6 Preset Suasana, Auto-Import Dwi Google Fonts, Penyesuai Footer Lengkap, Tetapan Paparan Galeri & Lightbox Prev/Next papan kekunci, Nama & Slug URL Blog Tersuai, Kawalan Menu Header, serta Pembina Medan Borang Tersuai.
 - **Tema Sifar-PHP & Add-on Sifar-JS:** Pengimbas Keselamatan & Sintaks menyekat `.php`, `<?php`, `<script>` (dalam add-on), dan tag rosak sebelum diaktifkan — lengkap dengan sandaran automatik ke `starter` dan Sejarah Versi 20 salinan.
 - **Studio AI (`/admin/ai-studio`):** 2 tab (**Studio Tema AI** & **Studio Add-on AI**) dengan kunci API BYOK berkongsi tersulit (Gemini, OpenAI, Claude, OpenRouter, endpoint tersuai), Mod Salin-Tampal AI Percuma, serta penyambung REST / MCP JSON-RPC 2.0.
-- **Keselamatan, 2FA & Notifikasi Terbina:** TOTP RFC 6238 (QR SVG tempatan), OTP 6-Digit Emel/Telegram, 8 Kod Pemulihan, Sekatan Brute-Force 5 cubaan, URL Admin Tersuai, Log Audit Keselamatan, serta notifikasi Emel (cPanel Auto Mail / SMTP) & Bot Telegram.
-- **SQLite Satu Fail & Sedia cPanel:** Pemasangan ZIP tanpa terminal, Sandaran SQLite 1-Klik, Kemas Kini Pangkalan Data 1-Klik, Analitik Privasi Tanpa Cookie, UI Dwibahasa (**English** & **Bahasa Melayu**), dan Panduan CMS 10-Bab terbina (`/admin/guide`).
+- **Keselamatan, 2FA & Notifikasi Terbina:** TOTP RFC 6238 (QR SVG tempatan), OTP 6-Digit Emel/Telegram, 8 Kod Pemulihan, Sekatan Brute-Force 5 cubaan, URL Admin Tersuai, Content Security Policy ketat berasaskan nonce, Lupa Kata Laluan melalui e-mel, senarai peranti log masuk, Log Audit Keselamatan, serta notifikasi Emel (cPanel Auto Mail / SMTP) & Bot Telegram.
+- **Kedai, Pesanan & SEO:** Checkout WhatsApp dan DuitNow QR / Pindahan Bank, kiraan stok dengan amaran stok rendah, halaman status pesanan peribadi dan resit e-mel untuk pembeli, eksport CSV Pesanan dan Peti Borang, `sitemap.xml` / `robots.txt` automatik, dan tag perkongsian Open Graph.
+- **SQLite Satu Fail & Sedia cPanel:** Pemasangan ZIP tanpa terminal, Sandaran SQLite 1-Klik serta sandaran automatik harian (tanpa cron) dan Pemulihan selamat, Kemas Kini Pangkalan Data 1-Klik, salinan WebP lebih kecil untuk telefon, Analitik Privasi Tanpa Cookie, UI Dwibahasa (**English** & **Bahasa Melayu**), dan Panduan CMS 10-Bab terbina (`/admin/guide`).
 
 ## Sesuai untuk Freelancer & Agensi (Dual Login)
 
@@ -30,8 +31,8 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 
 ### Hosting cPanel (Tanpa Terminal)
 Muat turun di **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.2.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
-- **`mudah-cms-1.1.2-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
+- **`mudah-cms-1.1.3.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
+- **`mudah-cms-1.1.3-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
 
 ### Pembangunan Tempatan / Local (PHP 8.3+)
 ```bash
@@ -40,12 +41,13 @@ cd MudahCMS
 composer run mudah:install
 php artisan serve
 ```
-*(Akaun demo selepas `mudah:install`: Super Admin `admin@example.com` / `password`, Klien `client@example.com` / `password` — tukar sebelum produksi. Atau jalankan `php artisan cms:install --force`.)*
+*(Log masuk demo tempatan selepas `mudah:install`: Super Admin `admin@example.com` / `password`, Klien `client@example.com` / `password`. Akaun demo ini hanya dicipta apabila `APP_ENV=local`, dan `php artisan cms:install` memadamnya apabila mencipta Super Admin sebenar anda.)*
 
 ---
 
 ## Dokumentasi Penuh
 
+- **Apa Yang Baharu (Changelog):** [CHANGELOG.md](CHANGELOG.md#bahasa-melayu). Naik taraf daripada v1.1.2 atau lebih lama? Baca [Naik Taraf ke v1.1.3](docs/CPANEL-INSTALL.md#naik-taraf-ke-v113-baca-dahulu) dahulu.
 - **Ciri Lengkap, Perbandingan, Studio AI & Keselamatan:** [docs/FEATURES.md](docs/FEATURES.md#panduan-bahasa-melayu)
 - **Panduan Pemasangan & Naik Taraf cPanel (BM / EN):** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#panduan-bahasa-melayu)
 - **Panduan Sumbangan Tema, Add-on & Kod:** [CONTRIBUTING.md](CONTRIBUTING.md#panduan-bahasa-melayu)

@@ -62,7 +62,70 @@ class HtmlSanitizer
         'button',
     ];
 
+    /**
+     * Allowlist for rendered add-on output (Zero-JS sandbox): layout, text, media, same-site
+     * forms and simple icon SVGs. Attributes in ADDON_GLOBAL_ATTRS are allowed on every tag.
+     *
+     * @var array<string, list<string>>
+     */
+    private const ADDON_TAGS = [
+        'section' => [], 'div' => [], 'span' => [], 'p' => [], 'br' => [], 'hr' => [],
+        'header' => [], 'footer' => [], 'nav' => [], 'article' => [], 'aside' => [], 'address' => [],
+        'h1' => [], 'h2' => [], 'h3' => [], 'h4' => [], 'h5' => [], 'h6' => [],
+        'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [], 's' => [], 'small' => [], 'mark' => [],
+        'abbr' => [], 'code' => [], 'pre' => [], 'blockquote' => [], 'time' => ['datetime'],
+        'ul' => [], 'ol' => [], 'li' => [], 'dl' => [], 'dt' => [], 'dd' => [],
+        'figure' => [], 'figcaption' => [], 'details' => ['open'], 'summary' => [],
+        'table' => [], 'thead' => [], 'tbody' => [], 'tfoot' => [], 'tr' => [],
+        'th' => ['colspan', 'rowspan', 'scope'], 'td' => ['colspan', 'rowspan'],
+        'a' => ['href', 'target', 'rel'],
+        'img' => ['src', 'alt', 'width', 'height', 'loading'],
+        'form' => ['method', 'action'],
+        'fieldset' => [], 'legend' => [], 'label' => ['for'],
+        'input' => ['type', 'name', 'value', 'placeholder', 'required', 'checked', 'disabled', 'readonly', 'min', 'max', 'step', 'minlength', 'maxlength', 'pattern', 'autocomplete', 'inputmode'],
+        'textarea' => ['name', 'rows', 'cols', 'placeholder', 'required', 'disabled', 'readonly', 'minlength', 'maxlength', 'autocomplete'],
+        'select' => ['name', 'required', 'multiple', 'disabled', 'autocomplete'],
+        'option' => ['value', 'selected', 'disabled'],
+        'optgroup' => ['label'],
+        'button' => ['type', 'name', 'value', 'disabled'],
+        'svg' => ['viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'xmlns'],
+        'g' => ['fill', 'stroke', 'stroke-width', 'transform'],
+        'path' => ['d', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'clip-rule'],
+        'circle' => ['cx', 'cy', 'r', 'fill', 'stroke', 'stroke-width'],
+        'ellipse' => ['cx', 'cy', 'rx', 'ry', 'fill', 'stroke', 'stroke-width'],
+        'rect' => ['x', 'y', 'width', 'height', 'rx', 'ry', 'fill', 'stroke', 'stroke-width'],
+        'line' => ['x1', 'y1', 'x2', 'y2', 'stroke', 'stroke-width', 'stroke-linecap'],
+        'polyline' => ['points', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'],
+        'polygon' => ['points', 'fill', 'stroke', 'stroke-width'],
+    ];
+
+    private const ADDON_GLOBAL_ATTRS = ['class', 'id', 'style', 'title', 'role', 'hidden', 'tabindex', 'dir', 'lang'];
+
+    /** Removed with everything inside: active content, and tags that change the page around them. */
+    private const ADDON_DROP_WITH_CONTENT = [
+        'script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'noscript', 'template',
+        'meta', 'base', 'link', 'title', 'math', 'animate', 'animatemotion', 'animatetransform', 'set',
+        'foreignobject', 'use', 'image', 'video', 'audio', 'source', 'portal',
+    ];
+
+    private const INPUT_TYPES = ['text', 'email', 'tel', 'number', 'url', 'date', 'time', 'datetime-local', 'month', 'week', 'search', 'hidden', 'checkbox', 'radio', 'range', 'color', 'submit', 'reset', 'button'];
+
     public static function sanitize(?string $html): string
+    {
+        return self::run($html, fn (DOMNode $root) => self::cleanNode($root));
+    }
+
+    /**
+     * Final pass over rendered add-on HTML: whatever the template or its settings produced,
+     * only allowlisted tags and attributes survive, and links / forms stay safe.
+     */
+    public static function sanitizeAddonHtml(?string $html): string
+    {
+        return self::run($html, fn (DOMNode $root) => self::cleanAddonNode($root));
+    }
+
+    /** @param  callable(DOMNode): void  $clean */
+    private static function run(?string $html, callable $clean): string
     {
         if ($html === null || trim($html) === '') {
             return '';
@@ -82,7 +145,7 @@ class HtmlSanitizer
             return e(strip_tags($html));
         }
 
-        self::cleanNode($root);
+        $clean($root);
 
         $output = '';
         foreach ($root->childNodes as $child) {
@@ -101,20 +164,44 @@ class HtmlSanitizer
         return trim(preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '');
     }
 
+    /**
+     * Allowlist for link targets (href / redirects): #anchors, same-site /paths,
+     * http(s), mailto: and tel:. Anything else, including javascript: hidden behind
+     * tabs or control characters and protocol-relative //host or /\host, returns ''.
+     */
+    public static function sanitizeLinkUrl(?string $url): string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return '';
+        }
+
+        $url = preg_replace('/["\'<>]/', '', $url) ?? '';
+
+        if (str_starts_with($url, '#')) {
+            return $url;
+        }
+        if (str_starts_with($url, '/')) {
+            // "//host" and "/\host" (any backslash) would leave the site.
+            return str_starts_with($url, '//') || str_contains($url, '\\') ? '' : $url;
+        }
+        if (preg_match('#^https?://[^\s/\\\\?\#]#i', $url) || preg_match('/^(mailto|tel):\S/i', $url)) {
+            return $url;
+        }
+
+        return '';
+    }
+
     public static function sanitizeImageUrl(?string $url): string
     {
         $url = trim((string) $url);
-        if ($url === '') {
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
             return '';
         }
 
         if (str_starts_with($url, '/')) {
-            // Prevent protocol-relative URLs like //evil.com
-            if (str_starts_with($url, '//')) {
-                return '';
-            }
-
-            return $url;
+            // "//host" and "/\host" (any backslash) would leave the site.
+            return str_starts_with($url, '//') || str_contains($url, '\\') ? '' : $url;
         }
 
         if (preg_match('#^https?://#i', $url)) {
@@ -207,10 +294,87 @@ class HtmlSanitizer
 
     private static function isSafeHref(string $href): bool
     {
-        if ($href === '' || str_starts_with($href, '#') || (str_starts_with($href, '/') && ! str_starts_with($href, '//'))) {
+        return self::sanitizeLinkUrl($href) === $href;
+    }
+
+    private static function cleanAddonNode(DOMNode $node): void
+    {
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof \DOMComment) {
+                $node->removeChild($child);
+                continue;
+            }
+            if (! $child instanceof DOMElement) {
+                continue;
+            }
+
+            $tag = strtolower($child->localName ?: $child->tagName);
+            if (in_array($tag, self::ADDON_DROP_WITH_CONTENT, true)) {
+                $node->removeChild($child);
+                continue;
+            }
+
+            self::cleanAddonNode($child);
+
+            if (! array_key_exists($tag, self::ADDON_TAGS)) {
+                while ($child->firstChild) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+                continue;
+            }
+
+            $allowed = array_merge(self::ADDON_TAGS[$tag], self::ADDON_GLOBAL_ATTRS);
+            foreach (iterator_to_array($child->attributes) as $attr) {
+                $name = strtolower($attr->name);
+                $value = trim($attr->value);
+                $keep = (in_array($name, $allowed, true) || str_starts_with($name, 'aria-'))
+                    && self::addonAttrIsSafe($tag, $name, $value);
+                if (! $keep) {
+                    $child->removeAttribute($attr->name);
+                }
+            }
+
+            if ($tag === 'a' && $child->getAttribute('target') === '_blank') {
+                $child->setAttribute('rel', 'noopener noreferrer');
+            }
+        }
+    }
+
+    private static function addonAttrIsSafe(string $tag, string $name, string $value): bool
+    {
+        return match ($name) {
+            'href' => self::isSafeHref($value),
+            'src' => self::sanitizeImageUrl($value) !== '',
+            'action' => self::isSameSiteUrl($value),
+            'target' => in_array($value, ['_blank', '_self'], true),
+            'method' => in_array(strtolower($value), ['get', 'post'], true),
+            'type' => $tag === 'input' ? in_array(strtolower($value), self::INPUT_TYPES, true) : in_array(strtolower($value), ['submit', 'button', 'reset'], true),
+            'style' => self::isHarmlessStyle($value),
+            default => true, // every other allowlisted attribute is inert text
+        };
+    }
+
+    /** Inline styles may set looks, but never load anything or use escapes to hide a keyword. */
+    private static function isHarmlessStyle(string $style): bool
+    {
+        return ! preg_match('/url\s*\(|expression|javascript|@import|behavior|-moz-binding|\\\\|<|image-set/i', $style);
+    }
+
+    /** Form targets must stay on this site: a relative /path or this site's own host. */
+    public static function isSameSiteUrl(string $url): bool
+    {
+        $safe = self::sanitizeLinkUrl($url);
+        if ($safe === '' || $safe !== $url) {
+            return false;
+        }
+        if (str_starts_with($safe, '/') || str_starts_with($safe, '#')) {
             return true;
         }
 
-        return (bool) preg_match('#^(https?|mailto|tel):#i', $href);
+        $host = parse_url($safe, PHP_URL_HOST);
+        $own = array_filter([parse_url((string) config('app.url'), PHP_URL_HOST), request()?->getHost()]);
+
+        return is_string($host) && preg_match('#^https?://#i', $safe) && in_array(strtolower($host), array_map('strtolower', $own), true);
     }
 }

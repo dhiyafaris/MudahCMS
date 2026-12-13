@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AddonState;
+use App\Models\Revision;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -191,11 +192,10 @@ class AddonManager
             $engine = new SafeTemplateEngine();
             $html = $engine->render($template, $context);
 
-            // Final defense-in-depth: guarantee zero <script> or inline JS event handlers in Add-on output
-            $html = preg_replace('#<\s*script\b[^>]*>.*?<\s*/\s*script\s*>#is', '', $html) ?? $html;
-            $html = preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
-
-            return $html;
+            // Final pass: only allowlisted tags/attributes survive (Zero-JS sandbox), whatever the
+            // template or its settings produced. Catches entity-encoded javascript:, SVG animation,
+            // <meta refresh>, <base>, <style>@import and forms posting to other sites.
+            return HtmlSanitizer::sanitizeAddonHtml($html);
         } catch (Throwable $e) {
             Log::warning("Add-on [{$slug}] render error: ".$e->getMessage());
             self::recordError($slug, $e->getMessage());
@@ -213,11 +213,43 @@ class AddonManager
             return $html;
         }
 
-        return preg_replace_callback(
-            '/(?:<p>\s*)?\[addon:([a-zA-Z0-9_-]+)\](?:\s*<\/p>)?/',
-            fn (array $m): string => self::renderAddon($m[1]),
-            $html
-        ) ?? $html;
+        // Only expand shortcodes found in text, never inside a tag (e.g. title="[addon:x]"), where the
+        // add-on's HTML would break out of the attribute. Text nodes get a random marker, then the
+        // markers are swapped for the rendered add-ons.
+        $previous = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="__cms_sc__">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $dom->getElementById('__cms_sc__');
+        if (! $root) {
+            return $html;
+        }
+
+        $marker = 'cms-sc-'.Str::random(16);
+        $found = [];
+        foreach (iterator_to_array((new \DOMXPath($dom))->query('.//text()', $root)) as $textNode) {
+            $textNode->nodeValue = (string) preg_replace_callback('/\[addon:([a-zA-Z0-9_-]+)\]/', function (array $m) use (&$found, $marker) {
+                $found[] = $m[1];
+
+                return "{{$marker}-".(count($found) - 1).'}';
+            }, (string) $textNode->nodeValue);
+        }
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        foreach ($found as $i => $slug) {
+            $token = preg_quote("{{$marker}-{$i}}", '/');
+            $rendered = self::renderAddon($slug);
+            // A shortcode alone in its paragraph replaces the whole <p>.
+            $out = (string) preg_replace_callback("/<p>\\s*{$token}\\s*<\\/p>|{$token}/", fn () => $rendered, $out, 1);
+        }
+
+        return $out;
     }
 
     /**
@@ -227,7 +259,10 @@ class AddonManager
      */
     public static function setEnabled(string $slug, bool $enabled): array
     {
-        $dir = self::addonsPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(self::addonsPath(), $slug);
+        if ($dir === null) {
+            return ['ok' => false, 'errors' => ['Invalid add-on slug.']];
+        }
         if ($enabled) {
             $scan = ExtensionSecurityScanner::validateAddonDirectory($dir);
             if (! $scan['valid']) {
@@ -397,9 +432,9 @@ class AddonManager
      * @param  array<string, string>  $files  Map of relative paths ('addon.json', 'template.html', 'style.css') to contents
      * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
      */
-    public static function applyBundle(string $slug, array $files, bool $enable = false): array
+    public static function applyBundle(string $slug, array $files, bool $enable = false, ?int $userId = null): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
             return [
                 'ok' => false,
@@ -411,7 +446,10 @@ class AddonManager
 
         $allowedFiles = ['addon.json', 'template.html', 'style.css'];
         $cleanFiles = [];
-        $errors = [];
+        $errors = ExtensionSecurityScanner::bundleSizeErrors($files);
+        if ($errors !== []) {
+            return ['ok' => false, 'slug' => $slug, 'enabled' => false, 'errors' => $errors];
+        }
 
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
@@ -462,6 +500,21 @@ class AddonManager
             }
 
             $targetDir = self::addonsPath().'/'.$slug;
+
+            // Keep the files being replaced, so an AI overwrite can be rolled back from Revisions.
+            foreach (array_keys($cleanFiles) as $relPath) {
+                if (File::isFile($targetDir.'/'.$relPath)) {
+                    Revision::record(
+                        Revision::TYPE_ADDON_FILE,
+                        $slug.':'.$relPath,
+                        "AI Snapshot ({$slug}/{$relPath})",
+                        ['slug' => $slug, 'file' => $relPath, 'content' => (string) File::get($targetDir.'/'.$relPath)],
+                        $userId,
+                        (int) config('cms.max_revisions', 20)
+                    );
+                }
+            }
+
             File::ensureDirectoryExists($targetDir);
             File::copyDirectory($stagingDir, $targetDir);
             self::flushCache();
@@ -490,7 +543,7 @@ class AddonManager
      */
     public static function scaffold(string $slug, string $name, string $slot = 'shortcode', string $description = ''): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '') {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid add-on slug.'];
         }
@@ -623,7 +676,8 @@ CSS;
                 $inputHtml = "<select id=\"{$id}\" name=\"".e($fieldName)."\"{$reqAttr}>{$opts}</select>";
             } else {
                 $safeType = in_array($type, ['text', 'email', 'tel', 'number'], true) ? $type : 'text';
-                $inputHtml = "<input id=\"{$id}\" type=\"{$safeType}\" name=\"".e($fieldName)."\" value=\"{$val}\" placeholder=\"{$placeholder}\"{$reqAttr}>";
+                $step = $safeType === 'number' ? ' step="any"' : '';
+                $inputHtml = "<input id=\"{$id}\" type=\"{$safeType}\"{$step} name=\"".e($fieldName)."\" value=\"{$val}\" placeholder=\"{$placeholder}\"{$reqAttr}>";
             }
 
             $fieldsHtml .= "<div class=\"{$fieldClass}\"><label for=\"{$id}\">{$label}{$reqMark}</label>{$inputHtml}{$errHtml}</div>\n";

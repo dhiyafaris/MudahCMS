@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BioLink;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -68,8 +69,7 @@ class BioLinkController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:140'],
             'url' => ['required', 'string', 'max:500', function (string $attr, mixed $value, \Closure $fail) {
-                $v = trim((string) $value);
-                if (! preg_match('/^(https?:\/\/|mailto:|tel:|\/)/i', $v)) {
+                if (HtmlSanitizer::sanitizeLinkUrl((string) $value) === '' || str_starts_with(trim((string) $value), '#')) {
                     $fail('URL must start with https://, http://, mailto:, tel:, or /.');
                 }
             }],

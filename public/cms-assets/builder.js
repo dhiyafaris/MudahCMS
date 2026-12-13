@@ -329,6 +329,8 @@
                     'Content-Type': 'application/json',
                     'Accept': 'text/html',
                     'X-CSRF-TOKEN': cfg.csrf,
+                    // The srcdoc preview inherits this page's CSP, so it must use this page's nonce.
+                    'X-Cms-Csp-Nonce': cfg.cspNonce || '',
                 },
                 body: JSON.stringify({
                     sections: sections,
@@ -351,6 +353,8 @@
 
     // Receive section clicks from preview iframe
     window.addEventListener('message', (e) => {
+        // Only trust messages from our own preview iframe (srcdoc frames report a "null" origin).
+        if (!iframe || e.source !== iframe.contentWindow) return;
         if (!e.data || e.data.type !== 'mc-select-section') return;
         selectedId = e.data.id;
         renderOutline();

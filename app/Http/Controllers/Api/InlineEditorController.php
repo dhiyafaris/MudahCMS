@@ -7,7 +7,6 @@ use App\Models\ContentBlock;
 use App\Models\Media;
 use App\Models\Revision;
 use App\Support\Cms;
-use App\Support\HtmlSanitizer;
 use App\Support\MediaUploader;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,11 +41,7 @@ class InlineEditorController extends Controller
                 $type = $item['type'];
                 $rawContent = $item['content'] ?? '';
 
-                $cleanContent = match ($type) {
-                    ContentBlock::TYPE_RICHTEXT => HtmlSanitizer::sanitize($rawContent),
-                    ContentBlock::TYPE_IMAGE => HtmlSanitizer::sanitizeImageUrl($rawContent),
-                    default => HtmlSanitizer::sanitizePlainText($rawContent),
-                };
+                $cleanContent = ContentBlock::sanitizeContent($type, (string) $rawContent);
 
                 $existing = ContentBlock::where('key', $item['key'])->first();
                 if ($existing && $existing->content !== $cleanContent) {

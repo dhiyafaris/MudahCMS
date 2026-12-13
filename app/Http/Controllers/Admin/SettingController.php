@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
@@ -14,6 +16,12 @@ use Illuminate\View\View;
 
 class SettingController extends Controller
 {
+    /** Settings that decide where customers send money or orders: every change is logged and alerted. */
+    private const PAYMENT_KEYS = [
+        'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
+        'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+    ];
+
     public function edit(): View
     {
         return view('admin.settings.edit', [
@@ -27,6 +35,7 @@ class SettingController extends Controller
                 'admin_path_env_locked' => trim((string) env('MUDAH_ADMIN_PATH', '')) !== '',
                 'require_2fa' => \App\Support\Security\SecurityService::isTwoFactorRequired(),
                 'alert_bruteforce' => \App\Support\Security\SecurityService::bruteForceAlertsEnabled(),
+                'form_retention_months' => (string) \App\Models\FormSubmission::retentionMonths(),
             ],
             'locales' => config('cms.locales', ['en' => 'English']),
         ]);
@@ -66,6 +75,7 @@ class SettingController extends Controller
 
             // Basic E-Commerce / Shop Checkout Settings (Client/Editor & Super Admin)
             'shop_currency' => ['nullable', 'string', 'max:10'],
+            'shop_low_stock' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'shop_enable_whatsapp' => ['nullable', 'boolean'],
             'shop_enable_duitnow' => ['nullable', 'boolean'],
             'shop_duitnow_qr' => ['nullable', 'string', 'max:500'],
@@ -102,6 +112,7 @@ class SettingController extends Controller
                 $rules['security_admin_path'] = ['nullable', 'string', 'max:40'];
                 $rules['security_require_2fa'] = ['nullable', 'boolean'];
                 $rules['security_alert_bruteforce'] = ['nullable', 'boolean'];
+                $rules['form_retention_months'] = ['nullable', Rule::in(\App\Models\FormSubmission::RETENTION_CHOICES)];
             }
         }
 
@@ -136,6 +147,7 @@ class SettingController extends Controller
             'default_meta_title' => 'seo',
             'default_meta_description' => 'seo',
             'shop_currency' => 'shop',
+            'shop_low_stock' => 'shop',
             'shop_duitnow_qr' => 'shop',
             'shop_bank_name' => 'shop',
             'shop_bank_account' => 'shop',
@@ -168,13 +180,15 @@ class SettingController extends Controller
             'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username',
             'notify_smtp_password', 'notify_clear_smtp_password',
             'notify_telegram_enabled', 'notify_telegram_token', 'notify_clear_telegram_token', 'notify_telegram_chat_id',
-            'security_admin_path', 'security_require_2fa', 'security_alert_bruteforce',
+            'security_admin_path', 'security_require_2fa', 'security_alert_bruteforce', 'form_retention_months',
         ];
 
         unset($validated['social_links'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
         foreach ($notifyKeys as $nk) {
             unset($validated[$nk]);
         }
+
+        $paymentBefore = $this->paymentSnapshot();
 
         foreach ($validated as $key => $value) {
             if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
@@ -185,6 +199,10 @@ class SettingController extends Controller
                 $value = trim((string) $value) ?: 'RM';
             }
 
+            if ($key === 'shop_low_stock') {
+                $value = $value === null || $value === '' ? (string) Product::LOW_STOCK_DEFAULT : (string) (int) $value;
+            }
+
             Cms::setSetting($key, $value ?? '', $groupMap[$key] ?? 'general');
         }
 
@@ -192,6 +210,8 @@ class SettingController extends Controller
             Cms::setSetting('shop_enable_whatsapp', $request->boolean('shop_enable_whatsapp') ? '1' : '0', 'shop');
             Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
         }
+
+        $this->reportPaymentChanges($request, $paymentBefore);
 
         if ($isSuperAdmin && $request->has('modules_settings_present')) {
             foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
@@ -227,6 +247,9 @@ class SettingController extends Controller
             }
             Cms::setSetting('security_require_2fa', $request->boolean('security_require_2fa') ? '1' : '0', 'security');
             Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
+            Cms::setSetting('form_retention_months', (string) $request->input('form_retention_months', '0'), 'security');
+            Cms::flushMemoryCache();
+            \App\Models\FormSubmission::pruneExpired(force: true);
 
             \App\Models\SecurityLog::record(
                 'security_settings_updated',
@@ -256,6 +279,31 @@ class SettingController extends Controller
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', __('cms.settings.updated'));
+    }
+
+    /** @return array<string, string> */
+    private function paymentSnapshot(): array
+    {
+        Cms::flushMemoryCache();
+
+        return collect(self::PAYMENT_KEYS)->mapWithKeys(fn ($k) => [$k => (string) Cms::setting($k, '')])->all();
+    }
+
+    /** @param  array<string, string>  $before */
+    private function reportPaymentChanges(Request $request, array $before): void
+    {
+        $after = $this->paymentSnapshot();
+        $changed = array_keys(array_diff_assoc($after, $before));
+        if ($changed === []) {
+            return;
+        }
+
+        $user = $request->user();
+        $lines = array_map(fn ($k) => "{$k}: \"{$before[$k]}\" -> \"{$after[$k]}\"", $changed);
+        $details = 'Changed by '.$user->email.' ('.$user->role.")\n".implode("\n", $lines);
+
+        SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
+        NotificationService::notifySecurityAlert('Payment details changed', $details);
     }
 
     public function testEmail(): RedirectResponse

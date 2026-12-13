@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ContentBlock;
 use App\Support\Cms;
-use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -32,11 +31,7 @@ class ContentBlockController extends Controller
         ]);
 
         $raw = $validated['content'] ?? '';
-        $clean = match ($block->type) {
-            ContentBlock::TYPE_RICHTEXT => HtmlSanitizer::sanitize($raw),
-            ContentBlock::TYPE_IMAGE => HtmlSanitizer::sanitizeImageUrl($raw),
-            default => HtmlSanitizer::sanitizePlainText($raw),
-        };
+        $clean = ContentBlock::sanitizeContent((string) $block->type, $raw);
 
         $block->update([
             'content' => $clean,

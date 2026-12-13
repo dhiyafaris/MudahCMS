@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Security\Csp;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -89,7 +90,10 @@ class ThemeManager
      */
     public static function activate(string $slug, bool $syncMode = true): array
     {
-        $dir = self::themesPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        if ($dir === null) {
+            return ['ok' => false, 'errors' => ['Invalid theme slug.']];
+        }
         $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
 
         if (! $scan['valid']) {
@@ -274,7 +278,8 @@ class ThemeManager
                     continue;
                 }
                 $label = trim((string) ($row['label'] ?? ''));
-                $url = trim((string) ($row['url'] ?? ''));
+                // Re-check on read so links saved before the allowlist existed cannot run script.
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($row['url'] ?? ''));
                 if ($label === '' || $url === '') {
                     continue;
                 }
@@ -308,7 +313,7 @@ class ThemeManager
 
         return [
             'logo_mode' => $logoMode,
-            'logo_url' => (string) Cms::setting('footer_logo_url', ''),
+            'logo_url' => HtmlSanitizer::sanitizeImageUrl((string) Cms::setting('footer_logo_url', '')),
             'logo_height' => $logoHeight,
             'description' => (string) Cms::setting('footer_description', ''),
             'copyright' => (string) Cms::setting('footer_text', $siteTitle),
@@ -335,10 +340,7 @@ class ThemeManager
             $logoMode = 'none';
         }
 
-        $logoUrl = trim((string) ($input['logo_url'] ?? ''));
-        if ($logoUrl !== '' && preg_match('/^\s*javascript:/i', $logoUrl)) {
-            $logoUrl = '';
-        }
+        $logoUrl = HtmlSanitizer::sanitizeImageUrl((string) ($input['logo_url'] ?? ''));
 
         $logoHeight = max(20, min(80, (int) ($input['logo_height'] ?? 32)));
         $description = trim(strip_tags((string) ($input['description'] ?? '')));
@@ -375,8 +377,8 @@ class ThemeManager
                     continue;
                 }
                 $label = trim(strip_tags((string) ($row['label'] ?? '')));
-                $url = trim((string) ($row['url'] ?? ''));
-                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($row['url'] ?? ''));
+                if ($label === '' || $url === '') {
                     continue;
                 }
                 $cleanLinks[] = [
@@ -389,8 +391,8 @@ class ThemeManager
             $count = max(count($rawLabels), count($rawUrls));
             for ($i = 0; $i < $count; $i++) {
                 $label = trim(strip_tags((string) ($rawLabels[$i] ?? '')));
-                $url = trim((string) ($rawUrls[$i] ?? ''));
-                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($rawUrls[$i] ?? ''));
+                if ($label === '' || $url === '') {
                     continue;
                 }
                 $cleanLinks[] = [
@@ -696,7 +698,7 @@ class ThemeManager
         }
 
         $requested = trim((string) request()->query('preview_theme', ''));
-        if ($requested === '' || ! preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $requested)) {
+        if (! ExtensionSlug::isValid($requested)) {
             return null;
         }
 
@@ -715,7 +717,7 @@ class ThemeManager
      */
     public static function applyBundle(string $slug, array $files, ?int $userId = null, bool $publish = false): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
             return [
                 'ok' => false,
@@ -736,10 +738,15 @@ class ThemeManager
             ];
         }
 
-        $allowedPrefixes = ['templates/', 'assets/css/', 'assets/js/'];
-        $allowedExts = ['json', 'html', 'css', 'js'];
+        // AI / API bundles never carry JavaScript (no assets/js, no <script> or on* handlers in templates).
+        // Uploaded theme ZIPs are the trusted route for theme JS.
+        $allowedPrefixes = ['templates/', 'assets/css/'];
+        $allowedExts = ['json', 'html', 'css'];
         $cleanFiles = [];
-        $errors = [];
+        $errors = ExtensionSecurityScanner::bundleSizeErrors($files);
+        if ($errors !== []) {
+            return ['ok' => false, 'slug' => $slug, 'published' => false, 'errors' => $errors, 'preview_url' => ''];
+        }
 
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
@@ -748,7 +755,7 @@ class ThemeManager
             }
 
             $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
-            if ($relPath === '' || str_contains($relPath, '..') || str_contains($relPath, "\0")) {
+            if (! ExtensionSlug::isSafeRelativePath($relPath)) {
                 $errors[] = "Unsafe file path rejected: {$rawPath}";
                 continue;
             }
@@ -769,8 +776,12 @@ class ThemeManager
             }
 
             if (! $isAllowedPath) {
-                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/, assets/js/): {$relPath}";
+                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/): {$relPath}";
                 continue;
+            }
+
+            if ($ext === 'html') {
+                array_push($errors, ...ExtensionSecurityScanner::zeroJsErrors($relPath, $content));
             }
 
             $cleanFiles[$relPath] = $content;
@@ -867,6 +878,89 @@ class ThemeManager
     }
 
     /**
+     * Search and share tags for the page head:
+     * - <link rel="canonical">: the page's own address without tracking or filter queries (page 2+
+     *   keeps ?page=), or the canonical_url a controller passes (posts reached by more than one address).
+     * - Open Graph and Twitter card tags from meta_title / meta_description, with share_image
+     *   (a post's featured image) or the site logo.
+     * - Article JSON-LD when the controller passes an "article" (published posts).
+     *
+     * @param  array<string, mixed>  $pageContext
+     */
+    private static function seoHeadTags(array $pageContext): string
+    {
+        $url = (string) ($pageContext['canonical_url'] ?? '');
+        if ($url === '') {
+            $request = request();
+            $url = $request->url();
+            $page = (int) $request->query('page', 1);
+            if ($page > 1) {
+                $url .= '?page='.$page;
+            }
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Website');
+        $title = (string) ($pageContext['meta_title'] ?? $siteTitle);
+        $description = Str::limit(trim((string) ($pageContext['meta_description'] ?? '')), 300, '');
+        $image = self::absoluteUrl((string) (($pageContext['share_image'] ?? '') ?: Cms::setting('site_logo', '')));
+        $article = is_array($pageContext['article'] ?? null) ? $pageContext['article'] : null;
+
+        $meta = [
+            'og:type' => $article ? 'article' : 'website',
+            'og:site_name' => $siteTitle,
+            'og:title' => $title,
+            'og:description' => $description,
+            'og:url' => $url,
+            'og:image' => $image,
+        ];
+        $tags = ['<link rel="canonical" href="'.e($url).'">'];
+        foreach ($meta as $property => $content) {
+            if ($content !== '') {
+                $tags[] = '<meta property="'.$property.'" content="'.e($content).'">';
+            }
+        }
+        $tags[] = '<meta name="twitter:card" content="'.($image !== '' ? 'summary_large_image' : 'summary').'">';
+
+        if ($article) {
+            $data = array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'Article',
+                'headline' => Str::limit((string) ($article['headline'] ?? ''), 110, ''),
+                'description' => $description,
+                'image' => $image !== '' ? [$image] : null,
+                'datePublished' => $article['published'] ?? null,
+                'dateModified' => $article['modified'] ?? null,
+                'author' => ($article['author'] ?? '') !== '' ? ['@type' => 'Person', 'name' => $article['author']] : null,
+                'publisher' => ['@type' => 'Organization', 'name' => $siteTitle],
+                'mainEntityOfPage' => $url,
+            ], fn ($v) => $v !== null && $v !== '');
+            $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+            $tags[] = '<script type="application/ld+json" nonce="'.e(Csp::nonce()).'">'.$json.'</script>';
+        }
+
+        return implode("\n", $tags);
+    }
+
+    /** Share images must be full addresses; site-relative paths get the site URL. */
+    private static function absoluteUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || preg_match('#^https?://#i', $url) === 1) {
+            return $url;
+        }
+
+        if (! str_starts_with($url, '/')) {
+            return '';
+        }
+        // Site URLs from resolvePublicUrl() already carry a subfolder; only add the scheme and host.
+        $base = rtrim((string) request()->getBaseUrl(), '/');
+
+        return $base !== '' && str_starts_with($url, $base.'/')
+            ? request()->getSchemeAndHttpHost().$url
+            : url($url);
+    }
+
+    /**
      * Render a page template using the active Zero-PHP Theme (or Super Admin preview theme),
      * with automatic fallback to 'starter'.
      *
@@ -960,6 +1054,7 @@ class ThemeManager
         }
 
         $headSlot = implode("\n", array_filter([
+            $builderPreview || $isPreview ? '' : self::seoHeadTags($pageContext),
             $sectionsCssLink,
             self::renderTokenStyles($slug),
             $chromeHideCss,
@@ -976,7 +1071,7 @@ class ThemeManager
 
         $extraBodyEnd = '';
         if ($builderPreview) {
-            $extraBodyEnd = <<<'HTML'
+            $extraBodyEnd = Csp::withNonce(<<<'HTML'
 <script>
 (function(){
     document.addEventListener('click', function(e){
@@ -995,6 +1090,7 @@ class ThemeManager
         if (link) { e.preventDefault(); }
     }, true);
     window.addEventListener('message', function(e){
+        if (e.source !== window.parent) return;
         if (!e.data || e.data.type !== 'mc-highlight-section') return;
         document.querySelectorAll('[data-builder-section]').forEach(function(el){
             var match = el.getAttribute('data-builder-section') === e.data.id;
@@ -1006,7 +1102,7 @@ class ThemeManager
     });
 })();
 </script>
-HTML;
+HTML);
         } elseif (Cms::canInlineEdit() && ! empty($pageContext['builder_page_id'])) {
             $editBuilderUrl = e(route('admin.builder.edit', $pageContext['builder_page_id']));
             $adminUrl = e(route('admin.dashboard'));
@@ -1037,7 +1133,7 @@ HTML;
             ],
         ]);
 
-        return $engine->render((string) File::get($layoutPath), $layoutContext);
+        return $engine->render(Csp::withNonce((string) File::get($layoutPath)), $layoutContext);
     }
 
     /**
@@ -1045,6 +1141,10 @@ HTML;
      */
     public static function syncAssetsToPublic(string $slug): void
     {
+        if (ExtensionSlug::directory(self::themesPath(), $slug) === null) {
+            return;
+        }
+
         $source = self::themesPath().'/'.$slug.'/assets';
         if (! File::isDirectory($source)) {
             return;
@@ -1082,16 +1182,22 @@ HTML;
      */
     public static function duplicate(string $sourceSlug, string $newSlug, string $newName): array
     {
-        $newSlug = Str::slug($newSlug);
+        $newSlug = ExtensionSlug::normalize($newSlug);
         if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true)) {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid theme slug.'];
         }
 
-        $sourceDir = self::themesPath().'/'.$sourceSlug;
+        $sourceDir = ExtensionSlug::directory(self::themesPath(), $sourceSlug);
         $targetDir = self::themesPath().'/'.$newSlug;
 
-        if (! File::isDirectory($sourceDir)) {
-            return ['ok' => false, 'slug' => $newSlug, 'error' => "Source theme '{$sourceSlug}' not found."];
+        if ($sourceDir === null || ! File::isDirectory($sourceDir)) {
+            return ['ok' => false, 'slug' => $newSlug, 'error' => 'Source theme not found.'];
+        }
+
+        // Never copy a theme that would fail the Zero-PHP scan (it would also reach public/theme-assets).
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($sourceDir);
+        if (! $scan['valid']) {
+            return ['ok' => false, 'slug' => $newSlug, 'error' => implode(' ', $scan['errors'])];
         }
         if (File::exists($targetDir)) {
             return ['ok' => false, 'slug' => $newSlug, 'error' => "Theme '{$newSlug}' already exists."];
@@ -1122,8 +1228,8 @@ HTML;
      */
     public static function listEditableFiles(string $slug): array
     {
-        $dir = self::themesPath().'/'.$slug;
-        if (! File::isDirectory($dir)) {
+        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        if ($dir === null || ! File::isDirectory($dir)) {
             return [];
         }
 
@@ -1165,7 +1271,7 @@ HTML;
         $mergedContext = array_merge($siteContext, $pageContext);
 
         // 1. Render inner page template
-        $contentHtml = $engine->render((string) File::get($viewPath), $mergedContext);
+        $contentHtml = $engine->render(Csp::withNonce((string) File::get($viewPath)), $mergedContext);
 
         // 2. Build slots (Design Tokens + Add-on CSS + Add-on Slots + Floating Visual Page Builder Bar)
         $inlineToolbar = Cms::canInlineEdit()
@@ -1173,6 +1279,7 @@ HTML;
             : '';
 
         $headSlot = implode("\n", array_filter([
+            $isPreview ? '' : self::seoHeadTags($pageContext),
             self::renderTokenStyles($slug),
             AddonManager::renderEnabledStyles(),
             AddonManager::renderSlot('head_end'),
@@ -1221,7 +1328,7 @@ HTML;
             ],
         ]);
 
-        return $engine->render((string) File::get($layoutPath), $layoutContext);
+        return $engine->render(Csp::withNonce((string) File::get($layoutPath)), $layoutContext);
     }
 
     /**

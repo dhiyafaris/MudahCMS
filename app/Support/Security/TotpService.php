@@ -2,6 +2,8 @@
 
 namespace App\Support\Security;
 
+use Illuminate\Support\Facades\Cache;
+
 /**
  * Pure-PHP RFC 6238 TOTP (Google Authenticator / Authy / 1Password / Apple Passwords)
  * and Recovery Code helper — zero external Composer dependencies.
@@ -62,24 +64,38 @@ class TotpService
     }
 
     /**
-     * Constant-time TOTP verification allowing +/- $window 30-second clock drift steps.
+     * Constant-time TOTP verification allowing +/- $window 30-second clock drift steps. Each code
+     * works only once: a code seen for $replayKey is refused until it expires, so an intercepted
+     * code can't be reused.
      */
-    public static function verifyCode(string $base32Secret, string $code, int $window = 1, ?int $timestamp = null): bool
+    public static function verifyCodeOnce(string $base32Secret, string $code, string $replayKey, int $window = 1): bool
     {
-        $normalized = preg_replace('/\s+|-/', '', trim($code)) ?? '';
-        if (! preg_match('/^\d{6}$/', $normalized)) {
+        $step = self::matchingTimeStep($base32Secret, $code, $window);
+        if ($step === null) {
             return false;
         }
 
-        $now = $timestamp ?? time();
+        return Cache::add('mudah-totp-used:'.sha1($replayKey).':'.$step, true, (2 * $window + 2) * 30);
+    }
+
+    /** The 30-second time step the code belongs to, or null if it matches none in the window. */
+    private static function matchingTimeStep(string $base32Secret, string $code, int $window = 1): ?int
+    {
+        $normalized = preg_replace('/\s+|-/', '', trim($code)) ?? '';
+        if (! preg_match('/^\d{6}$/', $normalized)) {
+            return null;
+        }
+
+        $now = time();
         for ($i = -$window; $i <= $window; $i++) {
-            $expected = self::codeForTimestamp($base32Secret, $now + ($i * 30));
+            $at = $now + ($i * 30);
+            $expected = self::codeForTimestamp($base32Secret, $at);
             if ($expected !== '' && hash_equals($expected, $normalized)) {
-                return true;
+                return intdiv($at, 30);
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

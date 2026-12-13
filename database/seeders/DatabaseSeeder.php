@@ -12,25 +12,33 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $admin = User::updateOrCreate(
-            ['email' => 'admin@example.com'],
-            [
-                'name' => 'Super Admin',
-                'password' => 'password',
-                'role' => User::ROLE_SUPER_ADMIN,
-                'is_active' => true,
-            ]
-        );
+        // The demo logins use the public password "password", so they only exist on
+        // local development and test databases, never on a live site.
+        $withDemoUsers = app()->environment(['local', 'testing']);
 
-        User::updateOrCreate(
-            ['email' => 'client@example.com'],
-            [
-                'name' => 'Client Editor',
-                'password' => 'password',
-                'role' => User::ROLE_EDITOR,
-                'is_active' => true,
-            ]
-        );
+        if ($withDemoUsers) {
+            User::updateOrCreate(
+                ['email' => 'admin@example.com'],
+                [
+                    'name' => 'Super Admin',
+                    'password' => 'password',
+                    'role' => User::ROLE_SUPER_ADMIN,
+                    'is_active' => true,
+                ]
+            );
+
+            User::updateOrCreate(
+                ['email' => 'client@example.com'],
+                [
+                    'name' => 'Client Editor',
+                    'password' => 'password',
+                    'role' => User::ROLE_EDITOR,
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        $authorId = User::query()->where('role', User::ROLE_SUPER_ADMIN)->value('id');
 
         $defaultSettings = [
             ['key' => 'site_title', 'value' => 'Nusa Digital Studio', 'group' => 'general'],
@@ -54,12 +62,16 @@ class DatabaseSeeder extends Seeder
 
             ['key' => 'active_theme', 'value' => 'starter', 'group' => 'technical'],
             ['key' => 'site_mode', 'value' => 'business', 'group' => 'technical'],
-            ['key' => 'setup_completed', 'value' => '1', 'group' => 'technical'],
             ['key' => 'site_locale', 'value' => 'en', 'group' => 'technical'],
             ['key' => 'shop_currency', 'value' => 'RM', 'group' => 'shop'],
             ['key' => 'shop_enable_whatsapp', 'value' => '1', 'group' => 'shop'],
             ['key' => 'shop_enable_duitnow', 'value' => '0', 'group' => 'shop'],
         ];
+
+        // Without an account to sign in with, leave the site to the setup wizard.
+        if ($authorId !== null) {
+            $defaultSettings[] = ['key' => 'setup_completed', 'value' => '1', 'group' => 'technical'];
+        }
 
         foreach ($defaultSettings as $item) {
             Setting::firstOrCreate(
@@ -80,7 +92,7 @@ class DatabaseSeeder extends Seeder
                 'published_at' => now()->subDays(5),
                 'meta_title' => 'Welcome to Our New Website',
                 'meta_description' => 'Explore our redesigned, fast, and mobile-friendly website built for better customer service.',
-                'author_id' => $admin->id,
+                'author_id' => $authorId,
             ],
             [
                 'slug' => 'how-to-keep-your-business-online-reliable',
@@ -92,7 +104,7 @@ class DatabaseSeeder extends Seeder
                 'published_at' => now()->subDays(2),
                 'meta_title' => 'How to Keep Your Business Website Fast and Reliable',
                 'meta_description' => 'Practical tips to keep your business website fast, secure, and easy to manage.',
-                'author_id' => $admin->id,
+                'author_id' => $authorId,
             ],
             [
                 'slug' => 'upcoming-promotion-announcement-draft',
@@ -104,7 +116,7 @@ class DatabaseSeeder extends Seeder
                 'published_at' => null,
                 'meta_title' => null,
                 'meta_description' => null,
-                'author_id' => $admin->id,
+                'author_id' => $authorId,
             ],
         ];
 
@@ -124,7 +136,7 @@ class DatabaseSeeder extends Seeder
                 'nav_order' => 1,
                 'meta_title' => 'About Us — Nusa Digital Studio',
                 'meta_description' => 'Learn more about our company, our values, and how we help clients succeed.',
-                'author_id' => $admin->id,
+                'author_id' => $authorId,
             ],
             [
                 'slug' => 'services',
@@ -136,7 +148,7 @@ class DatabaseSeeder extends Seeder
                 'nav_order' => 2,
                 'meta_title' => 'Our Services — Nusa Digital Studio',
                 'meta_description' => 'Explore our full suite of services tailored for modern businesses.',
-                'author_id' => $admin->id,
+                'author_id' => $authorId,
             ],
         ];
 

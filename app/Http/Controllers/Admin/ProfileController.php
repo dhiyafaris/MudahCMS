@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\NotificationService;
+use App\Support\Security\PasswordPolicy;
 use App\Support\Security\QrCodeSvg;
 use App\Support\Security\SecurityService;
+use App\Support\Security\SessionList;
 use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,26 +48,36 @@ class ProfileController extends Controller
             'canUseEmailOtp' => $notifyCfg['email_mode'] !== NotificationService::EMAIL_MODE_OFF,
             'canUseTelegramOtp' => $user->isSuperAdmin() && $notifyCfg['has_telegram_token'] && trim((string) $notifyCfg['telegram_chat_id']) !== '',
             'remainingRecoveryCodes' => $user->remainingRecoveryCodesCount(),
+            'sessionsAvailable' => SessionList::available(),
+            'sessions' => SessionList::forUser($user, $request->session()->getId()),
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'current_password' => ['nullable', 'required_with:password', 'string'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', ...PasswordPolicy::rules()],
         ]);
 
-        if (! empty($validated['password'])) {
-            if (! Hash::check((string) $validated['current_password'], $user->password)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
-            }
+        // Email is a sign-in and 2FA channel, so changing it needs the password like a password change.
+        $emailChanged = strtolower(trim($validated['email'])) !== strtolower((string) $user->email);
+        if ($emailChanged && empty($validated['current_password'])) {
+            return back()
+                ->withInput()
+                ->withErrors(['current_password' => __('cms.security.email_change_needs_password')]);
+        }
+
+        if (($emailChanged || ! empty($validated['password']))
+            && ! Hash::check((string) $validated['current_password'], $user->password)) {
+            return back()
+                ->withInput()
+                ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
         }
 
         $updateData = [
@@ -79,8 +91,12 @@ class ProfileController extends Controller
             $passwordChanged = true;
         }
 
+        $oldEmail = (string) $user->email;
         $user->update($updateData);
 
+        if ($emailChanged) {
+            SecurityLog::record('email_changed', 'warning', $user, $user->email, "Account email changed from {$oldEmail}.");
+        }
         if ($passwordChanged) {
             SecurityLog::record('password_changed', 'warning', $user, $user->email, 'Account password updated.');
         }
@@ -109,5 +125,17 @@ class ProfileController extends Controller
         return redirect()
             ->to(route('admin.profile.edit').'#security-sessions')
             ->with('success', __('cms.security.other_devices_logged_out'));
+    }
+
+    public function endSession(Request $request, string $session): RedirectResponse
+    {
+        $user = $request->user();
+        if (SessionList::endOne($user, $session, $request->session()->getId())) {
+            SecurityLog::record('session_ended', 'info', $user, $user->email, 'Signed out one other device.');
+        }
+
+        return redirect()
+            ->to(route('admin.profile.edit').'#security-sessions')
+            ->with('success', __('cms.security.device_signed_out'));
     }
 }

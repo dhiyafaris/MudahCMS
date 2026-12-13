@@ -2,6 +2,11 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+// Sites with a cron job (php artisan schedule:run) clean up on time; others clean up when an admin opens the dashboard or inbox.
+Schedule::call(fn () => \App\Models\FormSubmission::pruneExpired(force: true))->daily()->name('cms-form-retention');
+Schedule::call(fn () => \App\Support\Backup\BackupManager::runDailyIfDue())->hourly()->name('cms-auto-backup');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -20,12 +25,7 @@ Artisan::command('cms:reset-2fa {email}', function (string $email) {
 
         return 1;
     }
-    $user->update([
-        'two_factor_method' => null,
-        'two_factor_secret' => null,
-        'two_factor_recovery_codes' => null,
-        'two_factor_confirmed_at' => null,
-    ]);
+    $user->clearTwoFactor();
     \App\Models\SecurityLog::record('2fa_disabled', 'warning', $user, $user->email, '2FA reset via Artisan CLI.');
     $this->info("2FA disabled for {$user->email}.");
 

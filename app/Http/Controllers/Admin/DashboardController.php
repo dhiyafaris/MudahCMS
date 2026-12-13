@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
+use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\PrivacyAnalytics;
 use App\Support\SiteMode;
@@ -20,6 +21,8 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        FormSubmission::pruneExpired();
+        BackupManager::runDailyIfDue();
         $analytics = PrivacyAnalytics::summary();
         return view('admin.dashboard', [
             'stats' => [

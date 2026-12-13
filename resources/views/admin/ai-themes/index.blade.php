@@ -137,12 +137,12 @@
                 <p style="margin-top:0;color:#1e3a8a;">{{ __('cms.ai.new_token_warning') }}</p>
                 <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
                     <input id="ai-new-token-value" type="text" readonly value="{{ $plainToken }}" class="form-control" style="font-family:monospace;font-weight:700;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('ai-new-token-value').value)">Copy Token</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-copy-from="#ai-new-token-value" data-copied-label="Copied!">Copy Token</button>
                 </div>
 
                 <label class="form-label">MCP Client Config (Claude Desktop / Cursor / Windsurf / Antigravity)</label>
                 <textarea id="ai-mcp-config" readonly class="form-textarea" rows="10" style="font-family:monospace;font-size:0.84rem;">{{ $mcpConfigJson }}</textarea>
-                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="navigator.clipboard.writeText(document.getElementById('ai-mcp-config').value)">Copy MCP JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-copy-from="#ai-mcp-config" data-copied-label="Copied!">Copy MCP JSON</button>
             </div>
         </div>
     @endif
@@ -196,9 +196,9 @@
                     <label class="form-label" for="ai-prompt-input">{{ __('cms.ai.field_prompt') }}</label>
                     <textarea id="ai-prompt-input" name="prompt" class="form-textarea" rows="4" placeholder="e.g. Buatkan tema kedai kopi minimalis warna krim & coklat gelap, bergaya moden, mesra telefon bimbit dengan butang WhatsApp menonjol." required>{{ old('prompt') }}</textarea>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.'">Kopi Artisan</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.'">Dark Tech Bio</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.'">Wedding Gallery</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.&quot;}">Kopi Artisan</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.&quot;}">Dark Tech Bio</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.&quot;}">Wedding Gallery</button>
                     </div>
                 </div>
 
@@ -266,7 +266,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         var slugEl = document.getElementById('cp-slug');
         var authorEl = document.getElementById('cp-author');
@@ -341,8 +341,21 @@
                     <label class="form-label" for="token_name">{{ __('cms.ai.token_name_label') }}</label>
                     <input id="token_name" type="text" name="token_name" class="form-control" placeholder="e.g. Claude Desktop / Cursor AI" required>
                 </div>
+                <div style="min-width:200px;">
+                    <label class="form-label" for="theme_slugs">{{ __('cms.ai.token_slugs_label') }}</label>
+                    <input id="theme_slugs" type="text" name="theme_slugs" value="{{ old('theme_slugs') }}" class="form-control" placeholder="{{ __('cms.ai.token_slugs_placeholder') }}" maxlength="500">
+                </div>
+                <div style="min-width:150px;">
+                    <label class="form-label" for="expires_in">{{ __('cms.ai.token_expiry_label') }}</label>
+                    <select id="expires_in" name="expires_in" class="form-control">
+                        @foreach(\App\Models\AiApiToken::EXPIRY_CHOICES as $choice)
+                            <option value="{{ $choice }}" @selected($choice === \App\Models\AiApiToken::DEFAULT_EXPIRY)>{{ __('cms.ai.token_expiry_'.$choice) }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <label style="display:flex;align-items:center;gap:6px;padding-bottom:10px;cursor:pointer;">
-                    <input type="checkbox" name="allow_publish" value="1" checked>
+                    <input type="hidden" name="allow_publish" value="0">
+                    <input type="checkbox" name="allow_publish" value="1">
                     <span>{{ __('cms.ai.allow_publish_label') }}</span>
                 </label>
                 <button type="submit" class="btn btn-primary">{{ __('cms.ai.create_token_btn') }}</button>
@@ -359,6 +372,7 @@
                                 <th>Token Prefix</th>
                                 <th>Abilities</th>
                                 <th>Last Used</th>
+                                <th>{{ __('cms.ai.token_expires_col') }}</th>
                                 <th>Status</th>
                                 <th>{{ __('cms.common.actions') }}</th>
                             </tr>
@@ -368,16 +382,24 @@
                                 <tr>
                                     <td><strong>{{ $tok->name }}</strong></td>
                                     <td><code>{{ $tok->token_prefix }}</code></td>
-                                    <td><code>{{ implode(', ', (array) $tok->abilities) }}</code></td>
-                                    <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : 'Never' }}</td>
                                     <td>
-                                        <span class="badge {{ $tok->revoked_at ? 'badge-danger' : 'badge-success' }}">
-                                            {{ $tok->revoked_at ? 'Revoked' : 'Active' }}
-                                        </span>
+                                        <code>{{ implode(', ', (array) $tok->abilities) }}</code>
+                                        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">{{ __('cms.ai.token_slugs_col') }}: {{ $tok->theme_slugs ? implode(', ', (array) $tok->theme_slugs) : __('cms.ai.token_slugs_any') }}</div>
+                                    </td>
+                                    <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : 'Never' }}</td>
+                                    <td>{{ $tok->expires_at ? $tok->expires_at->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
+                                    <td>
+                                        @if($tok->revoked_at)
+                                            <span class="badge badge-danger">Revoked</span>
+                                        @elseif($tok->isExpired())
+                                            <span class="badge badge-danger">{{ __('cms.ai.token_expired') }}</span>
+                                        @else
+                                            <span class="badge badge-success">Active</span>
+                                        @endif
                                     </td>
                                     <td>
                                         @if(!$tok->revoked_at)
-                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" onsubmit="return confirm('Revoke this AI API token immediately?');">
+                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" data-confirm="Revoke this AI API token immediately?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.ai.revoke_btn') }}</button>
@@ -504,9 +526,9 @@
                         <label class="form-label" for="ai-addon-prompt-input">{{ __('cms.ai.addon_field_prompt') }}</label>
                         <textarea id="ai-addon-prompt-input" name="addon_prompt" class="form-textarea" rows="4" placeholder="e.g. Create a clean Business Operating Hours & Location card with configurable hours, address, and WhatsApp button." required>{{ old('addon_prompt') }}</textarea>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Build a clean Business Operating Hours & Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.';document.getElementById('addon_slot').value='footer_top';">Operating Hours Card</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.';document.getElementById('addon_slot').value='body_start';">Promo Ribbon Banner</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Design a minimalist Trust Badges & Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.';document.getElementById('addon_slot').value='footer_top';">Trust Badges Strip</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Build a clean Business Operating Hours &amp; Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Operating Hours Card</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.&quot;, &quot;#addon_slot&quot;: &quot;body_start&quot;}">Promo Ribbon Banner</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Design a minimalist Trust Badges &amp; Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Trust Badges Strip</button>
                         </div>
                     </div>
 
@@ -636,7 +658,7 @@
         </div>
     </div>{{-- /Tab 2: AI Add-on Studio --}}
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         // 2-Tab Switcher
         var tabBtns = document.querySelectorAll('[data-ai-tab-btn]');
@@ -756,7 +778,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         var overlay = document.getElementById('ai-loading-overlay');
         var titleEl = document.getElementById('ai-loading-title');

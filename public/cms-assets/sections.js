@@ -5,6 +5,45 @@
 (function () {
     'use strict';
 
+    // Open/close for the lightbox and cart drawer: focus moves into the dialog, Tab stays inside,
+    // Escape closes it, and focus returns to whatever opened it.
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+    function modal(el) {
+        let opener = null;
+        const visible = () => Array.from(el.querySelectorAll(FOCUSABLE)).filter((n) => n.offsetParent !== null);
+        el.addEventListener('keydown', (e) => {
+            if (el.hidden) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                close();
+            } else if (e.key === 'Tab') {
+                const items = visible();
+                if (!items.length) return;
+                const first = items[0];
+                const last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+        function open() {
+            if (el.hidden) opener = document.activeElement;
+            el.hidden = false;
+            const target = el.querySelector('[data-mc-autofocus]') || visible()[0];
+            if (target) target.focus();
+        }
+        function close() {
+            el.hidden = true;
+            if (opener && typeof opener.focus === 'function') opener.focus();
+            opener = null;
+        }
+        return { open, close };
+    }
+
     // 1. Gallery Filters + Lightbox
     document.querySelectorAll('[data-mc-gallery-filters]').forEach((bar) => {
         const section = bar.closest('section');
@@ -34,6 +73,7 @@
 
         let lbItems = [];
         let lbIndex = 0;
+        const lbModal = modal(lightbox);
 
         const renderLightboxAt = (idx) => {
             if (!lbItems.length) return;
@@ -68,7 +108,7 @@
                 });
                 const idx = lbItems.indexOf(trigger);
                 renderLightboxAt(idx >= 0 ? idx : 0);
-                lightbox.hidden = false;
+                lbModal.open();
                 return;
             }
             if (e.target.closest('[data-mc-lb-prev]')) {
@@ -80,15 +120,13 @@
                 return;
             }
             if (e.target === lightbox || e.target.closest('[data-mc-lb-close]')) {
-                lightbox.hidden = true;
+                lbModal.close();
             }
         });
 
         document.addEventListener('keydown', (e) => {
             if (lightbox.hidden) return;
-            if (e.key === 'Escape') {
-                lightbox.hidden = true;
-            } else if (e.key === 'ArrowLeft') {
+            if (e.key === 'ArrowLeft') {
                 e.preventDefault();
                 renderLightboxAt(lbIndex - 1);
             } else if (e.key === 'ArrowRight') {
@@ -141,6 +179,7 @@
     const csrf = drawer.dataset.csrf;
 
     let cart = [];
+    const drawerModal = modal(drawer);
 
     function renderCart() {
         const totalQty = cart.reduce((acc, it) => acc + it.qty, 0);
@@ -190,19 +229,68 @@
             if (existing) existing.qty++;
             else cart.push({ id, name, price, qty: 1 });
             renderCart();
-            drawer.hidden = false;
+            drawerModal.open();
             return;
         }
         if (e.target.closest('[data-mc-open-cart]')) {
             if (e.target.closest('[data-builder-section]')) return;
             renderCart();
-            drawer.hidden = false;
+            drawerModal.open();
             return;
         }
         if (e.target === drawer || e.target.closest('[data-mc-close-cart]')) {
-            drawer.hidden = true;
+            drawerModal.close();
         }
     });
+
+    // After an order: the bank / DuitNow details to pay, and a button that sends the order on WhatsApp.
+    function showPaymentSteps(data) {
+        const pay = data.payment || {};
+        const add = (tag, text, className) => {
+            const el = document.createElement(tag);
+            if (text) el.textContent = text;
+            if (className) el.className = className;
+            checkoutMsg.appendChild(el);
+            return el;
+        };
+
+        checkoutMsg.replaceChildren();
+        add('strong', data.message || 'Order placed!');
+
+        if (pay.method === 'duitnow_qr') {
+            let labels = {};
+            try { labels = JSON.parse(drawer.dataset.bankLabels || '{}'); } catch (err) { labels = {}; }
+            if (pay.duitnow_qr) {
+                const img = add('img', '', 'mc-pay-qr');
+                img.src = pay.duitnow_qr;
+                img.alt = 'DuitNow QR';
+            }
+            ['bank_name', 'bank_account', 'bank_holder'].forEach((key) => {
+                if (pay[key]) add('div', (labels[key] || key) + ': ' + pay[key]);
+            });
+            if (labels.hint) add('small', labels.hint);
+        }
+
+        if (pay.whatsapp_url) {
+            const link = add('a', drawer.dataset.waLabel || 'WhatsApp', 'mc-btn mc-btn-primary mc-btn-full');
+            link.href = pay.whatsapp_url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        }
+
+        if (data.status_url) {
+            const status = add('a', drawer.dataset.statusLabel || 'Order status', 'mc-btn mc-btn-full');
+            status.href = data.status_url;
+            status.target = '_blank';
+            status.rel = 'noopener noreferrer';
+        }
+
+        checkoutMsg.hidden = false;
+
+        if (pay.redirect_url) {
+            window.open(pay.redirect_url, '_blank', 'noopener');
+        }
+    }
 
     if (checkoutForm) {
         checkoutForm.addEventListener('submit', async (e) => {
@@ -216,8 +304,10 @@
             const payload = {
                 customer_name: fd.get('customer_name'),
                 customer_phone: fd.get('customer_phone'),
+                customer_email: fd.get('customer_email') || null,
                 customer_address: fd.get('customer_address'),
                 payment_method: fd.get('payment_method') || 'whatsapp',
+                _hp_website: fd.get('_hp_website') || '',
                 items: cart.map((i) => ({ product_id: i.id, qty: i.qty })),
             };
 
@@ -236,12 +326,7 @@
 
                 cart = [];
                 renderCart();
-                checkoutMsg.textContent = data.message || 'Order placed!';
-                checkoutMsg.hidden = false;
-
-                if (data.payment && data.payment.redirect_url) {
-                    window.open(data.payment.redirect_url, '_blank', 'noopener');
-                }
+                showPaymentSteps(data);
             } catch (err) {
                 checkoutMsg.textContent = err.message || 'Checkout failed.';
                 checkoutMsg.classList.add('is-error');

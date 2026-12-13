@@ -8,9 +8,12 @@
             <h1 class="page-title">{{ __('cms.forms.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.forms.subtitle') }}</p>
         </div>
-        <span class="badge {{ $unreadCount > 0 ? 'badge-primary' : 'badge-neutral' }}" style="font-size:15px;padding:8px 14px;">
-            {{ $unreadCount }} {{ __('cms.forms.unread') }}
-        </span>
+        <div class="btn-group" style="align-items:center;">
+            <span class="badge {{ $unreadCount > 0 ? 'badge-primary' : 'badge-neutral' }}" style="font-size:15px;padding:8px 14px;">
+                {{ $unreadCount }} {{ __('cms.forms.unread') }}
+            </span>
+            <a href="{{ route('admin.submissions.export', array_filter(['addon' => $addonFilter])) }}" class="btn btn-secondary">{!! cms_icon('download', 15) !!} {{ __('cms.common.export_csv') }}</a>
+        </div>
     </div>
 
     <div class="card">
@@ -54,7 +57,7 @@
                                             {{ $item->is_read ? __('cms.forms.mark_unread') : __('cms.forms.mark_read') }}
                                         </button>
                                     </form>
-                                    <form method="POST" action="{{ route('admin.submissions.destroy', $item) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                    <form method="POST" action="{{ route('admin.submissions.destroy', $item) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

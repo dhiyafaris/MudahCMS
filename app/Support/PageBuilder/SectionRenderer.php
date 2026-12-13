@@ -4,9 +4,12 @@ namespace App\Support\PageBuilder;
 
 use App\Models\BioLink;
 use App\Models\GalleryItem;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\Cms;
+use App\Support\ImageVariants;
+use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
 use Illuminate\Support\Facades\Schema;
 
@@ -135,6 +138,17 @@ class SectionRenderer
         return $html;
     }
 
+    /**
+     * Alt text for a section image: the Media Library's alt text when the image has one,
+     * otherwise the nearby heading or caption. Empty means decorative (screen readers skip it).
+     */
+    private static function altText(string $url, string $fallback = ''): string
+    {
+        $alt = Media::altFor($url);
+
+        return $alt !== '' ? $alt : trim($fallback);
+    }
+
     private static function resolveHref(string $url): string
     {
         $url = trim($url);
@@ -184,7 +198,7 @@ class SectionRenderer
             .'</div>';
 
         $media = ($img !== '' && $layout !== 'compact')
-            ? '<div class="mc-hero-media"><img src="'.e($img).'" alt="'.e($title ?: 'Hero').'" loading="eager"></div>'
+            ? '<div class="mc-hero-media"><img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 50vw, 100vw').' alt="'.e(self::altText($img, $title)).'" loading="eager"></div>'
             : '';
 
         $wrapClass = $layout === 'split' && $media !== '' ? 'mc-hero-split' : 'mc-hero-centered';
@@ -202,7 +216,7 @@ class SectionRenderer
         $initial = strtoupper(substr($name, 0, 1) ?: 'M');
 
         $avatarHtml = $avatar !== ''
-            ? '<img src="'.e($avatar).'" alt="'.e($name).'" class="mc-profile-avatar">'
+            ? '<img src="'.e($avatar).'" alt="'.e(self::altText($avatar, $name)).'" class="mc-profile-avatar">'
             : '<div class="mc-profile-avatar mc-profile-initial">'.e($initial).'</div>';
 
         return '<div class="mc-container mc-narrow"><div class="mc-profile">'
@@ -246,7 +260,7 @@ class SectionRenderer
         $btnUrl = self::resolveHref((string) ($d['button_url'] ?? ''));
 
         $media = $img !== ''
-            ? '<div class="mc-split-media"><img src="'.e($img).'" alt="'.e($title).'" loading="lazy"></div>'
+            ? '<div class="mc-split-media"><img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 50vw, 100vw').' alt="'.e(self::altText($img, $title)).'" loading="lazy"></div>'
             : '<div class="mc-split-media mc-split-empty">No image selected</div>';
 
         $copy = '<div class="mc-split-copy">'
@@ -432,7 +446,7 @@ class SectionRenderer
             return '<div class="mc-container mc-narrow"><div class="mc-empty-note">Select an image in the Section tab.</div></div>';
         }
 
-        $imgTag = '<img src="'.e($img).'" alt="'.e($caption ?: 'Image').'" loading="lazy" class="mc-figure-img">';
+        $imgTag = '<img src="'.e($img).'"'.ImageVariants::attributes($img).' alt="'.e(self::altText($img, $caption)).'" loading="lazy" class="mc-figure-img">';
         if ($linkUrl !== '') {
             $resolvedLink = self::resolveHref($linkUrl);
             $ext = str_starts_with($resolvedLink, 'http') ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -527,7 +541,7 @@ class SectionRenderer
                 }
             }
 
-            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'" alt="'.e($it['title']).'" loading="lazy"></span>';
+            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'"'.ImageVariants::attributes((string) $it['image_url'], '(min-width: 900px) 33vw, 50vw').' alt="'.e(self::altText((string) $it['image_url'], (string) $it['title'])).'" loading="lazy"></span>';
 
             if ($gs['enable_lightbox']) {
                 $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
@@ -724,7 +738,7 @@ class SectionRenderer
 
             $grid .= '<article class="mc-product-card" data-category="'.e($cat).'">'
                 .'<div class="mc-product-img">'
-                .($img ? '<img src="'.e($img).'" alt="'.e($p->name).'" loading="lazy">' : '<div class="mc-product-fallback">'.e($p->name).'</div>')
+                .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 50vw').' alt="'.e($p->name).'" loading="lazy">' : '<div class="mc-product-fallback">'.e($p->name).'</div>')
                 .($p->stock_status === Product::STOCK_LOW_STOCK ? '<span class="mc-badge mc-badge-warn">Low Stock</span>' : '')
                 .($p->stock_status === Product::STOCK_OUT_OF_STOCK ? '<span class="mc-badge mc-badge-danger">Out of Stock</span>' : '')
                 .'</div><div class="mc-product-body">'
@@ -789,7 +803,7 @@ class SectionRenderer
             $initial = strtoupper(substr($post->title, 0, 1) ?: 'N');
             $cards .= '<article class="mc-news-card">'
                 .'<a href="'.e($post->publicUrl()).'" class="mc-news-thumb">'
-                .($img ? '<img src="'.e($img).'" alt="'.e($post->title).'" loading="lazy">' : '<div class="mc-news-fallback">'.e($initial).'</div>')
+                .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 100vw').' alt="'.e($post->title).'" loading="lazy">' : '<div class="mc-news-fallback">'.e($initial).'</div>')
                 .'</a><div class="mc-news-body">'
                 .'<time class="mc-news-date">'.e($date).'</time>'
                 .'<h3 class="mc-card-title"><a href="'.e($post->publicUrl()).'">'.e($post->title).'</a></h3>'
@@ -836,6 +850,25 @@ HTML;
         $csrf = e(csrf_token());
         $methods = array_values(PaymentManager::availableMethods());
 
+        $waLabel = e(__('cms.shop.send_whatsapp'));
+        $statusLabel = e(__('cms.shop.status_link'));
+        // Receipts go out by email, so only ask for an address when the site can send one.
+        $emailField = NotificationService::emailEnabled()
+            ? '<div class="mc-field"><input type="email" name="customer_email" maxlength="150" autocomplete="email" placeholder="'.e(__('cms.shop.email_receipt_placeholder')).'"></div>'
+            : '';
+        $bankLabels = e((string) json_encode([
+            'bank_name' => __('cms.shop.bank_name'),
+            'bank_account' => __('cms.shop.bank_account'),
+            'bank_holder' => __('cms.shop.bank_holder'),
+            'hint' => __('cms.shop.transfer_hint'),
+        ]));
+
+        // No way to pay (no WhatsApp number, nothing else switched on): say so instead of a form that fails.
+        $closed = $methods === []
+            ? '<p class="mc-checkout-msg is-error">'.e(__('cms.shop.checkout_closed')).'</p>'
+            : '';
+        $submitDisabled = $methods === [] ? ' disabled' : '';
+
         $methodRadios = '';
         foreach ($methods as $idx => $m) {
             $checked = $idx === 0 ? ' checked' : '';
@@ -843,21 +876,24 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}">
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
         <div class="mc-drawer-head">
             <h3>Shopping Cart</h3>
-            <button type="button" class="mc-drawer-close" data-mc-close-cart>&times;</button>
+            <button type="button" class="mc-drawer-close" data-mc-close-cart aria-label="Close">&times;</button>
         </div>
         <div id="mc-cart-items" class="mc-drawer-body"></div>
         <form id="mc-checkout-form" class="mc-drawer-foot">
             <div class="mc-cart-total"><span>Total</span><strong id="mc-cart-total-val">{$currency} 0.00</strong></div>
             <div class="mc-field"><input type="text" name="customer_name" required placeholder="Full Name *"></div>
             <div class="mc-field"><input type="text" name="customer_phone" required placeholder="Phone / WhatsApp *"></div>
+            {$emailField}
             <div class="mc-field"><input type="text" name="customer_address" placeholder="Delivery Address (Optional)"></div>
+            <input type="text" name="_hp_website" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="mc-pay-list">{$methodRadios}</div>
-            <p id="mc-checkout-msg" class="mc-checkout-msg" hidden></p>
-            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full">Place Order</button>
+            {$closed}
+            <div id="mc-checkout-msg" class="mc-checkout-msg" hidden></div>
+            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full"{$submitDisabled}>Place Order</button>
         </form>
     </aside>
 </div>

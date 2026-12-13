@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Support\Cms;
+use App\Support\Installer;
+use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -29,10 +31,22 @@ class InstallCmsCommand extends Command
 
     public function handle(): int
     {
-        if (SiteMode::isSetupCompleted() && ! $this->option('force')) {
+        $alreadyInstalled = SiteMode::isSetupCompleted();
+        if ($alreadyInstalled && ! $this->option('force')) {
             $this->warn('Mudah CMS is already installed. Pass --force to reconfigure.');
 
             return self::FAILURE;
+        }
+
+        // Before anything is encrypted: give the site its own key (a fresh checkout has none,
+        // and older release ZIPs shipped a shared one).
+        if (! Installer::ensureAppKey() || (! $alreadyInstalled && ! Installer::replacePendingReleaseKey())) {
+            $this->error('Could not save a security key to '.Installer::envPath().'. Make the file writable and try again.');
+
+            return self::FAILURE;
+        }
+        if ($alreadyInstalled && Installer::hasPendingReleaseKey()) {
+            $this->warn('This site still uses the shared release key. Run "php artisan cms:rotate-key" afterwards.');
         }
 
         $this->info('Running database migrations...');
@@ -72,16 +86,22 @@ class InstallCmsCommand extends Command
             ? $this->ask('Super Admin Name', 'Super Admin')
             : 'Super Admin'));
 
-        $adminEmail = (string) ($this->option('admin-email') ?: ($this->input->isInteractive()
-            ? $this->ask('Super Admin Email', 'admin@example.com')
-            : 'admin@example.com'));
+        $adminEmail = strtolower(trim((string) ($this->option('admin-email') ?: ($this->input->isInteractive()
+            ? $this->ask('Super Admin Email')
+            : ''))));
+
+        if (! filter_var($adminEmail, FILTER_VALIDATE_EMAIL) || in_array($adminEmail, Installer::DEMO_EMAILS, true)) {
+            $this->error('Enter a real Super Admin email with --admin-email (the demo addresses are not allowed).');
+
+            return self::FAILURE;
+        }
 
         $adminPassword = (string) ($this->option('admin-password') ?: ($this->input->isInteractive()
-            ? $this->secret('Super Admin Password (min 8 chars, leave empty for "password")') ?: 'password'
-            : 'password'));
+            ? $this->secret('Super Admin Password (min 8 chars)')
+            : ''));
 
-        if (strlen($adminPassword) < 8) {
-            $this->error('Admin password must be at least 8 characters.');
+        if (PasswordPolicy::isWeak($adminPassword)) {
+            $this->error('Choose a stronger Super Admin password with --admin-password: at least 8 characters with letters and numbers, not a common one.');
 
             return self::FAILURE;
         }
@@ -99,8 +119,8 @@ class InstallCmsCommand extends Command
         Cms::setSetting('shop_currency', 'RM', 'shop');
         Cms::setSetting('shop_enable_whatsapp', '1', 'shop');
 
-        User::updateOrCreate(
-            ['email' => strtolower(trim($adminEmail))],
+        $admin = User::updateOrCreate(
+            ['email' => $adminEmail],
             [
                 'name' => $adminName,
                 'password' => $adminPassword,
@@ -109,9 +129,16 @@ class InstallCmsCommand extends Command
             ]
         );
 
+        $removedDemo = Installer::removeDemoAccounts($admin->id);
+
         $result = SiteMode::apply($mode, switchTheme: true, seedDemoIfEmpty: $loadDemo);
         Cms::setSetting('setup_completed', '1', 'technical');
         Cms::flushMemoryCache();
+        Installer::markInstalled();
+
+        if ($removedDemo > 0) {
+            $this->info("Removed {$removedDemo} demo account(s) that used the default password.");
+        }
 
         $this->newLine();
         $this->info('Mudah CMS installation completed!');

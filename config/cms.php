@@ -6,7 +6,7 @@ return [
     | Mudah CMS Version & Repository Metadata
     |--------------------------------------------------------------------------
     */
-    'version' => '1.1.2',
+    'version' => '1.1.3',
     'github_url' => 'https://github.com/dhiyafaris/MudahCMS',
 
     /*
@@ -37,6 +37,18 @@ return [
     |--------------------------------------------------------------------------
     */
     'max_revisions' => 20,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted Proxies (Cloudflare / host load balancer)
+    |--------------------------------------------------------------------------
+    | Empty (default): visitor IPs are taken as-is. Behind Cloudflare set
+    | TRUSTED_PROXIES=cloudflare; behind another proxy list its IPs/ranges,
+    | comma separated (they can be combined: "cloudflare,10.0.0.5").
+    | Only set this when a proxy really sits in front of the site: otherwise
+    | visitors could fake their IP and slip past login lockouts.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES', ''),
 
     /*
     |--------------------------------------------------------------------------

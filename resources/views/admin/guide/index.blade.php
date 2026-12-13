@@ -167,7 +167,7 @@
         {{ __('cms.guide.no_match') }}
     </p>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
         (function () {
             const input = document.getElementById('guide-search');
             const cards = document.querySelectorAll('[data-guide-card]');

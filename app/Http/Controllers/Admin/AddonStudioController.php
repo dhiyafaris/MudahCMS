@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AddonState;
 use App\Support\AddonManager;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -213,7 +214,10 @@ class AddonStudioController extends Controller
 
     public function destroy(string $slug): RedirectResponse
     {
-        $dir = AddonManager::addonsPath().'/'.$slug;
+        $dir = ExtensionSlug::directory(AddonManager::addonsPath(), $slug);
+        if ($dir === null) {
+            abort(404);
+        }
         if (File::isDirectory($dir)) {
             File::deleteDirectory($dir);
         }

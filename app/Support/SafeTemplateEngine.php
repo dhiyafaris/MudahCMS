@@ -14,6 +14,14 @@ class SafeTemplateEngine
 {
     private const MAX_DEPTH = 12;
 
+    /**
+     * Settings a template may read via cms.setting(). Everything else (SMTP, Telegram,
+     * security, admin path, AI keys) is private and returns the template's default.
+     */
+    private const PUBLIC_SETTING_KEYS = [
+        'site_title', 'site_tagline', 'phone', 'whatsapp', 'email', 'address', 'footer_text',
+    ];
+
     /** @var array<string, mixed> */
     private array $rootContext = [];
 
@@ -225,21 +233,25 @@ class SafeTemplateEngine
     }
 
     /**
-     * Replace {{{ raw }}} and {{ escaped }} expressions safely.
+     * Replace {{{ raw }}} and {{ escaped }} expressions in a single left-to-right pass.
+     *
+     * Substituted values are never scanned again, so user content that contains
+     * "{{" or "}}" is output literally instead of being evaluated as template code.
      *
      * @param  array<string, mixed>  $context
      */
     private function replaceExpressions(string $text, array $context): string
     {
-        // First handle triple-brace raw outputs (only for pre-sanitized/trusted CMS fields & helpers)
-        $text = preg_replace_callback('/\{\{\{\s*(.+?)\s*\}\}\}/s', function (array $m) use ($context): string {
-            return $this->evaluateExpression($m[1], $context, true);
-        }, $text) ?? $text;
+        return preg_replace_callback(
+            '/\{\{\{\s*(.+?)\s*\}\}\}|\{\{\s*(.+?)\s*\}\}/s',
+            function (array $m) use ($context): string {
+                $isRaw = $m[1] !== null;
 
-        // Then handle standard double-brace escaped outputs
-        return preg_replace_callback('/\{\{\s*(.+?)\s*\}\}/s', function (array $m) use ($context): string {
-            return $this->evaluateExpression($m[1], $context, false);
-        }, $text) ?? $text;
+                return $this->evaluateExpression($isRaw ? $m[1] : $m[2], $context, $isRaw);
+            },
+            $text,
+            flags: PREG_UNMATCHED_AS_NULL
+        ) ?? $text;
     }
 
     /**
@@ -312,7 +324,9 @@ class SafeTemplateEngine
                 $args[3] ?? null
             ),
 
-            'cms.setting' => e((string) Cms::setting($args[0] ?? '', $args[1] ?? '')),
+            'cms.setting' => e(in_array($args[0] ?? '', self::PUBLIC_SETTING_KEYS, true)
+                ? (string) Cms::setting($args[0], $args[1] ?? '')
+                : ($args[1] ?? '')),
 
             'theme_asset' => e($this->resolveThemeAsset($args[0] ?? '')),
 

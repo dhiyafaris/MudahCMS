@@ -6,6 +6,9 @@ use App\Models\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+use function Illuminate\Support\defer;
 
 class MediaUploader
 {
@@ -18,7 +21,13 @@ class MediaUploader
             File::makeDirectory($targetDir, 0755, true);
         }
 
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
+        // Name the file after its detected content type, never the client's extension
+        // (a GIF body uploaded as "evil.html" must not be stored or served as HTML).
+        $extension = strtolower((string) $file->guessExtension());
+        $allowed = (array) config('cms.allowed_image_mimes', ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+        if ($extension === '' || ! in_array($extension, $allowed, true)) {
+            throw new InvalidArgumentException('Unsupported image type.');
+        }
         $baseName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'image';
         $baseName = Str::limit($baseName, 40, '');
         $filename = $baseName.'-'.Str::lower(Str::random(8)).'.'.$extension;
@@ -42,17 +51,23 @@ class MediaUploader
 
         $relativePath = $subDir.'/'.$filename;
 
-        return Media::create([
+        $media = Media::create([
             'filename' => $filename,
             'original_name' => $file->getClientOriginalName(),
             'path' => $relativePath,
             'mime_type' => $mimeType,
             'size' => $size,
-            'alt_text' => $altText ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+            // No made-up alt text: a file name like IMG_2034 helps no one. Written in the Media Library.
+            'alt_text' => trim((string) $altText) !== '' ? trim((string) $altText) : null,
             'width' => $width,
             'height' => $height,
             'uploaded_by' => $userId,
         ]);
+
+        // Smaller WebP copies after the response, so the upload itself stays quick.
+        defer(fn () => ImageVariants::generate($media));
+
+        return $media;
     }
 
     public static function deleteMedia(Media $media): void
@@ -61,6 +76,7 @@ class MediaUploader
         if (File::isFile($fullPath)) {
             File::delete($fullPath);
         }
+        ImageVariants::delete($media);
 
         $media->delete();
     }

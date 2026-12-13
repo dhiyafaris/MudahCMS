@@ -152,7 +152,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:920px;">
             <button type="submit" class="btn btn-primary">{{ __('cms.common.save') }}</button>
             @if(!empty($hasCustomFormFields))
-                <button type="submit" name="reset_form_fields" value="1" class="btn btn-danger-outline" onclick="return confirm('{{ __('cms.forms.confirm_reset_fields') }}');">
+                <button type="submit" name="reset_form_fields" value="1" class="btn btn-danger-outline" data-confirm="{{ __('cms.forms.confirm_reset_fields') }}">
                     {{ __('cms.forms.reset_fields_btn') }}
                 </button>
             @endif
@@ -160,7 +160,7 @@
     </form>
 
     @if(!empty($addon['form_schema']['fields']))
-        <script>
+        <script nonce="{{ cms_csp_nonce() }}">
         (function () {
             const list = document.getElementById('custom-form-fields-list');
             const addBtn = document.getElementById('add-form-field-btn');

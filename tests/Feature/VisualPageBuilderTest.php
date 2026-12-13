@@ -260,18 +260,40 @@ class VisualPageBuilderTest extends TestCase
         $zipPath = storage_path('app/test-upgrade-package.zip');
         @unlink($zipPath);
 
-        $this->artisan('cms:package-cpanel', ['--upgrade' => true, '--output' => $zipPath])
-            ->assertSuccessful();
+        // Leftovers that must never ship: a staging folder, a site upload, a tool's dot-folder.
+        $leftovers = [
+            storage_path('app/private/staging-theme-packtest/backdoor.txt'),
+            public_path('uploads/packtest.jpg'),
+            base_path('.packtest-tool/settings.json'),
+        ];
+        foreach ($leftovers as $file) {
+            File::ensureDirectoryExists(dirname($file));
+            File::put($file, 'x');
+        }
 
-        $this->assertFileExists($zipPath);
+        try {
+            $this->artisan('cms:package-cpanel', ['--upgrade' => true, '--output' => $zipPath])
+                ->assertSuccessful();
 
-        $zip = new ZipArchive();
-        $this->assertTrue($zip->open($zipPath) === true);
-        $this->assertFalse($zip->locateName('.env'));
-        $this->assertFalse($zip->locateName('database/database.sqlite'));
-        $this->assertNotFalse($zip->locateName('themes/starter/theme.json'));
-        $this->assertNotFalse($zip->locateName('public/cms-assets/builder.js'));
-        $zip->close();
+            $this->assertFileExists($zipPath);
+
+            $zip = new ZipArchive();
+            $this->assertTrue($zip->open($zipPath) === true);
+            $this->assertFalse($zip->locateName('.env'));
+            $this->assertFalse($zip->locateName('database/database.sqlite'));
+            $this->assertNotFalse($zip->locateName('themes/starter/theme.json'));
+            $this->assertNotFalse($zip->locateName('public/cms-assets/builder.js'));
+            // The uploads rules file is updated, the uploads themselves are not.
+            $this->assertNotFalse($zip->locateName('public/uploads/.htaccess'));
+            $this->assertFalse($zip->locateName('public/uploads/packtest.jpg'));
+            $this->assertFalse($zip->locateName('storage/app/private/staging-theme-packtest/backdoor.txt'));
+            $this->assertFalse($zip->locateName('.packtest-tool/settings.json'));
+            $zip->close();
+        } finally {
+            File::delete($leftovers);
+            File::deleteDirectory(storage_path('app/private/staging-theme-packtest'));
+            File::deleteDirectory(base_path('.packtest-tool'));
+        }
 
         File::delete($zipPath);
     }

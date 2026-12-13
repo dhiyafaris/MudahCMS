@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -45,10 +46,30 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Emails are stored lowercase: sign-in, password reset and the cms:reset-* commands all look
+     * accounts up in lowercase, and SQLite compares text case-sensitively.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => $value === null ? null : strtolower(trim($value)));
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return in_array($this->two_factor_method, ['totp', 'email', 'telegram'], true)
             && $this->two_factor_confirmed_at !== null;
+    }
+
+    /** Removes 2FA from the account (own choice, Super Admin reset or CLI recovery). */
+    public function clearTwoFactor(): void
+    {
+        $this->forceFill([
+            'two_factor_method' => null,
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+        ])->save();
     }
 
     public function decryptedTwoFactorSecret(): string
@@ -103,13 +124,26 @@ class User extends Authenticatable
             return false;
         }
 
+        $original = (string) $this->two_factor_recovery_codes;
+
         foreach ($hashes as $idx => $hash) {
             if (is_string($hash) && \Illuminate\Support\Facades\Hash::check($normalized, $hash)) {
                 unset($hashes[$idx]);
-                $this->two_factor_recovery_codes = \Illuminate\Support\Facades\Crypt::encryptString(
-                    json_encode(array_values($hashes))
-                );
-                $this->save();
+                $remaining = \Illuminate\Support\Facades\Crypt::encryptString(json_encode(array_values($hashes)));
+
+                // Compare-and-swap: only the request that still sees the old list can burn the code,
+                // so two simultaneous sign-ins can't both use it.
+                $burned = static::query()
+                    ->whereKey($this->getKey())
+                    ->where('two_factor_recovery_codes', $original)
+                    ->update(['two_factor_recovery_codes' => $remaining]);
+
+                if ($burned !== 1) {
+                    return false;
+                }
+
+                $this->two_factor_recovery_codes = $remaining;
+                $this->syncOriginalAttribute('two_factor_recovery_codes');
 
                 return true;
             }

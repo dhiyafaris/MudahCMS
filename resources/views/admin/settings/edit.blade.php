@@ -175,6 +175,11 @@
                         <input id="shop_currency" type="text" name="shop_currency" value="{{ old('shop_currency', $settings['shop_currency'] ?? 'RM') }}" class="form-control" maxlength="10">
                     </div>
                     <div class="form-group">
+                        <label class="form-label" for="shop_low_stock">{{ __('cms.shop.low_stock_label') }}</label>
+                        <input id="shop_low_stock" type="number" name="shop_low_stock" value="{{ old('shop_low_stock', $settings['shop_low_stock'] ?? \App\Models\Product::LOW_STOCK_DEFAULT) }}" class="form-control" min="0" max="9999" step="1">
+                        <span class="form-help">{{ __('cms.shop.low_stock_help') }}</span>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">{{ __('cms.orders.payment') }}</label>
                         <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -446,6 +451,18 @@
                             </span>
                         </label>
                     </div>
+
+                    <div class="form-group" style="margin-top:16px;">
+                        <label class="form-label" for="form_retention_months">{{ __('cms.security.form_retention_label') }}</label>
+                        <select id="form_retention_months" name="form_retention_months" class="form-control" style="max-width:260px;">
+                            @foreach(\App\Models\FormSubmission::RETENTION_CHOICES as $months)
+                                <option value="{{ $months }}" {{ (string) old('form_retention_months', $security['form_retention_months']) === $months ? 'selected' : '' }}>
+                                    {{ $months === '0' ? __('cms.security.form_retention_never') : __('cms.security.form_retention_months', ['months' => $months]) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <span class="form-help">{{ __('cms.security.form_retention_help') }}</span>
+                    </div>
                 </div>
             </div>
 
@@ -505,7 +522,7 @@
     @if(auth()->user()->isSuperAdmin())
         <form id="mudah-test-email-form" method="POST" action="{{ route('admin.settings.test-email') }}" style="display:none;">@csrf</form>
         <form id="mudah-test-telegram-form" method="POST" action="{{ route('admin.settings.test-telegram') }}" style="display:none;">@csrf</form>
-        <script>
+        <script nonce="{{ cms_csp_nonce() }}">
             (function () {
                 const modeSelect = document.getElementById('notify_email_mode');
                 const commonBox = document.getElementById('notify-email-common-fields');
@@ -522,7 +539,7 @@
         </script>
     @endif
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
         (function () {
             const list = document.getElementById('social-links-list');
             const addBtn = document.getElementById('add-social-row-btn');

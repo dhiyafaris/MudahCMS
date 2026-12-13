@@ -711,18 +711,7 @@ class SectionCatalog
 
     public static function sanitizeUrl(string $url): string
     {
-        $url = trim($url);
-        if ($url === '') {
-            return '';
-        }
-        if (str_starts_with($url, '#') || str_starts_with($url, '/')) {
-            return preg_replace('/[\r\n"\'<>]/', '', $url) ?? '';
-        }
-        if (preg_match('/^(https?:|mailto:|tel:)/i', $url)) {
-            return preg_replace('/[\r\n"\'<>]/', '', $url) ?? '';
-        }
-
-        return '';
+        return HtmlSanitizer::sanitizeLinkUrl($url);
     }
 
     /**

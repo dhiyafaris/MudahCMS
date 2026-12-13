@@ -114,7 +114,7 @@
                                         {{ __('cms.studio.open_editor') }}
                                     </a>
                                     @if($slug !== 'starter' && ! $theme['is_active'])
-                                        <form method="POST" action="{{ route('admin.themes.destroy', $slug) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                        <form method="POST" action="{{ route('admin.themes.destroy', $slug) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

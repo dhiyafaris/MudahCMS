@@ -59,12 +59,20 @@ if (! function_exists('cms_icon')) {
     }
 }
 
+if (! function_exists('cms_csp_nonce')) {
+    /** Nonce for inline <script> blocks in Blade views (see App\Support\Security\Csp). */
+    function cms_csp_nonce(): string
+    {
+        return \App\Support\Security\Csp::nonce();
+    }
+}
+
 if (! function_exists('cms_asset')) {
     function cms_asset(string $path): string
     {
         $clean = ltrim($path, '/');
         $full = public_path($clean);
-        $ver = is_file($full) ? (string) filemtime($full) : (string) config('cms.version', '1.1.2');
+        $ver = is_file($full) ? (string) filemtime($full) : (string) config('cms.version', '1.1.3');
 
         return asset($clean).'?v='.$ver;
     }

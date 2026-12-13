@@ -30,7 +30,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.2`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.3`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -48,10 +48,10 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 
 #### Step 4: Open Your Domain & Complete Web Setup Wizard
 1. Open `https://yourdomain.com` in your browser.
-2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site, detects your domain URL, and opens the **Web Setup Wizard (`/install`)**:
+2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site and opens the **Web Setup Wizard (`/install`)**. If you see *"Setup needs one more step"*, make `.env` writable (permission `644` or `664`) and reload:
    - Choose your language (**English** or **Bahasa Melayu**)
    - Pick 1 of the **6 Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery, Online Shop, or Blog*) for the **All-in-One Visual Page Builder**
-   - Enter your website name, WhatsApp number, and create your **Super Admin** email & password
+   - Enter your website name, confirm your **Website Address** (your real domain), add your WhatsApp number, and create your **Super Admin** email & password
    - Click **Complete Setup & Launch Website**
 3. You are signed straight into `/admin`, and `/install` **permanently locks itself (`404`)** so nobody else can access it.
 
@@ -62,7 +62,7 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 ### Upgrading an Existing Site (Zero Terminal — Safe!)
 
 Each GitHub Release provides **two ZIP files**:
-- **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes clean `.env` and empty `database/database.sqlite`).
+- **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes a clean `.env` with no key and an empty `database/database.sqlite`).
 - **`mudah-cms-x.y.z-upgrade.zip`** — for **Upgrading Existing Sites** (excludes `.env`, `database/database.sqlite`, and `public/uploads/` so your data is never overwritten!).
 
 #### Upgrade Steps:
@@ -70,6 +70,33 @@ Each GitHub Release provides **two ZIP files**:
 2. Download **`mudah-cms-x.y.z-upgrade.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
 3. Upload and **Extract** it directly into your site folder in cPanel File Manager, then delete the `.zip`.
 4. Open **`/admin/system`** → click **Run Database Updates** → click **Clear All Caches Now**. Done!
+
+> **Upgrading from v1.1.2 or older?** Read [Upgrading to v1.1.3](#upgrading-to-v113-read-first) first.
+
+<a id="upgrading-to-v113-read-first"></a>
+### Upgrading to v1.1.3 (Read First)
+
+v1.1.3 closes many security holes, so a few things now work differently. Go through this list once after the normal upgrade steps above.
+
+1. **Run Database Updates.** This release adds two columns (theme limits for AI tokens, order status links) and saves every account email in lowercase. Until you run it, those two features stay off.
+2. **Delete `public/robots.txt`.** The site now makes its own `/robots.txt` (with your sitemap). Extracting a ZIP never deletes old files, and the old file would win.
+3. **Everyone signs in again once.** Sessions are now tied to each password.
+4. **Security key.** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` in cPanel **Terminal** from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data. Backups saved before this can no longer be restored, so it saves a fresh backup for you.
+5. **Edited the built-in files?** The upgrade ZIP replaces `themes/starter` and the built-in add-ons. Your own themes and add-ons (other folder names) are not touched.
+6. **Custom themes with JavaScript.** Every page now has a Content Security Policy:
+   - Inline handlers such as `onclick="..."` in theme templates no longer run. Move the code into a file in the theme's `assets/js/`.
+   - Scripts loaded from other sites (CDNs) are blocked. Save a local copy in `assets/js/` instead.
+   - Video embeds work for YouTube and Vimeo only.
+   - Themes made by AI Studio or the AI API can no longer contain JavaScript.
+7. **AI API tokens.** Tokens made before this version never expire. Consider revoking them and making new ones (they can now expire and be limited to chosen themes). "Allow publishing" is now off unless ticked.
+8. **Behind Cloudflare?** Add `TRUSTED_PROXIES=cloudflare` to `.env` so sign-in limits see each visitor's real IP. Leave it empty otherwise.
+9. **Forgot password** appears on the sign-in page only when site email is on (Site Settings > Notifications). Without email, a Super Admin can run `php artisan cms:reset-password user@example.com` in Terminal.
+10. **Worth doing once:**
+    - **System & Backup > Saved Backups:** tick the daily automatic backup.
+    - **System & Backup > Smaller images for phones:** click **Create smaller copies** until it reaches 0.
+    - **Media:** add alt text to images marked *Alt text missing*.
+    - **Site Settings > E-Commerce & Checkout:** check the **Low stock at** number (default 3).
+    - **Site Settings > Admin Security:** choose whether old Form Inbox messages are deleted after 6, 12 or 24 months (default: never).
 
 ---
 
@@ -82,13 +109,12 @@ git clone https://github.com/dhiyafaris/MudahCMS.git
 cd MudahCMS
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
-php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --force
 php artisan cms:package-cpanel
 ```
 
-Upload the generated `storage/app/cpanel-deploy-*.zip` to `public_html`, extract it, set `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL=https://yourdomain.com` in `.env` (enable *Show Hidden Files* in File Manager to view `.env` and `.htaccess`), then visit your domain to run `/install`.
+Upload the generated `storage/app/cpanel-deploy-*.zip` to `public_html`, extract it, then visit your domain to run `/install`. The ZIP carries its own production `.env` with no `APP_KEY` (your site creates its own), never your local `.env`, and packaging stops if `database/database.sqlite` already has user accounts.
 
 ---
 
@@ -127,7 +153,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.2`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.3`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -145,10 +171,10 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 
 #### Langkah 4: Buka Domain Anda & Lengkapkan Web Setup Wizard
 1. Buka `https://domainanda.com` di pelayar web anda.
-2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda, mengesan URL domain, dan membuka **Web Setup Wizard (`/install`)**:
+2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda dan membuka **Web Setup Wizard (`/install`)**. Jika anda melihat *"Persediaan memerlukan satu langkah lagi"*, benarkan fail `.env` ditulis (kebenaran `644` atau `664`) dan muat semula:
    - Pilih bahasa (**Bahasa Melayu** atau **English**)
    - Pilih 1 daripada **6 Blueprint Pemula** (*Web Bisnes, Landing Page, Link-in-Bio, Galeri, Kedai Online, atau Blog*) untuk **Pembina Halaman Visual All-in-One**
-   - Masukkan nama laman/bisnes, nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
+   - Masukkan nama laman/bisnes, sahkan **Alamat Laman Web** (domain sebenar anda), nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
    - Klik **Selesaikan Pemasangan & Lancarkan Web**
 3. Anda akan terus dilog masuk ke `/admin`, dan laluan `/install` akan **dikunci secara kekal (`404`)** supaya orang luar tidak dapat mengaksesnya semula.
 
@@ -168,6 +194,33 @@ Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
 3. Muat naik dan **Extract** terus ke dalam folder laman anda di cPanel File Manager, kemudian padam fail `.zip`.
 4. Buka **`/admin/system`** → klik **Jalankan Kemas Kini Pangkalan Data** → klik **Kosongkan Semua Cache**. Selesai!
 
+> **Naik taraf daripada v1.1.2 atau lebih lama?** Baca [Naik Taraf ke v1.1.3](#naik-taraf-ke-v113-baca-dahulu) dahulu.
+
+<a id="naik-taraf-ke-v113-baca-dahulu"></a>
+### Naik Taraf ke v1.1.3 (Baca Dahulu)
+
+v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi secara berbeza. Semak senarai ini sekali selepas langkah upgrade biasa di atas.
+
+1. **Jalankan Kemas Kini Pangkalan Data.** Keluaran ini menambah dua lajur (had tema untuk token AI, pautan status pesanan) dan menyimpan setiap e-mel akaun dalam huruf kecil. Selagi belum dijalankan, dua ciri itu kekal tidak aktif.
+2. **Padam `public/robots.txt`.** Laman kini menjana `/robots.txt` sendiri (bersama sitemap anda). Ekstrak ZIP tidak pernah memadam fail lama, dan fail lama itu akan diutamakan.
+3. **Semua pengguna perlu log masuk semula sekali.** Sesi kini terikat kepada kata laluan setiap akaun.
+4. **Kunci keselamatan.** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dalam **Terminal** cPanel dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA. Sandaran yang disimpan sebelum ini tidak lagi boleh dipulihkan, jadi ia terus menyimpan sandaran baharu untuk anda.
+5. **Pernah mengubah fail terbina?** ZIP upgrade menggantikan `themes/starter` dan add-on terbina. Tema dan add-on anda sendiri (nama folder lain) tidak terjejas.
+6. **Tema tersuai dengan JavaScript.** Setiap halaman kini mempunyai Content Security Policy:
+   - Pengendali sebaris seperti `onclick="..."` dalam templat tema tidak lagi berjalan. Pindahkan kod ke fail dalam `assets/js/` tema.
+   - Skrip yang dimuatkan dari laman lain (CDN) disekat. Simpan salinan tempatan dalam `assets/js/`.
+   - Video embed hanya untuk YouTube dan Vimeo.
+   - Tema yang dibuat oleh Studio AI atau API AI tidak lagi boleh mengandungi JavaScript.
+7. **Token API AI.** Token yang dibuat sebelum versi ini tidak pernah tamat tempoh. Pertimbangkan untuk membatalkannya dan membuat yang baharu (kini boleh tamat tempoh dan dihadkan kepada tema tertentu). "Benarkan penerbitan" kini dimatikan kecuali ditandakan.
+8. **Guna Cloudflare?** Tambah `TRUSTED_PROXIES=cloudflare` dalam `.env` supaya had log masuk melihat IP sebenar setiap pelawat. Biarkan kosong jika tidak.
+9. **Lupa kata laluan** hanya dipaparkan di halaman log masuk apabila e-mel laman dihidupkan (Tetapan Laman > Notifikasi). Tanpa e-mel, Super Admin boleh menjalankan `php artisan cms:reset-password pengguna@contoh.com` dalam Terminal.
+10. **Elok dibuat sekali:**
+    - **Sistem & Sandaran > Sandaran Tersimpan:** tandakan sandaran automatik harian.
+    - **Sistem & Sandaran > Gambar lebih kecil untuk telefon:** klik **Cipta salinan lebih kecil** sehingga berbaki 0.
+    - **Media:** tambah teks alt pada gambar bertanda *Teks alt tiada*.
+    - **Tetapan Laman > E-Commerce & Checkout:** semak nombor **Stok rendah pada** (lalai 3).
+    - **Tetapan Laman > Keselamatan Admin:** pilih sama ada mesej lama Peti Borang dipadam selepas 6, 12 atau 24 bulan (lalai: jangan padam).
+
 ---
 
 ### Kaedah 2 (Untuk Pembangun — Bina ZIP Sendiri di Komputer)
@@ -179,13 +232,12 @@ git clone https://github.com/dhiyafaris/MudahCMS.git
 cd MudahCMS
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
-php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --force
 php artisan cms:package-cpanel
 ```
 
-Muat naik fail `storage/app/cpanel-deploy-*.zip` ke `public_html`, ekstrak, kemas kini `.env` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domainanda.com` — aktifkan *Show Hidden Files* dalam File Manager untuk melihat `.env` dan `.htaccess`), kemudian buka domain anda untuk menjalankan `/install`.
+Muat naik fail `storage/app/cpanel-deploy-*.zip` ke `public_html`, ekstrak, kemudian buka domain anda untuk menjalankan `/install`. ZIP ini membawa `.env` produksi sendiri tanpa `APP_KEY` (laman anda menjana kuncinya sendiri), bukan `.env` tempatan anda, dan pembungkusan akan berhenti jika `database/database.sqlite` sudah mengandungi akaun pengguna.
 
 ---
 

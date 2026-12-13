@@ -21,6 +21,20 @@ class AuthController extends Controller
 
     private const LOCKOUT_SECONDS = 900; // 15 minutes
 
+    /** Failed sign-ins allowed per account from all IPs together, so spreading guesses across IPs doesn't help. */
+    private const MAX_ACCOUNT_ATTEMPTS = 10;
+
+    /** Wrong 2FA codes allowed per account (all IPs) before the challenge locks for 10 minutes. */
+    private const MAX_2FA_ATTEMPTS = 5;
+
+    private const CHALLENGE_TTL_SECONDS = 600;
+
+    /** Lifts the per-account sign-in lock (after the owner proves who they are with a password reset). */
+    public static function clearAccountLock(string $email): void
+    {
+        RateLimiter::clear('mudah-login-account:'.sha1(strtolower(trim($email))));
+    }
+
     public function showLogin(): View
     {
         return view('admin.auth.login');
@@ -37,12 +51,15 @@ class AuthController extends Controller
         $ip = (string) $request->ip();
         $throttleKey = 'mudah-login:'.sha1($email.'|'.$ip);
         $ipKey = 'mudah-login-ip:'.sha1($ip);
+        $accountKey = 'mudah-login-account:'.sha1($email);
 
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)
-            || RateLimiter::tooManyAttempts($ipKey, self::MAX_LOGIN_ATTEMPTS * 3)) {
+            || RateLimiter::tooManyAttempts($ipKey, self::MAX_LOGIN_ATTEMPTS * 3)
+            || RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS)) {
             $seconds = max(
                 RateLimiter::availableIn($throttleKey),
-                RateLimiter::availableIn($ipKey)
+                RateLimiter::availableIn($ipKey),
+                RateLimiter::availableIn($accountKey)
             );
             $minutes = max(1, (int) ceil($seconds / 60));
 
@@ -55,9 +72,12 @@ class AuthController extends Controller
 
         /** @var User|null $user */
         $user = User::query()->where('email', $email)->first();
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // Hash something even for unknown emails, so response time doesn't reveal which accounts exist.
+        $passwordOk = Hash::check($credentials['password'], $user?->password ?? self::dummyHash());
+        if (! $user || ! $passwordOk) {
             RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
             RateLimiter::hit($ipKey, self::LOCKOUT_SECONDS);
+            RateLimiter::hit($accountKey, self::LOCKOUT_SECONDS);
 
             $attempts = RateLimiter::attempts($throttleKey);
             if ($attempts >= self::MAX_LOGIN_ATTEMPTS) {
@@ -99,6 +119,7 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+        RateLimiter::clear($accountKey);
 
         // If 2FA is active on this account, pause login and challenge for 2nd factor
         if (SecurityService::hasTwoFactorSchema() && $user->hasTwoFactorEnabled()) {
@@ -134,11 +155,8 @@ class AuthController extends Controller
             return redirect()->route('login');
         }
 
-        // Expire pending challenge after 10 minutes
-        if ((now()->timestamp - (int) ($pending['started_at'] ?? 0)) > 600) {
-            $request->session()->forget(['mudah_2fa_pending', 'mudah_2fa_otp']);
-
-            return redirect()->route('login')->withErrors(['email' => __('cms.security.challenge_expired')]);
+        if ($expired = $this->expiredChallenge($request, $pending)) {
+            return $expired;
         }
 
         return view('admin.auth.two-factor', [
@@ -153,14 +171,18 @@ class AuthController extends Controller
             return redirect()->route('login');
         }
 
+        if ($expired = $this->expiredChallenge($request, $pending)) {
+            return $expired;
+        }
+
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:32'],
         ]);
 
-        $ip = (string) $request->ip();
-        $otpThrottleKey = 'mudah-2fa:'.sha1(((string) $pending['user_id']).'|'.$ip);
+        // Keyed by account only: switching IP addresses doesn't buy more guesses.
+        $otpThrottleKey = 'mudah-2fa:'.sha1((string) $pending['user_id']);
 
-        if (RateLimiter::tooManyAttempts($otpThrottleKey, 5)) {
+        if (RateLimiter::tooManyAttempts($otpThrottleKey, self::MAX_2FA_ATTEMPTS)) {
             $minutes = max(1, (int) ceil(RateLimiter::availableIn($otpThrottleKey) / 60));
 
             return back()->withErrors(['code' => __('cms.security.login_locked', ['minutes' => $minutes])]);
@@ -181,7 +203,7 @@ class AuthController extends Controller
 
         if ($method === 'totp') {
             $secret = $user->decryptedTwoFactorSecret();
-            if ($secret !== '' && TotpService::verifyCode($secret, $input, 1)) {
+            if ($secret !== '' && TotpService::verifyCodeOnce($secret, $input, 'login:'.$user->id)) {
                 $verified = true;
             }
         } elseif (in_array($method, ['email', 'telegram'], true)) {
@@ -235,6 +257,10 @@ class AuthController extends Controller
             return redirect()->route('login');
         }
 
+        if ($expired = $this->expiredChallenge($request, $pending)) {
+            return $expired;
+        }
+
         $method = (string) ($pending['method'] ?? '');
         if (! in_array($method, ['email', 'telegram'], true)) {
             return redirect()->route('2fa.challenge');
@@ -247,7 +273,9 @@ class AuthController extends Controller
 
         /** @var User|null $user */
         $user = User::query()->find((int) $pending['user_id']);
-        if (! $user) {
+        if (! $user || ! $user->is_active) {
+            $request->session()->forget(['mudah_2fa_pending', 'mudah_2fa_otp']);
+
             return redirect()->route('login');
         }
 
@@ -273,6 +301,25 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /** A pending 2FA challenge is valid for 10 minutes, on every step (view, verify, resend). */
+    private function expiredChallenge(Request $request, array $pending): ?RedirectResponse
+    {
+        if ((now()->timestamp - (int) ($pending['started_at'] ?? 0)) <= self::CHALLENGE_TTL_SECONDS) {
+            return null;
+        }
+
+        $request->session()->forget(['mudah_2fa_pending', 'mudah_2fa_otp']);
+
+        return redirect()->route('login')->withErrors(['email' => __('cms.security.challenge_expired')]);
+    }
+
+    private static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make('mudah-cms-timing-equalizer');
     }
 
     /**

@@ -51,12 +51,75 @@ class ExtensionSecurityScanner
         'cgi', 'pl', 'py', 'rb', 'jsp', 'asp', 'aspx', 'env', 'sqlite',
     ];
 
+    /** @var array<string, array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}> */
+    private static array $scanMemo = [];
+
     /**
      * Validate an entire Theme directory before activation or installation.
      *
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
     public static function validateThemeDirectory(string $dir): array
+    {
+        return self::rememberScan('theme', $dir, fn () => self::scanThemeDirectory($dir));
+    }
+
+    /**
+     * Validate an entire Add-on directory (Zero-PHP AND Zero-JS).
+     *
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    public static function validateAddonDirectory(string $dir): array
+    {
+        return self::rememberScan('addon', $dir, fn () => self::scanAddonDirectory($dir));
+    }
+
+    /**
+     * One page load lists themes and add-ons many times. A directory is scanned once per request and
+     * scanned again as soon as any file in it changes: the key holds a hash of every file's contents.
+     *
+     * @param  callable(): array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}  $scan
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    private static function rememberScan(string $kind, string $dir, callable $scan): array
+    {
+        $fingerprint = self::directoryFingerprint($dir);
+        if ($fingerprint === null) {
+            return $scan();
+        }
+
+        if (count(self::$scanMemo) > 200) {
+            self::$scanMemo = [];
+        }
+
+        return self::$scanMemo[$kind.'|'.$dir.'|'.$fingerprint] ??= $scan();
+    }
+
+    private static function directoryFingerprint(string $dir): ?string
+    {
+        if (! is_dir($dir)) {
+            return null;
+        }
+
+        $parts = [];
+        $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS));
+        foreach ($items as $item) {
+            $path = $item->getPathname();
+            // Links and unreadable files make the scan fail anyway: never reuse a result for them.
+            if ($item->isLink() || ! $item->isFile() || ($hash = @hash_file('xxh128', $path)) === false) {
+                return null;
+            }
+            $parts[] = $path.':'.$hash;
+        }
+        sort($parts);
+
+        return hash('xxh128', implode("\n", $parts));
+    }
+
+    /**
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    private static function scanThemeDirectory(string $dir): array
     {
         $errors = [];
         $manifest = null;
@@ -105,11 +168,9 @@ class ExtensionSecurityScanner
     }
 
     /**
-     * Validate an entire Add-on directory (Zero-PHP AND Zero-JS).
-     *
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
-    public static function validateAddonDirectory(string $dir): array
+    private static function scanAddonDirectory(string $dir): array
     {
         $errors = [];
         $manifest = null;
@@ -172,18 +233,40 @@ class ExtensionSecurityScanner
             return ['Invalid or unsafe file path.'];
         }
 
-        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
-        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
-
-        if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
-            return ["File type '.{$ext}' is not permitted in a {$kind}."];
+        if ($problem = self::fileNameProblem($relativePath, $kind)) {
+            return [$problem];
         }
+
+        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
 
         if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relativePath, 'assets/')) {
             return ['JavaScript files in a theme are only permitted inside the assets/ directory.'];
         }
 
         return self::scanFileContents($kind, $relativePath, $ext, $content);
+    }
+
+    /**
+     * Why a file name is not allowed in a theme/add-on (hidden file, PHP double extension,
+     * banned or unknown extension), or null. Shared by the ZIP listing and the folder scan.
+     */
+    private static function fileNameProblem(string $relative, string $kind): ?string
+    {
+        $filename = basename($relative);
+        if (str_starts_with($filename, '.')) {
+            return "Hidden file is not allowed: {$relative}";
+        }
+        // Double extensions like evil.php.jpg or shell.php.html
+        if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
+            return "Forbidden executable/PHP filename detected: {$relative}";
+        }
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
+        if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
+            return "File '{$relative}' has disallowed extension '.{$ext}' for a {$kind}.";
+        }
+
+        return null;
     }
 
     /**
@@ -211,6 +294,7 @@ class ExtensionSecurityScanner
 
         // Detect optional single top-level directory inside ZIP
         $entries = [];
+        $nameErrors = [];
         $totalSize = 0;
         $topDirs = [];
 
@@ -245,7 +329,19 @@ class ExtensionSecurityScanner
                 $topDirs[$parts[0]] = true;
             }
 
+            // Refuse banned files from the ZIP's file list, before anything is written to disk,
+            // so a PHP shell never lands on the server even for a moment.
+            if (! str_ends_with($name, '/') && ($problem = self::fileNameProblem($name, $kind))) {
+                $nameErrors[] = $problem;
+            }
+
             $entries[] = [$i, $name];
+        }
+
+        if ($nameErrors !== []) {
+            $zip->close();
+
+            return ['valid' => false, 'errors' => $nameErrors, 'slug' => null, 'staging_dir' => null, 'manifest' => null];
         }
 
         $stripPrefix = '';
@@ -307,9 +403,9 @@ class ExtensionSecurityScanner
         }
 
         $rawSlug = (string) ($result['manifest']['slug'] ?? ($stripPrefix !== '' ? rtrim($stripPrefix, '/') : ($result['manifest']['name'] ?? 'custom')));
-        $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $rawSlug), '-'));
+        $slug = ExtensionSlug::normalize($rawSlug);
         if ($slug === '' || in_array($slug, ['starter', 'core', 'admin'], true)) {
-            $slug = ($slug ?: $kind).'-custom';
+            $slug = ExtensionSlug::normalize(($slug ?: $kind).'-custom');
         }
 
         return [
@@ -322,16 +418,38 @@ class ExtensionSecurityScanner
     }
 
     /**
-     * Sanitize CSS string before inlining into <style> tags.
+     * Add-on CSS printed into <head>. A stylesheet that hides anything dangerous (even behind
+     * CSS escapes like "@\69mport" or "\6a avascript:") is dropped whole rather than patched.
      */
     public static function sanitizeCss(string $css): string
     {
-        $css = preg_replace('#</style#i', '', $css) ?? $css;
-        $css = preg_replace('/@import\b[^;]*;?/i', '', $css) ?? $css;
-        $css = preg_replace('/expression\s*\([^)]*\)/i', '', $css) ?? $css;
-        $css = preg_replace('/url\s*\(\s*["\']?\s*javascript:[^)]*\)/i', '', $css) ?? $css;
+        return self::cssDangers($css, true) === [] ? trim($css) : '';
+    }
 
-        return trim($css);
+    /**
+     * @return list<string>
+     */
+    public static function cssDangers(string $css, bool $strict): array
+    {
+        // Undo CSS escapes (\69 or \i) and comments so a keyword can't be split or disguised.
+        $plain = (string) preg_replace_callback(
+            '/\\\\([0-9a-f]{1,6})\s?|\\\\(.)/i',
+            fn (array $m) => isset($m[2]) && $m[2] !== '' ? $m[2] : mb_chr((int) hexdec($m[1]) ?: 0xFFFD),
+            (string) preg_replace('#/\*.*?\*/#s', '', $css)
+        );
+
+        $dangers = [];
+        if (preg_match('#</\s*style|<\s*/?\s*script#i', $plain)) {
+            $dangers[] = 'HTML tags such as </style> are not permitted inside CSS.';
+        }
+        if (preg_match('/expression\s*\(|(java|vb)script\s*:|behavior\s*:|-moz-binding/i', $plain)) {
+            $dangers[] = 'Unsafe CSS expression/javascript URL detected.';
+        }
+        if ($strict && preg_match('/@import\b/i', $plain)) {
+            $dangers[] = 'External @import rules are not permitted in Add-on CSS.';
+        }
+
+        return $dangers;
     }
 
     /**
@@ -340,7 +458,6 @@ class ExtensionSecurityScanner
     private static function scanAllFiles(string $dir, string $kind): array
     {
         $errors = [];
-        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
 
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS)
@@ -361,23 +478,12 @@ class ExtensionSecurityScanner
             $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($realBase))), '/');
             $filename = $fileInfo->getFilename();
 
-            // Block dotfiles (.htaccess, .env, etc.)
-            if (str_starts_with($filename, '.')) {
-                $errors[] = "Hidden file is not allowed: {$relative}";
-                continue;
-            }
-
-            // Detect double extensions like evil.php.jpg or shell.php.html
-            if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
-                $errors[] = "Forbidden executable/PHP filename detected: {$relative}";
+            if ($problem = self::fileNameProblem($relative, $kind)) {
+                $errors[] = $problem;
                 continue;
             }
 
             $ext = strtolower($fileInfo->getExtension());
-            if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
-                $errors[] = "File '{$relative}' has disallowed extension '.{$ext}' for a {$kind}.";
-                continue;
-            }
 
             if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relative, 'assets/')) {
                 $errors[] = "Theme JS file '{$relative}' must be placed inside assets/.";
@@ -388,6 +494,63 @@ class ExtensionSecurityScanner
                 $content = (string) File::get($fullPath);
                 $errors = array_merge($errors, self::scanFileContents($kind, $relative, $ext, $content));
             }
+        }
+
+        return $errors;
+    }
+
+    /** Limits for AI / API file bundles, so one request can't fill the disk. */
+    public const MAX_BUNDLE_FILES = 30;
+
+    public const MAX_BUNDLE_FILE_BYTES = 200_000;
+
+    public const MAX_BUNDLE_TOTAL_BYTES = 1_000_000;
+
+    /**
+     * @param  array<array-key, mixed>  $files
+     * @return list<string>
+     */
+    public static function bundleSizeErrors(array $files): array
+    {
+        if (count($files) > self::MAX_BUNDLE_FILES) {
+            return ['Bundle has too many files (max '.self::MAX_BUNDLE_FILES.').'];
+        }
+
+        $total = 0;
+        foreach ($files as $path => $content) {
+            $bytes = is_string($content) ? strlen($content) : 0;
+            if ($bytes > self::MAX_BUNDLE_FILE_BYTES) {
+                return ["{$path}: file is too large (max ".intdiv(self::MAX_BUNDLE_FILE_BYTES, 1000).' KB).'];
+            }
+            $total += $bytes;
+        }
+
+        return $total > self::MAX_BUNDLE_TOTAL_BYTES
+            ? ['Bundle is too large (max '.intdiv(self::MAX_BUNDLE_TOTAL_BYTES, 1000).' KB in total).']
+            : [];
+    }
+
+    /**
+     * The Zero-JS rules for HTML: used for every add-on template and for every HTML file an AI
+     * writes into a theme (AI bundles may never add JavaScript; uploaded theme ZIPs are trusted).
+     *
+     * @return list<string>
+     */
+    public static function zeroJsErrors(string $relative, string $html): array
+    {
+        $errors = [];
+        if (preg_match('/<\s*script\b/i', $html)) {
+            $errors[] = "{$relative}: <script> tags are forbidden here (Zero-JS Sandbox).";
+        }
+        if (preg_match('/\bon[a-z]+\s*=/i', $html)) {
+            $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden here.";
+        }
+        // Entities decoded first: "jav&#x61;script&colon;" is still javascript:.
+        if (preg_match('/(javascript|vbscript)\s*:/i', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden here.";
+        }
+        if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $html)) {
+            $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden here.";
         }
 
         return $errors;
@@ -418,37 +581,25 @@ class ExtensionSecurityScanner
             }
 
             if ($kind === 'addon') {
-                // Add-ons are strictly ZERO-JS!
-                if (preg_match('/<\s*script\b/i', $content)) {
-                    $errors[] = "{$relative}: <script> tags are forbidden in Add-ons (Zero-JS Sandbox).";
-                }
-                if (preg_match('/\bon[a-z]+\s*=/i', $content)) {
-                    $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden in Add-ons.";
-                }
-                if (preg_match('/(javascript|vbscript)\s*:/i', $content)) {
-                    $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden in Add-ons.";
-                }
-                if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $content)) {
-                    $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden in Add-ons.";
+                array_push($errors, ...self::zeroJsErrors($relative, $content));
+                // Tags that would reach outside the add-on's own box (redirect, rebase links, restyle the page).
+                if (preg_match('/<\s*(meta|base|link|style|animate|set|foreignobject)\b/i', $content)) {
+                    $errors[] = "{$relative}: <meta>, <base>, <link>, <style> and SVG animation tags are not allowed in Add-ons (put styles in style.css).";
                 }
             }
         }
 
         if ($ext === 'css') {
-            if (preg_match('#</style#i', $content)) {
-                $errors[] = "{$relative}: Closing </style> tag is not permitted inside CSS.";
-            }
-            if (preg_match('/expression\s*\(|javascript\s*:/i', $content)) {
-                $errors[] = "{$relative}: Unsafe CSS expression/javascript URL detected.";
-            }
-            if ($kind === 'addon' && preg_match('/@import\b/i', $content)) {
-                $errors[] = "{$relative}: External @import rules are not permitted in Add-on CSS.";
+            foreach (self::cssDangers($content, $kind === 'addon') as $danger) {
+                $errors[] = "{$relative}: {$danger}";
             }
         }
 
         if ($ext === 'svg') {
-            if (preg_match('/<\s*script\b|\bon[a-z]+\s*=|javascript\s*:/i', $content)) {
-                $errors[] = "{$relative}: Unsafe script or event handler detected inside SVG image.";
+            // Decode entities first: "jav&#x61;script:" must not slip through.
+            $decoded = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('/<\s*(script|foreignobject|animate|set|handler|iframe|embed|object)\b|\bon[a-z]+\s*=|(java|vb)script\s*:|<!ENTITY/i', $decoded)) {
+                $errors[] = "{$relative}: Unsafe script, animation or event handler detected inside SVG image.";
             }
         }
 

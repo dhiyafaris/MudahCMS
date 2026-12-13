@@ -9,6 +9,7 @@ use App\Support\Ai\AiAddonSpec;
 use App\Support\Ai\AiThemeClient;
 use App\Support\Ai\AiThemeSpec;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
@@ -98,7 +99,7 @@ class AiThemeStudioController extends Controller
             'publish_now' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug($validated['slug']);
+        $slug = ExtensionSlug::normalize($validated['slug']);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
             return back()->withInput()->withErrors(['slug' => __('cms.ai.reserved_slug')]);
         }
@@ -172,7 +173,7 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->withErrors(['bundle_json' => $parsed['error']]);
         }
 
-        $slug = Str::slug((string) (($validated['import_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
+        $slug = ExtensionSlug::normalize((string) (($validated['import_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
         if ($slug === '') {
             $slug = 'ai-theme-'.strtolower(Str::random(5));
         }
@@ -205,14 +206,27 @@ class AiThemeStudioController extends Controller
         $validated = $request->validate([
             'token_name' => ['required', 'string', 'max:100'],
             'allow_publish' => ['nullable', 'boolean'],
+            'expires_in' => ['nullable', Rule::in(AiApiToken::EXPIRY_CHOICES)],
+            'theme_slugs' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $themeSlugs = [];
+        foreach (preg_split('/[\s,]+/', (string) ($validated['theme_slugs'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $raw) {
+            if (! ExtensionSlug::isValid($raw)) {
+                return back()->withInput()->withErrors(['theme_slugs' => __('cms.ai.token_slugs_invalid', ['slug' => $raw])]);
+            }
+            $themeSlugs[] = $raw;
+        }
+
         $abilities = ['themes:read', 'themes:write'];
-        if ($request->boolean('allow_publish', true)) {
+        if ($request->boolean('allow_publish')) {
             $abilities[] = 'themes:publish';
         }
 
-        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities);
+        $expiresIn = (string) ($validated['expires_in'] ?? AiApiToken::DEFAULT_EXPIRY);
+        $expiresAt = $expiresIn === 'never' ? null : now()->addDays((int) $expiresIn);
+
+        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities, $expiresAt, array_values(array_unique($themeSlugs)));
 
         return redirect()
             ->route('admin.ai-themes.index')
@@ -290,7 +304,7 @@ class AiThemeStudioController extends Controller
             'enable_now' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug($validated['addon_slug']);
+        $slug = ExtensionSlug::normalize($validated['addon_slug']);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_slug' => __('cms.ai.addon_reserved_slug')]);
         }
@@ -307,7 +321,7 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => $e->getMessage()]);
         }
 
-        $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $author);
+        $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $request->user()?->id, $author);
 
         if (! $attempt['ok']) {
             $repairPrompt = "Your previous add-on output failed Mudah CMS Zero-PHP & Zero-JS validation with these errors:\n- "
@@ -316,7 +330,7 @@ class AiThemeStudioController extends Controller
 
             try {
                 $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
-                $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $author);
+                $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $request->user()?->id, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => 'Repair attempt failed: '.$e->getMessage()]);
             }
@@ -354,13 +368,13 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_bundle' => $parsed['error']]);
         }
 
-        $slug = Str::slug((string) (($validated['import_addon_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
+        $slug = ExtensionSlug::normalize((string) (($validated['import_addon_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
         if ($slug === '') {
             $slug = 'ai-addon-'.strtolower(Str::random(5));
         }
 
         $files = $this->applyAddonAuthorOverride($parsed['files'], trim((string) ($validated['import_addon_author'] ?? '')));
-        $applied = AddonManager::applyBundle($slug, $files, $request->boolean('enable_now', false));
+        $applied = AddonManager::applyBundle($slug, $files, $request->boolean('enable_now', false), $request->user()?->id);
 
         if (! $applied['ok']) {
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors([
@@ -380,7 +394,7 @@ class AiThemeStudioController extends Controller
     /**
      * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
      */
-    private function parseAndApplyAddon(string $slug, string $rawResponse, bool $enable, string $author = ''): array
+    private function parseAndApplyAddon(string $slug, string $rawResponse, bool $enable, ?int $userId, string $author = ''): array
     {
         $parsed = AiAddonSpec::parseBundleFromText($rawResponse);
         if (! $parsed['ok']) {
@@ -394,7 +408,7 @@ class AiThemeStudioController extends Controller
 
         $files = $this->applyAddonAuthorOverride($parsed['files'], $author);
 
-        return AddonManager::applyBundle($slug, $files, $enable);
+        return AddonManager::applyBundle($slug, $files, $enable, $userId);
     }
 
     /**

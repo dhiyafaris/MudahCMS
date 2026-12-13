@@ -2,13 +2,17 @@
 
 use App\Http\Middleware\AuthenticateAiToken;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsureAppKey;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustConfiguredProxies;
+use App\Support\Security\SecurityService;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -19,6 +23,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Runs before cookies are encrypted, so a missing key is created first.
+        $middleware->prepend(EnsureAppKey::class);
+
+        // Real visitor IPs behind Cloudflare / a proxy, only when TRUSTED_PROXIES says so.
+        $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
+
         $middleware->web(prepend: [
             EnsureSiteInstalled::class,
         ], append: [
@@ -32,7 +42,15 @@ return Application::configure(basePath: dirname(__DIR__))
             '2fa.setup' => EnsureTwoFactorSetup::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        // Ends a session when the account's password changes elsewhere ("log out other devices" relies on it).
+        $middleware->authenticateSessions();
+
+        // Only send guests to the login page from admin URLs, so a custom admin path isn't revealed by /logout or /cms-api.
+        $middleware->redirectGuestsTo(function (Request $request) {
+            $prefix = SecurityService::resolveAdminPrefix();
+
+            return $request->is($prefix, $prefix.'/*') ? route('login') : url('/');
+        });
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

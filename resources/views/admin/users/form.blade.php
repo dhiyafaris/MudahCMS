@@ -68,4 +68,23 @@
             </form>
         </div>
     </div>
+
+    @if($isEdit && auth()->id() !== $user->id && $user->hasTwoFactorEnabled())
+        <div class="card" id="reset-2fa" style="max-width:680px;margin-top:20px;">
+            <div class="card-header">
+                <h2 class="card-title">{!! cms_icon('lock', 16) !!} {{ __('cms.users.reset_2fa_title') }}</h2>
+            </div>
+            <div class="card-body">
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.users.reset_2fa_desc') }}</p>
+                <form method="POST" action="{{ route('admin.users.reset-2fa', $user) }}" data-confirm="{{ __('cms.users.reset_2fa_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                    @csrf
+                    <div style="flex:1;min-width:220px;">
+                        <label class="form-label" for="admin_password">{{ __('cms.security.confirm_password_label') }}</label>
+                        <input id="admin_password" type="password" name="admin_password" class="form-control" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger-outline">{{ __('cms.users.reset_2fa_btn') }}</button>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection

@@ -83,6 +83,11 @@
                         <label class="form-label" for="site_tagline">{{ __('cms.settings.site_tagline') }}</label>
                         <input id="site_tagline" type="text" name="site_tagline" value="{{ old('site_tagline') }}" class="form-control" placeholder="e.g. Freshly brewed daily in Kuala Lumpur">
                     </div>
+                    <div class="form-group" style="grid-column:1/-1;">
+                        <label class="form-label" for="site_url">{{ __('cms.install.site_url') }}</label>
+                        <input id="site_url" type="url" name="site_url" value="{{ old('site_url', $suggestedUrl) }}" class="form-control" placeholder="https://yourdomain.com" required>
+                        <small style="color:#64748b;">{{ __('cms.install.site_url_help') }}</small>
+                    </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" for="whatsapp">{{ __('cms.settings.whatsapp') }} ({{ __('cms.common.optional') }})</label>
                         <input id="whatsapp" type="text" name="whatsapp" value="{{ old('whatsapp') }}" class="form-control" placeholder="60123456789">

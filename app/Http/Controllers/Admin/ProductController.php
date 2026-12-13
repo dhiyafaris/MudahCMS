@@ -118,8 +118,9 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'slug' => ['nullable', 'string', 'max:180'],
             'category' => ['nullable', 'string', 'max:80'],
-            'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
-            'compare_price' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            // At most 2 decimals, so "1.005" is refused instead of being silently rounded.
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
+            'compare_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'image_url' => ['nullable', 'string', 'max:500'],
             'short_description' => ['nullable', 'string', 'max:300'],
             'description' => ['nullable', 'string', 'max:5000'],

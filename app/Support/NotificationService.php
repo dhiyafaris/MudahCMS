@@ -4,12 +4,15 @@ namespace App\Support;
 
 use App\Models\FormSubmission;
 use App\Models\Order;
+use App\Support\Security\SecretScrubber;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Testing\Fakes\MailFake;
 use Throwable;
+
+use function Illuminate\Support\defer;
 
 /**
  * Super Admin Email (cPanel Auto Mail / Custom SMTP) & Telegram Bot Notifications
@@ -220,6 +223,70 @@ class NotificationService
     }
 
     /**
+     * Email the buyer a receipt with their status link, after the response. Only when site
+     * email is on and the buyer gave an email address; failures are logged, never shown.
+     */
+    public static function sendOrderReceipt(Order $order, ?string $statusUrl): void
+    {
+        $email = (string) $order->customer_email;
+        if (! self::emailEnabled() || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $lines = [
+            __('cms.shop.receipt_intro', ['name' => $order->customer_name, 'site' => $siteTitle]),
+            '',
+            __('cms.shop.receipt_order', ['number' => $order->order_number]),
+        ];
+        foreach ((array) $order->items_json as $item) {
+            $sub = number_format(((int) ($item['subtotal_sen'] ?? 0)) / 100, 2);
+            $lines[] = '- '.(int) ($item['qty'] ?? 1).'x '.(string) ($item['name'] ?? '').' ('.$currency.' '.$sub.')';
+        }
+        $lines[] = __('cms.shop.receipt_total', ['total' => $order->formattedTotal($currency)]);
+        if ($statusUrl !== null) {
+            $lines[] = '';
+            $lines[] = __('cms.shop.receipt_status_link', ['days' => Order::STATUS_LINK_DAYS]);
+            $lines[] = $statusUrl;
+        }
+
+        $subject = __('cms.shop.receipt_subject', ['site' => $siteTitle, 'number' => $order->order_number]);
+        $body = implode("\n", $lines);
+
+        defer(function () use ($email, $subject, $body) {
+            try {
+                self::sendEmailNow(self::configSummary(), [$email], $subject, $body);
+            } catch (Throwable $e) {
+                Log::warning('Mudah CMS order receipt email failed: '.self::errorText($e));
+            }
+        });
+    }
+
+    /**
+     * Tell the owner (email/Telegram) that products are running low. Follows the "new order"
+     * notification switch, since it is part of the same shop flow.
+     *
+     * @param  list<\App\Models\Product>  $products
+     */
+    public static function notifyLowStock(array $products): void
+    {
+        if ($products === [] || ! self::configSummary()['notify_on_order']) {
+            return;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $lines = ["Products running low on {$siteTitle}:"];
+        foreach ($products as $product) {
+            $lines[] = "- {$product->name}: {$product->stock_qty} left";
+        }
+        $lines[] = '----------------------------------------';
+        $lines[] = 'Manage Products: '.route('admin.products.index');
+
+        self::dispatchSafe("[{$siteTitle}] Low stock (".count($products).')', implode("\n", $lines));
+    }
+
+    /**
      * Send a test email using saved Email Notification settings (returns status for Super Admin).
      *
      * @return array{ok: bool, message: string}
@@ -258,11 +325,11 @@ class NotificationService
                 'message' => __('cms.notifications.test_email_sent', ['to' => implode(', ', $recipients)]),
             ];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS test email failed: '.$e->getMessage());
+            Log::warning('Mudah CMS test email failed: '.self::errorText($e));
 
             return [
                 'ok' => false,
-                'message' => __('cms.notifications.test_email_failed', ['error' => $e->getMessage()]),
+                'message' => __('cms.notifications.test_email_failed', ['error' => self::errorText($e)]),
             ];
         }
     }
@@ -294,11 +361,11 @@ class NotificationService
 
             return ['ok' => true, 'message' => __('cms.notifications.test_telegram_sent')];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS test Telegram failed: '.$e->getMessage());
+            Log::warning('Mudah CMS test Telegram failed: '.self::errorText($e));
 
             return [
                 'ok' => false,
-                'message' => __('cms.notifications.test_telegram_failed', ['error' => $e->getMessage()]),
+                'message' => __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]),
             ];
         }
     }
@@ -334,9 +401,9 @@ class NotificationService
 
                 return ['ok' => true];
             } catch (Throwable $e) {
-                Log::warning('Mudah CMS 2FA Telegram OTP failed: '.$e->getMessage());
+                Log::warning('Mudah CMS 2FA Telegram OTP failed: '.self::errorText($e));
 
-                return ['ok' => false, 'error' => $e->getMessage()];
+                return ['ok' => false, 'error' => self::errorText($e)];
             }
         }
 
@@ -349,9 +416,44 @@ class NotificationService
 
             return ['ok' => true];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS 2FA Email OTP failed: '.$e->getMessage());
+            Log::warning('Mudah CMS 2FA Email OTP failed: '.self::errorText($e));
 
-            return ['ok' => false, 'error' => $e->getMessage()];
+            return ['ok' => false, 'error' => self::errorText($e)];
+        }
+    }
+
+    /** Whether the site can send email at all (Settings > Notifications). */
+    public static function emailEnabled(): bool
+    {
+        return self::configSummary()['email_mode'] !== self::EMAIL_MODE_OFF;
+    }
+
+    /**
+     * Email a password reset link to the account owner. Failures are logged, never shown,
+     * so the page cannot reveal which emails have accounts.
+     */
+    public static function sendPasswordResetLink(\App\Models\User $user, string $url): bool
+    {
+        if (! self::emailEnabled()) {
+            return false;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $minutes = (int) config('auth.passwords.users.expire', 60);
+
+        try {
+            self::sendEmailNow(
+                self::configSummary(),
+                [$user->email],
+                __('cms.auth.reset_email_subject', ['site' => $siteTitle]),
+                __('cms.auth.reset_email_body', ['site' => $siteTitle, 'email' => $user->email, 'url' => $url, 'minutes' => $minutes]),
+            );
+
+            return true;
+        } catch (Throwable $e) {
+            Log::warning('Mudah CMS password reset email failed: '.self::errorText($e));
+
+            return false;
         }
     }
 
@@ -376,6 +478,12 @@ class NotificationService
 
     private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null): void
     {
+        // Send after the response: a visitor's checkout or form submit never waits on SMTP or Telegram.
+        defer(fn () => self::sendAlertNow($subject, $body, $replyTo));
+    }
+
+    private static function sendAlertNow(string $subject, string $body, ?string $replyTo): void
+    {
         $cfg = self::configSummary();
 
         // 1. Email channel (non-blocking)
@@ -385,7 +493,7 @@ class NotificationService
                 try {
                     self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS email notification failed: '.$e->getMessage());
+                    Log::warning('Mudah CMS email notification failed: '.self::errorText($e));
                 }
             }
         }
@@ -398,7 +506,7 @@ class NotificationService
                 try {
                     self::sendTelegramNow($token, $chatId, $subject."\n\n".$body);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS Telegram notification failed: '.$e->getMessage());
+                    Log::warning('Mudah CMS Telegram notification failed: '.self::errorText($e));
                 }
             }
         }
@@ -466,6 +574,12 @@ class NotificationService
                 $message->replyTo($replyTo);
             }
         });
+    }
+
+    /** Error text safe to show or log: the Telegram token sits in the request URL, so strip URLs and secrets. */
+    private static function errorText(Throwable $e): string
+    {
+        return SecretScrubber::clean($e->getMessage(), [self::decryptedTelegramToken(), self::decryptedSmtpPassword()]);
     }
 
     private static function sendTelegramNow(string $token, string $chatId, string $text): void

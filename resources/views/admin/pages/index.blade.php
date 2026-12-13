@@ -125,7 +125,7 @@
                                                 {{ __('cms.common.view') }}
                                             </a>
                                             @if(!$page->is_home)
-                                                <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                                <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-danger-outline btn-sm">

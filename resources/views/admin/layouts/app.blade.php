@@ -165,7 +165,7 @@
                 <footer class="admin-brand-footer" data-cms-admin-footer>
                     <span>&copy; {{ date('Y') }} <a href="{{ config('cms.github_url', 'https://github.com/dhiyafaris/MudahCMS') }}" target="_blank" rel="noopener noreferrer">{{ __('cms.app_name') }}</a></span>
                     <span>&middot;</span>
-                    <span>v{{ config('cms.version', '1.1.2') }}</span>
+                    <span>v{{ config('cms.version', '1.1.3') }}</span>
                 </footer>
             @endif
         </main>

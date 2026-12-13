@@ -8,7 +8,10 @@
             <h1 class="page-title">{{ __('cms.orders.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.orders.subtitle') }}</p>
         </div>
-        <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">{{ __('cms.nav.products') }}</a>
+        <div class="btn-group">
+            <a href="{{ route('admin.orders.export', array_filter(['status' => $selectedStatus])) }}" class="btn btn-secondary">{!! cms_icon('download', 15) !!} {{ __('cms.common.export_csv') }}</a>
+            <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">{{ __('cms.nav.products') }}</a>
+        </div>
     </div>
 
     <div class="card">
@@ -83,7 +86,7 @@
                                     </form>
                                 </td>
                                 <td>
-                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" onsubmit="return confirm('Delete this order?');">
+                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" data-confirm="Delete this order?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

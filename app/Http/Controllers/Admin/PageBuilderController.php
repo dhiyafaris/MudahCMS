@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\Revision;
 use App\Support\Cms;
+use App\Support\PageBuilder\BuilderPolicy;
 use App\Support\PageBuilder\SectionCatalog;
 use App\Support\PageBuilder\SectionRenderer;
+use App\Support\Security\Csp;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\JsonResponse;
@@ -99,10 +101,8 @@ class PageBuilderController extends Controller
 
         $blueprint = (string) ($validated['blueprint'] ?? 'blank');
         $sections = SectionCatalog::blueprint($blueprint);
-        $this->ensureModulesEnabledForSections($sections);
-        if (SiteMode::exists($blueprint)) {
-            SiteMode::seedSampleDataForMode($blueprint);
-        }
+        BuilderPolicy::enableModulesFor($request->user(), $sections);
+        BuilderPolicy::seedSampleDataFor($request->user(), $blueprint);
 
         $createData = [
             'title' => $validated['title'],
@@ -132,16 +132,15 @@ class PageBuilderController extends Controller
             return response('Please run Database Updates in Admin -> System first.', 409);
         }
 
+        Csp::adoptNonce($request->header('X-Cms-Csp-Nonce'));
+
         $rawSections = $request->input('sections', []);
         if (! is_array($rawSections)) {
             $rawSections = [];
         }
 
-        $sections = SectionCatalog::sanitizeSections($rawSections);
-        if ($this->isStructureLockedFor($request)) {
-            $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
-            $sections = SectionCatalog::mergeContentOnly($baseline, $sections);
-        }
+        $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
+        $sections = BuilderPolicy::prepareSections($request->user(), $rawSections, $baseline);
 
         $hideHeader = $request->has('hide_header')
             ? $request->boolean('hide_header')
@@ -200,11 +199,8 @@ class PageBuilderController extends Controller
 
         $validated = $request->validate($rules);
 
-        $sanitizedSections = SectionCatalog::sanitizeSections($validated['sections']);
-        if ($structureLocked) {
-            $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
-            $sanitizedSections = SectionCatalog::mergeContentOnly($baseline, $sanitizedSections);
-        }
+        $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
+        $sanitizedSections = BuilderPolicy::prepareSections($request->user(), $validated['sections'], $baseline);
 
         // Record revision snapshot before overwriting
         Revision::record(
@@ -253,7 +249,7 @@ class PageBuilderController extends Controller
         }
 
         $page->update($updateData);
-        $this->ensureModulesEnabledForSections($sanitizedSections);
+        BuilderPolicy::enableModulesFor($request->user(), $sanitizedSections);
 
         return response()->json([
             'ok' => true,
@@ -288,10 +284,8 @@ class PageBuilderController extends Controller
 
         $blueprint = (string) $validated['blueprint'];
         $sections = SectionCatalog::blueprint($blueprint);
-        $this->ensureModulesEnabledForSections($sections);
-        if (SiteMode::exists($blueprint)) {
-            SiteMode::seedSampleDataForMode($blueprint);
-        }
+        BuilderPolicy::enableModulesFor($request->user(), $sections);
+        BuilderPolicy::seedSampleDataFor($request->user(), $blueprint);
 
         $recommendHideChrome = $blueprint === SiteMode::MODE_LINK_IN_BIO;
 
@@ -301,34 +295,6 @@ class PageBuilderController extends Controller
             'hide_header' => $recommendHideChrome,
             'hide_footer' => $recommendHideChrome,
         ]);
-    }
-
-    /**
-     * Auto-enable matching Admin modules whenever a page uses Products, Gallery, Bio Links, or Latest News.
-     *
-     * @param  list<array<string, mixed>>  $sections
-     */
-    private function ensureModulesEnabledForSections(array $sections): void
-    {
-        $map = [
-            'products' => 'shop',
-            'gallery' => 'gallery',
-            'link_list' => 'bio_links',
-            'latest_news' => 'blog',
-        ];
-
-        $changed = false;
-        foreach ($sections as $sec) {
-            $type = (string) ($sec['type'] ?? '');
-            if (isset($map[$type]) && ! Cms::moduleEnabled($map[$type])) {
-                Cms::setSetting('module_'.$map[$type], '1', 'modules');
-                $changed = true;
-            }
-        }
-
-        if ($changed) {
-            Cms::flushMemoryCache();
-        }
     }
 
     /**
@@ -393,11 +359,6 @@ class PageBuilderController extends Controller
 
     private function isStructureLockedFor(Request $request): bool
     {
-        $user = $request->user();
-        if (! $user || $user->isSuperAdmin()) {
-            return false;
-        }
-
-        return Cms::setting('lock_section_structure', '0') === '1';
+        return BuilderPolicy::isStructureLockedFor($request->user());
     }
 }

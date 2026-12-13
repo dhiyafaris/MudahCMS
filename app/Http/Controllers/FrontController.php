@@ -22,10 +22,38 @@ class FrontController extends Controller
 {
     public function home(Request $request): Response
     {
+        $metaTitle = (string) Cms::setting('default_meta_title', Cms::setting('site_title', 'Website'));
+        $metaDescription = (string) Cms::setting('default_meta_description', Cms::setting('site_tagline', ''));
+
+        // A Visual Builder home page (without a ?preview_theme= override) renders its own sections first,
+        // so the theme home data below is only loaded when it is actually used.
+        if (Schema::hasColumn('pages', 'is_home') && ThemeManager::resolvePreviewTheme() === null) {
+            $homePage = Page::query()->where('is_home', true)->first();
+            if ($homePage && $homePage->hasSections() && ($homePage->isPublished() || Cms::canInlineEdit())) {
+                $homeMetaTitle = (string) ($homePage->meta_title ?: $metaTitle);
+                $homeMetaDesc = (string) ($homePage->meta_description ?: $metaDescription);
+                PrivacyAnalytics::record($request, $homeMetaTitle);
+
+                $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($homePage->sections(), false);
+                $html = ThemeManager::renderBuiltPage($sectionsHtml, [
+                    'meta_title' => $homeMetaTitle,
+                    'meta_description' => $homeMetaDesc,
+                    'builder_page_id' => $homePage->id,
+                    'hide_header' => (bool) ($homePage->hide_header ?? false),
+                    'hide_footer' => (bool) ($homePage->hide_footer ?? false),
+                ]);
+
+                return response($html);
+            }
+        }
+
         $categoryFilter = trim((string) $request->query('category', ''));
         $searchQuery = trim((string) $request->query('q', ''));
 
-        $latestPosts = Post::query()
+        // Only load what the enabled modules can show.
+        $modules = Cms::enabledModules();
+
+        $latestPosts = ! $modules['blog'] ? [] : Post::query()
             ->published()
             ->with('author:id,name')
             ->latest('published_at')
@@ -35,7 +63,7 @@ class FrontController extends Controller
             ->map(fn (Post $p) => $this->serializePostCard($p))
             ->all();
 
-        $blogQuery = Post::query()
+        $blogQuery = ! $modules['blog'] ? collect() : Post::query()
             ->published()
             ->with('author:id,name')
             ->when($categoryFilter !== '', fn ($q) => $q->where('category', $categoryFilter))
@@ -52,7 +80,7 @@ class FrontController extends Controller
         $featuredPost = $blogPosts[0] ?? null;
         $otherBlogPosts = array_slice($blogPosts, 1);
 
-        $postCategories = Post::query()
+        $postCategories = ! $modules['blog'] ? [] : Post::query()
             ->published()
             ->whereNotNull('category')
             ->where('category', '!=', '')
@@ -66,7 +94,7 @@ class FrontController extends Controller
             ])
             ->all();
 
-        $bioLinks = Schema::hasTable('bio_links')
+        $bioLinks = $modules['bio_links'] && Schema::hasTable('bio_links')
             ? BioLink::query()->active()->get()->map(fn (BioLink $link) => [
                 'id' => $link->id,
                 'title' => $link->title,
@@ -80,7 +108,7 @@ class FrontController extends Controller
             ])->all()
             : [];
 
-        $galleryItems = Schema::hasTable('gallery_items')
+        $galleryItems = $modules['gallery'] && Schema::hasTable('gallery_items')
             ? GalleryItem::query()->published()->get()->map(fn (GalleryItem $item) => [
                 'id' => $item->id,
                 'title' => $item->title,
@@ -99,7 +127,7 @@ class FrontController extends Controller
             ->all();
 
         $currency = (string) Cms::setting('shop_currency', 'RM');
-        $products = Schema::hasTable('products')
+        $products = $modules['shop'] && Schema::hasTable('products')
             ? Product::query()->active()->get()->map(fn (Product $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
@@ -128,30 +156,6 @@ class FrontController extends Controller
             ->all();
 
         $paymentMethods = array_values(PaymentManager::availableMethods());
-
-        $metaTitle = (string) Cms::setting('default_meta_title', Cms::setting('site_title', 'Website'));
-        $metaDescription = (string) Cms::setting('default_meta_description', Cms::setting('site_tagline', ''));
-
-        // If a Visual Section Builder Home page exists (and no ?preview_theme= override), render its All-in-One sections
-        if (Schema::hasColumn('pages', 'is_home') && ThemeManager::resolvePreviewTheme() === null) {
-            $homePage = Page::query()->where('is_home', true)->first();
-            if ($homePage && $homePage->hasSections() && ($homePage->isPublished() || Cms::canInlineEdit())) {
-                $homeMetaTitle = (string) ($homePage->meta_title ?: $metaTitle);
-                $homeMetaDesc = (string) ($homePage->meta_description ?: $metaDescription);
-                PrivacyAnalytics::record($request, $homeMetaTitle);
-
-                $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($homePage->sections(), false);
-                $html = ThemeManager::renderBuiltPage($sectionsHtml, [
-                    'meta_title' => $homeMetaTitle,
-                    'meta_description' => $homeMetaDesc,
-                    'builder_page_id' => $homePage->id,
-                    'hide_header' => (bool) ($homePage->hide_header ?? false),
-                    'hide_footer' => (bool) ($homePage->hide_footer ?? false),
-                ]);
-
-                return response($html);
-            }
-        }
 
         PrivacyAnalytics::record($request, $metaTitle);
 
@@ -192,9 +196,15 @@ class FrontController extends Controller
             abort(404);
         }
 
+        // Re-check stored URLs so older entries such as "//evil.com" cannot act as an open redirect.
+        $target = HtmlSanitizer::sanitizeLinkUrl($bioLink->url);
+        if ($target === '' || str_starts_with($target, '#')) {
+            abort(404);
+        }
+
         $bioLink->increment('click_count');
 
-        return redirect()->away($bioLink->url);
+        return redirect()->away($target);
     }
 
     public function posts(Request $request): Response
@@ -303,8 +313,17 @@ class FrontController extends Controller
                 'edit_url' => route('admin.posts.edit', $post),
             ],
             'related_posts' => $relatedPosts,
+            // The same post is reachable by /<blog-slug>/<slug> and the old fallback route: one canonical address.
+            'canonical_url' => $post->publicUrl(),
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
+            'share_image' => $post->featuredImageUrl() ?: '',
+            'article' => $post->isPublished() ? [
+                'headline' => $post->title,
+                'published' => ($post->published_at ?? $post->created_at)->toIso8601String(),
+                'modified' => $post->updated_at?->toIso8601String(),
+                'author' => $post->author?->name ?? '',
+            ] : null,
         ]);
 
         return response($html);

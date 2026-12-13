@@ -15,6 +15,11 @@ class Revision extends Model
     public const TYPE_THEME_FILE = 'theme_file';
     public const TYPE_THEME_TOKENS = 'theme_tokens';
 
+    public const TYPE_ADDON_FILE = 'addon_file';
+
+    /** Revisions of theme / add-on code: only a Super Admin may see or restore them. */
+    public const CODE_TYPES = [self::TYPE_THEME_FILE, self::TYPE_ADDON_FILE];
+
     protected $fillable = [
         'resource_type',
         'resource_key',

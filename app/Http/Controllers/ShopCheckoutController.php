@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\Cms;
+use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
+use App\Support\Shop\CheckoutRefused;
+use App\Support\Shop\StockKeeper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -17,7 +21,15 @@ class ShopCheckoutController extends Controller
 {
     public function checkout(Request $request): JsonResponse
     {
+        // Honeypot: bots fill the hidden field that people never see.
+        if (filled($request->input('_hp_website'))) {
+            return response()->json(['ok' => false, 'message' => 'Invalid submission.'], 422);
+        }
+
         $availableMethods = array_keys(PaymentManager::availableMethods());
+        if ($availableMethods === []) {
+            return response()->json(['ok' => false, 'message' => __('cms.shop.checkout_closed')], 422);
+        }
 
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:140'],
@@ -31,14 +43,48 @@ class ShopCheckoutController extends Controller
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
         ]);
 
-        // Honeypot check (bots fill hidden website field)
-        if (filled($request->input('hp_website'))) {
-            return response()->json(['ok' => false, 'message' => 'Invalid submission.'], 422);
+        // The same product sent on several lines becomes one line.
+        $quantities = [];
+        foreach ($validated['items'] as $entry) {
+            $id = (int) $entry['product_id'];
+            $quantities[$id] = min(99, ($quantities[$id] ?? 0) + (int) $entry['qty']);
         }
 
-        $requestedIds = collect($validated['items'])->pluck('product_id')->unique()->all();
+        try {
+            // Two buyers at the same moment can make SQLite report "database is locked"; retry.
+            $order = DB::transaction(fn () => $this->placeOrder($quantities, $validated), 3);
+        } catch (CheckoutRefused $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        NotificationService::notifyNewOrder($order);
+        NotificationService::notifyLowStock(StockKeeper::markLowStock((array) $order->items_json));
+        $statusUrl = $order->issueStatusLink();
+        NotificationService::sendOrderReceipt($order, $statusUrl);
+
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+
+        return response()->json([
+            'ok' => true,
+            'order_number' => $order->order_number,
+            'total_sen' => $order->total_sen,
+            'total_formatted' => $order->formattedTotal($currency),
+            'payment' => PaymentManager::initiate($order),
+            'status_url' => $statusUrl,
+            'message' => __('cms.shop.order_placed', ['number' => $order->order_number]),
+        ]);
+    }
+
+    /**
+     * Prices come from the database, never the browser. Runs in a transaction: a refusal rolls back any stock taken.
+     *
+     * @param  array<int, int>  $quantities  product id => quantity
+     * @param  array<string, mixed>  $validated
+     */
+    private function placeOrder(array $quantities, array $validated): Order
+    {
         $products = Product::query()
-            ->whereIn('id', $requestedIds)
+            ->whereIn('id', array_keys($quantities))
             ->where('is_active', true)
             ->get()
             ->keyBy('id');
@@ -46,17 +92,13 @@ class ShopCheckoutController extends Controller
         $lineItems = [];
         $subtotalSen = 0;
 
-        foreach ($validated['items'] as $entry) {
+        foreach ($quantities as $productId => $qty) {
             /** @var Product|null $product */
-            $product = $products->get((int) $entry['product_id']);
+            $product = $products->get($productId);
             if (! $product || ! $product->isAvailable()) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => __('cms.shop.product_unavailable'),
-                ], 422);
+                throw new CheckoutRefused(__('cms.shop.product_unavailable'));
             }
 
-            $qty = (int) $entry['qty'];
             $lineTotal = $product->price_sen * $qty;
             $subtotalSen += $lineTotal;
 
@@ -66,14 +108,18 @@ class ShopCheckoutController extends Controller
                 'price_sen' => $product->price_sen,
                 'qty' => $qty,
                 'subtotal_sen' => $lineTotal,
+                // This line took stock, so cancelling the order may give it back. Orders from
+                // before v1.1.3 never took stock and have no flag.
+                'stock' => $product->stock_qty !== null,
             ];
         }
 
-        $paymentStatus = $validated['payment_method'] === 'duitnow_qr'
-            ? Order::PAYMENT_PENDING
-            : Order::PAYMENT_UNPAID;
+        $short = StockKeeper::take($lineItems);
+        if ($short) {
+            throw new CheckoutRefused(__('cms.shop.not_enough_stock', ['name' => $short->name, 'left' => (int) $short->stock_qty]));
+        }
 
-        $order = Order::create([
+        return Order::create([
             'order_number' => Order::generateOrderNumber(),
             'customer_name' => trim($validated['customer_name']),
             'customer_phone' => trim($validated['customer_phone']),
@@ -85,22 +131,10 @@ class ShopCheckoutController extends Controller
             'total_sen' => $subtotalSen,
             'currency' => 'MYR',
             'payment_method' => $validated['payment_method'],
-            'payment_status' => $paymentStatus,
+            'payment_status' => $validated['payment_method'] === 'duitnow_qr'
+                ? Order::PAYMENT_PENDING
+                : Order::PAYMENT_UNPAID,
             'order_status' => Order::STATUS_NEW,
-        ]);
-
-        \App\Support\NotificationService::notifyNewOrder($order);
-
-        $currency = (string) Cms::setting('shop_currency', 'RM');
-        $paymentPayload = PaymentManager::initiate($order);
-
-        return response()->json([
-            'ok' => true,
-            'order_number' => $order->order_number,
-            'total_sen' => $order->total_sen,
-            'total_formatted' => $order->formattedTotal($currency),
-            'payment' => $paymentPayload,
-            'message' => __('cms.shop.order_placed', ['number' => $order->order_number]),
         ]);
     }
 }

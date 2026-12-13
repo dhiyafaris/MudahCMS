@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Cms;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,6 +21,15 @@ class Media extends Model
         'height',
         'uploaded_by',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::flushAltCache());
+        static::deleted(fn () => self::flushAltCache());
+    }
+
+    /** @var array<string, string>|null path => alt text, loaded once per request */
+    private static ?array $altByPath = null;
 
     protected function casts(): array
     {
@@ -42,7 +52,49 @@ class Media extends Model
 
     public function relativeUrl(): string
     {
-        return \App\Support\Cms::resolvePublicUrl('/'.ltrim($this->path, '/'));
+        return Cms::resolvePublicUrl('/'.ltrim($this->path, '/'));
+    }
+
+    /**
+     * The alt text written in the Media Library for an image URL on this site, or '' when the
+     * image isn't in the library or has none. Alt text that is just the file name (what older
+     * versions saved on upload) counts as none.
+     */
+    public static function altFor(string $url): string
+    {
+        $path = Cms::uploadPath($url);
+        if ($path === null) {
+            return '';
+        }
+
+        if (self::$altByPath === null) {
+            self::$altByPath = [];
+            try {
+                self::query()->whereNotNull('alt_text')->where('alt_text', '!=', '')
+                    ->get(['path', 'alt_text', 'original_name'])
+                    ->each(function (self $m) {
+                        if ($m->alt_text !== pathinfo((string) $m->original_name, PATHINFO_FILENAME)) {
+                            self::$altByPath[ltrim($m->path, '/')] = (string) $m->alt_text;
+                        }
+                    });
+            } catch (\Throwable) {
+                // No media table yet (fresh install): no alt text to find.
+            }
+        }
+
+        return self::$altByPath[$path] ?? '';
+    }
+
+    public static function flushAltCache(): void
+    {
+        self::$altByPath = null;
+    }
+
+    public function hasRealAltText(): bool
+    {
+        $alt = trim((string) $this->alt_text);
+
+        return $alt !== '' && $alt !== pathinfo((string) $this->original_name, PATHINFO_FILENAME);
     }
 
     public function humanSize(): string

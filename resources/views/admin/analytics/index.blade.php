@@ -16,7 +16,7 @@
                         {{ $stats['enabled'] ? 'Pause Tracking' : 'Resume Tracking' }}
                     </button>
                 </form>
-                <form method="POST" action="{{ route('admin.analytics.reset') }}" onsubmit="return confirm('Clear all stored visitor page view counts?');">
+                <form method="POST" action="{{ route('admin.analytics.reset') }}" data-confirm="Clear all stored visitor page view counts?">
                     @csrf
                     <button type="submit" class="btn btn-danger-outline">Reset Stats</button>
                 </form>

@@ -12,7 +12,7 @@
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-secondary">
                 {{ __('cms.nav.view_website') }} &#8599;
             </a>
-            <form method="POST" action="{{ route('admin.design.reset') }}" onsubmit="return confirm('Reset colors and typography back to theme defaults?');">
+            <form method="POST" action="{{ route('admin.design.reset') }}" data-confirm="Reset colors and typography back to theme defaults?">
                 @csrf
                 <button type="submit" class="btn btn-danger-outline">{{ __('cms.studio.reset_tokens_btn') }}</button>
             </form>
@@ -405,7 +405,7 @@
         </div>
     </form>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
         document.querySelectorAll('[data-color-picker]').forEach(function (input) {
             input.addEventListener('input', function () {
                 const badge = input.parentElement && input.parentElement.querySelector('[data-color-hex]');
@@ -484,7 +484,7 @@
                                 <td><strong>{{ $rev->label }}</strong></td>
                                 <td>{{ $rev->created_at->format('d M Y, H:i') }}</td>
                                 <td>
-                                    <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" onsubmit="return confirm('{{ __('cms.revisions.confirm_restore') }}');">
+                                    <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                         @csrf
                                         <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.revisions.restore_btn') }}</button>
                                     </form>

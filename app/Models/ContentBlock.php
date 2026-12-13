@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,16 @@ class ContentBlock extends Model
         'content',
         'updated_by',
     ];
+
+    /** The one cleaning rule for block content, used by every path that saves or restores a block. */
+    public static function sanitizeContent(string $type, string $raw): string
+    {
+        return match ($type) {
+            self::TYPE_RICHTEXT => HtmlSanitizer::sanitize($raw),
+            self::TYPE_IMAGE => HtmlSanitizer::sanitizeImageUrl($raw),
+            default => HtmlSanitizer::sanitizePlainText($raw),
+        };
+    }
 
     public function editor(): BelongsTo
     {

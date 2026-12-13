@@ -4,11 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\SecurityLog;
 use App\Support\Cms;
+use App\Support\Export\CsvExport;
+use App\Support\NotificationService;
+use App\Support\Shop\StockKeeper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrderController extends Controller
 {
@@ -27,6 +33,35 @@ class OrderController extends Controller
             'selectedStatus' => $status,
             'currency' => (string) Cms::setting('shop_currency', 'RM'),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $status = (string) $request->query('status', '');
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $user = $request->user();
+        SecurityLog::record('orders_exported', 'info', $user, $user?->email, 'Exported orders as CSV'.($status !== '' ? " (status: {$status})" : '').'.');
+
+        return CsvExport::download(
+            'orders-'.now()->format('Y-m-d').'.csv',
+            ['Order #', 'Date', 'Customer', 'Phone', 'Email', 'Address', 'Items', 'Total ('.$currency.')', 'Payment method', 'Payment status', 'Order status', 'Payment reference', 'Notes'],
+            Order::query()->when($status !== '', fn ($q) => $q->where('order_status', $status)),
+            fn (Order $o) => [
+                $o->order_number,
+                $o->created_at?->format('Y-m-d H:i'),
+                $o->customer_name,
+                $o->customer_phone,
+                $o->customer_email,
+                $o->customer_address,
+                collect((array) $o->items_json)->map(fn ($i) => (int) ($i['qty'] ?? 1).'x '.($i['name'] ?? ''))->implode('; '),
+                number_format($o->total_sen / 100, 2, '.', ''),
+                $o->payment_method,
+                $o->payment_status,
+                $o->order_status,
+                $o->payment_reference,
+                $o->notes,
+            ],
+        );
     }
 
     public function updateStatus(Request $request, Order $order): RedirectResponse
@@ -48,17 +83,47 @@ class OrderController extends Controller
             'payment_reference' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $paidAt = $order->paid_at;
-        if ($validated['payment_status'] === Order::PAYMENT_PAID && ! $paidAt) {
-            $paidAt = now();
-        }
+        // paid_at is only kept while the order is marked paid.
+        $paidAt = $validated['payment_status'] === Order::PAYMENT_PAID
+            ? ($order->paid_at ?? now())
+            : null;
 
-        $order->update([
-            'order_status' => $validated['order_status'],
-            'payment_status' => $validated['payment_status'],
-            'payment_reference' => $validated['payment_reference'] ?: $order->payment_reference,
-            'paid_at' => $paidAt,
-        ]);
+        $isCancelled = $validated['order_status'] === Order::STATUS_CANCELLED;
+        $lowStock = [];
+
+        DB::transaction(function () use ($order, $validated, $paidAt, $isCancelled, &$lowStock) {
+            // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
+            // The status is switched with a conditional update first, so a double submit (two tabs,
+            // a double click) moves the stock only once.
+            $lines = (array) $order->items_json;
+            if ($isCancelled) {
+                $switched = Order::query()->whereKey($order->id)
+                    ->where('order_status', '!=', Order::STATUS_CANCELLED)
+                    ->update(['order_status' => Order::STATUS_CANCELLED]);
+                if ($switched === 1) {
+                    StockKeeper::giveBack($lines);
+                }
+            } else {
+                $switched = Order::query()->whereKey($order->id)
+                    ->where('order_status', Order::STATUS_CANCELLED)
+                    ->update(['order_status' => $validated['order_status']]);
+                if ($switched === 1) {
+                    StockKeeper::take($lines, allowShort: true);
+                    $lowStock = StockKeeper::markLowStock($lines);
+                }
+            }
+
+            $order->update([
+                'order_status' => $validated['order_status'],
+                'payment_status' => $validated['payment_status'],
+                // Keep the stored reference when the form does not send the field; an empty value clears it.
+                'payment_reference' => array_key_exists('payment_reference', $validated)
+                    ? $validated['payment_reference']
+                    : $order->payment_reference,
+                'paid_at' => $paidAt,
+            ]);
+        }, 3);
+        NotificationService::notifyLowStock($lowStock);
 
         return redirect()
             ->route('admin.orders.index')
@@ -67,7 +132,17 @@ class OrderController extends Controller
 
     public function destroy(Order $order): RedirectResponse
     {
-        $order->delete();
+        DB::transaction(function () use ($order) {
+            // An open order still holds its stock; deleting it (a test or spam order) gives it back.
+            $deleted = Order::query()->whereKey($order->id)
+                ->where('order_status', '!=', Order::STATUS_CANCELLED)
+                ->delete();
+            if ($deleted === 1) {
+                StockKeeper::giveBack((array) $order->items_json);
+            } else {
+                $order->delete();
+            }
+        }, 3);
 
         return redirect()
             ->route('admin.orders.index')

@@ -30,6 +30,10 @@ class EnsureTwoFactorSetup
             return $next($request);
         }
 
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => false, 'message' => __('cms.security.require_2fa_banner')], 403);
+        }
+
         return redirect()
             ->to(route('admin.profile.edit').'#security-2fa')
             ->with('error', __('cms.security.require_2fa_banner'));

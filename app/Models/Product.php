@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -11,6 +12,9 @@ class Product extends Model
     public const STOCK_IN_STOCK = 'in_stock';
     public const STOCK_LOW_STOCK = 'low_stock';
     public const STOCK_OUT_OF_STOCK = 'out_of_stock';
+
+    /** Settings > Shop "Low stock at": default count at or below which a product is low. */
+    public const LOW_STOCK_DEFAULT = 3;
 
     protected $fillable = [
         'name',
@@ -43,6 +47,11 @@ class Product extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true)->orderBy('sort_order')->orderByDesc('id');
+    }
+
+    public static function lowStockThreshold(): int
+    {
+        return max(0, (int) Cms::setting('shop_low_stock', (string) self::LOW_STOCK_DEFAULT));
     }
 
     public function isAvailable(): bool
@@ -80,7 +89,7 @@ class Product extends Model
             return '';
         }
 
-        return \App\Support\Cms::resolvePublicUrl($this->image_url);
+        return Cms::resolvePublicUrl($this->image_url);
     }
 
     public static function generateUniqueSlug(string $name, ?int $ignoreId = null): string

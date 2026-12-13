@@ -83,7 +83,7 @@
                         @foreach($revisions as $rev)
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;">
                                 <span>{{ $rev->created_at->format('d M, H:i') }}</span>
-                                <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" onsubmit="return confirm('{{ __('cms.revisions.confirm_restore') }}');">
+                                <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                     @csrf
                                     <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
                                 </form>

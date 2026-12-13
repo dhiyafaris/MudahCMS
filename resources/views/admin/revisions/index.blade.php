@@ -21,6 +21,7 @@
                     <option value="theme_tokens" {{ $selectedType === 'theme_tokens' ? 'selected' : '' }}>Design &amp; Colors</option>
                     @if(auth()->user()->isSuperAdmin())
                         <option value="theme_file" {{ $selectedType === 'theme_file' ? 'selected' : '' }}>Theme Files</option>
+                        <option value="addon_file" {{ $selectedType === 'addon_file' ? 'selected' : '' }}>Add-on Files</option>
                     @endif
                 </select>
                 <button type="submit" class="btn btn-secondary">{{ __('cms.common.filter') }}</button>
@@ -51,7 +52,7 @@
                                     <td>{{ $rev->user?->name ?? 'System' }}</td>
                                     <td>{{ $rev->created_at->format('d M Y, H:i:s') }}</td>
                                     <td>
-                                        <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" onsubmit="return confirm('{{ __('cms.revisions.confirm_restore') }}');">
+                                        <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                             @csrf
                                             <button type="submit" class="btn btn-primary btn-sm">
                                                 &#8634; {{ __('cms.revisions.restore_btn') }}

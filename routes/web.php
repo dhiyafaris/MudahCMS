@@ -27,8 +27,12 @@ use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
+use App\Http\Controllers\OrderStatusController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShopCheckoutController;
+use App\Http\Controllers\SitemapController;
 use App\Support\Cms;
+use App\Support\ExtensionSlug;
 use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Route;
 
@@ -42,7 +46,7 @@ $blogSlug = Cms::resolveBlogSlugForRoutes();
 |--------------------------------------------------------------------------
 */
 Route::get('/install', [InstallController::class, 'show'])->name('install.show');
-Route::post('/install', [InstallController::class, 'store'])->name('install.store');
+Route::post('/install', [InstallController::class, 'store'])->middleware('throttle:10,1')->name('install.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -50,12 +54,15 @@ Route::post('/install', [InstallController::class, 'store'])->name('install.stor
 |--------------------------------------------------------------------------
 */
 Route::get('/', [FrontController::class, 'home'])->name('home');
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/'.$blogSlug, [FrontController::class, 'posts'])->name('news.index');
 Route::get('/'.$blogSlug.'/{slug}', [FrontController::class, 'showPost'])->name('news.show');
 Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go');
 
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
+    ->where('slug', ExtensionSlug::PATTERN)
     ->middleware('throttle:10,1')
     ->name('cms.forms.submit');
 
@@ -63,6 +70,10 @@ Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
     ->middleware('throttle:10,1')
     ->name('cms.shop.checkout');
+Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
+    ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])
+    ->middleware('throttle:30,1')
+    ->name('shop.order-status');
 
 /*
 |--------------------------------------------------------------------------
@@ -79,6 +90,12 @@ Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath)
     Route::get($auth2faPath, [AuthController::class, 'showTwoFactorChallenge'])->name('2fa.challenge');
     Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->name('2fa.verify');
     Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->name('2fa.resend');
+
+    // Forgot password (only when site email is on; otherwise 404 and the CLI command cms:reset-password)
+    Route::get($authLoginPath.'/forgot', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post($authLoginPath.'/forgot', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get($authLoginPath.'/reset/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post($authLoginPath.'/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -89,7 +106,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 */
 Route::prefix('cms-api')
     ->name('cms.api.')
-    ->middleware(['auth', 'active'])
+    ->middleware(['auth', 'active', '2fa.setup'])
     ->group(function () {
         Route::patch('/blocks', [InlineEditorController::class, 'updateBlocks'])->name('blocks.update');
         Route::post('/upload-image', [InlineEditorController::class, 'uploadImage'])->name('image.upload');
@@ -147,6 +164,7 @@ Route::prefix($adminPrefix)
         Route::patch('products/{product}/toggle', [ProductController::class, 'toggle'])->name('products.toggle');
 
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:10,1')->name('orders.export');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
         Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
@@ -166,12 +184,13 @@ Route::prefix($adminPrefix)
 
         // Add-ons Toggle & Safe Settings (Client/Editor & Super Admin)
         Route::get('addons', [AddonStudioController::class, 'index'])->name('addons.index');
-        Route::post('addons/{slug}/toggle', [AddonStudioController::class, 'toggle'])->name('addons.toggle');
-        Route::get('addons/{slug}/settings', [AddonStudioController::class, 'settings'])->name('addons.settings');
-        Route::put('addons/{slug}/settings', [AddonStudioController::class, 'updateSettings'])->name('addons.settings.update');
+        Route::post('addons/{slug}/toggle', [AddonStudioController::class, 'toggle'])->where('slug', ExtensionSlug::PATTERN)->name('addons.toggle');
+        Route::get('addons/{slug}/settings', [AddonStudioController::class, 'settings'])->where('slug', ExtensionSlug::PATTERN)->name('addons.settings');
+        Route::put('addons/{slug}/settings', [AddonStudioController::class, 'updateSettings'])->where('slug', ExtensionSlug::PATTERN)->name('addons.settings.update');
 
         // Form Inbox & Cookie-Free Privacy Analytics (Client/Editor & Super Admin)
         Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+        Route::get('submissions/export', [SubmissionController::class, 'export'])->middleware('throttle:10,1')->name('submissions.export');
         Route::patch('submissions/{submission}/toggle-read', [SubmissionController::class, 'toggleRead'])->name('submissions.toggle-read');
         Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 
@@ -189,6 +208,7 @@ Route::prefix($adminPrefix)
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::post('profile/logout-other-devices', [ProfileController::class, 'logoutOtherDevices'])->name('profile.logout-other-devices');
+        Route::delete('profile/sessions/{session}', [ProfileController::class, 'endSession'])->where('session', '[A-Za-z0-9]{1,128}')->name('profile.sessions.destroy');
 
         Route::post('profile/2fa/totp/start', [TwoFactorController::class, 'startTotp'])->name('2fa.totp.start');
         Route::post('profile/2fa/totp/confirm', [TwoFactorController::class, 'confirmTotp'])->name('2fa.totp.confirm');
@@ -213,19 +233,19 @@ Route::prefix($adminPrefix)
 
             // Theme Studio (Zero-PHP Blueprints)
             Route::get('themes', [ThemeStudioController::class, 'index'])->name('themes.index');
-            Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->name('themes.activate');
+            Route::post('themes/{slug}/activate', [ThemeStudioController::class, 'activate'])->where('slug', ExtensionSlug::PATTERN)->name('themes.activate');
             Route::post('themes/duplicate', [ThemeStudioController::class, 'duplicate'])->name('themes.duplicate');
             Route::post('themes/upload', [ThemeStudioController::class, 'uploadZip'])->name('themes.upload');
-            Route::get('themes/{slug}/editor', [ThemeStudioController::class, 'editor'])->name('themes.editor');
-            Route::put('themes/{slug}/editor', [ThemeStudioController::class, 'saveFile'])->name('themes.editor.save');
-            Route::delete('themes/{slug}', [ThemeStudioController::class, 'destroy'])->name('themes.destroy');
+            Route::get('themes/{slug}/editor', [ThemeStudioController::class, 'editor'])->where('slug', ExtensionSlug::PATTERN)->name('themes.editor');
+            Route::put('themes/{slug}/editor', [ThemeStudioController::class, 'saveFile'])->where('slug', ExtensionSlug::PATTERN)->name('themes.editor.save');
+            Route::delete('themes/{slug}', [ThemeStudioController::class, 'destroy'])->where('slug', ExtensionSlug::PATTERN)->name('themes.destroy');
 
             // Add-on Studio Code/Create/Upload/Delete
             Route::post('addons/create', [AddonStudioController::class, 'store'])->name('addons.store');
             Route::post('addons/upload', [AddonStudioController::class, 'uploadZip'])->name('addons.upload');
-            Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->name('addons.editor');
-            Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->name('addons.editor.save');
-            Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->name('addons.destroy');
+            Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor');
+            Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor.save');
+            Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->where('slug', ExtensionSlug::PATTERN)->name('addons.destroy');
 
             // Analytics Admin Controls
             Route::post('analytics/toggle', [AnalyticsController::class, 'toggle'])->name('analytics.toggle');
@@ -236,9 +256,15 @@ Route::prefix($adminPrefix)
             Route::delete('blocks/{block}', [ContentBlockController::class, 'destroy'])->name('blocks.destroy');
 
             Route::resource('users', UserController::class)->except(['show']);
+            Route::post('users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->middleware('throttle:5,1')->name('users.reset-2fa');
 
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
-            Route::get('system/backup', [SystemController::class, 'backupDatabase'])->name('system.backup');
+            Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1')->name('system.backup');
+            Route::post('system/backups', [SystemController::class, 'saveBackup'])->middleware('throttle:5,1')->name('system.backups.save');
+            Route::post('system/backups/auto', [SystemController::class, 'toggleAutoBackup'])->name('system.backups.auto');
+            Route::post('system/backups/restore', [SystemController::class, 'restoreBackup'])->middleware('throttle:3,1')->name('system.backups.restore');
+            Route::post('system/images', [SystemController::class, 'createImageCopies'])->middleware('throttle:10,1')->name('system.images');
+            Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[A-Za-z0-9._-]{1,80}')->name('system.backups.delete');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
             Route::post('system/security-logs/clear', [SystemController::class, 'clearSecurityLogs'])->name('system.security-logs.clear');
