@@ -202,6 +202,40 @@
         </div>
         <div class="card-body">
             <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.security.sessions_desc') }}</p>
+            @if($sessionsAvailable && count($sessions) > 0)
+                <div class="table-responsive" style="margin-bottom:16px;">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>{{ __('cms.security.device_label') }}</th>
+                                <th>{{ __('cms.security.device_ip') }}</th>
+                                <th>{{ __('cms.security.device_last_active') }}</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sessions as $device)
+                                <tr>
+                                    <td>{{ $device['device'] }}</td>
+                                    <td>{{ $device['ip'] }}</td>
+                                    <td>{{ $device['last_active']->diffForHumans() }}</td>
+                                    <td>
+                                        @if($device['current'])
+                                            <span class="badge badge-success">{{ __('cms.security.device_this') }}</span>
+                                        @else
+                                            <form method="POST" action="{{ route('admin.profile.sessions.destroy', $device['id']) }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.security.device_sign_out') }}</button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
             <form method="POST" action="{{ route('admin.profile.logout-other-devices') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                 @csrf
                 <div style="flex:1;min-width:220px;">

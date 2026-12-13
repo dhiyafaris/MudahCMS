@@ -201,6 +201,7 @@ Route::prefix($adminPrefix)
         Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::post('profile/logout-other-devices', [ProfileController::class, 'logoutOtherDevices'])->name('profile.logout-other-devices');
+        Route::delete('profile/sessions/{session}', [ProfileController::class, 'endSession'])->where('session', '[A-Za-z0-9]{1,128}')->name('profile.sessions.destroy');
 
         Route::post('profile/2fa/totp/start', [TwoFactorController::class, 'startTotp'])->name('2fa.totp.start');
         Route::post('profile/2fa/totp/confirm', [TwoFactorController::class, 'confirmTotp'])->name('2fa.totp.confirm');
@@ -248,6 +249,7 @@ Route::prefix($adminPrefix)
             Route::delete('blocks/{block}', [ContentBlockController::class, 'destroy'])->name('blocks.destroy');
 
             Route::resource('users', UserController::class)->except(['show']);
+            Route::post('users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->middleware('throttle:5,1')->name('users.reset-2fa');
 
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
             Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1')->name('system.backup');

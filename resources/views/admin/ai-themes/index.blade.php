@@ -341,6 +341,10 @@
                     <label class="form-label" for="token_name">{{ __('cms.ai.token_name_label') }}</label>
                     <input id="token_name" type="text" name="token_name" class="form-control" placeholder="e.g. Claude Desktop / Cursor AI" required>
                 </div>
+                <div style="min-width:200px;">
+                    <label class="form-label" for="theme_slugs">{{ __('cms.ai.token_slugs_label') }}</label>
+                    <input id="theme_slugs" type="text" name="theme_slugs" value="{{ old('theme_slugs') }}" class="form-control" placeholder="{{ __('cms.ai.token_slugs_placeholder') }}" maxlength="500">
+                </div>
                 <div style="min-width:150px;">
                     <label class="form-label" for="expires_in">{{ __('cms.ai.token_expiry_label') }}</label>
                     <select id="expires_in" name="expires_in" class="form-control">
@@ -378,7 +382,10 @@
                                 <tr>
                                     <td><strong>{{ $tok->name }}</strong></td>
                                     <td><code>{{ $tok->token_prefix }}</code></td>
-                                    <td><code>{{ implode(', ', (array) $tok->abilities) }}</code></td>
+                                    <td>
+                                        <code>{{ implode(', ', (array) $tok->abilities) }}</code>
+                                        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">{{ __('cms.ai.token_slugs_col') }}: {{ $tok->theme_slugs ? implode(', ', (array) $tok->theme_slugs) : __('cms.ai.token_slugs_any') }}</div>
+                                    </td>
                                     <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : 'Never' }}</td>
                                     <td>{{ $tok->expires_at ? $tok->expires_at->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
                                     <td>

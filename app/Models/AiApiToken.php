@@ -25,6 +25,7 @@ class AiApiToken extends Model
         'token_hash',
         'token_prefix',
         'abilities',
+        'theme_slugs',
         'user_id',
         'last_used_at',
         'expires_at',
@@ -39,6 +40,7 @@ class AiApiToken extends Model
     {
         return [
             'abilities' => 'array',
+            'theme_slugs' => 'array',
             'last_used_at' => 'datetime',
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
@@ -78,12 +80,23 @@ class AiApiToken extends Model
     }
 
     /**
+     * A token can be limited to a list of theme slugs; an empty list means any theme.
+     */
+    public function allowsSlug(string $slug): bool
+    {
+        $list = is_array($this->theme_slugs) ? $this->theme_slugs : [];
+
+        return $list === [] || in_array($slug, $list, true);
+    }
+
+    /**
      * Issue a new scoped API token and return both the model and the one-time plaintext token.
      *
      * @param  list<string>  $abilities
+     * @param  list<string>  $themeSlugs  empty = any theme
      * @return array{model: self, plain_text: string}
      */
-    public static function issue(User $user, string $name, array $abilities = self::DEFAULT_ABILITIES, ?CarbonInterface $expiresAt = null): array
+    public static function issue(User $user, string $name, array $abilities = self::DEFAULT_ABILITIES, ?CarbonInterface $expiresAt = null, array $themeSlugs = []): array
     {
         $raw = 'mcms_'.Str::random(40);
         $hash = hash('sha256', $raw);
@@ -95,7 +108,7 @@ class AiApiToken extends Model
             'abilities' => $abilities,
             'user_id' => $user->id,
             'expires_at' => $expiresAt,
-        ]);
+        ] + ($themeSlugs === [] ? [] : ['theme_slugs' => array_values($themeSlugs)]));
 
         return [
             'model' => $model,

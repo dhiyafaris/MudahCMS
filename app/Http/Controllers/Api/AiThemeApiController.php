@@ -67,6 +67,9 @@ class AiThemeApiController extends Controller
         }
 
         $slug = preg_replace('/[^a-zA-Z0-9_-]/', '', $slug) ?: '';
+        if ($denied = $this->slugError($request, $slug)) {
+            return response()->json(['ok' => false, 'error' => $denied], 403);
+        }
         $theme = ThemeManager::find($slug);
         if (! $theme) {
             return response()->json(['ok' => false, 'error' => 'Theme not found.'], 404);
@@ -275,6 +278,10 @@ class AiThemeApiController extends Controller
             return ['ok' => false, 'denied' => $denied];
         }
 
+        if ($denied = $this->slugError($request, Str::slug($slug))) {
+            return ['ok' => false, 'denied' => $denied];
+        }
+
         $touchesLiveTheme = Str::slug($slug) !== '' && Str::slug($slug) === Cms::activeTheme();
         if (($publish || $touchesLiveTheme) && ($denied = $this->abilityError($request, 'themes:publish'))) {
             return ['ok' => false, 'denied' => $touchesLiveTheme
@@ -302,6 +309,9 @@ class AiThemeApiController extends Controller
         }
 
         $slug = Str::slug($slug);
+        if ($denied = $this->slugError($request, $slug)) {
+            return ['ok' => false, 'denied' => $denied];
+        }
         $res = ThemeManager::activate($slug);
         Cms::flushMemoryCache();
 
@@ -314,6 +324,14 @@ class AiThemeApiController extends Controller
         $token = $request->attributes->get('ai_token');
 
         return $token && $token->hasAbility($ability) ? null : "Token lacks {$ability} ability.";
+    }
+
+    private function slugError(Request $request, string $slug): ?string
+    {
+        /** @var AiApiToken|null $token */
+        $token = $request->attributes->get('ai_token');
+
+        return $token && $token->allowsSlug($slug) ? null : "This token is limited to other theme slugs and cannot use [{$slug}].";
     }
 
     private function denyUnless(Request $request, string $ability): ?JsonResponse

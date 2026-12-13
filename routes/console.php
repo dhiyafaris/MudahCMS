@@ -24,12 +24,7 @@ Artisan::command('cms:reset-2fa {email}', function (string $email) {
 
         return 1;
     }
-    $user->update([
-        'two_factor_method' => null,
-        'two_factor_secret' => null,
-        'two_factor_recovery_codes' => null,
-        'two_factor_confirmed_at' => null,
-    ]);
+    $user->clearTwoFactor();
     \App\Models\SecurityLog::record('2fa_disabled', 'warning', $user, $user->email, '2FA reset via Artisan CLI.');
     $this->info("2FA disabled for {$user->email}.");
 

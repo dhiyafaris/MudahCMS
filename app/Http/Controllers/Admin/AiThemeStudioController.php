@@ -9,6 +9,7 @@ use App\Support\Ai\AiAddonSpec;
 use App\Support\Ai\AiThemeClient;
 use App\Support\Ai\AiThemeSpec;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
@@ -206,7 +207,16 @@ class AiThemeStudioController extends Controller
             'token_name' => ['required', 'string', 'max:100'],
             'allow_publish' => ['nullable', 'boolean'],
             'expires_in' => ['nullable', Rule::in(AiApiToken::EXPIRY_CHOICES)],
+            'theme_slugs' => ['nullable', 'string', 'max:500'],
         ]);
+
+        $themeSlugs = [];
+        foreach (preg_split('/[\s,]+/', (string) ($validated['theme_slugs'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $raw) {
+            if (! ExtensionSlug::isValid($raw)) {
+                return back()->withInput()->withErrors(['theme_slugs' => __('cms.ai.token_slugs_invalid', ['slug' => $raw])]);
+            }
+            $themeSlugs[] = $raw;
+        }
 
         $abilities = ['themes:read', 'themes:write'];
         if ($request->boolean('allow_publish')) {
@@ -216,7 +226,7 @@ class AiThemeStudioController extends Controller
         $expiresIn = (string) ($validated['expires_in'] ?? AiApiToken::DEFAULT_EXPIRY);
         $expiresAt = $expiresIn === 'never' ? null : now()->addDays((int) $expiresIn);
 
-        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities, $expiresAt);
+        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities, $expiresAt, array_values(array_unique($themeSlugs)));
 
         return redirect()
             ->route('admin.ai-themes.index')

@@ -181,12 +181,7 @@ class TwoFactorController extends Controller
         $user = $request->user();
 
         $oldMethod = (string) $user->two_factor_method;
-        $user->update([
-            'two_factor_method' => null,
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
-        ]);
+        $user->clearTwoFactor();
 
         $request->session()->forget(['mudah_2fa_setup_totp', 'mudah_2fa_setup_otp']);
 

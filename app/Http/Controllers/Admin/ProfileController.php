@@ -9,6 +9,7 @@ use App\Support\NotificationService;
 use App\Support\Security\PasswordPolicy;
 use App\Support\Security\QrCodeSvg;
 use App\Support\Security\SecurityService;
+use App\Support\Security\SessionList;
 use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,8 @@ class ProfileController extends Controller
             'canUseEmailOtp' => $notifyCfg['email_mode'] !== NotificationService::EMAIL_MODE_OFF,
             'canUseTelegramOtp' => $user->isSuperAdmin() && $notifyCfg['has_telegram_token'] && trim((string) $notifyCfg['telegram_chat_id']) !== '',
             'remainingRecoveryCodes' => $user->remainingRecoveryCodesCount(),
+            'sessionsAvailable' => SessionList::available(),
+            'sessions' => SessionList::forUser($user, $request->session()->getId()),
         ]);
     }
 
@@ -121,5 +124,17 @@ class ProfileController extends Controller
         return redirect()
             ->to(route('admin.profile.edit').'#security-sessions')
             ->with('success', __('cms.security.other_devices_logged_out'));
+    }
+
+    public function endSession(Request $request, string $session): RedirectResponse
+    {
+        $user = $request->user();
+        if (SessionList::endOne($user, $session, $request->session()->getId())) {
+            SecurityLog::record('session_ended', 'info', $user, $user->email, 'Signed out one other device.');
+        }
+
+        return redirect()
+            ->to(route('admin.profile.edit').'#security-sessions')
+            ->with('success', __('cms.security.device_signed_out'));
     }
 }
