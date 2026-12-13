@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
@@ -14,6 +15,12 @@ use Illuminate\View\View;
 
 class SettingController extends Controller
 {
+    /** Settings that decide where customers send money or orders: every change is logged and alerted. */
+    private const PAYMENT_KEYS = [
+        'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
+        'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+    ];
+
     public function edit(): View
     {
         return view('admin.settings.edit', [
@@ -176,6 +183,8 @@ class SettingController extends Controller
             unset($validated[$nk]);
         }
 
+        $paymentBefore = $this->paymentSnapshot();
+
         foreach ($validated as $key => $value) {
             if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
                 $value = HtmlSanitizer::sanitizeImageUrl($value ?? '');
@@ -192,6 +201,8 @@ class SettingController extends Controller
             Cms::setSetting('shop_enable_whatsapp', $request->boolean('shop_enable_whatsapp') ? '1' : '0', 'shop');
             Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
         }
+
+        $this->reportPaymentChanges($request, $paymentBefore);
 
         if ($isSuperAdmin && $request->has('modules_settings_present')) {
             foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
@@ -256,6 +267,31 @@ class SettingController extends Controller
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', __('cms.settings.updated'));
+    }
+
+    /** @return array<string, string> */
+    private function paymentSnapshot(): array
+    {
+        Cms::flushMemoryCache();
+
+        return collect(self::PAYMENT_KEYS)->mapWithKeys(fn ($k) => [$k => (string) Cms::setting($k, '')])->all();
+    }
+
+    /** @param  array<string, string>  $before */
+    private function reportPaymentChanges(Request $request, array $before): void
+    {
+        $after = $this->paymentSnapshot();
+        $changed = array_keys(array_diff_assoc($after, $before));
+        if ($changed === []) {
+            return;
+        }
+
+        $user = $request->user();
+        $lines = array_map(fn ($k) => "{$k}: \"{$before[$k]}\" -> \"{$after[$k]}\"", $changed);
+        $details = 'Changed by '.$user->email.' ('.$user->role.")\n".implode("\n", $lines);
+
+        SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
+        NotificationService::notifySecurityAlert('Payment details changed', $details);
     }
 
     public function testEmail(): RedirectResponse

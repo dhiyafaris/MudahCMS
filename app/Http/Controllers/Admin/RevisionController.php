@@ -10,6 +10,8 @@ use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
+use App\Support\HtmlSanitizer;
+use App\Support\PageBuilder\BuilderPolicy;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,13 +54,15 @@ class RevisionController extends Controller
 
         switch ($revision->resource_type) {
             case Revision::TYPE_BLOCK:
+                $blockType = (string) ($payload['type'] ?? ContentBlock::TYPE_TEXT);
                 ContentBlock::updateOrCreate(
                     ['key' => $payload['key'] ?? $revision->resource_key],
                     [
-                        'type' => $payload['type'] ?? ContentBlock::TYPE_TEXT,
+                        'type' => $blockType,
                         'page_group' => $payload['page_group'] ?? 'general',
                         'label' => $payload['label'] ?? $revision->resource_key,
-                        'content' => $payload['content'] ?? '',
+                        // Restored content goes through the same cleaning as a normal save.
+                        'content' => ContentBlock::sanitizeContent($blockType, (string) ($payload['content'] ?? '')),
                         'updated_by' => $user->id,
                     ]
                 );
@@ -73,8 +77,8 @@ class RevisionController extends Controller
                 $post->update([
                     'title' => $payload['title'] ?? $post->title,
                     'excerpt' => $payload['excerpt'] ?? $post->excerpt,
-                    'body' => $payload['body'] ?? $post->body,
-                    'featured_image' => $payload['featured_image'] ?? $post->featured_image,
+                    'body' => HtmlSanitizer::sanitize((string) ($payload['body'] ?? $post->body)),
+                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) ($payload['featured_image'] ?? $post->featured_image)) ?: null,
                     'status' => $payload['status'] ?? $post->status,
                     'meta_title' => $payload['meta_title'] ?? $post->meta_title,
                     'meta_description' => $payload['meta_description'] ?? $post->meta_description,
@@ -86,17 +90,32 @@ class RevisionController extends Controller
                 if (! $page) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
-                $page->update([
+                $locked = BuilderPolicy::isStructureLockedFor($user);
+                $updates = [
                     'title' => $payload['title'] ?? $page->title,
-                    'body' => $payload['body'] ?? $page->body,
-                    'sections_json' => array_key_exists('sections_json', $payload) ? $payload['sections_json'] : $page->sections_json,
-                    'featured_image' => $payload['featured_image'] ?? $page->featured_image,
+                    'body' => HtmlSanitizer::sanitize((string) ($payload['body'] ?? $page->body)),
+                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) ($payload['featured_image'] ?? $page->featured_image)) ?: null,
                     'status' => $payload['status'] ?? $page->status,
-                    'show_in_nav' => $payload['show_in_nav'] ?? $page->show_in_nav,
-                    'nav_order' => $payload['nav_order'] ?? $page->nav_order,
                     'meta_title' => $payload['meta_title'] ?? $page->meta_title,
                     'meta_description' => $payload['meta_description'] ?? $page->meta_description,
-                ]);
+                ];
+
+                // Sections follow the same rules as a builder save: cleaned, and under the
+                // Client Structure Lock only their content can change, never the layout.
+                $restored = is_string($payload['sections_json'] ?? null) ? json_decode($payload['sections_json'], true) : null;
+                if (is_array($restored) && (! $locked || $page->hasSections())) {
+                    $sections = BuilderPolicy::prepareSections($user, $restored, $page->hasSections() ? $page->sections() : []);
+                    $updates['sections_json'] = json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    BuilderPolicy::enableModulesFor($user, $sections);
+                }
+
+                // Menu placement is part of the site structure.
+                if (! $locked) {
+                    $updates['show_in_nav'] = $payload['show_in_nav'] ?? $page->show_in_nav;
+                    $updates['nav_order'] = $payload['nav_order'] ?? $page->nav_order;
+                }
+
+                $page->update($updates);
                 break;
 
             case Revision::TYPE_THEME_TOKENS:
