@@ -13,6 +13,10 @@
         <h1 class="login-title">{{ __('cms.auth.login_title') }}</h1>
         <p class="login-subtitle">{{ __('cms.auth.login_subtitle') }}</p>
 
+        @if(session('status'))
+            <div class="alert alert-success" role="status">{{ session('status') }}</div>
+        @endif
+
         @if($errors->any())
             <div class="alert alert-danger" role="alert">
                 @foreach($errors->all() as $error)
@@ -61,6 +65,12 @@
                 {{ __('cms.auth.sign_in') }}
             </button>
         </form>
+
+        @if(\App\Support\NotificationService::emailEnabled())
+            <div style="margin-top:14px;text-align:center;">
+                <a href="{{ route('password.request') }}">{{ __('cms.auth.forgot_link') }}</a>
+            </div>
+        @endif
 
         <div style="margin-top:20px;text-align:center;">
             <a href="{{ route('home') }}">&larr; {{ __('cms.auth.back_to_site') }}</a>

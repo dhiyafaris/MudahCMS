@@ -358,6 +358,41 @@ class NotificationService
         }
     }
 
+    /** Whether the site can send email at all (Settings > Notifications). */
+    public static function emailEnabled(): bool
+    {
+        return self::configSummary()['email_mode'] !== self::EMAIL_MODE_OFF;
+    }
+
+    /**
+     * Email a password reset link to the account owner. Failures are logged, never shown,
+     * so the page cannot reveal which emails have accounts.
+     */
+    public static function sendPasswordResetLink(\App\Models\User $user, string $url): bool
+    {
+        if (! self::emailEnabled()) {
+            return false;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $minutes = (int) config('auth.passwords.users.expire', 60);
+
+        try {
+            self::sendEmailNow(
+                self::configSummary(),
+                [$user->email],
+                __('cms.auth.reset_email_subject', ['site' => $siteTitle]),
+                __('cms.auth.reset_email_body', ['site' => $siteTitle, 'email' => $user->email, 'url' => $url, 'minutes' => $minutes]),
+            );
+
+            return true;
+        } catch (Throwable $e) {
+            Log::warning('Mudah CMS password reset email failed: '.self::errorText($e));
+
+            return false;
+        }
+    }
+
     /**
      * Send a non-blocking Security Alert (e.g. Brute-Force Lockout) to Super Admin's Email & Telegram.
      */

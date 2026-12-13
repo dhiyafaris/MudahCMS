@@ -883,6 +883,27 @@ class ThemeManager
      *
      * @param  array<string, mixed>  $pageContext
      */
+    /**
+     * <link rel="canonical">: the page's own address without tracking or filter queries (page 2+ keeps ?page=),
+     * or the canonical_url a controller passes (posts reached by more than one address).
+     *
+     * @param  array<string, mixed>  $pageContext
+     */
+    private static function canonicalLinkTag(array $pageContext): string
+    {
+        $url = (string) ($pageContext['canonical_url'] ?? '');
+        if ($url === '') {
+            $request = request();
+            $url = $request->url();
+            $page = (int) $request->query('page', 1);
+            if ($page > 1) {
+                $url .= '?page='.$page;
+            }
+        }
+
+        return '<link rel="canonical" href="'.e($url).'">';
+    }
+
     public static function renderPage(string $templateName, array $pageContext): string
     {
         $preview = self::resolvePreviewTheme();
@@ -971,6 +992,7 @@ class ThemeManager
         }
 
         $headSlot = implode("\n", array_filter([
+            $builderPreview || $isPreview ? '' : self::canonicalLinkTag($pageContext),
             $sectionsCssLink,
             self::renderTokenStyles($slug),
             $chromeHideCss,
@@ -1195,6 +1217,7 @@ HTML;
             : '';
 
         $headSlot = implode("\n", array_filter([
+            $isPreview ? '' : self::canonicalLinkTag($pageContext),
             self::renderTokenStyles($slug),
             AddonManager::renderEnabledStyles(),
             AddonManager::renderSlot('head_end'),

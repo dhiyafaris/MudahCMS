@@ -27,7 +27,9 @@ use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShopCheckoutController;
+use App\Http\Controllers\SitemapController;
 use App\Support\Cms;
 use App\Support\ExtensionSlug;
 use App\Support\Security\SecurityService;
@@ -51,6 +53,8 @@ Route::post('/install', [InstallController::class, 'store'])->middleware('thrott
 |--------------------------------------------------------------------------
 */
 Route::get('/', [FrontController::class, 'home'])->name('home');
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/'.$blogSlug, [FrontController::class, 'posts'])->name('news.index');
 Route::get('/'.$blogSlug.'/{slug}', [FrontController::class, 'showPost'])->name('news.show');
 Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go');
@@ -81,6 +85,12 @@ Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath)
     Route::get($auth2faPath, [AuthController::class, 'showTwoFactorChallenge'])->name('2fa.challenge');
     Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->name('2fa.verify');
     Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->name('2fa.resend');
+
+    // Forgot password (only when site email is on; otherwise 404 and the CLI command cms:reset-password)
+    Route::get($authLoginPath.'/forgot', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post($authLoginPath.'/forgot', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get($authLoginPath.'/reset/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post($authLoginPath.'/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 

@@ -313,6 +313,8 @@ class FrontController extends Controller
                 'edit_url' => route('admin.posts.edit', $post),
             ],
             'related_posts' => $relatedPosts,
+            // The same post is reachable by /<blog-slug>/<slug> and the old fallback route: one canonical address.
+            'canonical_url' => $post->publicUrl(),
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
         ]);
