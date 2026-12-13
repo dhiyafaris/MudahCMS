@@ -94,14 +94,14 @@
                     <form method="POST" action="{{ route('admin.2fa.recovery.regenerate') }}" style="border:1px solid var(--border);border-radius:10px;padding:14px;">
                         @csrf
                         <label class="form-label" for="regen_pw">{{ __('cms.security.regenerate_recovery_title') }}</label>
-                        <input id="regen_pw" type="password" name="current_password" class="form-control" placeholder="{{ __('cms.profile.current_password') }}" required style="margin-bottom:10px;">
+                        <input id="regen_pw" type="password" name="current_password" class="form-control" placeholder="{{ __('cms.security.confirm_password_label') }}" required style="margin-bottom:10px;">
                         <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.security.regenerate_recovery_btn') }}</button>
                     </form>
 
                     <form method="POST" action="{{ route('admin.2fa.disable') }}" style="border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:14px;">
                         @csrf
                         <label class="form-label" for="disable_pw" style="color:#991b1b;">{{ __('cms.security.disable_2fa_title') }}</label>
-                        <input id="disable_pw" type="password" name="current_password" class="form-control" placeholder="{{ __('cms.profile.current_password') }}" required style="margin-bottom:10px;">
+                        <input id="disable_pw" type="password" name="current_password" class="form-control" placeholder="{{ __('cms.security.confirm_password_label') }}" required style="margin-bottom:10px;">
                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.security.disable_2fa_btn') }}</button>
                     </form>
                 </div>
@@ -149,16 +149,20 @@
                 </div>
                 <form id="cancel-2fa-setup-form" method="POST" action="{{ route('admin.2fa.cancel') }}" style="display:none;">@csrf</form>
             @else
+                <form id="start-2fa-form" method="POST" action="{{ route('admin.2fa.totp.start') }}">
+                    @csrf
+                    <div class="form-group" style="max-width:360px;">
+                        <label class="form-label" for="start_2fa_pw">{{ __('cms.security.confirm_password_label') }}</label>
+                        <input id="start_2fa_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                    </div>
+                </form>
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
                     <div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
                         <div>
                             <strong>{!! cms_icon('shield', 15) !!} {{ __('cms.security.method_totp') }}</strong>
                             <p style="margin:6px 0 0;font-size:0.84rem;color:var(--text-muted);">{{ __('cms.security.method_totp_desc') }}</p>
                         </div>
-                        <form method="POST" action="{{ route('admin.2fa.totp.start') }}">
-                            @csrf
-                            <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">{{ __('cms.security.setup_totp_btn') }}</button>
-                        </form>
+                        <button type="submit" form="start-2fa-form" formaction="{{ route('admin.2fa.totp.start') }}" class="btn btn-primary btn-sm" style="width:100%;">{{ __('cms.security.setup_totp_btn') }}</button>
                     </div>
 
                     <div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
@@ -167,11 +171,7 @@
                             <p style="margin:6px 0 0;font-size:0.84rem;color:var(--text-muted);">{{ __('cms.security.method_email_desc') }}</p>
                         </div>
                         @if($canUseEmailOtp)
-                            <form method="POST" action="{{ route('admin.2fa.otp.start') }}">
-                                @csrf
-                                <input type="hidden" name="channel" value="email">
-                                <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">{{ __('cms.security.setup_email_btn') }}</button>
-                            </form>
+                            <button type="submit" form="start-2fa-form" formaction="{{ route('admin.2fa.otp.start') }}" name="channel" value="email" class="btn btn-secondary btn-sm" style="width:100%;">{{ __('cms.security.setup_email_btn') }}</button>
                         @else
                             <span style="font-size:0.8rem;color:var(--text-muted);">{{ __('cms.security.requires_email_setup') }}</span>
                         @endif
@@ -184,11 +184,7 @@
                                 <p style="margin:6px 0 0;font-size:0.84rem;color:var(--text-muted);">{{ __('cms.security.method_telegram_desc') }}</p>
                             </div>
                             @if($canUseTelegramOtp)
-                                <form method="POST" action="{{ route('admin.2fa.otp.start') }}">
-                                    @csrf
-                                    <input type="hidden" name="channel" value="telegram">
-                                    <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">{{ __('cms.security.setup_telegram_btn') }}</button>
-                                </form>
+                                <button type="submit" form="start-2fa-form" formaction="{{ route('admin.2fa.otp.start') }}" name="channel" value="telegram" class="btn btn-secondary btn-sm" style="width:100%;">{{ __('cms.security.setup_telegram_btn') }}</button>
                             @else
                                 <span style="font-size:0.8rem;color:var(--text-muted);">{{ __('cms.security.requires_telegram_setup') }}</span>
                             @endif
@@ -209,7 +205,7 @@
             <form method="POST" action="{{ route('admin.profile.logout-other-devices') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                 @csrf
                 <div style="flex:1;min-width:220px;">
-                    <label class="form-label" for="session_password">{{ __('cms.profile.current_password') }}</label>
+                    <label class="form-label" for="session_password">{{ __('cms.security.confirm_password_label') }}</label>
                     <input id="session_password" type="password" name="session_password" class="form-control" autocomplete="current-password" required>
                 </div>
                 <button type="submit" class="btn btn-secondary">{{ __('cms.security.logout_other_devices_btn') }}</button>

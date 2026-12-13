@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Media;
+use App\Models\SecurityLog;
 use App\Support\Cms;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
@@ -92,8 +96,13 @@ class SystemController extends Controller
         }
     }
 
-    public function backupDatabase(): BinaryFileResponse|RedirectResponse
+    public function backupDatabase(Request $request): BinaryFileResponse|RedirectResponse
     {
+        $validated = $request->validate(['current_password' => ['required', 'string']]);
+        if (! Hash::check($validated['current_password'], (string) $request->user()->password)) {
+            return back()->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        }
+
         $dbPath = $this->sqliteDatabasePath();
         if (! $dbPath || ! File::isFile($dbPath)) {
             return back()->withErrors(['backup' => 'SQLite database file not found.']);
@@ -105,7 +114,8 @@ class SystemController extends Controller
         }
 
         $downloadName = 'cms-backup-'.now()->format('Y-m-d-His').'.sqlite';
-        $tempFile = $backupDir.'/'.$downloadName;
+        // Unique temp name: two backups in the same second must not share (or delete) one file.
+        $tempFile = $backupDir.'/'.Str::random(16).'-'.$downloadName;
 
         // Clean up any stale temporary backups older than 1 hour
         foreach (File::files($backupDir) as $oldFile) {
@@ -122,6 +132,8 @@ class SystemController extends Controller
             // Fallback to direct file copy if SQLite version lacks VACUUM INTO
             File::copy($dbPath, $tempFile);
         }
+
+        SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
         return response()
             ->download($tempFile, $downloadName, [

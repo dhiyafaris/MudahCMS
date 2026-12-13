@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\Installer;
+use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -99,8 +100,8 @@ class InstallCmsCommand extends Command
             ? $this->secret('Super Admin Password (min 8 chars)')
             : ''));
 
-        if (Installer::isWeakPassword($adminPassword)) {
-            $this->error('Choose a stronger Super Admin password with --admin-password: at least 8 characters, not a common one like "password".');
+        if (PasswordPolicy::isWeak($adminPassword)) {
+            $this->error('Choose a stronger Super Admin password with --admin-password: at least 8 characters with letters and numbers, not a common one.');
 
             return self::FAILURE;
         }

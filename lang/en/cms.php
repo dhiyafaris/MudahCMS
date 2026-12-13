@@ -310,7 +310,7 @@ return [
     'profile' => [
         'title' => 'My Account',
         'subtitle' => 'Update your display name, email address, or sign-in password.',
-        'current_password' => 'Current Password (required only if changing password)',
+        'current_password' => 'Current Password (required to change your email or password)',
         'new_password' => 'New Password',
         'updated' => 'Your account profile has been updated.',
     ],
@@ -573,7 +573,6 @@ return [
         'site_url' => 'Website Address',
         'site_url_help' => 'Check this is your real domain. It is used in emails and links, e.g. https://yourdomain.com',
         'invalid_site_url' => 'Enter a full website address starting with https:// or http://, e.g. https://yourdomain.com',
-        'weak_password' => 'This password is too easy to guess. Use at least 8 characters and avoid common passwords like "password".',
         'key_missing_title' => 'Setup needs one more step',
         'key_missing_body' => 'Mudah CMS could not save a security key to the .env file. Make the .env file in your website folder writable (permission 644 or 664), then reload this page.',
         'shared_key_title' => 'Security key needs replacing',
@@ -922,6 +921,9 @@ return [
         'col_event' => 'Event',
         'col_account' => 'Account',
         'col_details' => 'Details',
+        'password_too_weak' => 'Use at least 8 characters with both letters and numbers, and avoid common passwords.',
+        'confirm_password_label' => 'Confirm with your current password',
+        'email_change_needs_password' => 'Enter your current password to change your email address.',
     ],
 
     'footer' => [

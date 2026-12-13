@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\NotificationService;
+use App\Support\Security\PasswordPolicy;
 use App\Support\Security\QrCodeSvg;
 use App\Support\Security\SecurityService;
 use App\Support\Security\TotpService;
@@ -57,15 +58,22 @@ class ProfileController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'current_password' => ['nullable', 'required_with:password', 'string'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', ...PasswordPolicy::rules()],
         ]);
 
-        if (! empty($validated['password'])) {
-            if (! Hash::check((string) $validated['current_password'], $user->password)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
-            }
+        // Email is a sign-in and 2FA channel, so changing it needs the password like a password change.
+        $emailChanged = strtolower(trim($validated['email'])) !== strtolower((string) $user->email);
+        if ($emailChanged && empty($validated['current_password'])) {
+            return back()
+                ->withInput()
+                ->withErrors(['current_password' => __('cms.security.email_change_needs_password')]);
+        }
+
+        if (($emailChanged || ! empty($validated['password']))
+            && ! Hash::check((string) $validated['current_password'], $user->password)) {
+            return back()
+                ->withInput()
+                ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
         }
 
         $updateData = [
@@ -79,8 +87,12 @@ class ProfileController extends Controller
             $passwordChanged = true;
         }
 
+        $oldEmail = (string) $user->email;
         $user->update($updateData);
 
+        if ($emailChanged) {
+            SecurityLog::record('email_changed', 'warning', $user, $user->email, "Account email changed from {$oldEmail}.");
+        }
         if ($passwordChanged) {
             SecurityLog::record('password_changed', 'warning', $user, $user->email, 'Account password updated.');
         }

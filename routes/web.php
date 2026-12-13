@@ -91,7 +91,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 */
 Route::prefix('cms-api')
     ->name('cms.api.')
-    ->middleware(['auth', 'active'])
+    ->middleware(['auth', 'active', '2fa.setup'])
     ->group(function () {
         Route::patch('/blocks', [InlineEditorController::class, 'updateBlocks'])->name('blocks.update');
         Route::post('/upload-image', [InlineEditorController::class, 'uploadImage'])->name('image.upload');
@@ -240,7 +240,7 @@ Route::prefix($adminPrefix)
             Route::resource('users', UserController::class)->except(['show']);
 
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
-            Route::get('system/backup', [SystemController::class, 'backupDatabase'])->name('system.backup');
+            Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1')->name('system.backup');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
             Route::post('system/security-logs/clear', [SystemController::class, 'clearSecurityLogs'])->name('system.security-logs.clear');

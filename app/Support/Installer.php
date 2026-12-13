@@ -20,8 +20,6 @@ final class Installer
     /** Seeded demo logins (password "password"), only meant for local development. */
     public const DEMO_EMAILS = ['admin@example.com', 'client@example.com'];
 
-    private const WEAK_PASSWORDS = ['password', 'password1', 'password123', '12345678', '123456789', '1234567890', 'qwertyui', 'qwerty123', 'admin123', 'admin1234', 'abcd1234', 'iloveyou'];
-
     public static function envPath(): string
     {
         $configured = config('cms.env_path');
@@ -183,13 +181,6 @@ final class Installer
         }
 
         return $normalized.$path;
-    }
-
-    public static function isWeakPassword(string $password): bool
-    {
-        $normalized = strtolower(trim($password));
-
-        return strlen($password) < 8 || in_array($normalized, self::WEAK_PASSWORDS, true);
     }
 
     /**

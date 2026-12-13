@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Security\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_EDITOR])],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', ...PasswordPolicy::rules()],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -73,7 +74,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_EDITOR])],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', ...PasswordPolicy::rules()],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -97,7 +98,22 @@ class UserController extends Controller
             $updateData['password'] = $validated['password'];
         }
 
+        $before = $user->only(['email', 'role', 'is_active']);
         $user->update($updateData);
+
+        $changes = [];
+        foreach ($before as $field => $old) {
+            $new = $user->{$field};
+            if ($old != $new) {
+                $changes[] = $field.': '.var_export($old, true).' -> '.var_export($new, true);
+            }
+        }
+        if (! empty($validated['password'])) {
+            $changes[] = 'password reset';
+        }
+        if ($changes !== []) {
+            \App\Models\SecurityLog::record('user_updated', 'warning', $request->user(), $request->user()?->email, "Updated user {$user->email}: ".implode('; ', $changes).'.');
+        }
 
         return redirect()
             ->route('admin.users.index')

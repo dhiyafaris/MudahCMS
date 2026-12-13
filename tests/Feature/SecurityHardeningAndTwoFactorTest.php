@@ -44,7 +44,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
 
         // 1. Start TOTP setup -> generates secret in session & renders local SVG QR code
-        $this->actingAs($admin)->post('/admin/profile/2fa/totp/start')
+        $this->actingAs($admin)->post('/admin/profile/2fa/totp/start', ['current_password' => 'password'])
             ->assertRedirect(route('admin.profile.edit').'#security-2fa');
 
         $secret = (string) session('mudah_2fa_setup_totp');
@@ -116,7 +116,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
 
         // 7. Disable 2FA requires current password
         $this->actingAs($admin)->post('/admin/profile/2fa/disable', ['current_password' => 'WrongPassword!'])
-            ->assertSessionHasErrors('two_factor_password');
+            ->assertSessionHasErrors('current_password');
         $this->assertTrue($admin->fresh()->hasTwoFactorEnabled());
 
         $this->actingAs($admin)->post('/admin/profile/2fa/disable', ['current_password' => 'password'])
@@ -151,7 +151,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
         ]);
 
         // Super Admin activates Telegram OTP 2FA
-        $this->actingAs($admin)->post('/admin/profile/2fa/otp/start', ['channel' => 'telegram'])
+        $this->actingAs($admin)->post('/admin/profile/2fa/otp/start', ['channel' => 'telegram', 'current_password' => 'password'])
             ->assertSessionHas('success');
         $this->assertMatchesRegularExpression('/^\d{6}$/', $capturedTelegramOtp);
 
@@ -160,7 +160,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
         $this->assertSame('telegram', $admin->fresh()->two_factor_method);
 
         // Editor cannot enable Telegram OTP (Super Admin's bot), gets 403
-        $this->actingAs($editor)->post('/admin/profile/2fa/otp/start', ['channel' => 'telegram'])
+        $this->actingAs($editor)->post('/admin/profile/2fa/otp/start', ['channel' => 'telegram', 'current_password' => 'password'])
             ->assertForbidden();
 
         // Super Admin enables "Require 2FA for All Accounts"

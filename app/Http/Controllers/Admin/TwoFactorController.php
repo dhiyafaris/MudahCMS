@@ -27,6 +27,10 @@ class TwoFactorController extends Controller
                 ->with('error', __('cms.security.migrations_required'));
         }
 
+        if ($failed = $this->requireCurrentPassword($request)) {
+            return $failed;
+        }
+
         $secret = TotpService::generateSecret();
         $request->session()->put('mudah_2fa_setup_totp', $secret);
         $request->session()->forget('mudah_2fa_setup_otp');
@@ -46,7 +50,7 @@ class TwoFactorController extends Controller
                 ->with('error', __('cms.security.setup_expired'));
         }
 
-        if (! TotpService::verifyCode($secret, $validated['code'], 1)) {
+        if (! TotpService::verifyCodeOnce($secret, $validated['code'], 'setup:'.$request->user()->id)) {
             return redirect()->to(route('admin.profile.edit').'#security-2fa')
                 ->withErrors(['two_factor_code' => __('cms.security.invalid_2fa_code')]);
         }
@@ -79,6 +83,10 @@ class TwoFactorController extends Controller
         $validated = $request->validate([
             'channel' => ['required', 'in:email,telegram'],
         ]);
+
+        if ($failed = $this->requireCurrentPassword($request)) {
+            return $failed;
+        }
 
         $user = $request->user();
         $channel = $validated['channel'];
@@ -147,15 +155,11 @@ class TwoFactorController extends Controller
 
     public function regenerateRecoveryCodes(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-        ]);
+        if ($failed = $this->requireCurrentPassword($request)) {
+            return $failed;
+        }
 
         $user = $request->user();
-        if (! Hash::check($validated['current_password'], $user->password)) {
-            return redirect()->to(route('admin.profile.edit').'#security-2fa')
-                ->withErrors(['two_factor_password' => __('cms.auth.invalid_credentials')]);
-        }
 
         $recoveryCodes = TotpService::generateRecoveryCodes(8);
         $user->storeRecoveryCodes($recoveryCodes);
@@ -170,15 +174,11 @@ class TwoFactorController extends Controller
 
     public function disable(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-        ]);
+        if ($failed = $this->requireCurrentPassword($request)) {
+            return $failed;
+        }
 
         $user = $request->user();
-        if (! Hash::check($validated['current_password'], $user->password)) {
-            return redirect()->to(route('admin.profile.edit').'#security-2fa')
-                ->withErrors(['two_factor_password' => __('cms.auth.invalid_credentials')]);
-        }
 
         $oldMethod = (string) $user->two_factor_method;
         $user->update([
@@ -194,6 +194,21 @@ class TwoFactorController extends Controller
 
         return redirect()->to(route('admin.profile.edit').'#security-2fa')
             ->with('success', __('cms.security.2fa_disabled_success'));
+    }
+
+    /**
+     * Setting up or replacing 2FA needs the account password, so a hijacked
+     * session alone can't swap in the attacker's authenticator.
+     */
+    private function requireCurrentPassword(Request $request): ?RedirectResponse
+    {
+        $password = (string) $request->input('current_password', '');
+        if ($password !== '' && Hash::check($password, (string) $request->user()->password)) {
+            return null;
+        }
+
+        return redirect()->to(route('admin.profile.edit').'#security-2fa')
+            ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
     }
 
     public function cancelSetup(Request $request): RedirectResponse

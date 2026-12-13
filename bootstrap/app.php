@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\Security\SecurityService;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -36,7 +37,15 @@ return Application::configure(basePath: dirname(__DIR__))
             '2fa.setup' => EnsureTwoFactorSetup::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        // Ends a session when the account's password changes elsewhere ("log out other devices" relies on it).
+        $middleware->authenticateSessions();
+
+        // Only send guests to the login page from admin URLs, so a custom admin path isn't revealed by /logout or /cms-api.
+        $middleware->redirectGuestsTo(function (Request $request) {
+            $prefix = SecurityService::resolveAdminPrefix();
+
+            return $request->is($prefix, $prefix.'/*') ? route('login') : url('/');
+        });
         $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

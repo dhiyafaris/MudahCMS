@@ -18,9 +18,16 @@
             <div class="card-body">
                 <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.backup_desc') }}</p>
                 @if($canBackupSqlite)
-                    <a href="{{ route('admin.system.backup') }}" class="btn btn-primary">
-                        {!! cms_icon('download', 15) !!} {{ __('cms.system.backup_btn') }} ({{ $info['database_size'] }})
-                    </a>
+                    <form method="POST" action="{{ route('admin.system.backup') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                        @csrf
+                        <div style="flex:1;min-width:200px;max-width:320px;">
+                            <label class="form-label" for="backup_pw">{{ __('cms.security.confirm_password_label') }}</label>
+                            <input id="backup_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            {!! cms_icon('download', 15) !!} {{ __('cms.system.backup_btn') }} ({{ $info['database_size'] }})
+                        </button>
+                    </form>
                 @else
                     <p style="color:var(--danger);font-weight:700;">SQLite database file not available.</p>
                 @endif

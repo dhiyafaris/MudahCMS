@@ -310,7 +310,7 @@ return [
     'profile' => [
         'title' => 'Akaun Saya',
         'subtitle' => 'Kemas kini nama paparan, alamat e-mel, atau kata laluan anda.',
-        'current_password' => 'Kata Laluan Semasa (diperlukan jika menukar kata laluan)',
+        'current_password' => 'Kata Laluan Semasa (diperlukan untuk menukar e-mel atau kata laluan)',
         'new_password' => 'Kata Laluan Baru',
         'updated' => 'Profil akaun anda telah dikemas kini.',
     ],
@@ -573,7 +573,6 @@ return [
         'site_url' => 'Alamat Laman Web',
         'site_url_help' => 'Pastikan ini domain sebenar anda. Ia digunakan dalam e-mel dan pautan, cth. https://domainanda.com',
         'invalid_site_url' => 'Masukkan alamat laman web penuh bermula dengan https:// atau http://, cth. https://domainanda.com',
-        'weak_password' => 'Kata laluan ini terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan biasa seperti "password".',
         'key_missing_title' => 'Persediaan memerlukan satu langkah lagi',
         'key_missing_body' => 'Mudah CMS tidak dapat menyimpan kunci keselamatan ke fail .env. Benarkan fail .env dalam folder laman web anda ditulis (kebenaran 644 atau 664), kemudian muat semula halaman ini.',
         'shared_key_title' => 'Kunci keselamatan perlu diganti',
@@ -922,6 +921,9 @@ return [
         'col_event' => 'Aktiviti',
         'col_account' => 'Akaun',
         'col_details' => 'Butiran',
+        'password_too_weak' => 'Gunakan sekurang-kurangnya 8 aksara dengan huruf dan nombor, dan elakkan kata laluan biasa.',
+        'confirm_password_label' => 'Sahkan dengan kata laluan semasa anda',
+        'email_change_needs_password' => 'Masukkan kata laluan semasa anda untuk menukar alamat e-mel.',
     ],
 
     'footer' => [

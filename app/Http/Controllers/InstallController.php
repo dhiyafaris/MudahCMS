@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureAppKey;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\Installer;
+use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,11 +80,7 @@ class InstallController extends Controller
             'email' => ['nullable', 'email', 'max:150'],
             'admin_name' => ['required', 'string', 'max:120'],
             'admin_email' => ['required', 'email', 'max:150'],
-            'admin_password' => ['required', 'string', 'min:8', 'confirmed', function (string $attr, mixed $value, \Closure $fail) {
-                if (Installer::isWeakPassword((string) $value)) {
-                    $fail(__('cms.install.weak_password'));
-                }
-            }],
+            'admin_password' => ['required', ...PasswordPolicy::rules()],
             'site_url' => ['required', 'string', 'max:255', function (string $attr, mixed $value, \Closure $fail) {
                 if (Installer::normalizeSiteUrl((string) $value) === null) {
                     $fail(__('cms.install.invalid_site_url'));

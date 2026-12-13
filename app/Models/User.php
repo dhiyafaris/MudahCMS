@@ -103,13 +103,26 @@ class User extends Authenticatable
             return false;
         }
 
+        $original = (string) $this->two_factor_recovery_codes;
+
         foreach ($hashes as $idx => $hash) {
             if (is_string($hash) && \Illuminate\Support\Facades\Hash::check($normalized, $hash)) {
                 unset($hashes[$idx]);
-                $this->two_factor_recovery_codes = \Illuminate\Support\Facades\Crypt::encryptString(
-                    json_encode(array_values($hashes))
-                );
-                $this->save();
+                $remaining = \Illuminate\Support\Facades\Crypt::encryptString(json_encode(array_values($hashes)));
+
+                // Compare-and-swap: only the request that still sees the old list can burn the code,
+                // so two simultaneous sign-ins can't both use it.
+                $burned = static::query()
+                    ->whereKey($this->getKey())
+                    ->where('two_factor_recovery_codes', $original)
+                    ->update(['two_factor_recovery_codes' => $remaining]);
+
+                if ($burned !== 1) {
+                    return false;
+                }
+
+                $this->two_factor_recovery_codes = $remaining;
+                $this->syncOriginalAttribute('two_factor_recovery_codes');
 
                 return true;
             }
