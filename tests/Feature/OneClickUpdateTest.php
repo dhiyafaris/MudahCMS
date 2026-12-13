@@ -1,0 +1,315 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Cms;
+use App\Support\Update\UpdateChecker;
+use App\Support\Update\UpdatePackage;
+use App\Support\Update\Updater;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * One-click updates run against a throwaway "site" folder and a real SQLite file, never the
+ * project itself, and with Laravel's maintenance mode switched off.
+ */
+class OneClickUpdateTest extends TestCase
+{
+    private string $dir;
+
+    private string $dbFile;
+
+    private User $admin;
+
+    /** @var \OpenSSLAsymmetricKey */
+    private $privateKey;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->dir = storage_path('framework/testing/update-'.uniqid());
+        File::ensureDirectoryExists($this->dir.'/site');
+
+        $this->dbFile = $this->dir.'/database.sqlite';
+        touch($this->dbFile);
+        config(['database.connections.sqlite.database' => $this->dbFile]);
+        DB::purge('sqlite');
+        Artisan::call('migrate:fresh', ['--force' => true, '--seed' => true]);
+        Cms::flushMemoryCache();
+        $this->admin = User::where('email', 'admin@example.com')->firstOrFail();
+
+        // A signing key made for this test only.
+        $options = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
+        $key = @openssl_pkey_new($options)
+            ?: @openssl_pkey_new($options + ['config' => dirname(PHP_BINARY).'/extras/ssl/openssl.cnf']);
+        $this->assertNotFalse($key, 'OpenSSL could not create a test key.');
+        $this->privateKey = $key;
+        File::put($this->dir.'/public.pem', openssl_pkey_get_details($key)['key']);
+        config(['cms.update_public_key' => $this->dir.'/public.pem']);
+        Cache::forget('mudah-update-latest');
+    }
+
+    protected function tearDown(): void
+    {
+        DB::disconnect('sqlite');
+        File::deleteDirectory($this->dir);
+        File::deleteDirectory(storage_path('app/private/update'));
+        parent::tearDown();
+    }
+
+    private function updater(bool $healthy = true): Updater
+    {
+        $updater = new Updater($this->dir.'/site', $this->dir.'/work');
+        $updater->useMaintenanceMode = false;
+        $updater->healthCheck = fn () => $healthy;
+
+        return $updater;
+    }
+
+    /** @param array<string, string> $files */
+    private function makeZip(array $files, string $version = '9.9.9'): string
+    {
+        $files += [
+            'config/cms.php' => "<?php return ['version' => '{$version}'];",
+            'composer.json' => '{"require":{"php":"^8.3"}}',
+            'vendor/autoload.php' => '<?php // new autoload',
+            'public/index.php' => '<?php // new index',
+        ];
+        $path = $this->dir.'/package-'.uniqid().'.zip';
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+        foreach ($files as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+
+        return $path;
+    }
+
+    private function sign(string $path): string
+    {
+        openssl_sign((string) file_get_contents($path), $signature, $this->privateKey, OPENSSL_ALGO_SHA256);
+
+        return $signature;
+    }
+
+    private function seedSite(): void
+    {
+        foreach (['config/cms.php' => '<?php // old config', 'vendor/autoload.php' => '<?php // old autoload',
+            'public/index.php' => '<?php // old index', 'app/Kept.php' => '<?php // untouched'] as $rel => $content) {
+            File::ensureDirectoryExists(dirname($this->dir.'/site/'.$rel));
+            File::put($this->dir.'/site/'.$rel, $content);
+        }
+    }
+
+    private function runToEnd(Updater $updater): array
+    {
+        for ($i = 0; $i < 50; $i++) {
+            $state = $updater->step();
+            if (in_array($state['status'], ['done', 'failed'], true)) {
+                return $state;
+            }
+        }
+        $this->fail('The update never finished.');
+    }
+
+    public function test_release_check_only_offers_newer_signed_releases_from_this_repository(): void
+    {
+        $repo = 'dhiyafaris/MudahCMS';
+        $asset = fn (string $name, string $owner = 'dhiyafaris/MudahCMS') => ['name' => $name, 'size' => 5000, 'browser_download_url' => "https://github.com/{$owner}/releases/download/v9.9.9/{$name}"];
+
+        $good = UpdateChecker::parse(['tag_name' => 'v9.9.9', 'assets' => [$asset('mudah-cms-9.9.9-upgrade.zip'), $asset('mudah-cms-9.9.9-upgrade.zip.sig')]], $repo);
+        $this->assertSame('9.9.9', $good['version']);
+        $this->assertNotNull($good['sig_url']);
+
+        $this->assertArrayHasKey('error', UpdateChecker::parse(['tag_name' => 'v9.9.9', 'prerelease' => true, 'assets' => [$asset('mudah-cms-9.9.9-upgrade.zip')]], $repo));
+        $this->assertArrayHasKey('error', UpdateChecker::parse(['tag_name' => 'latest', 'assets' => []], $repo));
+        // A ZIP hosted anywhere but this repository's releases is ignored.
+        $this->assertArrayHasKey('error', UpdateChecker::parse(['tag_name' => 'v9.9.9', 'assets' => [$asset('mudah-cms-9.9.9-upgrade.zip', 'someone/else')]], $repo));
+
+        $tag = '9.9.9';
+        Http::fake(['api.github.com/*' => function () use (&$tag, $asset) {
+            return Http::response(['tag_name' => 'v'.$tag, 'assets' => [$asset("mudah-cms-{$tag}-upgrade.zip")]]);
+        }]);
+        $this->assertSame('9.9.9', UpdateChecker::available()['version']);
+
+        $tag = '1.0.0';
+        UpdateChecker::latest(refresh: true);
+        $this->assertNull(UpdateChecker::available(), 'An older release is never offered.');
+    }
+
+    public function test_only_genuine_safe_upgrade_zips_are_accepted(): void
+    {
+        $zip = $this->makeZip(['app/New.php' => '<?php // new']);
+        $this->assertTrue(UpdatePackage::verifySignature($zip, $this->sign($zip)));
+
+        $tampered = $this->makeZip(['app/New.php' => '<?php // evil']);
+        $this->assertFalse(UpdatePackage::verifySignature($tampered, $this->sign($zip)), 'A signature for another file is refused.');
+        $this->assertFalse(UpdatePackage::verifySignature($zip, ''));
+
+        $this->assertContains('app/New.php', UpdatePackage::inspect($zip, '9.9.9'));
+
+        $refused = [
+            'wrong version' => [$this->makeZip([], '9.9.8'), '9.9.9'],
+            'path escape' => [$this->makeZip(['../evil.php' => 'x']), '9.9.9'],
+            'site settings' => [$this->makeZip(['.env' => 'APP_KEY=stolen']), '9.9.9'],
+            'database' => [$this->makeZip(['database/database.sqlite' => 'x']), '9.9.9'],
+            'uploads' => [$this->makeZip(['public/uploads/photo.php' => 'x']), '9.9.9'],
+            'newer PHP' => [$this->makeZip(['composer.json' => '{"require":{"php":"^99.0"}}']), '9.9.9'],
+        ];
+        foreach ($refused as $why => [$path, $version]) {
+            try {
+                UpdatePackage::inspect($path, $version);
+                $this->fail("A ZIP with {$why} was accepted.");
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_update_needs_a_fresh_full_backup_by_the_same_admin(): void
+    {
+        $updater = $this->updater();
+        $release = ['version' => '9.9.9', 'zip_url' => 'https://github.com/x', 'sig_url' => 'https://github.com/x.sig'];
+
+        $this->expectExceptionMessage(__('cms.update.backup_first'));
+        try {
+            $updater->start($release, $this->admin->id);
+        } finally {
+            $updater->recordBackup($this->admin->id);
+            $this->assertTrue($updater->backupFresh($this->admin->id));
+            $this->assertFalse($updater->backupFresh($this->admin->id + 1), 'Another admin\'s backup does not count.');
+            $this->travel(31)->minutes();
+            $this->assertFalse($updater->backupFresh($this->admin->id), 'A backup older than 30 minutes does not count.');
+        }
+    }
+
+    public function test_update_installs_new_files_runs_database_updates_and_can_be_undone(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['app/New.php' => '<?php // brand new']), '9.9.9', $this->admin->id);
+
+        $state = $this->runToEnd($updater);
+        $this->assertSame('done', $state['status']);
+        $this->assertStringContainsString('new autoload', File::get($this->dir.'/site/vendor/autoload.php'));
+        $this->assertFileExists($this->dir.'/site/app/New.php');
+        $this->assertStringContainsString('untouched', File::get($this->dir.'/site/app/Kept.php'));
+        $this->assertDirectoryDoesNotExist($this->dir.'/work/staging');
+        $this->assertFalse($updater->backupFresh($this->admin->id), 'The next update needs a new backup.');
+        $this->assertTrue($updater->canUndo());
+
+        // A stray extra step (a retry, a second tab) changes nothing: it must never undo a good update.
+        $this->assertSame('done', $updater->step()['status']);
+        $this->assertStringContainsString('new autoload', File::get($this->dir.'/site/vendor/autoload.php'));
+        $this->assertTrue($updater->canUndo());
+
+        // Content added after the update is lost on undo, as the page warns.
+        DB::table('settings')->insert(['key' => 'after_update', 'value' => '1', 'group' => 'general']);
+
+        $state = $updater->undo();
+        $this->assertSame('undone', $state['status']);
+        $this->assertStringContainsString('old autoload', File::get($this->dir.'/site/vendor/autoload.php'));
+        $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
+        $this->assertFalse(DB::table('settings')->where('key', 'after_update')->exists());
+        $this->assertFalse($updater->canUndo());
+    }
+
+    public function test_a_step_already_running_in_another_request_is_not_run_twice(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+
+        // Another request holds the step lock.
+        $held = fopen($this->dir.'/work/step.lock', 'c');
+        $this->assertTrue(flock($held, LOCK_EX | LOCK_NB));
+        try {
+            $this->assertSame('ready', $updater->step()['status'], 'The waiting request only reports progress.');
+            $this->assertSame(0, $updater->state()['staged']);
+        } finally {
+            flock($held, LOCK_UN);
+            fclose($held);
+        }
+        $this->assertSame('staged', $updater->step()['status'], 'Once free, the step runs (one small batch here).');
+    }
+
+    public function test_a_version_that_does_not_start_is_put_back_automatically(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $calls = 0;
+        // The site answers before the swap, then the new version fails its check.
+        $updater->healthCheck = function () use (&$calls) {
+            return ++$calls === 1;
+        };
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['app/New.php' => '<?php // broken']), '9.9.9', $this->admin->id);
+
+        $state = $this->runToEnd($updater);
+        $this->assertSame('failed', $state['status']);
+        $this->assertStringContainsString('9.9.9', $state['error']);
+        $this->assertStringContainsString('old autoload', File::get($this->dir.'/site/vendor/autoload.php'));
+        $this->assertStringContainsString('old index', File::get($this->dir.'/site/public/index.php'));
+        $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
+        $this->assertFalse($updater->busy());
+        $this->assertFalse($updater->canUndo());
+    }
+
+    public function test_system_page_and_endpoints_guard_the_update(): void
+    {
+        Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v9.9.9', 'assets' => [
+            ['name' => 'mudah-cms-9.9.9-upgrade.zip', 'size' => 5000, 'browser_download_url' => 'https://github.com/dhiyafaris/MudahCMS/releases/download/v9.9.9/mudah-cms-9.9.9-upgrade.zip'],
+        ]])]);
+
+        $page = $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk();
+        $page->assertSee(__('cms.update.available', ['version' => '9.9.9']));
+        $page->assertSee(__('cms.update.full_backup_btn'));
+
+        // Editors never reach the update tools.
+        $editor = User::where('email', 'client@example.com')->firstOrFail();
+        $this->actingAs($editor)->post(route('admin.system.update.full-backup'), ['current_password' => 'password'])->assertForbidden();
+
+        // Wrong password: no backup, Update still locked.
+        $this->actingAs($this->admin)->post(route('admin.system.update.full-backup'), ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $this->assertFalse(app(Updater::class)->backupFresh($this->admin->id));
+
+        $download = $this->actingAs($this->admin)->post(route('admin.system.update.full-backup'), ['current_password' => 'password']);
+        $download->assertOk();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($download->baseResponse->getFile()->getPathname()) === true);
+        $this->assertNotFalse($zip->locateName('database/database.sqlite'));
+        $this->assertNotFalse($zip->locateName('RESTORE.txt'));
+        $zip->close();
+        $this->assertTrue(app(Updater::class)->backupFresh($this->admin->id));
+
+        // Without the tick, or with a wrong password, nothing starts.
+        $this->actingAs($this->admin)->postJson(route('admin.system.update.start'), ['current_password' => 'password'])
+            ->assertStatus(422)->assertJson(['error' => __('cms.update.tick_backup')]);
+        $this->actingAs($this->admin)->postJson(route('admin.system.update.start'), ['current_password' => 'wrong', 'backup_saved' => 1])
+            ->assertStatus(422);
+        // This release has no signature file, so it cannot be installed with one click.
+        $this->actingAs($this->admin)->postJson(route('admin.system.update.start'), ['current_password' => 'password', 'backup_saved' => 1])
+            ->assertStatus(422);
+        $this->assertFalse(app(Updater::class)->busy());
+    }
+
+    public function test_preflight_explains_why_one_click_is_not_possible(): void
+    {
+        config(['cms.update_public_key' => $this->dir.'/missing.pem']);
+        $this->assertContains(__('cms.update.need_signing'), $this->updater()->preflight(1000, checkLoopback: false));
+
+        File::ensureDirectoryExists($this->dir.'/site');
+        $this->assertContains(__('cms.update.need_write', ['folder' => 'app']), $this->updater()->preflight(1000, checkLoopback: false));
+    }
+}

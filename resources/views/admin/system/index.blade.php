@@ -10,6 +10,8 @@
         </div>
     </div>
 
+    @include('admin.system._updates')
+
     <div class="form-grid">
         <div class="card">
             <div class="card-header">

@@ -72,7 +72,7 @@ if (! function_exists('cms_asset')) {
     {
         $clean = ltrim($path, '/');
         $full = public_path($clean);
-        $ver = is_file($full) ? (string) filemtime($full) : (string) config('cms.version', '1.1.3');
+        $ver = is_file($full) ? (string) filemtime($full) : (string) config('cms.version');
 
         return asset($clean).'?v='.$ver;
     }

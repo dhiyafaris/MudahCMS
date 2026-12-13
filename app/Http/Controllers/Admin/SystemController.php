@@ -9,6 +9,8 @@ use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ImageVariants;
 use App\Support\Security\SecurityService;
+use App\Support\Update\UpdateChecker;
+use App\Support\Update\Updater;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -36,7 +38,7 @@ class SystemController extends Controller
             'info' => [
                 'php_version' => PHP_VERSION,
                 'laravel_version' => app()->version(),
-                'cms_version' => (string) config('cms.version', '1.1.3'),
+                'cms_version' => (string) config('cms.version'),
                 'database_driver' => strtoupper((string) config('database.default')),
                 'database_size' => $this->formatBytes($dbSize),
                 'active_theme' => Cms::activeTheme(),
@@ -49,7 +51,28 @@ class SystemController extends Controller
             'autoBackup' => BackupManager::autoEnabled(),
             'pendingMigrations' => $this->pendingMigrations(),
             'securityLogs' => $securityLogs,
+            'update' => $this->updateInfo(),
         ]);
+    }
+
+    /** What the Software updates card shows. Only cheap checks here; the site check runs on Update. */
+    private function updateInfo(): array
+    {
+        $updater = app(Updater::class);
+        $latest = UpdateChecker::latest();
+        $available = UpdateChecker::available();
+        $userId = (int) request()->user()?->id;
+
+        return [
+            'current' => UpdateChecker::currentVersion(),
+            'latest' => $latest,
+            'available' => $available,
+            'state' => $updater->state(),
+            'busy' => $updater->busy(),
+            'backupFresh' => $updater->backupFresh($userId),
+            'canUndo' => $updater->canUndo(),
+            'problems' => $available ? $updater->preflight((int) $available['zip_size'], checkLoopback: false) : [],
+        ];
     }
 
     public function clearSecurityLogs(): RedirectResponse

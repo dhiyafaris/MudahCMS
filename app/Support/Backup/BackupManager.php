@@ -234,29 +234,7 @@ final class BackupManager
         }
 
         $safety = self::create('safety');
-
-        // Copy next to the live file first, so the swap itself is one rename on the same disk.
-        $staging = dirname($target).'/.restore-'.Str::random(12).'.sqlite';
-        File::copy($source, $staging);
-
-        DB::disconnect();
-        foreach (['-wal', '-shm', '-journal'] as $suffix) {
-            File::delete($target.$suffix);
-        }
-        // One atomic rename. Windows refuses it while another process has the file open, so try a
-        // few times; never fall back to copying over the live file, which could leave it half written.
-        $swapped = false;
-        for ($try = 0; $try < 5 && ! $swapped; $try++) {
-            $swapped = @rename($staging, $target);
-            if (! $swapped) {
-                usleep(200_000);
-            }
-        }
-        DB::reconnect();
-        if (! $swapped) {
-            File::delete($staging);
-            throw new RuntimeException('The database file is in use and could not be replaced. Nothing was changed.');
-        }
+        self::replaceLiveDatabase($source);
 
         Artisan::call('migrate', ['--force' => true]);
         // Logins saved inside the backup must not come back to life: everyone signs in again,
@@ -269,6 +247,41 @@ final class BackupManager
         Cache::flush();
 
         return $safety;
+    }
+
+    /**
+     * Puts a copy of $source in place of the live database file with one atomic rename, so the
+     * live file is never half written. Throws (and changes nothing) when the file is in use.
+     */
+    public static function replaceLiveDatabase(string $source): void
+    {
+        $target = self::databasePath();
+        if ($target === null || ! File::isFile($target)) {
+            throw new RuntimeException('SQLite database file not found.');
+        }
+
+        // Copy next to the live file first, so the swap itself is one rename on the same disk.
+        $staging = dirname($target).'/.restore-'.Str::random(12).'.sqlite';
+        File::copy($source, $staging);
+
+        DB::disconnect();
+        foreach (['-wal', '-shm', '-journal'] as $suffix) {
+            File::delete($target.$suffix);
+        }
+        // Windows refuses the rename while another process has the file open, so try a few times;
+        // never fall back to copying over the live file, which could leave it half written.
+        $swapped = false;
+        for ($try = 0; $try < 5 && ! $swapped; $try++) {
+            $swapped = @rename($staging, $target);
+            if (! $swapped) {
+                usleep(200_000);
+            }
+        }
+        DB::reconnect();
+        if (! $swapped) {
+            File::delete($staging);
+            throw new RuntimeException('The database file is in use and could not be replaced. Nothing was changed.');
+        }
     }
 
     private static function rotate(): void

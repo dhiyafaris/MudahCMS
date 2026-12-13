@@ -6,8 +6,18 @@ return [
     | Mudah CMS Version & Repository Metadata
     |--------------------------------------------------------------------------
     */
-    'version' => '1.1.3',
+    'version' => '1.1.4',
     'github_url' => 'https://github.com/dhiyafaris/MudahCMS',
+
+    /*
+    |--------------------------------------------------------------------------
+    | One-Click Updates
+    |--------------------------------------------------------------------------
+    | Releases come only from this GitHub repository, and an upgrade ZIP is installed only
+    | when its signature matches this public key (the private key is a GitHub Actions secret).
+    */
+    'update_repository' => 'dhiyafaris/MudahCMS',
+    'update_public_key' => resource_path('update-key.pem'),
 
     /*
     |--------------------------------------------------------------------------
