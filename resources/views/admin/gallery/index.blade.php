@@ -216,7 +216,7 @@
                                 </details>
 
                                 <div style="margin-top:auto;padding-top:8px;">
-                                    <form method="POST" action="{{ route('admin.gallery.destroy', $item) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                    <form method="POST" action="{{ route('admin.gallery.destroy', $item) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

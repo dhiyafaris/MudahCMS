@@ -324,14 +324,39 @@ class ExtensionSecurityScanner
     /**
      * Sanitize CSS string before inlining into <style> tags.
      */
+    /**
+     * Add-on CSS printed into <head>. A stylesheet that hides anything dangerous (even behind
+     * CSS escapes like "@\69mport" or "\6a avascript:") is dropped whole rather than patched.
+     */
     public static function sanitizeCss(string $css): string
     {
-        $css = preg_replace('#</style#i', '', $css) ?? $css;
-        $css = preg_replace('/@import\b[^;]*;?/i', '', $css) ?? $css;
-        $css = preg_replace('/expression\s*\([^)]*\)/i', '', $css) ?? $css;
-        $css = preg_replace('/url\s*\(\s*["\']?\s*javascript:[^)]*\)/i', '', $css) ?? $css;
+        return self::cssDangers($css, true) === [] ? trim($css) : '';
+    }
 
-        return trim($css);
+    /**
+     * @return list<string>
+     */
+    public static function cssDangers(string $css, bool $strict): array
+    {
+        // Undo CSS escapes (\69 or \i) and comments so a keyword can't be split or disguised.
+        $plain = (string) preg_replace_callback(
+            '/\\\\([0-9a-f]{1,6})\s?|\\\\(.)/i',
+            fn (array $m) => isset($m[2]) && $m[2] !== '' ? $m[2] : mb_chr((int) hexdec($m[1]) ?: 0xFFFD),
+            (string) preg_replace('#/\*.*?\*/#s', '', $css)
+        );
+
+        $dangers = [];
+        if (preg_match('#</\s*style|<\s*/?\s*script#i', $plain)) {
+            $dangers[] = 'HTML tags such as </style> are not permitted inside CSS.';
+        }
+        if (preg_match('/expression\s*\(|(java|vb)script\s*:|behavior\s*:|-moz-binding/i', $plain)) {
+            $dangers[] = 'Unsafe CSS expression/javascript URL detected.';
+        }
+        if ($strict && preg_match('/@import\b/i', $plain)) {
+            $dangers[] = 'External @import rules are not permitted in Add-on CSS.';
+        }
+
+        return $dangers;
     }
 
     /**
@@ -442,7 +467,8 @@ class ExtensionSecurityScanner
         if (preg_match('/\bon[a-z]+\s*=/i', $html)) {
             $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden here.";
         }
-        if (preg_match('/(javascript|vbscript)\s*:/i', $html)) {
+        // Entities decoded first: "jav&#x61;script&colon;" is still javascript:.
+        if (preg_match('/(javascript|vbscript)\s*:/i', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
             $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden here.";
         }
         if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $html)) {
@@ -475,24 +501,24 @@ class ExtensionSecurityScanner
 
             if ($kind === 'addon') {
                 array_push($errors, ...self::zeroJsErrors($relative, $content));
+                // Tags that would reach outside the add-on's own box (redirect, rebase links, restyle the page).
+                if (preg_match('/<\s*(meta|base|link|style|animate|set|foreignobject)\b/i', $content)) {
+                    $errors[] = "{$relative}: <meta>, <base>, <link>, <style> and SVG animation tags are not allowed in Add-ons (put styles in style.css).";
+                }
             }
         }
 
         if ($ext === 'css') {
-            if (preg_match('#</style#i', $content)) {
-                $errors[] = "{$relative}: Closing </style> tag is not permitted inside CSS.";
-            }
-            if (preg_match('/expression\s*\(|javascript\s*:/i', $content)) {
-                $errors[] = "{$relative}: Unsafe CSS expression/javascript URL detected.";
-            }
-            if ($kind === 'addon' && preg_match('/@import\b/i', $content)) {
-                $errors[] = "{$relative}: External @import rules are not permitted in Add-on CSS.";
+            foreach (self::cssDangers($content, $kind === 'addon') as $danger) {
+                $errors[] = "{$relative}: {$danger}";
             }
         }
 
         if ($ext === 'svg') {
-            if (preg_match('/<\s*script\b|\bon[a-z]+\s*=|javascript\s*:/i', $content)) {
-                $errors[] = "{$relative}: Unsafe script or event handler detected inside SVG image.";
+            // Decode entities first: "jav&#x61;script:" must not slip through.
+            $decoded = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('/<\s*(script|foreignobject|animate|set|handler|iframe|embed|object)\b|\bon[a-z]+\s*=|(java|vb)script\s*:|<!ENTITY/i', $decoded)) {
+                $errors[] = "{$relative}: Unsafe script, animation or event handler detected inside SVG image.";
             }
         }
 

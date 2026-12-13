@@ -329,6 +329,8 @@
                     'Content-Type': 'application/json',
                     'Accept': 'text/html',
                     'X-CSRF-TOKEN': cfg.csrf,
+                    // The srcdoc preview inherits this page's CSP, so it must use this page's nonce.
+                    'X-Cms-Csp-Nonce': cfg.cspNonce || '',
                 },
                 body: JSON.stringify({
                     sections: sections,

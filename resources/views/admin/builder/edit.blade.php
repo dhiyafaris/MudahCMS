@@ -43,6 +43,7 @@
             'posts' => route('admin.posts.index'),
         ],
         'csrf' => csrf_token(),
+        'cspNonce' => cms_csp_nonce(),
         'i18n' => [
             'allSaved' => __('cms.builder.all_saved'),
             'unsaved' => __('cms.builder.unsaved'),

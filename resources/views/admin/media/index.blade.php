@@ -85,7 +85,7 @@
                             >
                                 {{ __('cms.common.copy_url') }}
                             </button>
-                            <form method="POST" action="{{ route('admin.media.destroy', $item) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                            <form method="POST" action="{{ route('admin.media.destroy', $item) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-danger-outline btn-sm">

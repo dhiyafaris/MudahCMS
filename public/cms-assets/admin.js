@@ -27,6 +27,48 @@
         backdrop.addEventListener('click', closeSidebar);
     }
 
+    // 1b. Declarative helpers (no inline onclick=, which the Content Security Policy blocks)
+    //   data-confirm="Message"           ask before a form submits or a button/link acts
+    //   data-copy="text" / data-copy-from="#id"   copy to clipboard; data-copied-label shows after
+    //   data-fill='{"#id": "value"}'     put values into fields
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (form instanceof HTMLFormElement && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+
+    document.addEventListener('click', (e) => {
+        const el = e.target instanceof Element ? e.target.closest('[data-confirm], [data-copy], [data-copy-from], [data-fill]') : null;
+        if (!el || el.tagName === 'FORM') return;
+
+        if (el.dataset.confirm && !window.confirm(el.dataset.confirm)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+
+        if (el.dataset.copy !== undefined || el.dataset.copyFrom) {
+            const source = el.dataset.copyFrom ? document.querySelector(el.dataset.copyFrom) : null;
+            const text = source ? source.value : el.dataset.copy;
+            if (navigator.clipboard && text !== undefined) {
+                navigator.clipboard.writeText(text).then(() => {
+                    if (el.dataset.copiedLabel) el.textContent = el.dataset.copiedLabel;
+                });
+            }
+        }
+
+        if (el.dataset.fill) {
+            try {
+                Object.entries(JSON.parse(el.dataset.fill)).forEach(([selector, value]) => {
+                    const field = document.querySelector(selector);
+                    if (field) field.value = value;
+                });
+            } catch (err) { /* malformed data-fill: ignore */ }
+        }
+    });
+
     // 2. Reusable Media Picker Modal
     const modal = document.getElementById('admin-media-modal');
     const modalClose = document.getElementById('admin-media-modal-close');

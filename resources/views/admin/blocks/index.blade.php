@@ -51,7 +51,7 @@
                                         </form>
                                     </td>
                                     <td>
-                                        <form method="POST" action="{{ route('admin.blocks.destroy', $block) }}" onsubmit="return confirm('{{ __('cms.blocks.confirm_reset') }}');">
+                                        <form method="POST" action="{{ route('admin.blocks.destroy', $block) }}" data-confirm="{{ __('cms.blocks.confirm_reset') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">

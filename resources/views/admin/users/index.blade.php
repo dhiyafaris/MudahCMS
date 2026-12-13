@@ -46,7 +46,7 @@
                                         {{ __('cms.common.edit') }}
                                     </a>
                                     @if(auth()->id() !== $user->id)
-                                        <form method="POST" action="{{ route('admin.users.destroy', $user) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                        <form method="POST" action="{{ route('admin.users.destroy', $user) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">

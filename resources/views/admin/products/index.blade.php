@@ -73,7 +73,7 @@
                                 <td>
                                     <div class="btn-group">
                                         <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-secondary btn-sm">{{ __('cms.common.edit') }}</a>
-                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Delete this product?');">
+                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete this product?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

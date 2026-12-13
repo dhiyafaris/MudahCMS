@@ -137,12 +137,12 @@
                 <p style="margin-top:0;color:#1e3a8a;">{{ __('cms.ai.new_token_warning') }}</p>
                 <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
                     <input id="ai-new-token-value" type="text" readonly value="{{ $plainToken }}" class="form-control" style="font-family:monospace;font-weight:700;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('ai-new-token-value').value)">Copy Token</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-copy-from="#ai-new-token-value" data-copied-label="Copied!">Copy Token</button>
                 </div>
 
                 <label class="form-label">MCP Client Config (Claude Desktop / Cursor / Windsurf / Antigravity)</label>
                 <textarea id="ai-mcp-config" readonly class="form-textarea" rows="10" style="font-family:monospace;font-size:0.84rem;">{{ $mcpConfigJson }}</textarea>
-                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="navigator.clipboard.writeText(document.getElementById('ai-mcp-config').value)">Copy MCP JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-copy-from="#ai-mcp-config" data-copied-label="Copied!">Copy MCP JSON</button>
             </div>
         </div>
     @endif
@@ -196,9 +196,9 @@
                     <label class="form-label" for="ai-prompt-input">{{ __('cms.ai.field_prompt') }}</label>
                     <textarea id="ai-prompt-input" name="prompt" class="form-textarea" rows="4" placeholder="e.g. Buatkan tema kedai kopi minimalis warna krim & coklat gelap, bergaya moden, mesra telefon bimbit dengan butang WhatsApp menonjol." required>{{ old('prompt') }}</textarea>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.'">Kopi Artisan</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.'">Dark Tech Bio</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-prompt-input').value='Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.'">Wedding Gallery</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.&quot;}">Kopi Artisan</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.&quot;}">Dark Tech Bio</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.&quot;}">Wedding Gallery</button>
                     </div>
                 </div>
 
@@ -266,7 +266,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         var slugEl = document.getElementById('cp-slug');
         var authorEl = document.getElementById('cp-author');
@@ -392,7 +392,7 @@
                                     </td>
                                     <td>
                                         @if(!$tok->revoked_at)
-                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" onsubmit="return confirm('Revoke this AI API token immediately?');">
+                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" data-confirm="Revoke this AI API token immediately?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.ai.revoke_btn') }}</button>
@@ -519,9 +519,9 @@
                         <label class="form-label" for="ai-addon-prompt-input">{{ __('cms.ai.addon_field_prompt') }}</label>
                         <textarea id="ai-addon-prompt-input" name="addon_prompt" class="form-textarea" rows="4" placeholder="e.g. Create a clean Business Operating Hours & Location card with configurable hours, address, and WhatsApp button." required>{{ old('addon_prompt') }}</textarea>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Build a clean Business Operating Hours & Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.';document.getElementById('addon_slot').value='footer_top';">Operating Hours Card</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.';document.getElementById('addon_slot').value='body_start';">Promo Ribbon Banner</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('ai-addon-prompt-input').value='Design a minimalist Trust Badges & Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.';document.getElementById('addon_slot').value='footer_top';">Trust Badges Strip</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Build a clean Business Operating Hours &amp; Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Operating Hours Card</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.&quot;, &quot;#addon_slot&quot;: &quot;body_start&quot;}">Promo Ribbon Banner</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Design a minimalist Trust Badges &amp; Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Trust Badges Strip</button>
                         </div>
                     </div>
 
@@ -651,7 +651,7 @@
         </div>
     </div>{{-- /Tab 2: AI Add-on Studio --}}
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         // 2-Tab Switcher
         var tabBtns = document.querySelectorAll('[data-ai-tab-btn]');
@@ -771,7 +771,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
     (function () {
         var overlay = document.getElementById('ai-loading-overlay');
         var titleEl = document.getElementById('ai-loading-title');

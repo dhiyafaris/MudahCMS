@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Security\Csp;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -986,7 +987,7 @@ class ThemeManager
 
         $extraBodyEnd = '';
         if ($builderPreview) {
-            $extraBodyEnd = <<<'HTML'
+            $extraBodyEnd = Csp::withNonce(<<<'HTML'
 <script>
 (function(){
     document.addEventListener('click', function(e){
@@ -1017,7 +1018,7 @@ class ThemeManager
     });
 })();
 </script>
-HTML;
+HTML);
         } elseif (Cms::canInlineEdit() && ! empty($pageContext['builder_page_id'])) {
             $editBuilderUrl = e(route('admin.builder.edit', $pageContext['builder_page_id']));
             $adminUrl = e(route('admin.dashboard'));
@@ -1048,7 +1049,7 @@ HTML;
             ],
         ]);
 
-        return $engine->render((string) File::get($layoutPath), $layoutContext);
+        return $engine->render(Csp::withNonce((string) File::get($layoutPath)), $layoutContext);
     }
 
     /**
@@ -1186,7 +1187,7 @@ HTML;
         $mergedContext = array_merge($siteContext, $pageContext);
 
         // 1. Render inner page template
-        $contentHtml = $engine->render((string) File::get($viewPath), $mergedContext);
+        $contentHtml = $engine->render(Csp::withNonce((string) File::get($viewPath)), $mergedContext);
 
         // 2. Build slots (Design Tokens + Add-on CSS + Add-on Slots + Floating Visual Page Builder Bar)
         $inlineToolbar = Cms::canInlineEdit()
@@ -1242,7 +1243,7 @@ HTML;
             ],
         ]);
 
-        return $engine->render((string) File::get($layoutPath), $layoutContext);
+        return $engine->render(Csp::withNonce((string) File::get($layoutPath)), $layoutContext);
     }
 
     /**

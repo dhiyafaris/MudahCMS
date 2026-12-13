@@ -24,6 +24,7 @@ Thank you for wanting to improve **Mudah CMS**! We welcome pull requests for **c
 5. **Security & Privacy First:** Respect Role-Based Access Control (Super Admin vs Client/Editor): new admin screens are Super Admin-only unless they are clearly meant for clients. Encrypt BYOK secrets, SMTP passwords and bot tokens with `Crypt::encryptString()`, hash API tokens with SHA-256, generate 2FA QR codes locally (`App\Support\Security\QrCodeSvg`, never an external QR service), and keep analytics cookie-free.
 6. **One Security Gate for Extensions:** Any code that uploads, edits, imports or activates theme / add-on files (including AI-generated bundles) must pass `App\Support\ExtensionSecurityScanner` and `SafeTemplateEngine::validateSyntax()` before anything is written to disk.
 7. **No Emojis in the UI:** Use the built-in stroke icons (`cms_icon('name')`, from `App\Support\Icons`) in admin screens, templates and themes.
+8. **Content Security Policy:** Every page sends a nonce-based CSP. Never write inline event handlers (`onclick=`, `onsubmit=`); use `data-confirm`, `data-copy` / `data-copy-from` or `data-fill` (handled in `admin.js`), or a script file. Inline `<script>` blocks in Blade need `nonce="{{ cms_csp_nonce() }}"`; `<script>` tags in a theme's own templates get the nonce automatically.
 
 ---
 
@@ -160,6 +161,7 @@ Terima kasih kerana berminat untuk menyumbang kepada **Mudah CMS**! Kami sangat 
 5. **Keselamatan & Privasi:** Patuhi sempadan peranan (Super Admin vs Klien/Editor): skrin admin baharu hanya untuk Super Admin kecuali jelas ditujukan kepada klien. Sulitkan API key, kata laluan SMTP dan token bot dengan `Crypt::encryptString()`, simpan token API sebagai hash SHA-256, jana kod QR 2FA secara tempatan (`App\Support\Security\QrCodeSvg`, jangan guna perkhidmatan QR luar), dan kekalkan analitik tanpa cookie.
 6. **Satu Pintu Keselamatan untuk Sambungan:** Sebarang kod yang memuat naik, menyunting, mengimport atau mengaktifkan fail tema / add-on (termasuk bundle jana AI) wajib melepasi `App\Support\ExtensionSecurityScanner` dan `SafeTemplateEngine::validateSyntax()` sebelum apa-apa ditulis ke cakera.
 7. **Tiada Emoji dalam UI:** Gunakan ikon garisan terbina (`cms_icon('nama')`, daripada `App\Support\Icons`) dalam skrin admin, templat dan tema.
+8. **Content Security Policy:** Setiap halaman menghantar CSP berasaskan nonce. Jangan tulis pengendali acara sebaris (`onclick=`, `onsubmit=`); guna `data-confirm`, `data-copy` / `data-copy-from` atau `data-fill` (dikendalikan dalam `admin.js`), atau fail skrip. Blok `<script>` sebaris dalam Blade perlu `nonce="{{ cms_csp_nonce() }}"`; tag `<script>` dalam templat tema sendiri menerima nonce secara automatik.
 
 ---
 

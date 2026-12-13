@@ -9,6 +9,7 @@ use App\Support\Cms;
 use App\Support\PageBuilder\BuilderPolicy;
 use App\Support\PageBuilder\SectionCatalog;
 use App\Support\PageBuilder\SectionRenderer;
+use App\Support\Security\Csp;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\JsonResponse;
@@ -130,6 +131,8 @@ class PageBuilderController extends Controller
         if (! $this->hasBuilderSchema()) {
             return response('Please run Database Updates in Admin -> System first.', 409);
         }
+
+        Csp::adoptNonce($request->header('X-Cms-Csp-Nonce'));
 
         $rawSections = $request->input('sections', []);
         if (! is_array($rawSections)) {

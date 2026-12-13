@@ -13,4 +13,8 @@ Options -Indexes -ExecCGI
 
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
+    # An SVG opened directly is a document that could run script: forbid that outright.
+    <FilesMatch "\.svgz?$">
+        Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+    </FilesMatch>
 </IfModule>

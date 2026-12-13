@@ -118,7 +118,7 @@
         <div class="card-header">
             <h2 class="card-title">{!! cms_icon('shield', 17) !!} {{ __('cms.security.audit_log_title') }}</h2>
             @if(($securityLogs ?? collect())->isNotEmpty())
-                <form method="POST" action="{{ route('admin.system.security-logs.clear') }}" onsubmit="return confirm('{{ __('cms.security.confirm_clear_logs') }}');">
+                <form method="POST" action="{{ route('admin.system.security-logs.clear') }}" data-confirm="{{ __('cms.security.confirm_clear_logs') }}">
                     @csrf
                     <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.security.clear_logs_btn') }}</button>
                 </form>

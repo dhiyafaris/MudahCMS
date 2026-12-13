@@ -59,6 +59,14 @@ if (! function_exists('cms_icon')) {
     }
 }
 
+if (! function_exists('cms_csp_nonce')) {
+    /** Nonce for inline <script> blocks in Blade views (see App\Support\Security\Csp). */
+    function cms_csp_nonce(): string
+    {
+        return \App\Support\Security\Csp::nonce();
+    }
+}
+
 if (! function_exists('cms_asset')) {
     function cms_asset(string $path): string
     {

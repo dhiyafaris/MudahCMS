@@ -52,7 +52,7 @@
                                     <td>{{ $rev->user?->name ?? 'System' }}</td>
                                     <td>{{ $rev->created_at->format('d M Y, H:i:s') }}</td>
                                     <td>
-                                        <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" onsubmit="return confirm('{{ __('cms.revisions.confirm_restore') }}');">
+                                        <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                             @csrf
                                             <button type="submit" class="btn btn-primary btn-sm">
                                                 &#8634; {{ __('cms.revisions.restore_btn') }}

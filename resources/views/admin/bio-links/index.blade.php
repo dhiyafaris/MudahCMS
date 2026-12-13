@@ -105,7 +105,7 @@
                                                 {{ $link->is_active ? __('cms.studio.disable') : __('cms.studio.enable') }}
                                             </button>
                                         </form>
-                                        <form method="POST" action="{{ route('admin.bio-links.destroy', $link) }}" onsubmit="return confirm('Delete this link?');">
+                                        <form method="POST" action="{{ route('admin.bio-links.destroy', $link) }}" data-confirm="Delete this link?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

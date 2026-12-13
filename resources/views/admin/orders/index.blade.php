@@ -83,7 +83,7 @@
                                     </form>
                                 </td>
                                 <td>
-                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" onsubmit="return confirm('Delete this order?');">
+                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" data-confirm="Delete this order?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

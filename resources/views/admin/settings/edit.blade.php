@@ -505,7 +505,7 @@
     @if(auth()->user()->isSuperAdmin())
         <form id="mudah-test-email-form" method="POST" action="{{ route('admin.settings.test-email') }}" style="display:none;">@csrf</form>
         <form id="mudah-test-telegram-form" method="POST" action="{{ route('admin.settings.test-telegram') }}" style="display:none;">@csrf</form>
-        <script>
+        <script nonce="{{ cms_csp_nonce() }}">
             (function () {
                 const modeSelect = document.getElementById('notify_email_mode');
                 const commonBox = document.getElementById('notify-email-common-fields');
@@ -522,7 +522,7 @@
         </script>
     @endif
 
-    <script>
+    <script nonce="{{ cms_csp_nonce() }}">
         (function () {
             const list = document.getElementById('social-links-list');
             const addBtn = document.getElementById('add-social-row-btn');

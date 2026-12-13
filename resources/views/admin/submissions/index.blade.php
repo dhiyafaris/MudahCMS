@@ -54,7 +54,7 @@
                                             {{ $item->is_read ? __('cms.forms.mark_unread') : __('cms.forms.mark_read') }}
                                         </button>
                                     </form>
-                                    <form method="POST" action="{{ route('admin.submissions.destroy', $item) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                    <form method="POST" action="{{ route('admin.submissions.destroy', $item) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

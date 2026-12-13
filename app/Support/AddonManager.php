@@ -192,11 +192,10 @@ class AddonManager
             $engine = new SafeTemplateEngine();
             $html = $engine->render($template, $context);
 
-            // Final defense-in-depth: guarantee zero <script> or inline JS event handlers in Add-on output
-            $html = preg_replace('#<\s*script\b[^>]*>.*?<\s*/\s*script\s*>#is', '', $html) ?? $html;
-            $html = preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
-
-            return $html;
+            // Final pass: only allowlisted tags/attributes survive (Zero-JS sandbox), whatever the
+            // template or its settings produced. Catches entity-encoded javascript:, SVG animation,
+            // <meta refresh>, <base>, <style>@import and forms posting to other sites.
+            return HtmlSanitizer::sanitizeAddonHtml($html);
         } catch (Throwable $e) {
             Log::warning("Add-on [{$slug}] render error: ".$e->getMessage());
             self::recordError($slug, $e->getMessage());
@@ -214,11 +213,43 @@ class AddonManager
             return $html;
         }
 
-        return preg_replace_callback(
-            '/(?:<p>\s*)?\[addon:([a-zA-Z0-9_-]+)\](?:\s*<\/p>)?/',
-            fn (array $m): string => self::renderAddon($m[1]),
-            $html
-        ) ?? $html;
+        // Only expand shortcodes found in text, never inside a tag (e.g. title="[addon:x]"), where the
+        // add-on's HTML would break out of the attribute. Text nodes get a random marker, then the
+        // markers are swapped for the rendered add-ons.
+        $previous = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="__cms_sc__">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $dom->getElementById('__cms_sc__');
+        if (! $root) {
+            return $html;
+        }
+
+        $marker = 'cms-sc-'.Str::random(16);
+        $found = [];
+        foreach (iterator_to_array((new \DOMXPath($dom))->query('.//text()', $root)) as $textNode) {
+            $textNode->nodeValue = (string) preg_replace_callback('/\[addon:([a-zA-Z0-9_-]+)\]/', function (array $m) use (&$found, $marker) {
+                $found[] = $m[1];
+
+                return "{{$marker}-".(count($found) - 1).'}';
+            }, (string) $textNode->nodeValue);
+        }
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        foreach ($found as $i => $slug) {
+            $token = preg_quote("{{$marker}-{$i}}", '/');
+            $rendered = self::renderAddon($slug);
+            // A shortcode alone in its paragraph replaces the whole <p>.
+            $out = (string) preg_replace_callback("/<p>\\s*{$token}\\s*<\\/p>|{$token}/", fn () => $rendered, $out, 1);
+        }
+
+        return $out;
     }
 
     /**

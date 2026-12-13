@@ -125,7 +125,7 @@
                                         <a href="{{ route('admin.addons.editor', $slug) }}" class="btn btn-secondary btn-sm">
                                             Code
                                         </a>
-                                        <form method="POST" action="{{ route('admin.addons.destroy', $slug) }}" onsubmit="return confirm('{{ __('cms.common.confirm_delete') }}');">
+                                        <form method="POST" action="{{ route('admin.addons.destroy', $slug) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>
