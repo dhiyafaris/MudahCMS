@@ -616,10 +616,9 @@ return [
     'install' => [
         'title' => 'Selamat Datang ke Pemasangan Mudah CMS',
         'subtitle' => 'Pilih konsep laman web anda dan sediakan akaun admin dalam masa kurang seminit.',
-        'step_language' => '1. Bahasa',
-        'step_concept' => '2. Pilih Konsep Laman Web Anda',
-        'step_site' => '3. Maklumat Asas Laman Web',
-        'step_admin' => '4. Akaun Super Admin',
+        'step_concept' => '1. Pilih Konsep Laman Web Anda',
+        'step_site' => '2. Maklumat Asas Laman Web',
+        'step_admin' => '3. Akaun Super Admin',
         'load_demo' => 'Muatkan kandungan contoh supaya laman web terus kelihatan kemas',
         'submit_btn' => 'Selesaikan Pemasangan & Lancarkan Web',
         'completed' => 'Pemasangan selesai! Selamat datang ke laman Mudah CMS baharu anda.',

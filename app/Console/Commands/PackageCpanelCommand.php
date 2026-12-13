@@ -180,7 +180,9 @@ class PackageCpanelCommand extends Command
 
         $sizeMb = number_format(filesize($outputPath) / 1048576, 2);
         $this->info("Created cPanel ZIP ({$fileCount} files, {$sizeMb} MB): {$outputPath}");
-        $this->line('Next step: Upload this ZIP into your cPanel public_html folder, click Extract, and open the site to run the setup wizard.');
+        $this->line($isUpgrade
+            ? 'Next step: Back up the site, upload this ZIP into public_html, click Extract (overwrite), then open System & Backup and click Run Database Updates.'
+            : 'Next step: Upload this ZIP into your cPanel public_html folder, click Extract, and open the site to run the setup wizard.');
 
         return self::SUCCESS;
     }

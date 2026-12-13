@@ -616,10 +616,9 @@ return [
     'install' => [
         'title' => 'Welcome to Mudah CMS Setup',
         'subtitle' => 'Choose your website concept and configure your admin account in under a minute.',
-        'step_language' => '1. Language',
-        'step_concept' => '2. Choose Your Website Concept',
-        'step_site' => '3. Website Details',
-        'step_admin' => '4. Super Admin Account',
+        'step_concept' => '1. Choose Your Website Concept',
+        'step_site' => '2. Website Details',
+        'step_admin' => '3. Super Admin Account',
         'load_demo' => 'Load sample starter content so my website looks ready immediately',
         'submit_btn' => 'Complete Setup & Launch Website',
         'completed' => 'Setup complete! Welcome to your new Mudah CMS website.',
