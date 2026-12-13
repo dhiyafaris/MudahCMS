@@ -71,7 +71,32 @@ Each GitHub Release provides **two ZIP files**:
 3. Upload and **Extract** it directly into your site folder in cPanel File Manager, then delete the `.zip`.
 4. Open **`/admin/system`** → click **Run Database Updates** → click **Clear All Caches Now**. Done!
 
-> **Upgraded from v1.1.2 or older?** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data; everyone logs in again once.
+> **Upgrading from v1.1.2 or older?** Read [Upgrading to v1.1.3](#upgrading-to-v113-read-first) first.
+
+<a id="upgrading-to-v113-read-first"></a>
+### Upgrading to v1.1.3 (Read First)
+
+v1.1.3 closes many security holes, so a few things now work differently. Go through this list once after the normal upgrade steps above.
+
+1. **Run Database Updates.** This release adds two columns (theme limits for AI tokens, order status links). Until you run it, those two features stay off.
+2. **Delete `public/robots.txt`.** The site now makes its own `/robots.txt` (with your sitemap). Extracting a ZIP never deletes old files, and the old file would win.
+3. **Everyone signs in again once.** Sessions are now tied to each password.
+4. **Security key.** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` in cPanel **Terminal** from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data.
+5. **Edited the built-in files?** The upgrade ZIP replaces `themes/starter` and the built-in add-ons. Your own themes and add-ons (other folder names) are not touched.
+6. **Custom themes with JavaScript.** Every page now has a Content Security Policy:
+   - Inline handlers such as `onclick="..."` in theme templates no longer run. Move the code into a file in the theme's `assets/js/`.
+   - Scripts loaded from other sites (CDNs) are blocked. Save a local copy in `assets/js/` instead.
+   - Video embeds work for YouTube and Vimeo only.
+   - Themes made by AI Studio or the AI API can no longer contain JavaScript.
+7. **AI API tokens.** Tokens made before this version never expire. Consider revoking them and making new ones (they can now expire and be limited to chosen themes). "Allow publishing" is now off unless ticked.
+8. **Behind Cloudflare?** Add `TRUSTED_PROXIES=cloudflare` to `.env` so sign-in limits see each visitor's real IP. Leave it empty otherwise.
+9. **Forgot password** appears on the sign-in page only when site email is on (Settings > Notifications). Without email, a Super Admin can run `php artisan cms:reset-password user@example.com` in Terminal.
+10. **Worth doing once:**
+    - **System > Saved Backups:** tick the daily automatic backup.
+    - **System > Smaller images:** click **Create smaller copies** until it reaches 0.
+    - **Media:** add alt text to images marked *Alt text missing*.
+    - **Settings > Shop:** check the **Low stock at** number (default 3).
+    - **Settings > Security:** choose whether old Form Inbox messages are deleted after 6, 12 or 24 months (default: never).
 
 ---
 
@@ -169,7 +194,32 @@ Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
 3. Muat naik dan **Extract** terus ke dalam folder laman anda di cPanel File Manager, kemudian padam fail `.zip`.
 4. Buka **`/admin/system`** → klik **Jalankan Kemas Kini Pangkalan Data** → klik **Kosongkan Semua Cache**. Selesai!
 
-> **Naik taraf daripada v1.1.2 atau lebih lama?** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA; semua pengguna perlu log masuk semula sekali.
+> **Naik taraf daripada v1.1.2 atau lebih lama?** Baca [Naik Taraf ke v1.1.3](#naik-taraf-ke-v113-baca-dahulu) dahulu.
+
+<a id="naik-taraf-ke-v113-baca-dahulu"></a>
+### Naik Taraf ke v1.1.3 (Baca Dahulu)
+
+v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi secara berbeza. Semak senarai ini sekali selepas langkah upgrade biasa di atas.
+
+1. **Jalankan Kemas Kini Pangkalan Data.** Keluaran ini menambah dua lajur (had tema untuk token AI, pautan status pesanan). Selagi belum dijalankan, dua ciri itu kekal tidak aktif.
+2. **Padam `public/robots.txt`.** Laman kini menjana `/robots.txt` sendiri (bersama sitemap anda). Ekstrak ZIP tidak pernah memadam fail lama, dan fail lama itu akan diutamakan.
+3. **Semua pengguna perlu log masuk semula sekali.** Sesi kini terikat kepada kata laluan setiap akaun.
+4. **Kunci keselamatan.** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dalam **Terminal** cPanel dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA.
+5. **Pernah mengubah fail terbina?** ZIP upgrade menggantikan `themes/starter` dan add-on terbina. Tema dan add-on anda sendiri (nama folder lain) tidak terjejas.
+6. **Tema tersuai dengan JavaScript.** Setiap halaman kini mempunyai Content Security Policy:
+   - Pengendali sebaris seperti `onclick="..."` dalam templat tema tidak lagi berjalan. Pindahkan kod ke fail dalam `assets/js/` tema.
+   - Skrip yang dimuatkan dari laman lain (CDN) disekat. Simpan salinan tempatan dalam `assets/js/`.
+   - Video embed hanya untuk YouTube dan Vimeo.
+   - Tema yang dibuat oleh Studio AI atau API AI tidak lagi boleh mengandungi JavaScript.
+7. **Token API AI.** Token yang dibuat sebelum versi ini tidak pernah tamat tempoh. Pertimbangkan untuk membatalkannya dan membuat yang baharu (kini boleh tamat tempoh dan dihadkan kepada tema tertentu). "Benarkan penerbitan" kini dimatikan kecuali ditandakan.
+8. **Guna Cloudflare?** Tambah `TRUSTED_PROXIES=cloudflare` dalam `.env` supaya had log masuk melihat IP sebenar setiap pelawat. Biarkan kosong jika tidak.
+9. **Lupa kata laluan** hanya dipaparkan di halaman log masuk apabila e-mel laman dihidupkan (Tetapan > Notifikasi). Tanpa e-mel, Super Admin boleh menjalankan `php artisan cms:reset-password pengguna@contoh.com` dalam Terminal.
+10. **Elok dibuat sekali:**
+    - **Sistem > Sandaran Tersimpan:** tandakan sandaran automatik harian.
+    - **Sistem > Gambar lebih kecil:** klik **Cipta salinan lebih kecil** sehingga berbaki 0.
+    - **Media:** tambah teks alt pada gambar bertanda *Teks alt tiada*.
+    - **Tetapan > Kedai:** semak nombor **Stok rendah pada** (lalai 3).
+    - **Tetapan > Keselamatan:** pilih sama ada mesej lama Peti Borang dipadam selepas 6, 12 atau 24 bulan (lalai: jangan padam).
 
 ---
 
