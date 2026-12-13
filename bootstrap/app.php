@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateAiToken;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsureAppKey;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
@@ -19,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Runs before cookies are encrypted, so a missing key is created first.
+        $middleware->prepend(EnsureAppKey::class);
+
         $middleware->web(prepend: [
             EnsureSiteInstalled::class,
         ], append: [

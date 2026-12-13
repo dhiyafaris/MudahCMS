@@ -40,7 +40,7 @@ cd MudahCMS
 composer run mudah:install
 php artisan serve
 ```
-*(Demo login after `mudah:install`: Super Admin `admin@example.com` / `password`, Client `client@example.com` / `password` — change before production. Or run `php artisan cms:install --force`.)*
+*(Local demo login after `mudah:install`: Super Admin `admin@example.com` / `password`, Client `client@example.com` / `password`. These demo accounts are only created when `APP_ENV=local`, and `php artisan cms:install` removes them when it creates your real Super Admin.)*
 
 ---
 

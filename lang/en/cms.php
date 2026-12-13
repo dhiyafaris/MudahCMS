@@ -570,6 +570,14 @@ return [
         'load_demo' => 'Load sample starter content so my website looks ready immediately',
         'submit_btn' => 'Complete Setup & Launch Website',
         'completed' => 'Setup complete! Welcome to your new Mudah CMS website.',
+        'site_url' => 'Website Address',
+        'site_url_help' => 'Check this is your real domain. It is used in emails and links, e.g. https://yourdomain.com',
+        'invalid_site_url' => 'Enter a full website address starting with https:// or http://, e.g. https://yourdomain.com',
+        'weak_password' => 'This password is too easy to guess. Use at least 8 characters and avoid common passwords like "password".',
+        'key_missing_title' => 'Setup needs one more step',
+        'key_missing_body' => 'Mudah CMS could not save a security key to the .env file. Make the .env file in your website folder writable (permission 644 or 664), then reload this page.',
+        'shared_key_title' => 'Security key needs replacing',
+        'shared_key_body' => 'This website still uses the security key that came inside the download package, so it is not unique to your site. Ask your developer to run "php artisan cms:rotate-key" from the website folder. Everyone will need to log in again afterwards.',
     ],
 
     'bio_links' => [

@@ -55,8 +55,9 @@ class DesignAndEditorEnhancementsTest extends TestCase
             'site_tagline' => 'Modern Web Solutions',
             'admin_name' => 'Faris Admin',
             'admin_email' => 'faris@example.com',
-            'admin_password' => 'password123',
-            'admin_password_confirmation' => 'password123',
+            'admin_password' => 'Kopi-Sentral-2026',
+            'admin_password_confirmation' => 'Kopi-Sentral-2026',
+            'site_url' => 'https://kopisentral.test',
             'load_demo' => '1',
         ])->assertRedirect(route('admin.dashboard'));
 

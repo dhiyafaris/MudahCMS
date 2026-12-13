@@ -43,7 +43,7 @@ $blogSlug = Cms::resolveBlogSlugForRoutes();
 |--------------------------------------------------------------------------
 */
 Route::get('/install', [InstallController::class, 'show'])->name('install.show');
-Route::post('/install', [InstallController::class, 'store'])->name('install.store');
+Route::post('/install', [InstallController::class, 'store'])->middleware('throttle:10,1')->name('install.store');
 
 /*
 |--------------------------------------------------------------------------

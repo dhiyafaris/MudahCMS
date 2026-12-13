@@ -48,10 +48,10 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 
 #### Step 4: Open Your Domain & Complete Web Setup Wizard
 1. Open `https://yourdomain.com` in your browser.
-2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site, detects your domain URL, and opens the **Web Setup Wizard (`/install`)**:
+2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site and opens the **Web Setup Wizard (`/install`)**. If you see *"Setup needs one more step"*, make `.env` writable (permission `644` or `664`) and reload:
    - Choose your language (**English** or **Bahasa Melayu**)
    - Pick 1 of the **6 Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery, Online Shop, or Blog*) for the **All-in-One Visual Page Builder**
-   - Enter your website name, WhatsApp number, and create your **Super Admin** email & password
+   - Enter your website name, confirm your **Website Address** (your real domain), add your WhatsApp number, and create your **Super Admin** email & password
    - Click **Complete Setup & Launch Website**
 3. You are signed straight into `/admin`, and `/install` **permanently locks itself (`404`)** so nobody else can access it.
 
@@ -62,7 +62,7 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 ### Upgrading an Existing Site (Zero Terminal — Safe!)
 
 Each GitHub Release provides **two ZIP files**:
-- **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes clean `.env` and empty `database/database.sqlite`).
+- **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes a clean `.env` with no key and an empty `database/database.sqlite`).
 - **`mudah-cms-x.y.z-upgrade.zip`** — for **Upgrading Existing Sites** (excludes `.env`, `database/database.sqlite`, and `public/uploads/` so your data is never overwritten!).
 
 #### Upgrade Steps:
@@ -70,6 +70,8 @@ Each GitHub Release provides **two ZIP files**:
 2. Download **`mudah-cms-x.y.z-upgrade.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
 3. Upload and **Extract** it directly into your site folder in cPanel File Manager, then delete the `.zip`.
 4. Open **`/admin/system`** → click **Run Database Updates** → click **Clear All Caches Now**. Done!
+
+> **Upgraded from v1.1.2 or older?** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data; everyone logs in again once.
 
 ---
 
@@ -82,13 +84,12 @@ git clone https://github.com/dhiyafaris/MudahCMS.git
 cd MudahCMS
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
-php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --force
 php artisan cms:package-cpanel
 ```
 
-Upload the generated `storage/app/cpanel-deploy-*.zip` to `public_html`, extract it, set `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL=https://yourdomain.com` in `.env` (enable *Show Hidden Files* in File Manager to view `.env` and `.htaccess`), then visit your domain to run `/install`.
+Upload the generated `storage/app/cpanel-deploy-*.zip` to `public_html`, extract it, then visit your domain to run `/install`. The ZIP carries its own production `.env` with no `APP_KEY` (your site creates its own), never your local `.env`, and packaging stops if `database/database.sqlite` already has user accounts.
 
 ---
 
@@ -145,10 +146,10 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 
 #### Langkah 4: Buka Domain Anda & Lengkapkan Web Setup Wizard
 1. Buka `https://domainanda.com` di pelayar web anda.
-2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda, mengesan URL domain, dan membuka **Web Setup Wizard (`/install`)**:
+2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda dan membuka **Web Setup Wizard (`/install`)**. Jika anda melihat *"Persediaan memerlukan satu langkah lagi"*, benarkan fail `.env` ditulis (kebenaran `644` atau `664`) dan muat semula:
    - Pilih bahasa (**Bahasa Melayu** atau **English**)
    - Pilih 1 daripada **6 Blueprint Pemula** (*Web Bisnes, Landing Page, Link-in-Bio, Galeri, Kedai Online, atau Blog*) untuk **Pembina Halaman Visual All-in-One**
-   - Masukkan nama laman/bisnes, nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
+   - Masukkan nama laman/bisnes, sahkan **Alamat Laman Web** (domain sebenar anda), nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
    - Klik **Selesaikan Pemasangan & Lancarkan Web**
 3. Anda akan terus dilog masuk ke `/admin`, dan laluan `/install` akan **dikunci secara kekal (`404`)** supaya orang luar tidak dapat mengaksesnya semula.
 
@@ -168,6 +169,8 @@ Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
 3. Muat naik dan **Extract** terus ke dalam folder laman anda di cPanel File Manager, kemudian padam fail `.zip`.
 4. Buka **`/admin/system`** → klik **Jalankan Kemas Kini Pangkalan Data** → klik **Kosongkan Semua Cache**. Selesai!
 
+> **Naik taraf daripada v1.1.2 atau lebih lama?** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA; semua pengguna perlu log masuk semula sekali.
+
 ---
 
 ### Kaedah 2 (Untuk Pembangun — Bina ZIP Sendiri di Komputer)
@@ -179,13 +182,12 @@ git clone https://github.com/dhiyafaris/MudahCMS.git
 cd MudahCMS
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
-php artisan key:generate
 touch database/database.sqlite
 php artisan migrate --force
 php artisan cms:package-cpanel
 ```
 
-Muat naik fail `storage/app/cpanel-deploy-*.zip` ke `public_html`, ekstrak, kemas kini `.env` (`APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domainanda.com` — aktifkan *Show Hidden Files* dalam File Manager untuk melihat `.env` dan `.htaccess`), kemudian buka domain anda untuk menjalankan `/install`.
+Muat naik fail `storage/app/cpanel-deploy-*.zip` ke `public_html`, ekstrak, kemudian buka domain anda untuk menjalankan `/install`. ZIP ini membawa `.env` produksi sendiri tanpa `APP_KEY` (laman anda menjana kuncinya sendiri), bukan `.env` tempatan anda, dan pembungkusan akan berhenti jika `database/database.sqlite` sudah mengandungi akaun pengguna.
 
 ---
 

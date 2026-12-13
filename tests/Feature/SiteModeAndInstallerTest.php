@@ -68,6 +68,7 @@ class SiteModeAndInstallerTest extends TestCase
             'admin_email' => 'boss@kempen.test',
             'admin_password' => 'strongpass123',
             'admin_password_confirmation' => 'strongpass123',
+            'site_url' => 'https://example.test',
             'load_demo' => '1',
         ]);
 

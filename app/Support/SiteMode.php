@@ -134,23 +134,28 @@ class SiteMode
      */
     public static function isSetupCompleted(): bool
     {
+        // The lock file keeps the installer closed even if the database is missing or locked.
+        if (Installer::isLocked()) {
+            return true;
+        }
+
         try {
             if (! Schema::hasTable('settings') || ! Schema::hasTable('users')) {
                 return false;
             }
 
             $flag = Setting::query()->where('key', 'setup_completed')->value('value');
-            if ($flag === '1') {
-                return true;
-            }
-            if ($flag === '0') {
-                return false;
-            }
-
-            return User::query()->exists();
+            $completed = $flag === '1' || ($flag !== '0' && User::query()->exists());
         } catch (Throwable) {
             return false;
         }
+
+        if ($completed) {
+            // Sites installed before the lock file existed get one on their next request.
+            Installer::markInstalled();
+        }
+
+        return $completed;
     }
 
     /**

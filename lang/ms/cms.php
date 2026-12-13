@@ -570,6 +570,14 @@ return [
         'load_demo' => 'Muatkan kandungan contoh supaya laman web terus kelihatan kemas',
         'submit_btn' => 'Selesaikan Pemasangan & Lancarkan Web',
         'completed' => 'Pemasangan selesai! Selamat datang ke laman Mudah CMS baharu anda.',
+        'site_url' => 'Alamat Laman Web',
+        'site_url_help' => 'Pastikan ini domain sebenar anda. Ia digunakan dalam e-mel dan pautan, cth. https://domainanda.com',
+        'invalid_site_url' => 'Masukkan alamat laman web penuh bermula dengan https:// atau http://, cth. https://domainanda.com',
+        'weak_password' => 'Kata laluan ini terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan biasa seperti "password".',
+        'key_missing_title' => 'Persediaan memerlukan satu langkah lagi',
+        'key_missing_body' => 'Mudah CMS tidak dapat menyimpan kunci keselamatan ke fail .env. Benarkan fail .env dalam folder laman web anda ditulis (kebenaran 644 atau 664), kemudian muat semula halaman ini.',
+        'shared_key_title' => 'Kunci keselamatan perlu diganti',
+        'shared_key_body' => 'Laman web ini masih menggunakan kunci keselamatan yang disertakan dalam pakej muat turun, jadi ia tidak unik untuk laman anda. Minta pembangun anda menjalankan "php artisan cms:rotate-key" dari folder laman web. Semua pengguna perlu log masuk semula selepas itu.',
     ],
 
     'bio_links' => [

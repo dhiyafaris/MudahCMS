@@ -41,12 +41,8 @@ jobs:
 
       - name: Prepare clean zero-terminal cPanel .env and SQLite database
         run: |
+          # Only for running artisan here; the ZIP gets its own production .env with no APP_KEY.
           cp .env.example .env
-          sed -i 's/^APP_ENV=.*/APP_ENV=production/' .env
-          sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' .env
-          sed -i 's|^APP_URL=.*|APP_URL=https://yourdomain.com|' .env
-          echo "MUDAH_FRESH_KEY_PENDING=true" >> .env
-          php artisan key:generate --force
           touch database/database.sqlite
           php artisan migrate --force
           php artisan tinker --execute="foreach(array_keys(\App\Support\ThemeManager::all()) as \$s){ \App\Support\ThemeManager::syncAssetsToPublic(\$s); }"

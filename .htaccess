@@ -8,12 +8,16 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # 0. Let cPanel AutoSSL / Let's Encrypt reach their domain validation files
+    RewriteRule ^\.well-known/acme-challenge/[A-Za-z0-9_-]+$ - [L]
+    RewriteRule ^\.well-known/pki-validation/[A-Za-z0-9_.-]+$ - [L]
+
     # 1. Block direct HTTP access to hidden dotfiles (.env, .git, .htaccess, etc.)
     RewriteRule ^\. - [F,L]
 
     # 2. Block direct HTTP access to sensitive Laravel core directories & files
     RewriteRule ^(addons|app|bootstrap|config|database|lang|resources|routes|storage|tests|themes|vendor)(/.*)?$ - [F,L]
-    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md)$ - [F,L]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md|CLAUDE(\.local)?\.md|AGENTS\.md)$ - [F,L]
     RewriteRule \.(sqlite|sqlite3|db|sql|env|log|bak|sh)$ - [F,L]
 
     # 3. Internally route all remaining requests into /public (works at root AND subfolders like /web)

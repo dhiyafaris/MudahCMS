@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use PDO;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ZipArchive;
@@ -11,6 +12,18 @@ use ZipArchive;
 class PackageCpanelCommand extends Command
 {
     protected $signature = 'cms:package-cpanel {--output= : Optional custom output path for the ZIP archive} {--upgrade : Build an upgrade-only ZIP that excludes .env, SQLite database, and user uploads}';
+
+    /** Never shipped: local secrets, private agent notes, and this machine's install state. */
+    private const ALWAYS_EXCLUDED_FILES = [
+        '.env',
+        'database/database.sqlite-wal',
+        'database/database.sqlite-shm',
+        'storage/app/mudah-installed.lock',
+        '.phpunit.result.cache',
+    ];
+
+    /** Agent instruction files are skipped in every folder, vendor packages included. */
+    private const EXCLUDED_BASENAMES = ['CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md'];
 
     protected $description = 'Create a clean single-folder public_html ZIP package ready for cPanel File Manager upload';
 
@@ -22,9 +35,18 @@ class PackageCpanelCommand extends Command
             return self::FAILURE;
         }
 
+        $isUpgrade = (bool) $this->option('upgrade');
+
+        // A fresh ZIP may only carry an empty database: refuse one that holds accounts or content.
+        $databasePath = base_path('database/database.sqlite');
+        if (! $isUpgrade && is_file($databasePath) && ! $this->isCleanDatabase($databasePath)) {
+            $this->error('database/database.sqlite contains users. Build fresh ZIPs from a clean checkout (or use --upgrade).');
+
+            return self::FAILURE;
+        }
+
         $this->call('optimize:clear');
 
-        $isUpgrade = (bool) $this->option('upgrade');
         $defaultSuffix = $isUpgrade ? '-upgrade' : '';
         $outputPath = $this->option('output')
             ?: storage_path('app/cpanel-deploy-'.now()->format('Ymd-His').$defaultSuffix.'.zip');
@@ -45,6 +67,7 @@ class PackageCpanelCommand extends Command
         $excludePrefixes = [
             '.git/',
             '.github/',
+            '.claude/',
             'docs/',
             'node_modules/',
             'tests/',
@@ -84,7 +107,10 @@ class PackageCpanelCommand extends Command
                 continue;
             }
 
-            if ($isUpgrade && in_array($relative, ['.env', 'database/database.sqlite', 'database/database.sqlite-wal', 'database/database.sqlite-shm'], true)) {
+            if (in_array($relative, self::ALWAYS_EXCLUDED_FILES, true)
+                || in_array(basename($relative), self::EXCLUDED_BASENAMES, true)
+                || (str_starts_with($relative, '.env.') && $relative !== '.env.example')
+                || ($isUpgrade && $relative === 'database/database.sqlite')) {
                 continue;
             }
 
@@ -114,6 +140,13 @@ class PackageCpanelCommand extends Command
             }
         }
 
+        if (! $isUpgrade) {
+            // A clean production .env with no APP_KEY: each site creates its own on first visit.
+            $zip->addFromString('.env', $this->productionEnv());
+            $zip->setExternalAttributesName('.env', ZipArchive::OPSYS_UNIX, 0100644 << 16);
+            $fileCount++;
+        }
+
         // Ensure required writable storage directories exist with safe 0755 Unix permissions
         $requiredDirs = [
             'storage/framework/cache/data',
@@ -139,8 +172,37 @@ class PackageCpanelCommand extends Command
 
         $sizeMb = number_format(filesize($outputPath) / 1048576, 2);
         $this->info("Created cPanel ZIP ({$fileCount} files, {$sizeMb} MB): {$outputPath}");
-        $this->line('Next step: Upload this ZIP into your cPanel public_html folder, click Extract, and update .env (APP_URL, APP_ENV=production, APP_DEBUG=false).');
+        $this->line('Next step: Upload this ZIP into your cPanel public_html folder, click Extract, and open the site to run the setup wizard.');
 
         return self::SUCCESS;
+    }
+
+    private function productionEnv(): string
+    {
+        $env = (string) File::get(base_path('.env.example'));
+        $values = [
+            'APP_ENV' => 'production',
+            'APP_KEY' => '',
+            'APP_DEBUG' => 'false',
+            'APP_URL' => 'https://yourdomain.com',
+            'LOG_LEVEL' => 'error',
+        ];
+        foreach ($values as $key => $value) {
+            $env = preg_replace('/^'.$key.'=.*$/m', $key.'='.$value, $env) ?? $env;
+        }
+
+        return $env;
+    }
+
+    private function isCleanDatabase(string $path): bool
+    {
+        try {
+            $pdo = new PDO('sqlite:'.$path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $hasUsers = (bool) $pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'")->fetchColumn();
+
+            return ! $hasUsers || (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }
