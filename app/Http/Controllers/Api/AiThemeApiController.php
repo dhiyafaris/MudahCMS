@@ -200,7 +200,7 @@ class AiThemeApiController extends Controller
                 'protocolVersion' => in_array($params['protocolVersion'] ?? null, self::MCP_PROTOCOL_VERSIONS, true)
                     ? $params['protocolVersion']
                     : self::MCP_PROTOCOL_VERSIONS[0],
-                'serverInfo' => ['name' => 'mudah-cms-theme-connector', 'version' => '1.1.0'],
+                'serverInfo' => ['name' => 'mudah-cms-theme-connector', 'version' => (string) config('cms.version')],
                 'capabilities' => ['tools' => (object) []],
             ]),
             'ping' => self::rpcResult($id, (object) []),

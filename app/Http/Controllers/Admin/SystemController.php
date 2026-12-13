@@ -32,7 +32,7 @@ class SystemController extends Controller
             'info' => [
                 'php_version' => PHP_VERSION,
                 'laravel_version' => app()->version(),
-                'cms_version' => (string) config('cms.version', '1.1.2'),
+                'cms_version' => (string) config('cms.version', '1.1.3'),
                 'database_driver' => strtoupper((string) config('database.default')),
                 'database_size' => $this->formatBytes($dbSize),
                 'active_theme' => Cms::activeTheme(),
