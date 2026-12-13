@@ -7,10 +7,12 @@ use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustConfiguredProxies;
 use App\Support\Security\SecurityService;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -23,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Runs before cookies are encrypted, so a missing key is created first.
         $middleware->prepend(EnsureAppKey::class);
+
+        // Real visitor IPs behind Cloudflare / a proxy, only when TRUSTED_PROXIES says so.
+        $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
 
         $middleware->web(prepend: [
             EnsureSiteInstalled::class,

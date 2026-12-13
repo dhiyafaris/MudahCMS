@@ -691,6 +691,10 @@ return [
         'pay_duitnow_desc' => 'Imbas QR DuitNow atau pindah ke akaun bank kami bersama nombor pesanan anda.',
         'product_unavailable' => 'Satu atau lebih produk dalam bakul tidak tersedia buat masa ini.',
         'order_placed' => 'Pesanan :number telah direkodkan!',
+        'checkout_closed' => 'Kedai tidak menerima pesanan buat masa ini. Sila hubungi kami terus.',
+        'not_enough_stock' => 'Hanya tinggal :left unit ":name" dalam stok. Sila kurangkan kuantiti.',
+        'send_whatsapp' => 'Hantar pesanan saya melalui WhatsApp',
+        'transfer_hint' => 'Pindahkan jumlah bayaran, kemudian hantar nombor pesanan dan resit kepada kami.',
     ],
 
     'ai' => [

@@ -26,8 +26,10 @@ class PaymentManager
     {
         $methods = [];
 
+        // WhatsApp checkout needs a number to send the order to.
+        $hasWhatsappNumber = Cms::whatsappUrl() !== null;
         $waEnabled = Cms::setting('shop_enable_whatsapp', '1') !== '0';
-        if ($waEnabled) {
+        if ($waEnabled && $hasWhatsappNumber) {
             $methods['whatsapp'] = [
                 'key' => 'whatsapp',
                 'label' => __('cms.shop.pay_whatsapp'),
@@ -57,8 +59,8 @@ class PaymentManager
             }
         }
 
-        // Always keep WhatsApp fallback so checkout is never blocked
-        if ($methods === []) {
+        // Nothing switched on: fall back to WhatsApp when a number is set, otherwise the shop takes no orders.
+        if ($methods === [] && $hasWhatsappNumber) {
             $methods['whatsapp'] = [
                 'key' => 'whatsapp',
                 'label' => __('cms.shop.pay_whatsapp'),

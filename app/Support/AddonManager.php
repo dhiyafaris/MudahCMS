@@ -676,7 +676,8 @@ CSS;
                 $inputHtml = "<select id=\"{$id}\" name=\"".e($fieldName)."\"{$reqAttr}>{$opts}</select>";
             } else {
                 $safeType = in_array($type, ['text', 'email', 'tel', 'number'], true) ? $type : 'text';
-                $inputHtml = "<input id=\"{$id}\" type=\"{$safeType}\" name=\"".e($fieldName)."\" value=\"{$val}\" placeholder=\"{$placeholder}\"{$reqAttr}>";
+                $step = $safeType === 'number' ? ' step="any"' : '';
+                $inputHtml = "<input id=\"{$id}\" type=\"{$safeType}\"{$step} name=\"".e($fieldName)."\" value=\"{$val}\" placeholder=\"{$placeholder}\"{$reqAttr}>";
             }
 
             $fieldsHtml .= "<div class=\"{$fieldClass}\"><label for=\"{$id}\">{$label}{$reqMark}</label>{$inputHtml}{$errHtml}</div>\n";

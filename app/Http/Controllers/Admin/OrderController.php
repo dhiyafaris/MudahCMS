@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Support\Cms;
+use App\Support\Shop\StockKeeper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -53,15 +55,27 @@ class OrderController extends Controller
             ? ($order->paid_at ?? now())
             : null;
 
-        $order->update([
-            'order_status' => $validated['order_status'],
-            'payment_status' => $validated['payment_status'],
-            // Keep the stored reference when the form does not send the field; an empty value clears it.
-            'payment_reference' => array_key_exists('payment_reference', $validated)
-                ? $validated['payment_reference']
-                : $order->payment_reference,
-            'paid_at' => $paidAt,
-        ]);
+        $wasCancelled = $order->order_status === Order::STATUS_CANCELLED;
+        $isCancelled = $validated['order_status'] === Order::STATUS_CANCELLED;
+
+        DB::transaction(function () use ($order, $validated, $paidAt, $wasCancelled, $isCancelled) {
+            // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
+            if (! $wasCancelled && $isCancelled) {
+                StockKeeper::giveBack((array) $order->items_json);
+            } elseif ($wasCancelled && ! $isCancelled) {
+                StockKeeper::take((array) $order->items_json, allowShort: true);
+            }
+
+            $order->update([
+                'order_status' => $validated['order_status'],
+                'payment_status' => $validated['payment_status'],
+                // Keep the stored reference when the form does not send the field; an empty value clears it.
+                'payment_reference' => array_key_exists('payment_reference', $validated)
+                    ? $validated['payment_reference']
+                    : $order->payment_reference,
+                'paid_at' => $paidAt,
+            ]);
+        });
 
         return redirect()
             ->route('admin.orders.index')

@@ -204,6 +204,48 @@
         }
     });
 
+    // After an order: the bank / DuitNow details to pay, and a button that sends the order on WhatsApp.
+    function showPaymentSteps(data) {
+        const pay = data.payment || {};
+        const add = (tag, text, className) => {
+            const el = document.createElement(tag);
+            if (text) el.textContent = text;
+            if (className) el.className = className;
+            checkoutMsg.appendChild(el);
+            return el;
+        };
+
+        checkoutMsg.replaceChildren();
+        add('strong', data.message || 'Order placed!');
+
+        if (pay.method === 'duitnow_qr') {
+            let labels = {};
+            try { labels = JSON.parse(drawer.dataset.bankLabels || '{}'); } catch (err) { labels = {}; }
+            if (pay.duitnow_qr) {
+                const img = add('img', '', 'mc-pay-qr');
+                img.src = pay.duitnow_qr;
+                img.alt = 'DuitNow QR';
+            }
+            ['bank_name', 'bank_account', 'bank_holder'].forEach((key) => {
+                if (pay[key]) add('div', (labels[key] || key) + ': ' + pay[key]);
+            });
+            if (labels.hint) add('small', labels.hint);
+        }
+
+        if (pay.whatsapp_url) {
+            const link = add('a', drawer.dataset.waLabel || 'WhatsApp', 'mc-btn mc-btn-primary mc-btn-full');
+            link.href = pay.whatsapp_url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        }
+
+        checkoutMsg.hidden = false;
+
+        if (pay.redirect_url) {
+            window.open(pay.redirect_url, '_blank', 'noopener');
+        }
+    }
+
     if (checkoutForm) {
         checkoutForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -218,6 +260,7 @@
                 customer_phone: fd.get('customer_phone'),
                 customer_address: fd.get('customer_address'),
                 payment_method: fd.get('payment_method') || 'whatsapp',
+                _hp_website: fd.get('_hp_website') || '',
                 items: cart.map((i) => ({ product_id: i.id, qty: i.qty })),
             };
 
@@ -236,12 +279,7 @@
 
                 cart = [];
                 renderCart();
-                checkoutMsg.textContent = data.message || 'Order placed!';
-                checkoutMsg.hidden = false;
-
-                if (data.payment && data.payment.redirect_url) {
-                    window.open(data.payment.redirect_url, '_blank', 'noopener');
-                }
+                showPaymentSteps(data);
             } catch (err) {
                 checkoutMsg.textContent = err.message || 'Checkout failed.';
                 checkoutMsg.classList.add('is-error');

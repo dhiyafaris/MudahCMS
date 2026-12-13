@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Testing\Fakes\MailFake;
 use Throwable;
 
+use function Illuminate\Support\defer;
+
 /**
  * Super Admin Email (cPanel Auto Mail / Custom SMTP) & Telegram Bot Notifications
  * for Contact Form submissions and New Shop Orders.
@@ -376,6 +378,12 @@ class NotificationService
     }
 
     private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null): void
+    {
+        // Send after the response: a visitor's checkout or form submit never waits on SMTP or Telegram.
+        defer(fn () => self::sendAlertNow($subject, $body, $replyTo));
+    }
+
+    private static function sendAlertNow(string $subject, string $body, ?string $replyTo): void
     {
         $cfg = self::configSummary();
 

@@ -704,6 +704,11 @@
 .mc-pay-opt span { display: flex; flex-direction: column; }
 .mc-checkout-msg { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #dcfce7; color: #166534; font-weight: 600; font-size: 0.88rem; }
 .mc-checkout-msg.is-error { background: #fee2e2; color: #991b1b; }
+.mc-checkout-msg > * { display: block; margin-top: 6px; }
+.mc-checkout-msg > :first-child { margin-top: 0; }
+.mc-checkout-msg small { font-weight: 500; }
+.mc-checkout-msg .mc-btn { margin-top: 10px; }
+.mc-pay-qr { max-width: 180px; height: auto; border-radius: 8px; background: #fff; }
 
 /* Builder Preview Hover Highlight */
 [data-builder-section] {

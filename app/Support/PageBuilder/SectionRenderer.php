@@ -836,6 +836,20 @@ HTML;
         $csrf = e(csrf_token());
         $methods = array_values(PaymentManager::availableMethods());
 
+        $waLabel = e(__('cms.shop.send_whatsapp'));
+        $bankLabels = e((string) json_encode([
+            'bank_name' => __('cms.shop.bank_name'),
+            'bank_account' => __('cms.shop.bank_account'),
+            'bank_holder' => __('cms.shop.bank_holder'),
+            'hint' => __('cms.shop.transfer_hint'),
+        ]));
+
+        // No way to pay (no WhatsApp number, nothing else switched on): say so instead of a form that fails.
+        $closed = $methods === []
+            ? '<p class="mc-checkout-msg is-error">'.e(__('cms.shop.checkout_closed')).'</p>'
+            : '';
+        $submitDisabled = $methods === [] ? ' disabled' : '';
+
         $methodRadios = '';
         foreach ($methods as $idx => $m) {
             $checked = $idx === 0 ? ' checked' : '';
@@ -843,7 +857,7 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-bank-labels="{$bankLabels}">
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
         <div class="mc-drawer-head">
             <h3>Shopping Cart</h3>
@@ -855,9 +869,11 @@ HTML;
             <div class="mc-field"><input type="text" name="customer_name" required placeholder="Full Name *"></div>
             <div class="mc-field"><input type="text" name="customer_phone" required placeholder="Phone / WhatsApp *"></div>
             <div class="mc-field"><input type="text" name="customer_address" placeholder="Delivery Address (Optional)"></div>
+            <input type="text" name="_hp_website" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="mc-pay-list">{$methodRadios}</div>
-            <p id="mc-checkout-msg" class="mc-checkout-msg" hidden></p>
-            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full">Place Order</button>
+            {$closed}
+            <div id="mc-checkout-msg" class="mc-checkout-msg" hidden></div>
+            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full"{$submitDisabled}>Place Order</button>
         </form>
     </aside>
 </div>

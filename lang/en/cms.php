@@ -691,6 +691,10 @@ return [
         'pay_duitnow_desc' => 'Scan DuitNow QR or transfer to our bank account and share your order number.',
         'product_unavailable' => 'One or more items in your cart are currently unavailable.',
         'order_placed' => 'Order :number has been recorded!',
+        'checkout_closed' => 'The shop is not taking orders right now. Please contact us directly.',
+        'not_enough_stock' => 'Only :left of ":name" left in stock. Please lower the quantity.',
+        'send_whatsapp' => 'Send my order on WhatsApp',
+        'transfer_hint' => 'Transfer the total, then send your order number and receipt to us.',
     ],
 
     'ai' => [
