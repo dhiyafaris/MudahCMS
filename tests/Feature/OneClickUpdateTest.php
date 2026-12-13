@@ -208,6 +208,11 @@ class OneClickUpdateTest extends TestCase
         $this->assertFalse($updater->backupFresh($this->admin->id), 'The next update needs a new backup.');
         $this->assertTrue($updater->canUndo());
 
+        // A stray extra step (a retry, a second tab) changes nothing: it must never undo a good update.
+        $this->assertSame('done', $updater->step()['status']);
+        $this->assertStringContainsString('new autoload', File::get($this->dir.'/site/vendor/autoload.php'));
+        $this->assertTrue($updater->canUndo());
+
         // Content added after the update is lost on undo, as the page warns.
         DB::table('settings')->insert(['key' => 'after_update', 'value' => '1', 'group' => 'general']);
 
@@ -217,6 +222,26 @@ class OneClickUpdateTest extends TestCase
         $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
         $this->assertFalse(DB::table('settings')->where('key', 'after_update')->exists());
         $this->assertFalse($updater->canUndo());
+    }
+
+    public function test_a_step_already_running_in_another_request_is_not_run_twice(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+
+        // Another request holds the step lock.
+        $held = fopen($this->dir.'/work/step.lock', 'c');
+        $this->assertTrue(flock($held, LOCK_EX | LOCK_NB));
+        try {
+            $this->assertSame('ready', $updater->step()['status'], 'The waiting request only reports progress.');
+            $this->assertSame(0, $updater->state()['staged']);
+        } finally {
+            flock($held, LOCK_UN);
+            fclose($held);
+        }
+        $this->assertSame('staged', $updater->step()['status'], 'Once free, the step runs (one small batch here).');
     }
 
     public function test_a_version_that_does_not_start_is_put_back_automatically(): void

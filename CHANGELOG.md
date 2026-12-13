@@ -11,6 +11,14 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### v1.1.4 — One-Click Updates
+
+- **One-click updates:** System & Backup now shows when a new version is out (it checks GitHub twice a day) and can install it with one click. Before the Update button unlocks, you must download a **full backup**: the database, uploaded files, your themes and add-ons, and `.env`.
+- **Safe by design:** the upgrade ZIP is installed only when its signature matches the release build. It is unpacked into a side folder first, visitors see an "Updating" page for about a minute, and the site checks the new version starts. If anything fails, the old files and database are put back automatically.
+- **Undo last update:** goes back to the previous version, files and database, until the next update.
+- If one-click is not possible on a host (no PHP zip extension, folders not writable, or the site cannot reach itself), the page says why and links the manual upgrade steps, which still work as before.
+- The first update to v1.1.4 is done by hand (upload the upgrade ZIP); every update after that can be one click.
+
 ### v1.1.3 — Security, Reliability & Owner Tools
 
 A large security and bug-fix release, plus tools for accounts, the shop, search engines and backups. **Every site should upgrade.** Before you upgrade, read [Upgrading to v1.1.3](docs/CPANEL-INSTALL.md#upgrading-to-v113-read-first): a few things now behave differently.
@@ -116,6 +124,14 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### v1.1.4 — Kemas Kini Satu Klik
+
+- **Kemas kini satu klik:** Sistem & Sandaran kini memaklumkan apabila versi baharu keluar (semakan ke GitHub dua kali sehari) dan boleh memasangnya dengan satu klik. Sebelum butang Kemas Kini dibuka, anda perlu memuat turun **sandaran penuh**: pangkalan data, fail yang dimuat naik, tema dan add-on anda, serta `.env`.
+- **Selamat dari awal:** ZIP naik taraf hanya dipasang jika tandatangannya sepadan dengan binaan keluaran. Ia dibuka ke folder sampingan dahulu, pelawat melihat halaman "Sedang dikemas kini" selama kira-kira seminit, dan laman menyemak versi baharu bermula. Jika ada yang gagal, fail lama dan pangkalan data dipulihkan secara automatik.
+- **Batalkan kemas kini terakhir:** kembali ke versi sebelumnya, fail dan pangkalan data, sehingga kemas kini seterusnya.
+- Jika kemas kini satu klik tidak boleh dibuat di sesebuah hosting (tiada sambungan PHP zip, folder tidak boleh ditulis, atau laman tidak dapat menghubungi dirinya), halaman menerangkan sebabnya dan memautkan langkah naik taraf manual, yang masih berfungsi seperti biasa.
+- Kemas kini pertama ke v1.1.4 dibuat secara manual (muat naik ZIP naik taraf); selepas itu, setiap kemas kini boleh dibuat dengan satu klik.
 
 ### v1.1.3 — Keselamatan, Kebolehpercayaan & Alat Pemilik
 

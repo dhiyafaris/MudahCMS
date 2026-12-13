@@ -50,7 +50,7 @@
                 <div style="padding:14px;border:1px solid var(--border);border-radius:8px;">
                     <strong>{{ __('cms.update.manual_title') }}</strong>
                     <p style="margin:6px 0;">{{ __('cms.update.manual_desc', ['reasons' => implode(' ', $update['problems'])]) }}</p>
-                    <a href="{{ rtrim((string) config('cms.github_url'), '/') }}/blob/main/docs/CPANEL-INSTALL.md#upgrading" target="_blank" rel="noopener">{{ __('cms.update.manual_link') }}</a>
+                    <a href="{{ rtrim((string) config('cms.github_url'), '/') }}/blob/main/docs/CPANEL-INSTALL.md#{{ app()->getLocale() === 'ms' ? 'naik-taraf' : 'upgrading' }}" target="_blank" rel="noopener">{{ __('cms.update.manual_link') }}</a>
                 </div>
             @else
                 <div id="update-steps">
@@ -144,6 +144,8 @@
         let retries = 0;
         show(data);
         while (data.status && !['done', 'failed'].includes(data.status)) {
+            // A short pause: when another step is still running, the server only reports progress.
+            await new Promise(r => setTimeout(r, 400));
             try {
                 data = await post(stepUrl);
                 retries = 0;

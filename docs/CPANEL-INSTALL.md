@@ -30,7 +30,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.3`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.4`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -59,14 +59,28 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 
 ---
 
+<a id="upgrading"></a>
 ### Upgrading an Existing Site (Zero Terminal — Safe!)
+
+#### One-click update (sites on v1.1.4 or newer)
+1. Open **`/admin/system`**. When a new version is out, **Software updates** says so (it checks GitHub twice a day, or click **Check now**).
+2. **Step 1:** enter your password and click **Download full backup**. The ZIP holds the database, uploaded files, your themes and add-ons, and `.env` (your site's secret key), so keep it private and away from the server. The Update button unlocks for 30 minutes.
+3. **Step 2:** tick *I have saved the full backup*, enter your password and click **Update**. Keep the page open for about a minute.
+
+What the site does: it downloads the upgrade ZIP from GitHub and refuses it unless its signature matches the release build; unpacks it into a side folder; shows visitors an "Updating" page; swaps the files; runs the database updates; and checks the new version starts. If any of that fails, it puts the old files and database back by itself. Afterwards, **Undo last update** goes back to the previous version (changes made since the update are lost).
+
+If one-click is not possible on your hosting (no PHP zip extension, folders not writable, or the site cannot reach itself over the web), the card says why: use the steps below instead.
+
+> **Stuck on the "Updating" page** (for example the browser was closed halfway)? Open `/admin/system` in the same browser and click **Continue the update**. From another browser, delete `storage/framework/down` and `storage/framework/maintenance.php` in File Manager; the old files are kept in `storage/app/private/update/rollback/files`.
+
+#### Update by hand (any version)
 
 Each GitHub Release provides **two ZIP files**:
 - **`mudah-cms-x.y.z.zip`** — for **Fresh New Installs** (includes a clean `.env` with no key and an empty `database/database.sqlite`).
 - **`mudah-cms-x.y.z-upgrade.zip`** — for **Upgrading Existing Sites** (excludes `.env`, `database/database.sqlite`, and `public/uploads/` so your data is never overwritten!).
 
 #### Upgrade Steps:
-1. Open **`/admin/system`** and click **Download SQLite Backup** first.
+1. Open **`/admin/system`** and download a backup first (**Download full backup** on v1.1.4 and newer).
 2. Download **`mudah-cms-x.y.z-upgrade.zip`** from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
 3. Upload and **Extract** it directly into your site folder in cPanel File Manager, then delete the `.zip`.
 4. Open **`/admin/system`** → click **Run Database Updates** → click **Clear All Caches Now**. Done!
@@ -153,7 +167,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.3`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.4`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -182,7 +196,21 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 
 ---
 
+<a id="naik-taraf"></a>
 ### Cara Naik Taraf / Upgrade Laman Sedia Ada (Tanpa Terminal — Selamat!)
+
+#### Kemas kini satu klik (laman v1.1.4 atau lebih baharu)
+1. Buka **`/admin/system`**. Apabila versi baharu keluar, **Kemas kini perisian** akan memaklumkannya (semakan ke GitHub dua kali sehari, atau klik **Semak sekarang**).
+2. **Langkah 1:** masukkan kata laluan dan klik **Muat turun sandaran penuh**. ZIP ini mengandungi pangkalan data, fail yang dimuat naik, tema dan add-on anda, serta `.env` (kunci rahsia laman), jadi simpan secara peribadi dan bukan di pelayan. Butang Kemas Kini dibuka selama 30 minit.
+3. **Langkah 2:** tandakan *Saya telah menyimpan sandaran penuh*, masukkan kata laluan dan klik **Kemas kini**. Biarkan halaman terbuka selama kira-kira seminit.
+
+Apa yang laman lakukan: memuat turun ZIP naik taraf dari GitHub dan menolaknya jika tandatangannya tidak sepadan dengan binaan keluaran; membukanya ke folder sampingan; memaparkan halaman "Sedang dikemas kini" kepada pelawat; menukar fail; menjalankan kemas kini pangkalan data; dan menyemak versi baharu bermula. Jika mana-mana langkah gagal, ia memulihkan fail lama dan pangkalan data dengan sendirinya. Selepas itu, **Batalkan kemas kini terakhir** boleh kembali ke versi sebelumnya (perubahan sejak kemas kini akan hilang).
+
+Jika kemas kini satu klik tidak boleh dibuat di hosting anda (tiada sambungan PHP zip, folder tidak boleh ditulis, atau laman tidak dapat menghubungi dirinya melalui web), kad itu akan menerangkan sebabnya: gunakan langkah di bawah.
+
+> **Tersekat pada halaman "Sedang dikemas kini"** (contohnya pelayar ditutup separuh jalan)? Buka `/admin/system` dalam pelayar yang sama dan klik **Teruskan kemas kini**. Dari pelayar lain, padam `storage/framework/down` dan `storage/framework/maintenance.php` dalam File Manager; fail lama disimpan dalam `storage/app/private/update/rollback/files`.
+
+#### Kemas kini secara manual (semua versi)
 
 Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
 - **`mudah-cms-x.y.z.zip`** — khas untuk **Pemasangan Baharu** (*Fresh Install*, lengkap dengan `.env` & SQLite kosong).

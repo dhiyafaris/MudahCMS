@@ -183,31 +183,40 @@ class Updater
     /** Downloads and checks the release. Leaves the live site untouched. */
     public function start(array $release, int $userId): void
     {
-        if ($this->busy()) {
+        $lock = $this->lock();
+        if ($lock === null) {
             throw new RuntimeException(__('cms.update.already_running'));
         }
-        if (! $this->backupFresh($userId)) {
-            throw new RuntimeException(__('cms.update.backup_first'));
-        }
-        if (empty($release['sig_url'])) {
-            throw new RuntimeException(__('cms.update.unsigned'));
-        }
 
-        $state = $this->state();
-        // A new update replaces the previous update's undo copy.
-        File::deleteDirectory($this->work.'/rollback');
-        File::deleteDirectory($this->work.'/staging');
-        File::ensureDirectoryExists($this->work, 0755);
+        try {
+            if ($this->busy()) {
+                throw new RuntimeException(__('cms.update.already_running'));
+            }
+            if (! $this->backupFresh($userId)) {
+                throw new RuntimeException(__('cms.update.backup_first'));
+            }
+            if (empty($release['sig_url'])) {
+                throw new RuntimeException(__('cms.update.unsigned'));
+            }
 
-        $zipPath = $this->work.'/package.zip';
-        $this->download((string) $release['zip_url'], $zipPath);
-        $signature = Http::timeout(30)->withHeaders(['User-Agent' => 'MudahCMS-Updater'])->get((string) $release['sig_url']);
-        if (! $signature->successful() || ! UpdatePackage::verifySignature($zipPath, $signature->body())) {
-            File::delete($zipPath);
-            throw new RuntimeException(__('cms.update.bad_signature'));
+            $state = $this->state();
+            // A new update replaces the previous update's undo copy.
+            File::deleteDirectory($this->work.'/rollback');
+            File::deleteDirectory($this->work.'/staging');
+
+            $zipPath = $this->work.'/package.zip';
+            $this->download((string) $release['zip_url'], $zipPath);
+            $signature = Http::timeout(30)->withHeaders(['User-Agent' => 'MudahCMS-Updater'])->get((string) $release['sig_url']);
+            if (! $signature->successful() || ! UpdatePackage::verifySignature($zipPath, $signature->body())) {
+                File::delete($zipPath);
+                throw new RuntimeException(__('cms.update.bad_signature'));
+            }
+
+            $this->prepare($zipPath, (string) $release['version'], $userId, $state);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
-
-        $this->prepare($zipPath, (string) $release['version'], $userId, $state);
     }
 
     /** Checks an already-verified ZIP and gets ready to unpack it. Split out so tests can skip the download. */
@@ -260,18 +269,49 @@ class Updater
      */
     public function step(): array
     {
-        $state = $this->state();
+        // One step at a time: a retried request waits its turn instead of swapping files twice.
+        $lock = $this->lock();
+        if ($lock === null) {
+            return $this->state();
+        }
 
         try {
-            return match ($state['status'] ?? 'idle') {
-                'ready', 'staging' => $this->stage($state),
-                'staged' => $this->swap($state),
-                'swapped' => $this->finish($state),
-                default => throw new RuntimeException(__('cms.update.nothing_running')),
-            };
-        } catch (Throwable $e) {
-            return $this->fail($e->getMessage());
+            $state = $this->state();
+            // Finished, failed or idle: report it, never treat it as a failure (that would undo a good update).
+            if (! in_array($state['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapped'], true)) {
+                return $state;
+            }
+
+            try {
+                return match ($state['status']) {
+                    'ready', 'staging' => $this->stage($state),
+                    'staged' => $this->swap($state),
+                    'swapped' => $this->finish($state),
+                };
+            } catch (Throwable $e) {
+                return $this->fail($e->getMessage());
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
+    }
+
+    /** @return resource|null A held lock, or null when another request is running a step. */
+    private function lock()
+    {
+        File::ensureDirectoryExists($this->work, 0755);
+        $handle = fopen($this->work.'/step.lock', 'c');
+        if ($handle === false) {
+            throw new RuntimeException(__('cms.update.already_running'));
+        }
+        if (! flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+
+            return null;
+        }
+
+        return $handle;
     }
 
     private function stage(array $state): array
@@ -388,29 +428,34 @@ class Updater
     /** Goes back to the version before the last update, files and database. */
     public function undo(): array
     {
-        if (! $this->canUndo()) {
-            throw new RuntimeException(__('cms.update.nothing_to_undo'));
+        $lock = $this->lock();
+        if ($lock === null) {
+            throw new RuntimeException(__('cms.update.already_running'));
         }
-        @set_time_limit(300);
-        ignore_user_abort(true);
-        $this->preload();
-        $state = $this->state();
-        $state['secret'] = Str::random(40);
-        $this->save($state);
-        $this->maintenance(true, $state['secret']);
 
         try {
-            $this->restoreEverything();
-        } catch (Throwable $e) {
-            $this->maintenance(false);
-            throw $e;
+            if (! $this->canUndo()) {
+                throw new RuntimeException(__('cms.update.nothing_to_undo'));
+            }
+            @set_time_limit(300);
+            ignore_user_abort(true);
+            $this->preload();
+            $state = $this->state();
+            $this->maintenance(true, Str::random(40));
+
+            try {
+                $this->restoreEverything();
+            } finally {
+                $this->maintenance(false);
+            }
+
+            File::deleteDirectory($this->work.'/rollback');
+
+            return $this->save(['status' => 'undone', 'from' => $state['to'] ?? null, 'to' => $state['from'] ?? null, 'finished_at' => now()->getTimestamp()]);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
-        $this->maintenance(false);
-
-        File::deleteDirectory($this->work.'/rollback');
-        $state = ['status' => 'undone', 'from' => $state['to'] ?? null, 'to' => $state['from'] ?? null, 'finished_at' => now()->getTimestamp()];
-
-        return $this->save($state);
     }
 
     /** Puts the site back as it was, takes the "Updating" page down and records why. */
