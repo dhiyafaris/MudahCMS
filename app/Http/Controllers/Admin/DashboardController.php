@@ -20,6 +20,7 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        FormSubmission::pruneExpired();
         $analytics = PrivacyAnalytics::summary();
         return view('admin.dashboard', [
             'stats' => [

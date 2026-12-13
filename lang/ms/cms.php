@@ -861,6 +861,10 @@ return [
         'require_2fa_banner' => 'Super Admin mewajibkan Pengesahan 2-Faktor (2FA). Sila aktifkan 2FA di bawah untuk meneruskan.',
         'alert_bruteforce_label' => 'Hantar amaran Emel / Telegram apabila berlaku sekatan brute-force',
         'alert_bruteforce_help' => 'Memaklumkan Super Admin setiap kali IP disekat selepas 5 cubaan log masuk gagal (menggunakan tetapan Notifikasi di atas).',
+        'form_retention_label' => 'Padam mesej borang yang lebih lama daripada',
+        'form_retention_never' => 'Jangan padam (simpan semua)',
+        'form_retention_months' => ':months bulan',
+        'form_retention_help' => 'Untuk peraturan data peribadi (PDPA): mesej lama dalam Peti Borang dipadam secara automatik, disemak sekali sehari. Pesanan kedai tidak akan dipadam.',
 
         'login_locked' => 'Terlalu banyak cubaan gagal. Log masuk disekat sementara selama :minutes minit.',
         'challenge_expired' => 'Sesi pengesahan 2FA anda telah tamat tempoh. Sila log masuk semula.',

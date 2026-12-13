@@ -861,6 +861,10 @@ return [
         'require_2fa_banner' => 'Your Super Admin requires 2-Factor Authentication (2FA). Please activate 2FA below to continue.',
         'alert_bruteforce_label' => 'Send Email / Telegram alert on brute-force login lockout',
         'alert_bruteforce_help' => 'Notifies Super Admin whenever an IP is locked out after 5 failed login attempts (uses Notifications settings above).',
+        'form_retention_label' => 'Delete form messages older than',
+        'form_retention_never' => 'Never (keep all)',
+        'form_retention_months' => ':months months',
+        'form_retention_help' => 'For personal data rules (PDPA): old Form Inbox messages are deleted automatically, checked once a day. Shop orders are never deleted.',
 
         'login_locked' => 'Too many failed attempts. Login is temporarily locked for :minutes minute(s).',
         'challenge_expired' => 'Your 2FA verification session expired. Please sign in again.',

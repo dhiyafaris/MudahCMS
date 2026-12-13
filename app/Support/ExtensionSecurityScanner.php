@@ -51,12 +51,75 @@ class ExtensionSecurityScanner
         'cgi', 'pl', 'py', 'rb', 'jsp', 'asp', 'aspx', 'env', 'sqlite',
     ];
 
+    /** @var array<string, array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}> */
+    private static array $scanMemo = [];
+
     /**
      * Validate an entire Theme directory before activation or installation.
      *
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
     public static function validateThemeDirectory(string $dir): array
+    {
+        return self::rememberScan('theme', $dir, fn () => self::scanThemeDirectory($dir));
+    }
+
+    /**
+     * Validate an entire Add-on directory (Zero-PHP AND Zero-JS).
+     *
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    public static function validateAddonDirectory(string $dir): array
+    {
+        return self::rememberScan('addon', $dir, fn () => self::scanAddonDirectory($dir));
+    }
+
+    /**
+     * One page load lists themes and add-ons many times. A directory is scanned once per request and
+     * scanned again as soon as any file in it changes: the key holds a hash of every file's contents.
+     *
+     * @param  callable(): array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}  $scan
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    private static function rememberScan(string $kind, string $dir, callable $scan): array
+    {
+        $fingerprint = self::directoryFingerprint($dir);
+        if ($fingerprint === null) {
+            return $scan();
+        }
+
+        if (count(self::$scanMemo) > 200) {
+            self::$scanMemo = [];
+        }
+
+        return self::$scanMemo[$kind.'|'.$dir.'|'.$fingerprint] ??= $scan();
+    }
+
+    private static function directoryFingerprint(string $dir): ?string
+    {
+        if (! is_dir($dir)) {
+            return null;
+        }
+
+        $parts = [];
+        $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS));
+        foreach ($items as $item) {
+            $path = $item->getPathname();
+            // Links and unreadable files make the scan fail anyway: never reuse a result for them.
+            if ($item->isLink() || ! $item->isFile() || ($hash = @hash_file('xxh128', $path)) === false) {
+                return null;
+            }
+            $parts[] = $path.':'.$hash;
+        }
+        sort($parts);
+
+        return hash('xxh128', implode("\n", $parts));
+    }
+
+    /**
+     * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
+     */
+    private static function scanThemeDirectory(string $dir): array
     {
         $errors = [];
         $manifest = null;
@@ -105,11 +168,9 @@ class ExtensionSecurityScanner
     }
 
     /**
-     * Validate an entire Add-on directory (Zero-PHP AND Zero-JS).
-     *
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
-    public static function validateAddonDirectory(string $dir): array
+    private static function scanAddonDirectory(string $dir): array
     {
         $errors = [];
         $manifest = null;

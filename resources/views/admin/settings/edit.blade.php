@@ -446,6 +446,18 @@
                             </span>
                         </label>
                     </div>
+
+                    <div class="form-group" style="margin-top:16px;">
+                        <label class="form-label" for="form_retention_months">{{ __('cms.security.form_retention_label') }}</label>
+                        <select id="form_retention_months" name="form_retention_months" class="form-control" style="max-width:260px;">
+                            @foreach(\App\Models\FormSubmission::RETENTION_CHOICES as $months)
+                                <option value="{{ $months }}" {{ (string) old('form_retention_months', $security['form_retention_months']) === $months ? 'selected' : '' }}>
+                                    {{ $months === '0' ? __('cms.security.form_retention_never') : __('cms.security.form_retention_months', ['months' => $months]) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <span class="form-help">{{ __('cms.security.form_retention_help') }}</span>
+                    </div>
                 </div>
             </div>
 

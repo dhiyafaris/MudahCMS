@@ -12,6 +12,8 @@ class SubmissionController extends Controller
 {
     public function index(Request $request): View
     {
+        FormSubmission::pruneExpired();
+
         $addonFilter = (string) $request->query('addon', '');
 
         $submissions = FormSubmission::query()

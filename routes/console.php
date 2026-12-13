@@ -2,6 +2,10 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+// Sites with a cron job (php artisan schedule:run) clean up on time; others clean up when an admin opens the dashboard or inbox.
+Schedule::call(fn () => \App\Models\FormSubmission::pruneExpired(force: true))->daily()->name('cms-form-retention');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

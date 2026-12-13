@@ -34,6 +34,7 @@ class SettingController extends Controller
                 'admin_path_env_locked' => trim((string) env('MUDAH_ADMIN_PATH', '')) !== '',
                 'require_2fa' => \App\Support\Security\SecurityService::isTwoFactorRequired(),
                 'alert_bruteforce' => \App\Support\Security\SecurityService::bruteForceAlertsEnabled(),
+                'form_retention_months' => (string) \App\Models\FormSubmission::retentionMonths(),
             ],
             'locales' => config('cms.locales', ['en' => 'English']),
         ]);
@@ -109,6 +110,7 @@ class SettingController extends Controller
                 $rules['security_admin_path'] = ['nullable', 'string', 'max:40'];
                 $rules['security_require_2fa'] = ['nullable', 'boolean'];
                 $rules['security_alert_bruteforce'] = ['nullable', 'boolean'];
+                $rules['form_retention_months'] = ['nullable', Rule::in(\App\Models\FormSubmission::RETENTION_CHOICES)];
             }
         }
 
@@ -175,7 +177,7 @@ class SettingController extends Controller
             'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username',
             'notify_smtp_password', 'notify_clear_smtp_password',
             'notify_telegram_enabled', 'notify_telegram_token', 'notify_clear_telegram_token', 'notify_telegram_chat_id',
-            'security_admin_path', 'security_require_2fa', 'security_alert_bruteforce',
+            'security_admin_path', 'security_require_2fa', 'security_alert_bruteforce', 'form_retention_months',
         ];
 
         unset($validated['social_links'], $validated['shop_enable_whatsapp'], $validated['shop_enable_duitnow']);
@@ -238,6 +240,9 @@ class SettingController extends Controller
             }
             Cms::setSetting('security_require_2fa', $request->boolean('security_require_2fa') ? '1' : '0', 'security');
             Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
+            Cms::setSetting('form_retention_months', (string) $request->input('form_retention_months', '0'), 'security');
+            Cms::flushMemoryCache();
+            \App\Models\FormSubmission::pruneExpired(force: true);
 
             \App\Models\SecurityLog::record(
                 'security_settings_updated',
