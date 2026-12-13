@@ -737,10 +737,15 @@ class ThemeManager
             ];
         }
 
-        $allowedPrefixes = ['templates/', 'assets/css/', 'assets/js/'];
-        $allowedExts = ['json', 'html', 'css', 'js'];
+        // AI / API bundles never carry JavaScript (no assets/js, no <script> or on* handlers in templates).
+        // Uploaded theme ZIPs are the trusted route for theme JS.
+        $allowedPrefixes = ['templates/', 'assets/css/'];
+        $allowedExts = ['json', 'html', 'css'];
         $cleanFiles = [];
-        $errors = [];
+        $errors = ExtensionSecurityScanner::bundleSizeErrors($files);
+        if ($errors !== []) {
+            return ['ok' => false, 'slug' => $slug, 'published' => false, 'errors' => $errors, 'preview_url' => ''];
+        }
 
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
@@ -770,8 +775,12 @@ class ThemeManager
             }
 
             if (! $isAllowedPath) {
-                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/, assets/js/): {$relPath}";
+                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/): {$relPath}";
                 continue;
+            }
+
+            if ($ext === 'html') {
+                array_push($errors, ...ExtensionSecurityScanner::zeroJsErrors($relPath, $content));
             }
 
             $cleanFiles[$relPath] = $content;

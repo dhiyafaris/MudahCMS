@@ -396,6 +396,62 @@ class ExtensionSecurityScanner
     /**
      * @return list<string>
      */
+    /** Limits for AI / API file bundles, so one request can't fill the disk. */
+    public const MAX_BUNDLE_FILES = 30;
+
+    public const MAX_BUNDLE_FILE_BYTES = 200_000;
+
+    public const MAX_BUNDLE_TOTAL_BYTES = 1_000_000;
+
+    /**
+     * @param  array<array-key, mixed>  $files
+     * @return list<string>
+     */
+    public static function bundleSizeErrors(array $files): array
+    {
+        if (count($files) > self::MAX_BUNDLE_FILES) {
+            return ['Bundle has too many files (max '.self::MAX_BUNDLE_FILES.').'];
+        }
+
+        $total = 0;
+        foreach ($files as $path => $content) {
+            $bytes = is_string($content) ? strlen($content) : 0;
+            if ($bytes > self::MAX_BUNDLE_FILE_BYTES) {
+                return ["{$path}: file is too large (max ".intdiv(self::MAX_BUNDLE_FILE_BYTES, 1000).' KB).'];
+            }
+            $total += $bytes;
+        }
+
+        return $total > self::MAX_BUNDLE_TOTAL_BYTES
+            ? ['Bundle is too large (max '.intdiv(self::MAX_BUNDLE_TOTAL_BYTES, 1000).' KB in total).']
+            : [];
+    }
+
+    /**
+     * The Zero-JS rules for HTML: used for every add-on template and for every HTML file an AI
+     * writes into a theme (AI bundles may never add JavaScript; uploaded theme ZIPs are trusted).
+     *
+     * @return list<string>
+     */
+    public static function zeroJsErrors(string $relative, string $html): array
+    {
+        $errors = [];
+        if (preg_match('/<\s*script\b/i', $html)) {
+            $errors[] = "{$relative}: <script> tags are forbidden here (Zero-JS Sandbox).";
+        }
+        if (preg_match('/\bon[a-z]+\s*=/i', $html)) {
+            $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden here.";
+        }
+        if (preg_match('/(javascript|vbscript)\s*:/i', $html)) {
+            $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden here.";
+        }
+        if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $html)) {
+            $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden here.";
+        }
+
+        return $errors;
+    }
+
     private static function scanFileContents(string $kind, string $relative, string $ext, string $content): array
     {
         $errors = [];
@@ -418,19 +474,7 @@ class ExtensionSecurityScanner
             }
 
             if ($kind === 'addon') {
-                // Add-ons are strictly ZERO-JS!
-                if (preg_match('/<\s*script\b/i', $content)) {
-                    $errors[] = "{$relative}: <script> tags are forbidden in Add-ons (Zero-JS Sandbox).";
-                }
-                if (preg_match('/\bon[a-z]+\s*=/i', $content)) {
-                    $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden in Add-ons.";
-                }
-                if (preg_match('/(javascript|vbscript)\s*:/i', $content)) {
-                    $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden in Add-ons.";
-                }
-                if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $content)) {
-                    $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden in Add-ons.";
-                }
+                array_push($errors, ...self::zeroJsErrors($relative, $content));
             }
         }
 

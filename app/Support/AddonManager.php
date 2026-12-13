@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AddonState;
+use App\Models\Revision;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -400,7 +401,7 @@ class AddonManager
      * @param  array<string, string>  $files  Map of relative paths ('addon.json', 'template.html', 'style.css') to contents
      * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
      */
-    public static function applyBundle(string $slug, array $files, bool $enable = false): array
+    public static function applyBundle(string $slug, array $files, bool $enable = false, ?int $userId = null): array
     {
         $slug = Str::slug($slug);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
@@ -414,7 +415,10 @@ class AddonManager
 
         $allowedFiles = ['addon.json', 'template.html', 'style.css'];
         $cleanFiles = [];
-        $errors = [];
+        $errors = ExtensionSecurityScanner::bundleSizeErrors($files);
+        if ($errors !== []) {
+            return ['ok' => false, 'slug' => $slug, 'enabled' => false, 'errors' => $errors];
+        }
 
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
@@ -465,6 +469,21 @@ class AddonManager
             }
 
             $targetDir = self::addonsPath().'/'.$slug;
+
+            // Keep the files being replaced, so an AI overwrite can be rolled back from Revisions.
+            foreach (array_keys($cleanFiles) as $relPath) {
+                if (File::isFile($targetDir.'/'.$relPath)) {
+                    Revision::record(
+                        Revision::TYPE_ADDON_FILE,
+                        $slug.':'.$relPath,
+                        "AI Snapshot ({$slug}/{$relPath})",
+                        ['slug' => $slug, 'file' => $relPath, 'content' => (string) File::get($targetDir.'/'.$relPath)],
+                        $userId,
+                        (int) config('cms.max_revisions', 20)
+                    );
+                }
+            }
+
             File::ensureDirectoryExists($targetDir);
             File::copyDirectory($stagingDir, $targetDir);
             self::flushCache();

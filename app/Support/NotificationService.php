@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\FormSubmission;
 use App\Models\Order;
+use App\Support\Security\SecretScrubber;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -258,11 +259,11 @@ class NotificationService
                 'message' => __('cms.notifications.test_email_sent', ['to' => implode(', ', $recipients)]),
             ];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS test email failed: '.$e->getMessage());
+            Log::warning('Mudah CMS test email failed: '.self::errorText($e));
 
             return [
                 'ok' => false,
-                'message' => __('cms.notifications.test_email_failed', ['error' => $e->getMessage()]),
+                'message' => __('cms.notifications.test_email_failed', ['error' => self::errorText($e)]),
             ];
         }
     }
@@ -294,11 +295,11 @@ class NotificationService
 
             return ['ok' => true, 'message' => __('cms.notifications.test_telegram_sent')];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS test Telegram failed: '.$e->getMessage());
+            Log::warning('Mudah CMS test Telegram failed: '.self::errorText($e));
 
             return [
                 'ok' => false,
-                'message' => __('cms.notifications.test_telegram_failed', ['error' => $e->getMessage()]),
+                'message' => __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]),
             ];
         }
     }
@@ -334,9 +335,9 @@ class NotificationService
 
                 return ['ok' => true];
             } catch (Throwable $e) {
-                Log::warning('Mudah CMS 2FA Telegram OTP failed: '.$e->getMessage());
+                Log::warning('Mudah CMS 2FA Telegram OTP failed: '.self::errorText($e));
 
-                return ['ok' => false, 'error' => $e->getMessage()];
+                return ['ok' => false, 'error' => self::errorText($e)];
             }
         }
 
@@ -349,9 +350,9 @@ class NotificationService
 
             return ['ok' => true];
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS 2FA Email OTP failed: '.$e->getMessage());
+            Log::warning('Mudah CMS 2FA Email OTP failed: '.self::errorText($e));
 
-            return ['ok' => false, 'error' => $e->getMessage()];
+            return ['ok' => false, 'error' => self::errorText($e)];
         }
     }
 
@@ -385,7 +386,7 @@ class NotificationService
                 try {
                     self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS email notification failed: '.$e->getMessage());
+                    Log::warning('Mudah CMS email notification failed: '.self::errorText($e));
                 }
             }
         }
@@ -398,7 +399,7 @@ class NotificationService
                 try {
                     self::sendTelegramNow($token, $chatId, $subject."\n\n".$body);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS Telegram notification failed: '.$e->getMessage());
+                    Log::warning('Mudah CMS Telegram notification failed: '.self::errorText($e));
                 }
             }
         }
@@ -466,6 +467,12 @@ class NotificationService
                 $message->replyTo($replyTo);
             }
         });
+    }
+
+    /** Error text safe to show or log: the Telegram token sits in the request URL, so strip URLs and secrets. */
+    private static function errorText(Throwable $e): string
+    {
+        return SecretScrubber::clean($e->getMessage(), [self::decryptedTelegramToken(), self::decryptedSmtpPassword()]);
     }
 
     private static function sendTelegramNow(string $token, string $chatId, string $text): void

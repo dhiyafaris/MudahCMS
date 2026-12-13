@@ -208,7 +208,7 @@ class AiThemeStudioController extends Controller
         ]);
 
         $abilities = ['themes:read', 'themes:write'];
-        if ($request->boolean('allow_publish', true)) {
+        if ($request->boolean('allow_publish')) {
             $abilities[] = 'themes:publish';
         }
 
@@ -307,7 +307,7 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => $e->getMessage()]);
         }
 
-        $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $author);
+        $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $request->user()?->id, $author);
 
         if (! $attempt['ok']) {
             $repairPrompt = "Your previous add-on output failed Mudah CMS Zero-PHP & Zero-JS validation with these errors:\n- "
@@ -316,7 +316,7 @@ class AiThemeStudioController extends Controller
 
             try {
                 $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
-                $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $author);
+                $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $request->user()?->id, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => 'Repair attempt failed: '.$e->getMessage()]);
             }
@@ -360,7 +360,7 @@ class AiThemeStudioController extends Controller
         }
 
         $files = $this->applyAddonAuthorOverride($parsed['files'], trim((string) ($validated['import_addon_author'] ?? '')));
-        $applied = AddonManager::applyBundle($slug, $files, $request->boolean('enable_now', false));
+        $applied = AddonManager::applyBundle($slug, $files, $request->boolean('enable_now', false), $request->user()?->id);
 
         if (! $applied['ok']) {
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors([
@@ -380,7 +380,7 @@ class AiThemeStudioController extends Controller
     /**
      * @return array{ok: bool, slug: string, enabled: bool, errors: list<string>}
      */
-    private function parseAndApplyAddon(string $slug, string $rawResponse, bool $enable, string $author = ''): array
+    private function parseAndApplyAddon(string $slug, string $rawResponse, bool $enable, ?int $userId, string $author = ''): array
     {
         $parsed = AiAddonSpec::parseBundleFromText($rawResponse);
         if (! $parsed['ok']) {
@@ -394,7 +394,7 @@ class AiThemeStudioController extends Controller
 
         $files = $this->applyAddonAuthorOverride($parsed['files'], $author);
 
-        return AddonManager::applyBundle($slug, $files, $enable);
+        return AddonManager::applyBundle($slug, $files, $enable, $userId);
     }
 
     /**

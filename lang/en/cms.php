@@ -728,7 +728,7 @@ return [
         'external_heading' => 'Connect External AI Agents (Scoped API Tokens & MCP)',
         'external_help' => 'Issue a revocable Bearer token so external AI tools (Claude Desktop, Cursor, Custom GPT, Antigravity) can read your theme spec, push designs, preview, and publish.',
         'token_name_label' => 'Connection Label',
-        'allow_publish_label' => 'Allow direct live publishing',
+        'allow_publish_label' => 'Allow publishing and editing the live theme',
         'create_token_btn' => 'Generate API Token',
         'new_token_heading' => 'Your New AI API Token (Shown Once)',
         'new_token_warning' => 'Copy and store this token now — for security, only its SHA-256 hash is stored in SQLite and it cannot be shown again.',

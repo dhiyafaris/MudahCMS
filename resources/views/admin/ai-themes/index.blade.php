@@ -342,7 +342,8 @@
                     <input id="token_name" type="text" name="token_name" class="form-control" placeholder="e.g. Claude Desktop / Cursor AI" required>
                 </div>
                 <label style="display:flex;align-items:center;gap:6px;padding-bottom:10px;cursor:pointer;">
-                    <input type="checkbox" name="allow_publish" value="1" checked>
+                    <input type="hidden" name="allow_publish" value="0">
+                    <input type="checkbox" name="allow_publish" value="1">
                     <span>{{ __('cms.ai.allow_publish_label') }}</span>
                 </label>
                 <button type="submit" class="btn btn-primary">{{ __('cms.ai.create_token_btn') }}</button>

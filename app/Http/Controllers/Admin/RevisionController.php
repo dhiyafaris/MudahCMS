@@ -7,6 +7,7 @@ use App\Models\ContentBlock;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Revision;
+use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
@@ -30,7 +31,7 @@ class RevisionController extends Controller
             ->latest('id');
 
         if (! $isSuperAdmin) {
-            $query->where('resource_type', '!=', Revision::TYPE_THEME_FILE);
+            $query->whereNotIn('resource_type', Revision::CODE_TYPES);
         }
 
         if ($type !== '') {
@@ -48,7 +49,7 @@ class RevisionController extends Controller
         $user = $request->user();
         $payload = is_array($revision->payload) ? $revision->payload : [];
 
-        if ($revision->resource_type === Revision::TYPE_THEME_FILE && ! $user->isSuperAdmin()) {
+        if (in_array($revision->resource_type, Revision::CODE_TYPES, true) && ! $user->isSuperAdmin()) {
             abort(403, __('cms.auth.forbidden'));
         }
 
@@ -142,6 +143,22 @@ class RevisionController extends Controller
                 if (str_starts_with($file, 'assets/')) {
                     ThemeManager::syncAssetsToPublic($slug);
                 }
+                break;
+
+            case Revision::TYPE_ADDON_FILE:
+                $slug = (string) ($payload['slug'] ?? '');
+                $file = (string) ($payload['file'] ?? '');
+                $content = (string) ($payload['content'] ?? '');
+                $targetDir = ExtensionSlug::directory(AddonManager::addonsPath(), $slug);
+                if ($targetDir === null || ! File::isDirectory($targetDir) || ! in_array($file, ['addon.json', 'template.html', 'style.css'], true)) {
+                    return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
+                }
+                $errors = ExtensionSecurityScanner::validateSingleFile('addon', $file, $content);
+                if ($errors !== []) {
+                    return back()->withErrors(['revision' => $errors]);
+                }
+                File::put($targetDir.'/'.$file, $content);
+                AddonManager::flushCache();
                 break;
         }
 

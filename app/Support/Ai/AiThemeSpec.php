@@ -26,7 +26,8 @@ class AiThemeSpec
             'active_site_mode' => SiteMode::current(),
             'sandbox_rules' => [
                 'ZERO_PHP' => 'Never output <?php, <?=, <%, Blade directives (@if, @foreach), or .php files.',
-                'ALLOWED_PATHS' => ['theme.json', 'templates/*.html', 'assets/css/*.css', 'assets/js/*.js'],
+                'ALLOWED_PATHS' => ['theme.json', 'templates/*.html', 'assets/css/*.css'],
+                'ZERO_JS' => 'AI themes contain no JavaScript: no .js files, <script> tags, on* event handlers or javascript: URLs. Use CSS for interactivity (e.g. :hover, details/summary, :target).',
                 'REQUIRED_FILES' => [
                     'theme.json',
                     'templates/layout.html',
@@ -77,7 +78,6 @@ class AiThemeSpec
                     'templates/layout.html' => 'Full HTML5 document containing all 5 {{{ slot.* }}} tags and optional {{#if show_header}} / {{#if show_footer}} wrappers',
                     'templates/home.html' => 'Main homepage template using Zero-PHP tags',
                     'assets/css/style.css' => 'Complete responsive CSS using CSS variables declared in theme.json tokens',
-                    'assets/js/main.js' => 'Optional pure Vanilla JS',
                 ],
             ],
         ];
@@ -139,8 +139,7 @@ OUTPUT FORMAT (STRICT JSON INSIDE ```json CODE BLOCK):
     },
     "templates/layout.html": "<!DOCTYPE html>...",
     "templates/home.html": "<section>...</section>",
-    "assets/css/style.css": ":root { --theme-accent: #2563eb; --theme-bg: #ffffff; --theme-tint: #f8fafc; --theme-text: #0f172a; }",
-    "assets/js/main.js": "// optional"
+    "assets/css/style.css": ":root { --theme-accent: #2563eb; --theme-bg: #ffffff; --theme-tint: #f8fafc; --theme-text: #0f172a; }"
   }
 }
 ```
@@ -183,7 +182,7 @@ STRICT SANDBOX & DESIGN RULES (MUST FOLLOW):
    - Mudah CMS Visual Page Builder sections automatically inherit `--theme-bg`, `--theme-tint`, `--theme-text`, and `--theme-accent`.
 3. KEEP IT COMPACT (~160–200 LINES TOTAL):
    - Write clean, concise code so the ENTIRE bundle finishes inside ONE message without getting cut off before `=== END_THEME ===`.
-   - Only generate `theme.json`, `templates/layout.html`, `templates/home.html` (short fallback), `assets/css/style.css`, and optional tiny `assets/js/main.js`.
+   - Only generate `theme.json`, `templates/layout.html`, `templates/home.html` (short fallback), and `assets/css/style.css`. NO JavaScript at all (no .js files, <script>, onclick=, javascript: links); a mobile menu can use <details><summary>.
    - Do NOT generate `posts-index.html`, `post-show.html`, or `page-show.html` (Mudah CMS provides them automatically).
 4. Templates use Handlebars-style syntax ONLY (`{{ var }}`, `{{{ slot.content }}}`, `{{#if}}...{{/if}}`, `{{#each}}...{{/each}}`). Every opening block tag MUST have a matching closing tag. Use quoted string args for helpers like `{{ theme_asset('css/style.css') }}` and `{{ lang('cms.front.home') }}`.
 5. `templates/layout.html` MUST include:
@@ -238,8 +237,6 @@ Wrap your ENTIRE response inside ONE single ```text fenced code block using `===
 === FILE: assets/css/style.css ===
 :root { --theme-accent: #2563eb; --theme-bg: #ffffff; --theme-tint: #f8fafc; --theme-text: #0f172a; }
 /* Clean, compact, high-contrast responsive styles */
-=== FILE: assets/js/main.js ===
-// Optional tiny Vanilla JS for mobile nav toggle
 === END_THEME ===
 ```
 PROMPT;
@@ -258,7 +255,7 @@ PROMPT;
         }
 
         $out = [];
-        foreach (['theme.json', 'templates/layout.html', 'templates/home.html', 'assets/css/style.css', 'assets/js/main.js'] as $rel) {
+        foreach (['theme.json', 'templates/layout.html', 'templates/home.html', 'assets/css/style.css'] as $rel) {
             if (File::isFile($dir.'/'.$rel)) {
                 $out[$rel] = (string) File::get($dir.'/'.$rel);
             }

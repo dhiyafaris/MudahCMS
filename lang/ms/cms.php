@@ -728,7 +728,7 @@ return [
         'external_heading' => 'Sambung Ejen AI Luar (Token API & MCP)',
         'external_help' => 'Jana token Bearer yang boleh dibatalkan bila-bila masa supaya alat AI luar (Claude Desktop, Cursor, Custom GPT, Antigravity) boleh baca spesifikasi tema, muat naik rekaan, pratonton & terbitkan.',
         'token_name_label' => 'Label Sambungan',
-        'allow_publish_label' => 'Benarkan penerbitan terus ke laman',
+        'allow_publish_label' => 'Benarkan penerbitan dan suntingan tema yang sedang aktif',
         'create_token_btn' => 'Jana Token API',
         'new_token_heading' => 'Token API AI Baharu Anda (Dipaparkan Sekali Sahaja)',
         'new_token_warning' => 'Salin dan simpan token ini sekarang — demi keselamatan, hanya hash SHA-256 disimpan dalam SQLite dan ia tidak boleh dilihat lagi.',

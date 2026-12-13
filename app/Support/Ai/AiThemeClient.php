@@ -3,6 +3,7 @@
 namespace App\Support\Ai;
 
 use App\Support\Cms;
+use App\Support\Security\SecretScrubber;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -124,6 +125,17 @@ class AiThemeClient
             throw new RuntimeException('No AI API key configured. Please save your provider API key first.');
         }
 
+        try {
+            return self::callProvider($cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson);
+        } catch (Throwable $e) {
+            // Errors are shown in the admin and may be logged: never let the key or full URL through.
+            throw new RuntimeException(SecretScrubber::clean($e->getMessage(), [$apiKey]), 0, $e);
+        }
+    }
+
+    /** @param  array<string, mixed>  $cfg */
+    private static function callProvider(array $cfg, string $apiKey, string $systemPrompt, string $userPrompt, bool $expectJson): string
+    {
         return match ($cfg['provider']) {
             self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $expectJson),
             self::PROVIDER_ANTHROPIC => self::callAnthropic($cfg['model'], $apiKey, $systemPrompt, $userPrompt),
@@ -165,14 +177,15 @@ class AiThemeClient
             $cleanModel = self::providers()[self::PROVIDER_GEMINI]['default_model'];
         }
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.urlencode($cleanModel).':generateContent?key='.urlencode($apiKey);
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.urlencode($cleanModel).':generateContent';
 
         $generationConfig = ['temperature' => 0.4];
         if ($expectJson) {
             $generationConfig['responseMimeType'] = 'application/json';
         }
 
-        $response = Http::timeout(90)->acceptJson()->post($url, [
+        // Key goes in a header, never in the URL (URLs end up in error messages and server logs).
+        $response = Http::timeout(90)->acceptJson()->withHeaders(['x-goog-api-key' => $apiKey])->post($url, [
             'systemInstruction' => [
                 'parts' => [['text' => $systemPrompt]],
             ],

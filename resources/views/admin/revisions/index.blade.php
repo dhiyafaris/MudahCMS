@@ -21,6 +21,7 @@
                     <option value="theme_tokens" {{ $selectedType === 'theme_tokens' ? 'selected' : '' }}>Design &amp; Colors</option>
                     @if(auth()->user()->isSuperAdmin())
                         <option value="theme_file" {{ $selectedType === 'theme_file' ? 'selected' : '' }}>Theme Files</option>
+                        <option value="addon_file" {{ $selectedType === 'addon_file' ? 'selected' : '' }}>Add-on Files</option>
                     @endif
                 </select>
                 <button type="submit" class="btn btn-secondary">{{ __('cms.common.filter') }}</button>
