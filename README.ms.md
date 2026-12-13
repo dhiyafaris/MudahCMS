@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/banner.png" alt="Mudah CMS: satu CMS ringan untuk setiap laman web" width="620">
+</p>
+
 # Mudah CMS
 
 **Bahasa / Language:** [English](README.md) · **Bahasa Melayu**
