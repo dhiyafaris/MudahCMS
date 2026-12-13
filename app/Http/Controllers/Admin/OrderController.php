@@ -48,15 +48,18 @@ class OrderController extends Controller
             'payment_reference' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $paidAt = $order->paid_at;
-        if ($validated['payment_status'] === Order::PAYMENT_PAID && ! $paidAt) {
-            $paidAt = now();
-        }
+        // paid_at is only kept while the order is marked paid.
+        $paidAt = $validated['payment_status'] === Order::PAYMENT_PAID
+            ? ($order->paid_at ?? now())
+            : null;
 
         $order->update([
             'order_status' => $validated['order_status'],
             'payment_status' => $validated['payment_status'],
-            'payment_reference' => $validated['payment_reference'] ?: $order->payment_reference,
+            // Keep the stored reference when the form does not send the field; an empty value clears it.
+            'payment_reference' => array_key_exists('payment_reference', $validated)
+                ? $validated['payment_reference']
+                : $order->payment_reference,
             'paid_at' => $paidAt,
         ]);
 
