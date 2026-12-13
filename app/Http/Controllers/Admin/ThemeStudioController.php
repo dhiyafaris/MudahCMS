@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Revision;
 use App\Support\Cms;
+use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
@@ -226,12 +227,14 @@ class ThemeStudioController extends Controller
             return back()->withErrors(['theme_zip' => $result['errors']]);
         }
 
-        $targetDir = ThemeManager::themesPath().'/'.$result['slug'];
-        if (File::exists($targetDir)) {
-            File::deleteDirectory($targetDir);
+        // Same name as an installed theme: wait for the Super Admin to compare versions and confirm.
+        if (ExtensionReplacer::exists('theme', $result['slug'])) {
+            ExtensionReplacer::hold('theme', $result['slug'], $result['staging_dir'], $result['manifest'] ?? []);
+
+            return redirect()->route('admin.themes.index');
         }
 
-        File::moveDirectory($result['staging_dir'], $targetDir);
+        File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('theme', $result['slug']));
         ThemeManager::syncAssetsToPublic($result['slug']);
 
         \App\Models\SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");
@@ -339,6 +342,7 @@ class ThemeStudioController extends Controller
         if (File::isDirectory($dir)) {
             File::deleteDirectory($dir);
         }
+        ExtensionReplacer::forget('theme', $slug);
 
         foreach ([public_path('theme-assets'), public_path('themes')] as $publicBase) {
             $publicDir = ExtensionSlug::directory($publicBase, $slug);

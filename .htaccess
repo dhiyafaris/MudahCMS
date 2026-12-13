@@ -20,7 +20,13 @@ Options -Indexes
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md|CLAUDE(\.local)?\.md|AGENTS\.md)$ - [F,L]
     RewriteRule \.(sqlite|sqlite3|db|sql|env|log|bak|sh)$ - [F,L]
 
-    # 3. Internally route all remaining requests into /public (works at root AND subfolders like /web)
+    # 3. Remove a trailing slash here, before routing into /public: when public/.htaccess does it
+    #    instead, some hosts (LiteSpeed) redirect to ".../public/page" and expose the folder name.
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # 4. Internally route all remaining requests into /public (works at root AND subfolders like /web)
     RewriteRule ^public/ - [L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

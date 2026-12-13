@@ -136,7 +136,7 @@
                     @php($imgVal = old('image_url', ''))
                     <input type="text" name="image_url" value="{{ $imgVal }}" class="form-control" placeholder="/uploads/... or pick from Media Library" required style="margin-bottom:8px;">
                     <div class="image-field-preview" data-image-preview style="max-width:240px;" {{ $imgVal ? '' : 'hidden' }}>
-                        <img src="{{ $imgVal }}" alt="Preview">
+                        <img src="{{ $imgVal ? \App\Support\Cms::resolvePublicUrl($imgVal) : '' }}" alt="Preview">
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>

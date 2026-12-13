@@ -71,15 +71,17 @@ class SystemController extends Controller
             'busy' => $updater->busy(),
             'backupFresh' => $updater->backupFresh($userId),
             'canUndo' => $updater->canUndo(),
-            'problems' => $available ? $updater->preflight((int) $available['zip_size'], checkLoopback: false) : [],
+            // Shown even with no update out, so owners know in advance whether one-click will work here
+            // (about 10 MB when the real size is not known yet).
+            'problems' => $updater->preflight((int) ($available['zip_size'] ?? 10 * 1024 * 1024), checkLoopback: false),
         ];
     }
 
     public function clearSecurityLogs(): RedirectResponse
     {
-        if (\Illuminate\Support\Facades\Schema::hasTable('security_logs')) {
-            \App\Models\SecurityLog::query()->delete();
-            \App\Models\SecurityLog::record('security_logs_cleared', 'warning', request()->user(), request()->user()?->email, 'Super Admin cleared the security audit log.');
+        if (Schema::hasTable('security_logs')) {
+            SecurityLog::query()->delete();
+            SecurityLog::record('security_logs_cleared', 'warning', request()->user(), request()->user()?->email, 'Super Admin cleared the security audit log.');
         }
 
         return redirect()

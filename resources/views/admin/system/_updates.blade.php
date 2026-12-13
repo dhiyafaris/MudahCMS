@@ -45,7 +45,8 @@
             @endif
         </div>
 
-        @if($update['available'] && ! $update['busy'])
+        @unless($update['busy'])
+            @php($canUpdate = $update['available'] && ! $update['problems'])
             @if($update['problems'])
                 <div style="padding:14px;border:1px solid var(--border);border-radius:8px;">
                     <strong>{{ __('cms.update.manual_title') }}</strong>
@@ -53,22 +54,27 @@
                     <a href="{{ rtrim((string) config('cms.github_url'), '/') }}/blob/main/docs/CPANEL-INSTALL.md#{{ app()->getLocale() === 'ms' ? 'naik-taraf' : 'upgrading' }}" target="_blank" rel="noopener">{{ __('cms.update.manual_link') }}</a>
                 </div>
             @else
-                <div id="update-steps">
-                    <h3 style="font-size:15px;margin:16px 0 6px;">{{ __('cms.update.step1_title') }}</h3>
-                    <p style="margin:0 0 8px;color:var(--text-muted);">{{ __('cms.update.step1_desc') }} <strong>{{ __('cms.update.backup_private') }}</strong></p>
-                    @if($update['backupFresh'])
-                        <p style="color:var(--success);font-weight:600;">{!! cms_icon('shield', 14) !!} {{ __('cms.update.backup_done', ['time' => \Illuminate\Support\Carbon::createFromTimestamp($state['backup_at'])->format('H:i')]) }}</p>
-                    @else
-                        <form method="POST" action="{{ route('admin.system.update.full-backup') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
-                            @csrf
-                            <div style="flex:1;min-width:200px;max-width:320px;">
-                                <label class="form-label" for="full_backup_pw">{{ __('cms.security.confirm_password_label') }}</label>
-                                <input id="full_backup_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="full-backup-btn">{!! cms_icon('download', 15) !!} {{ __('cms.update.full_backup_btn') }}</button>
-                        </form>
-                    @endif
+                <p style="color:var(--success);font-weight:600;">{!! cms_icon('shield', 14) !!} {{ __('cms.update.host_ready') }}</p>
+            @endif
 
+            {{-- The full backup is always offered: worth having before any big change, not only updates. --}}
+            <div id="update-steps">
+                <h3 style="font-size:15px;margin:16px 0 6px;">{{ __($canUpdate ? 'cms.update.step1_title' : 'cms.update.backup_title') }}</h3>
+                <p style="margin:0 0 8px;color:var(--text-muted);">{{ __($canUpdate ? 'cms.update.step1_desc' : 'cms.update.backup_desc') }} <strong>{{ __('cms.update.backup_private') }}</strong></p>
+                @if($update['backupFresh'])
+                    <p style="color:var(--success);font-weight:600;">{!! cms_icon('shield', 14) !!} {{ __($canUpdate ? 'cms.update.backup_done' : 'cms.update.backup_done_plain', ['time' => \Illuminate\Support\Carbon::createFromTimestamp($state['backup_at'])->format('H:i')]) }}</p>
+                @else
+                    <form method="POST" action="{{ route('admin.system.update.full-backup') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                        @csrf
+                        <div style="flex:1;min-width:200px;max-width:320px;">
+                            <label class="form-label" for="full_backup_pw">{{ __('cms.security.confirm_password_label') }}</label>
+                            <input id="full_backup_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="full-backup-btn">{!! cms_icon('download', 15) !!} {{ __('cms.update.full_backup_btn') }}</button>
+                    </form>
+                @endif
+
+                @if($canUpdate)
                     <h3 style="font-size:15px;margin:20px 0 6px;">{{ __('cms.update.step2_title') }}</h3>
                     <p style="margin:0 0 8px;color:var(--text-muted);">{{ __('cms.update.step2_desc') }}</p>
                     <form id="update-start-form" method="POST" action="{{ route('admin.system.update.start') }}" data-confirm-text="{{ __('cms.update.update_confirm') }}">
@@ -88,9 +94,9 @@
                         </fieldset>
                     </form>
                     <p id="update-error" class="alert alert-danger" role="alert" hidden style="margin-top:12px;"></p>
-                </div>
-            @endif
-        @endif
+                @endif
+            </div>
+        @endunless
 
         @if($update['canUndo'] && ! $update['busy'])
             <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
