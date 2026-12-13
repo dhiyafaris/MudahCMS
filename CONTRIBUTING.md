@@ -21,7 +21,9 @@ Thank you for wanting to improve **Mudah CMS**! We welcome pull requests for **c
    - **Add-ons (`addons/<slug>/`)** are strictly **Zero-PHP AND Zero-JS** (`addon.json`, `template.html`, `style.css`).
 3. **Shared cPanel Friendly:** Never require SSH, MySQL, or symlinks (`storage:link`) to run Mudah CMS.
 4. **Bilingual Synchronization:** Keep `lang/en/cms.php` and `lang/ms/cms.php` in sync whenever adding UI copy.
-5. **Security & Privacy First:** Respect Role-Based Access Control (Super Admin vs Client/Editor), encrypt BYOK secrets, hash API tokens with SHA-256, and keep analytics cookie-free.
+5. **Security & Privacy First:** Respect Role-Based Access Control (Super Admin vs Client/Editor): new admin screens are Super Admin-only unless they are clearly meant for clients. Encrypt BYOK secrets, SMTP passwords and bot tokens with `Crypt::encryptString()`, hash API tokens with SHA-256, generate 2FA QR codes locally (`App\Support\Security\QrCodeSvg`, never an external QR service), and keep analytics cookie-free.
+6. **One Security Gate for Extensions:** Any code that uploads, edits, imports or activates theme / add-on files (including AI-generated bundles) must pass `App\Support\ExtensionSecurityScanner` and `SafeTemplateEngine::validateSyntax()` before anything is written to disk.
+7. **No Emojis in the UI:** Use the built-in stroke icons (`cms_icon('name')`, from `App\Support\Icons`) in admin screens, templates and themes.
 
 ---
 
@@ -136,7 +138,9 @@ Before opening a Pull Request to `main`:
 - [ ] All PHPUnit tests pass (`php artisan test`) — add new feature tests for new behavior!
 - [ ] Any new Theme or Add-on passes `ExtensionSecurityScanner`.
 - [ ] Both `lang/en/cms.php` and `lang/ms/cms.php` are updated for new UI strings.
+- [ ] No emojis in UI text or templates (use `cms_icon()`).
 - [ ] `.env`, `database/database.sqlite`, and `vendor/` are **NOT** included in your commit.
+- [ ] Your work is on a feature branch (e.g. `feat/...` or `fix/...`), opened as a PR against `main`.
 - [ ] Include a clear PR description (and screenshots if adding a Theme or UI feature!).
 
 ---
@@ -153,7 +157,9 @@ Terima kasih kerana berminat untuk menyumbang kepada **Mudah CMS**! Kami sangat 
    - **Add-on (`addons/<slug>/`)** wajib **Sifar-PHP DAN Sifar-JS** (`addon.json`, `template.html`, `style.css`).
 3. **Mesra cPanel Shared Hosting:** Jangan jadikan SSH, MySQL, atau symlink (`storage:link`) sebagai syarat wajib.
 4. **Dwibahasa Selari:** Setiap teks antara muka baharu mesti dikemas kini dalam kedua-dua `lang/en/cms.php` dan `lang/ms/cms.php`.
-5. **Keselamatan & Privasi:** Patuhi sempadan peranan (Super Admin vs Klien/Editor), sulitkan API key dengan `Crypt::encryptString()`, simpan token API sebagai hash SHA-256, dan kekalkan analitik tanpa cookie.
+5. **Keselamatan & Privasi:** Patuhi sempadan peranan (Super Admin vs Klien/Editor): skrin admin baharu hanya untuk Super Admin kecuali jelas ditujukan kepada klien. Sulitkan API key, kata laluan SMTP dan token bot dengan `Crypt::encryptString()`, simpan token API sebagai hash SHA-256, jana kod QR 2FA secara tempatan (`App\Support\Security\QrCodeSvg`, jangan guna perkhidmatan QR luar), dan kekalkan analitik tanpa cookie.
+6. **Satu Pintu Keselamatan untuk Sambungan:** Sebarang kod yang memuat naik, menyunting, mengimport atau mengaktifkan fail tema / add-on (termasuk bundle jana AI) wajib melepasi `App\Support\ExtensionSecurityScanner` dan `SafeTemplateEngine::validateSyntax()` sebelum apa-apa ditulis ke cakera.
+7. **Tiada Emoji dalam UI:** Gunakan ikon garisan terbina (`cms_icon('nama')`, daripada `App\Support\Icons`) dalam skrin admin, templat dan tema.
 
 ---
 
@@ -235,11 +241,15 @@ Ciri yang memerlukan PHP di pelayan, kunci API rahsia, atau *webhook* HTTPS (sep
 - [ ] Semua ujian PHPUnit lulus (`php artisan test`) — tambah ujian baharu untuk ciri baharu.
 - [ ] Sebarang Tema atau Add-on baharu lulus `ExtensionSecurityScanner`.
 - [ ] Kedua-dua `lang/en/cms.php` dan `lang/ms/cms.php` dikemas kini untuk teks baharu.
+- [ ] Tiada emoji dalam teks UI atau templat (guna `cms_icon()`).
 - [ ] Fail `.env`, `database/database.sqlite`, dan `vendor/` **TIDAK** dimasukkan dalam commit.
+- [ ] Kerja anda berada dalam branch ciri (cth. `feat/...` atau `fix/...`) dan dibuka sebagai PR ke `main`.
 - [ ] Sertakan penerangan PR yang jelas (dan tangkapan skrin jika menyumbang Tema atau rekaan UI).
 
 ---
 
 ## License / Lesen
 
-By contributing to Mudah CMS, you agree that your contributions will be licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+By contributing to Mudah CMS, you agree that your contributions will be licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Please keep the `Mudah CMS (DhiyaFaris)` copyright attribution in `LICENSE` and `NOTICE`.
+
+Dengan menyumbang kepada Mudah CMS, anda bersetuju bahawa sumbangan anda dilesenkan di bawah **Apache License, Version 2.0**. Sila kekalkan atribusi hak cipta `Mudah CMS (DhiyaFaris)` dalam `LICENSE` dan `NOTICE`.
