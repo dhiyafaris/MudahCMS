@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\ContentBlock;
 use App\Models\Page;
 use App\Models\Setting;
+use App\Support\Security\SecurityService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -130,15 +131,30 @@ class Cms
         }
 
         if (Str::startsWith($value, '/')) {
-            $base = rtrim((string) request()->getBaseUrl(), '/');
-            if ($base !== '' && ! Str::startsWith($value, $base.'/')) {
-                return $base.$value;
-            }
-
-            return $value;
+            return rtrim((string) request()->getBaseUrl(), '/').self::withoutSiteBase($value);
         }
 
         return asset($value);
+    }
+
+    /**
+     * A site path without the folder the site is installed in. A site in a subfolder answers at
+     * both "/web/..." and "/web/public/...", so a path saved while the admin was open at one of
+     * them ("/web/uploads/logo.png") must still work when the page is opened at the other.
+     */
+    public static function withoutSiteBase(string $path): string
+    {
+        $base = rtrim((string) request()->getBaseUrl(), '/');
+        $bases = array_unique([$base.'/public', $base, Str::endsWith($base, '/public') ? substr($base, 0, -7) : $base]);
+        usort($bases, fn ($a, $b) => strlen($b) <=> strlen($a));
+
+        foreach ($bases as $candidate) {
+            if ($candidate !== '' && Str::startsWith($path, $candidate.'/')) {
+                return substr($path, strlen($candidate));
+            }
+        }
+
+        return $path;
     }
 
     /**
@@ -147,12 +163,7 @@ class Cms
      */
     public static function uploadPath(string $url): ?string
     {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $base = rtrim((string) request()->getBaseUrl(), '/');
-        if ($base !== '' && Str::startsWith($path, $base.'/')) {
-            $path = substr($path, strlen($base));
-        }
-        $path = ltrim($path, '/');
+        $path = ltrim(self::withoutSiteBase((string) parse_url($url, PHP_URL_PATH)), '/');
 
         return Str::startsWith($path, 'uploads/') && ! str_contains($path, '..') ? $path : null;
     }
@@ -317,7 +328,7 @@ class Cms
             'themes', 'addons', 'uploads', 'storage', 'vendor', 'public',
         ];
 
-        $adminPrefix = \App\Support\Security\SecurityService::resolveAdminPrefix();
+        $adminPrefix = SecurityService::resolveAdminPrefix();
         $reserved[] = $adminPrefix;
 
         if (in_array($slug, $reserved, true)) {

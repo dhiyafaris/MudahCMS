@@ -38,7 +38,7 @@
                     <input type="hidden" name="site_logo" value="{{ $logoVal }}">
 
                     <div class="image-field-preview" data-image-preview style="max-width:280px;" {{ $logoVal ? '' : 'hidden' }}>
-                        <img src="{{ $logoVal }}" alt="Logo preview">
+                        <img src="{{ $logoVal ? \App\Support\Cms::resolvePublicUrl($logoVal) : '' }}" alt="Logo preview">
                     </div>
 
                     <div class="btn-group">
@@ -216,7 +216,7 @@
                     @endphp
                     <input type="hidden" name="shop_duitnow_qr" value="{{ $qrVal }}">
                     <div class="image-field-preview" data-image-preview style="max-width:200px;" {{ $qrVal ? '' : 'hidden' }}>
-                        <img src="{{ $qrVal }}" alt="DuitNow QR preview">
+                        <img src="{{ $qrVal ? \App\Support\Cms::resolvePublicUrl($qrVal) : '' }}" alt="DuitNow QR preview">
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>

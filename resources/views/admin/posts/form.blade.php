@@ -118,7 +118,7 @@
                         <input type="hidden" name="featured_image" value="{{ $featuredVal }}">
 
                         <div class="image-field-preview" data-image-preview {{ $featuredVal ? '' : 'hidden' }}>
-                            <img src="{{ $featuredVal }}" alt="">
+                            <img src="{{ $featuredVal ? \App\Support\Cms::resolvePublicUrl($featuredVal) : '' }}" alt="">
                         </div>
 
                         <div class="btn-group">
