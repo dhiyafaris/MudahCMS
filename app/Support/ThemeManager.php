@@ -878,18 +878,16 @@ class ThemeManager
     }
 
     /**
-     * Render a page template using the active Zero-PHP Theme (or Super Admin preview theme),
-     * with automatic fallback to 'starter'.
+     * Search and share tags for the page head:
+     * - <link rel="canonical">: the page's own address without tracking or filter queries (page 2+
+     *   keeps ?page=), or the canonical_url a controller passes (posts reached by more than one address).
+     * - Open Graph and Twitter card tags from meta_title / meta_description, with share_image
+     *   (a post's featured image) or the site logo.
+     * - Article JSON-LD when the controller passes an "article" (published posts).
      *
      * @param  array<string, mixed>  $pageContext
      */
-    /**
-     * <link rel="canonical">: the page's own address without tracking or filter queries (page 2+ keeps ?page=),
-     * or the canonical_url a controller passes (posts reached by more than one address).
-     *
-     * @param  array<string, mixed>  $pageContext
-     */
-    private static function canonicalLinkTag(array $pageContext): string
+    private static function seoHeadTags(array $pageContext): string
     {
         $url = (string) ($pageContext['canonical_url'] ?? '');
         if ($url === '') {
@@ -901,9 +899,65 @@ class ThemeManager
             }
         }
 
-        return '<link rel="canonical" href="'.e($url).'">';
+        $siteTitle = (string) Cms::setting('site_title', 'Website');
+        $title = (string) ($pageContext['meta_title'] ?? $siteTitle);
+        $description = Str::limit(trim((string) ($pageContext['meta_description'] ?? '')), 300, '');
+        $image = self::absoluteUrl((string) (($pageContext['share_image'] ?? '') ?: Cms::setting('site_logo', '')));
+        $article = is_array($pageContext['article'] ?? null) ? $pageContext['article'] : null;
+
+        $meta = [
+            'og:type' => $article ? 'article' : 'website',
+            'og:site_name' => $siteTitle,
+            'og:title' => $title,
+            'og:description' => $description,
+            'og:url' => $url,
+            'og:image' => $image,
+        ];
+        $tags = ['<link rel="canonical" href="'.e($url).'">'];
+        foreach ($meta as $property => $content) {
+            if ($content !== '') {
+                $tags[] = '<meta property="'.$property.'" content="'.e($content).'">';
+            }
+        }
+        $tags[] = '<meta name="twitter:card" content="'.($image !== '' ? 'summary_large_image' : 'summary').'">';
+
+        if ($article) {
+            $data = array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'Article',
+                'headline' => Str::limit((string) ($article['headline'] ?? ''), 110, ''),
+                'description' => $description,
+                'image' => $image !== '' ? [$image] : null,
+                'datePublished' => $article['published'] ?? null,
+                'dateModified' => $article['modified'] ?? null,
+                'author' => ($article['author'] ?? '') !== '' ? ['@type' => 'Person', 'name' => $article['author']] : null,
+                'publisher' => ['@type' => 'Organization', 'name' => $siteTitle],
+                'mainEntityOfPage' => $url,
+            ], fn ($v) => $v !== null && $v !== '');
+            $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+            $tags[] = '<script type="application/ld+json" nonce="'.e(Csp::nonce()).'">'.$json.'</script>';
+        }
+
+        return implode("\n", $tags);
     }
 
+    /** Share images must be full addresses; site-relative paths get the site URL. */
+    private static function absoluteUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || preg_match('#^https?://#i', $url) === 1) {
+            return $url;
+        }
+
+        return str_starts_with($url, '/') ? url($url) : '';
+    }
+
+    /**
+     * Render a page template using the active Zero-PHP Theme (or Super Admin preview theme),
+     * with automatic fallback to 'starter'.
+     *
+     * @param  array<string, mixed>  $pageContext
+     */
     public static function renderPage(string $templateName, array $pageContext): string
     {
         $preview = self::resolvePreviewTheme();
@@ -992,7 +1046,7 @@ class ThemeManager
         }
 
         $headSlot = implode("\n", array_filter([
-            $builderPreview || $isPreview ? '' : self::canonicalLinkTag($pageContext),
+            $builderPreview || $isPreview ? '' : self::seoHeadTags($pageContext),
             $sectionsCssLink,
             self::renderTokenStyles($slug),
             $chromeHideCss,
@@ -1217,7 +1271,7 @@ HTML;
             : '';
 
         $headSlot = implode("\n", array_filter([
-            $isPreview ? '' : self::canonicalLinkTag($pageContext),
+            $isPreview ? '' : self::seoHeadTags($pageContext),
             self::renderTokenStyles($slug),
             AddonManager::renderEnabledStyles(),
             AddonManager::renderSlot('head_end'),

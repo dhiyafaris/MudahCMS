@@ -59,13 +59,17 @@
                             @endif
                         </div>
 
+                        @unless($item->hasRealAltText())
+                            <span class="badge badge-warning" style="align-self:flex-start;margin-bottom:6px;">{{ __('cms.media.alt_missing') }}</span>
+                        @endunless
                         <form method="POST" action="{{ route('admin.media.update', $item) }}">
                             @csrf
                             @method('PATCH')
                             <input
                                 type="text"
                                 name="alt_text"
-                                value="{{ $item->alt_text }}"
+                                value="{{ $item->hasRealAltText() ? $item->alt_text : '' }}"
+                                maxlength="255"
                                 class="form-control"
                                 style="padding:7px 10px;font-size:14px;margin-bottom:6px;"
                                 placeholder="{{ __('cms.media.alt_label') }}"

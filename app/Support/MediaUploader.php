@@ -55,7 +55,8 @@ class MediaUploader
             'path' => $relativePath,
             'mime_type' => $mimeType,
             'size' => $size,
-            'alt_text' => $altText ?: pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+            // No made-up alt text: a file name like IMG_2034 helps no one. Written in the Media Library.
+            'alt_text' => trim((string) $altText) !== '' ? trim((string) $altText) : null,
             'width' => $width,
             'height' => $height,
             'uploaded_by' => $userId,

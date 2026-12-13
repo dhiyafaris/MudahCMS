@@ -216,6 +216,7 @@ return [
         'alt_updated' => 'Image description updated.',
         'deleted' => 'Image deleted from library.',
         'alt_label' => 'Alt Text / Description',
+        'alt_missing' => 'Alt text missing',
         'modal_title' => 'Select or Upload an Image',
         'tab_library' => 'Media Library',
         'tab_upload' => 'Upload New',

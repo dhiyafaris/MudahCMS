@@ -5,6 +5,45 @@
 (function () {
     'use strict';
 
+    // Open/close for the lightbox and cart drawer: focus moves into the dialog, Tab stays inside,
+    // Escape closes it, and focus returns to whatever opened it.
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+    function modal(el) {
+        let opener = null;
+        const visible = () => Array.from(el.querySelectorAll(FOCUSABLE)).filter((n) => n.offsetParent !== null);
+        el.addEventListener('keydown', (e) => {
+            if (el.hidden) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                close();
+            } else if (e.key === 'Tab') {
+                const items = visible();
+                if (!items.length) return;
+                const first = items[0];
+                const last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+        function open() {
+            if (el.hidden) opener = document.activeElement;
+            el.hidden = false;
+            const target = el.querySelector('[data-mc-autofocus]') || visible()[0];
+            if (target) target.focus();
+        }
+        function close() {
+            el.hidden = true;
+            if (opener && typeof opener.focus === 'function') opener.focus();
+            opener = null;
+        }
+        return { open, close };
+    }
+
     // 1. Gallery Filters + Lightbox
     document.querySelectorAll('[data-mc-gallery-filters]').forEach((bar) => {
         const section = bar.closest('section');
@@ -34,6 +73,7 @@
 
         let lbItems = [];
         let lbIndex = 0;
+        const lbModal = modal(lightbox);
 
         const renderLightboxAt = (idx) => {
             if (!lbItems.length) return;
@@ -68,7 +108,7 @@
                 });
                 const idx = lbItems.indexOf(trigger);
                 renderLightboxAt(idx >= 0 ? idx : 0);
-                lightbox.hidden = false;
+                lbModal.open();
                 return;
             }
             if (e.target.closest('[data-mc-lb-prev]')) {
@@ -80,15 +120,13 @@
                 return;
             }
             if (e.target === lightbox || e.target.closest('[data-mc-lb-close]')) {
-                lightbox.hidden = true;
+                lbModal.close();
             }
         });
 
         document.addEventListener('keydown', (e) => {
             if (lightbox.hidden) return;
-            if (e.key === 'Escape') {
-                lightbox.hidden = true;
-            } else if (e.key === 'ArrowLeft') {
+            if (e.key === 'ArrowLeft') {
                 e.preventDefault();
                 renderLightboxAt(lbIndex - 1);
             } else if (e.key === 'ArrowRight') {
@@ -141,6 +179,7 @@
     const csrf = drawer.dataset.csrf;
 
     let cart = [];
+    const drawerModal = modal(drawer);
 
     function renderCart() {
         const totalQty = cart.reduce((acc, it) => acc + it.qty, 0);
@@ -190,17 +229,17 @@
             if (existing) existing.qty++;
             else cart.push({ id, name, price, qty: 1 });
             renderCart();
-            drawer.hidden = false;
+            drawerModal.open();
             return;
         }
         if (e.target.closest('[data-mc-open-cart]')) {
             if (e.target.closest('[data-builder-section]')) return;
             renderCart();
-            drawer.hidden = false;
+            drawerModal.open();
             return;
         }
         if (e.target === drawer || e.target.closest('[data-mc-close-cart]')) {
-            drawer.hidden = true;
+            drawerModal.close();
         }
     });
 

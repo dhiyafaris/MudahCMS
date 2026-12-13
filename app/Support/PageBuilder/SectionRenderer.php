@@ -4,6 +4,7 @@ namespace App\Support\PageBuilder;
 
 use App\Models\BioLink;
 use App\Models\GalleryItem;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\Cms;
@@ -136,6 +137,17 @@ class SectionRenderer
         return $html;
     }
 
+    /**
+     * Alt text for a section image: the Media Library's alt text when the image has one,
+     * otherwise the nearby heading or caption. Empty means decorative (screen readers skip it).
+     */
+    private static function altText(string $url, string $fallback = ''): string
+    {
+        $alt = Media::altFor($url);
+
+        return $alt !== '' ? $alt : trim($fallback);
+    }
+
     private static function resolveHref(string $url): string
     {
         $url = trim($url);
@@ -185,7 +197,7 @@ class SectionRenderer
             .'</div>';
 
         $media = ($img !== '' && $layout !== 'compact')
-            ? '<div class="mc-hero-media"><img src="'.e($img).'" alt="'.e($title ?: 'Hero').'" loading="eager"></div>'
+            ? '<div class="mc-hero-media"><img src="'.e($img).'" alt="'.e(self::altText($img, $title)).'" loading="eager"></div>'
             : '';
 
         $wrapClass = $layout === 'split' && $media !== '' ? 'mc-hero-split' : 'mc-hero-centered';
@@ -203,7 +215,7 @@ class SectionRenderer
         $initial = strtoupper(substr($name, 0, 1) ?: 'M');
 
         $avatarHtml = $avatar !== ''
-            ? '<img src="'.e($avatar).'" alt="'.e($name).'" class="mc-profile-avatar">'
+            ? '<img src="'.e($avatar).'" alt="'.e(self::altText($avatar, $name)).'" class="mc-profile-avatar">'
             : '<div class="mc-profile-avatar mc-profile-initial">'.e($initial).'</div>';
 
         return '<div class="mc-container mc-narrow"><div class="mc-profile">'
@@ -247,7 +259,7 @@ class SectionRenderer
         $btnUrl = self::resolveHref((string) ($d['button_url'] ?? ''));
 
         $media = $img !== ''
-            ? '<div class="mc-split-media"><img src="'.e($img).'" alt="'.e($title).'" loading="lazy"></div>'
+            ? '<div class="mc-split-media"><img src="'.e($img).'" alt="'.e(self::altText($img, $title)).'" loading="lazy"></div>'
             : '<div class="mc-split-media mc-split-empty">No image selected</div>';
 
         $copy = '<div class="mc-split-copy">'
@@ -433,7 +445,7 @@ class SectionRenderer
             return '<div class="mc-container mc-narrow"><div class="mc-empty-note">Select an image in the Section tab.</div></div>';
         }
 
-        $imgTag = '<img src="'.e($img).'" alt="'.e($caption ?: 'Image').'" loading="lazy" class="mc-figure-img">';
+        $imgTag = '<img src="'.e($img).'" alt="'.e(self::altText($img, $caption)).'" loading="lazy" class="mc-figure-img">';
         if ($linkUrl !== '') {
             $resolvedLink = self::resolveHref($linkUrl);
             $ext = str_starts_with($resolvedLink, 'http') ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -528,7 +540,7 @@ class SectionRenderer
                 }
             }
 
-            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'" alt="'.e($it['title']).'" loading="lazy"></span>';
+            $imgTag = '<span class="mc-gal-media"><img src="'.e($it['image_url']).'" alt="'.e(self::altText((string) $it['image_url'], (string) $it['title'])).'" loading="lazy"></span>';
 
             if ($gs['enable_lightbox']) {
                 $grid .= '<figure class="mc-gal-card" data-category="'.e($it['category']).'">'
@@ -867,7 +879,7 @@ HTML;
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
         <div class="mc-drawer-head">
             <h3>Shopping Cart</h3>
-            <button type="button" class="mc-drawer-close" data-mc-close-cart>&times;</button>
+            <button type="button" class="mc-drawer-close" data-mc-close-cart aria-label="Close">&times;</button>
         </div>
         <div id="mc-cart-items" class="mc-drawer-body"></div>
         <form id="mc-checkout-form" class="mc-drawer-foot">

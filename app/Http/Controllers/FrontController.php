@@ -317,6 +317,13 @@ class FrontController extends Controller
             'canonical_url' => $post->publicUrl(),
             'meta_title' => $metaTitle,
             'meta_description' => $metaDescription,
+            'share_image' => $post->featuredImageUrl() ?: '',
+            'article' => $post->isPublished() ? [
+                'headline' => $post->title,
+                'published' => ($post->published_at ?? $post->created_at)->toIso8601String(),
+                'modified' => $post->updated_at?->toIso8601String(),
+                'author' => $post->author?->name ?? '',
+            ] : null,
         ]);
 
         return response($html);

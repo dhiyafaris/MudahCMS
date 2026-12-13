@@ -216,6 +216,7 @@ return [
         'alt_updated' => 'Penerangan gambar dikemas kini.',
         'deleted' => 'Gambar dipadam daripada pustaka.',
         'alt_label' => 'Teks Alt / Penerangan',
+        'alt_missing' => 'Teks alt tiada',
         'modal_title' => 'Pilih atau Muat Naik Gambar',
         'tab_library' => 'Pustaka Media',
         'tab_upload' => 'Muat Naik Baru',
