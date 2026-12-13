@@ -341,6 +341,14 @@
                     <label class="form-label" for="token_name">{{ __('cms.ai.token_name_label') }}</label>
                     <input id="token_name" type="text" name="token_name" class="form-control" placeholder="e.g. Claude Desktop / Cursor AI" required>
                 </div>
+                <div style="min-width:150px;">
+                    <label class="form-label" for="expires_in">{{ __('cms.ai.token_expiry_label') }}</label>
+                    <select id="expires_in" name="expires_in" class="form-control">
+                        @foreach(\App\Models\AiApiToken::EXPIRY_CHOICES as $choice)
+                            <option value="{{ $choice }}" @selected($choice === \App\Models\AiApiToken::DEFAULT_EXPIRY)>{{ __('cms.ai.token_expiry_'.$choice) }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <label style="display:flex;align-items:center;gap:6px;padding-bottom:10px;cursor:pointer;">
                     <input type="hidden" name="allow_publish" value="0">
                     <input type="checkbox" name="allow_publish" value="1">
@@ -360,6 +368,7 @@
                                 <th>Token Prefix</th>
                                 <th>Abilities</th>
                                 <th>Last Used</th>
+                                <th>{{ __('cms.ai.token_expires_col') }}</th>
                                 <th>Status</th>
                                 <th>{{ __('cms.common.actions') }}</th>
                             </tr>
@@ -371,10 +380,15 @@
                                     <td><code>{{ $tok->token_prefix }}</code></td>
                                     <td><code>{{ implode(', ', (array) $tok->abilities) }}</code></td>
                                     <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : 'Never' }}</td>
+                                    <td>{{ $tok->expires_at ? $tok->expires_at->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
                                     <td>
-                                        <span class="badge {{ $tok->revoked_at ? 'badge-danger' : 'badge-success' }}">
-                                            {{ $tok->revoked_at ? 'Revoked' : 'Active' }}
-                                        </span>
+                                        @if($tok->revoked_at)
+                                            <span class="badge badge-danger">Revoked</span>
+                                        @elseif($tok->isExpired())
+                                            <span class="badge badge-danger">{{ __('cms.ai.token_expired') }}</span>
+                                        @else
+                                            <span class="badge badge-success">Active</span>
+                                        @endif
                                     </td>
                                     <td>
                                         @if(!$tok->revoked_at)

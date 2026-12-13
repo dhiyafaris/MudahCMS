@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -13,6 +14,11 @@ class AiApiToken extends Model
         'themes:write',
         'themes:publish',
     ];
+
+    /** "Expires after" choices on the token form: days, or never. */
+    public const EXPIRY_CHOICES = ['30', '90', '365', 'never'];
+
+    public const DEFAULT_EXPIRY = '90';
 
     protected $fillable = [
         'name',
@@ -44,13 +50,18 @@ class AiApiToken extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
     public function isValid(): bool
     {
         if ($this->revoked_at !== null) {
             return false;
         }
 
-        if ($this->expires_at !== null && $this->expires_at->isPast()) {
+        if ($this->isExpired()) {
             return false;
         }
 
@@ -72,7 +83,7 @@ class AiApiToken extends Model
      * @param  list<string>  $abilities
      * @return array{model: self, plain_text: string}
      */
-    public static function issue(User $user, string $name, array $abilities = self::DEFAULT_ABILITIES): array
+    public static function issue(User $user, string $name, array $abilities = self::DEFAULT_ABILITIES, ?CarbonInterface $expiresAt = null): array
     {
         $raw = 'mcms_'.Str::random(40);
         $hash = hash('sha256', $raw);
@@ -83,6 +94,7 @@ class AiApiToken extends Model
             'token_prefix' => substr($raw, 0, 12).'...',
             'abilities' => $abilities,
             'user_id' => $user->id,
+            'expires_at' => $expiresAt,
         ]);
 
         return [

@@ -68,6 +68,26 @@ class AiApiHardeningTest extends TestCase
         $this->assertFalse(AiApiToken::latest('id')->firstOrFail()->hasAbility('themes:publish'));
     }
 
+    public function test_tokens_expire_after_the_chosen_period(): void
+    {
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Default'])->assertRedirect();
+        $default = AiApiToken::latest('id')->firstOrFail();
+        $this->assertSame(90, (int) round(now()->diffInDays($default->expires_at)));
+
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Forever', 'expires_in' => 'never'])->assertRedirect();
+        $this->assertNull(AiApiToken::latest('id')->firstOrFail()->expires_at);
+
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Bad', 'expires_in' => '9999'])
+            ->assertSessionHasErrors('expires_in');
+
+        $plain = AiApiToken::issue($this->admin, 'Short', AiApiToken::DEFAULT_ABILITIES, now()->addDays(30))['plain_text'];
+        $this->withToken($plain)->getJson('/api/ai/v1/theme-spec')->assertOk();
+
+        $this->travel(31)->days();
+        $this->withToken($plain)->getJson('/api/ai/v1/theme-spec')->assertUnauthorized();
+        $this->actingAs($this->admin)->get(route('admin.ai-themes.index'))->assertOk()->assertSee(__('cms.ai.token_expired'));
+    }
+
     public function test_write_only_token_cannot_change_the_live_theme(): void
     {
         $slug = 'ai-live-theme';

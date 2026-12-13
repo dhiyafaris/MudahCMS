@@ -205,6 +205,7 @@ class AiThemeStudioController extends Controller
         $validated = $request->validate([
             'token_name' => ['required', 'string', 'max:100'],
             'allow_publish' => ['nullable', 'boolean'],
+            'expires_in' => ['nullable', Rule::in(AiApiToken::EXPIRY_CHOICES)],
         ]);
 
         $abilities = ['themes:read', 'themes:write'];
@@ -212,7 +213,10 @@ class AiThemeStudioController extends Controller
             $abilities[] = 'themes:publish';
         }
 
-        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities);
+        $expiresIn = (string) ($validated['expires_in'] ?? AiApiToken::DEFAULT_EXPIRY);
+        $expiresAt = $expiresIn === 'never' ? null : now()->addDays((int) $expiresIn);
+
+        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities, $expiresAt);
 
         return redirect()
             ->route('admin.ai-themes.index')
