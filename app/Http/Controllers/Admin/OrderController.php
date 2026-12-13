@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\SecurityLog;
 use App\Support\Cms;
+use App\Support\Export\CsvExport;
 use App\Support\Shop\StockKeeper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrderController extends Controller
 {
@@ -29,6 +32,35 @@ class OrderController extends Controller
             'selectedStatus' => $status,
             'currency' => (string) Cms::setting('shop_currency', 'RM'),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $status = (string) $request->query('status', '');
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $user = $request->user();
+        SecurityLog::record('orders_exported', 'info', $user, $user?->email, 'Exported orders as CSV'.($status !== '' ? " (status: {$status})" : '').'.');
+
+        return CsvExport::download(
+            'orders-'.now()->format('Y-m-d').'.csv',
+            ['Order #', 'Date', 'Customer', 'Phone', 'Email', 'Address', 'Items', 'Total ('.$currency.')', 'Payment method', 'Payment status', 'Order status', 'Payment reference', 'Notes'],
+            Order::query()->when($status !== '', fn ($q) => $q->where('order_status', $status)),
+            fn (Order $o) => [
+                $o->order_number,
+                $o->created_at?->format('Y-m-d H:i'),
+                $o->customer_name,
+                $o->customer_phone,
+                $o->customer_email,
+                $o->customer_address,
+                collect((array) $o->items_json)->map(fn ($i) => (int) ($i['qty'] ?? 1).'x '.($i['name'] ?? ''))->implode('; '),
+                number_format($o->total_sen / 100, 2, '.', ''),
+                $o->payment_method,
+                $o->payment_status,
+                $o->order_status,
+                $o->payment_reference,
+                $o->notes,
+            ],
+        );
     }
 
     public function updateStatus(Request $request, Order $order): RedirectResponse

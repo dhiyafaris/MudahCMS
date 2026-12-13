@@ -90,7 +90,7 @@ class ShopAndFormsHardeningTest extends TestCase
         $status(Order::STATUS_CANCELLED);
         $p->refresh();
         $this->assertSame(2, $p->stock_qty);
-        $this->assertSame(Product::STOCK_IN_STOCK, $p->stock_status);
+        $this->assertSame(Product::STOCK_LOW_STOCK, $p->stock_status); // 2 left is at or below the default low-stock line (3)
 
         $status(Order::STATUS_CANCELLED); // saving again does not add stock twice
         $this->assertSame(2, $p->refresh()->stock_qty);

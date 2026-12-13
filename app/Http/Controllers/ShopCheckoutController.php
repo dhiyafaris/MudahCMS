@@ -57,6 +57,9 @@ class ShopCheckoutController extends Controller
         }
 
         NotificationService::notifyNewOrder($order);
+        NotificationService::notifyLowStock(StockKeeper::markLowStock((array) $order->items_json));
+        $statusUrl = $order->issueStatusLink();
+        NotificationService::sendOrderReceipt($order, $statusUrl);
 
         $currency = (string) Cms::setting('shop_currency', 'RM');
 
@@ -66,6 +69,7 @@ class ShopCheckoutController extends Controller
             'total_sen' => $order->total_sen,
             'total_formatted' => $order->formattedTotal($currency),
             'payment' => PaymentManager::initiate($order),
+            'status_url' => $statusUrl,
             'message' => __('cms.shop.order_placed', ['number' => $order->order_number]),
         ]);
     }

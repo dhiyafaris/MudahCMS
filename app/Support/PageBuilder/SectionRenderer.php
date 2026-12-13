@@ -7,6 +7,7 @@ use App\Models\GalleryItem;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\Cms;
+use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
 use Illuminate\Support\Facades\Schema;
 
@@ -837,6 +838,11 @@ HTML;
         $methods = array_values(PaymentManager::availableMethods());
 
         $waLabel = e(__('cms.shop.send_whatsapp'));
+        $statusLabel = e(__('cms.shop.status_link'));
+        // Receipts go out by email, so only ask for an address when the site can send one.
+        $emailField = NotificationService::emailEnabled()
+            ? '<div class="mc-field"><input type="email" name="customer_email" maxlength="150" autocomplete="email" placeholder="'.e(__('cms.shop.email_receipt_placeholder')).'"></div>'
+            : '';
         $bankLabels = e((string) json_encode([
             'bank_name' => __('cms.shop.bank_name'),
             'bank_account' => __('cms.shop.bank_account'),
@@ -857,7 +863,7 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-bank-labels="{$bankLabels}">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}">
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
         <div class="mc-drawer-head">
             <h3>Shopping Cart</h3>
@@ -868,6 +874,7 @@ HTML;
             <div class="mc-cart-total"><span>Total</span><strong id="mc-cart-total-val">{$currency} 0.00</strong></div>
             <div class="mc-field"><input type="text" name="customer_name" required placeholder="Full Name *"></div>
             <div class="mc-field"><input type="text" name="customer_phone" required placeholder="Phone / WhatsApp *"></div>
+            {$emailField}
             <div class="mc-field"><input type="text" name="customer_address" placeholder="Delivery Address (Optional)"></div>
             <input type="text" name="_hp_website" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="mc-pay-list">{$methodRadios}</div>

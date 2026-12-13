@@ -239,6 +239,13 @@
             link.rel = 'noopener noreferrer';
         }
 
+        if (data.status_url) {
+            const status = add('a', drawer.dataset.statusLabel || 'Order status', 'mc-btn mc-btn-full');
+            status.href = data.status_url;
+            status.target = '_blank';
+            status.rel = 'noopener noreferrer';
+        }
+
         checkoutMsg.hidden = false;
 
         if (pay.redirect_url) {
@@ -258,6 +265,7 @@
             const payload = {
                 customer_name: fd.get('customer_name'),
                 customer_phone: fd.get('customer_phone'),
+                customer_email: fd.get('customer_email') || null,
                 customer_address: fd.get('customer_address'),
                 payment_method: fd.get('payment_method') || 'whatsapp',
                 _hp_website: fd.get('_hp_website') || '',

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
@@ -74,6 +75,7 @@ class SettingController extends Controller
 
             // Basic E-Commerce / Shop Checkout Settings (Client/Editor & Super Admin)
             'shop_currency' => ['nullable', 'string', 'max:10'],
+            'shop_low_stock' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'shop_enable_whatsapp' => ['nullable', 'boolean'],
             'shop_enable_duitnow' => ['nullable', 'boolean'],
             'shop_duitnow_qr' => ['nullable', 'string', 'max:500'],
@@ -145,6 +147,7 @@ class SettingController extends Controller
             'default_meta_title' => 'seo',
             'default_meta_description' => 'seo',
             'shop_currency' => 'shop',
+            'shop_low_stock' => 'shop',
             'shop_duitnow_qr' => 'shop',
             'shop_bank_name' => 'shop',
             'shop_bank_account' => 'shop',
@@ -194,6 +197,10 @@ class SettingController extends Controller
 
             if ($key === 'shop_currency') {
                 $value = trim((string) $value) ?: 'RM';
+            }
+
+            if ($key === 'shop_low_stock') {
+                $value = $value === null || $value === '' ? (string) Product::LOW_STOCK_DEFAULT : (string) (int) $value;
             }
 
             Cms::setSetting($key, $value ?? '', $groupMap[$key] ?? 'general');

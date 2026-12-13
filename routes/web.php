@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
+use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShopCheckoutController;
 use App\Http\Controllers\SitemapController;
@@ -69,6 +70,10 @@ Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
     ->middleware('throttle:10,1')
     ->name('cms.shop.checkout');
+Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
+    ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])
+    ->middleware('throttle:30,1')
+    ->name('shop.order-status');
 
 /*
 |--------------------------------------------------------------------------
@@ -159,6 +164,7 @@ Route::prefix($adminPrefix)
         Route::patch('products/{product}/toggle', [ProductController::class, 'toggle'])->name('products.toggle');
 
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:10,1')->name('orders.export');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
         Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
@@ -184,6 +190,7 @@ Route::prefix($adminPrefix)
 
         // Form Inbox & Cookie-Free Privacy Analytics (Client/Editor & Super Admin)
         Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+        Route::get('submissions/export', [SubmissionController::class, 'export'])->middleware('throttle:10,1')->name('submissions.export');
         Route::patch('submissions/{submission}/toggle-read', [SubmissionController::class, 'toggleRead'])->name('submissions.toggle-read');
         Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 

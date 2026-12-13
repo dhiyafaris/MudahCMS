@@ -223,6 +223,70 @@ class NotificationService
     }
 
     /**
+     * Email the buyer a receipt with their status link, after the response. Only when site
+     * email is on and the buyer gave an email address; failures are logged, never shown.
+     */
+    public static function sendOrderReceipt(Order $order, ?string $statusUrl): void
+    {
+        $email = (string) $order->customer_email;
+        if (! self::emailEnabled() || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $lines = [
+            __('cms.shop.receipt_intro', ['name' => $order->customer_name, 'site' => $siteTitle]),
+            '',
+            __('cms.shop.receipt_order', ['number' => $order->order_number]),
+        ];
+        foreach ((array) $order->items_json as $item) {
+            $sub = number_format(((int) ($item['subtotal_sen'] ?? 0)) / 100, 2);
+            $lines[] = '- '.(int) ($item['qty'] ?? 1).'x '.(string) ($item['name'] ?? '').' ('.$currency.' '.$sub.')';
+        }
+        $lines[] = __('cms.shop.receipt_total', ['total' => $order->formattedTotal($currency)]);
+        if ($statusUrl !== null) {
+            $lines[] = '';
+            $lines[] = __('cms.shop.receipt_status_link', ['days' => Order::STATUS_LINK_DAYS]);
+            $lines[] = $statusUrl;
+        }
+
+        $subject = __('cms.shop.receipt_subject', ['site' => $siteTitle, 'number' => $order->order_number]);
+        $body = implode("\n", $lines);
+
+        defer(function () use ($email, $subject, $body) {
+            try {
+                self::sendEmailNow(self::configSummary(), [$email], $subject, $body);
+            } catch (Throwable $e) {
+                Log::warning('Mudah CMS order receipt email failed: '.self::errorText($e));
+            }
+        });
+    }
+
+    /**
+     * Tell the owner (email/Telegram) that products are running low. Follows the "new order"
+     * notification switch, since it is part of the same shop flow.
+     *
+     * @param  list<\App\Models\Product>  $products
+     */
+    public static function notifyLowStock(array $products): void
+    {
+        if ($products === [] || ! self::configSummary()['notify_on_order']) {
+            return;
+        }
+
+        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $lines = ["Products running low on {$siteTitle}:"];
+        foreach ($products as $product) {
+            $lines[] = "- {$product->name}: {$product->stock_qty} left";
+        }
+        $lines[] = '----------------------------------------';
+        $lines[] = 'Manage Products: '.route('admin.products.index');
+
+        self::dispatchSafe("[{$siteTitle}] Low stock (".count($products).')', implode("\n", $lines));
+    }
+
+    /**
      * Send a test email using saved Email Notification settings (returns status for Super Admin).
      *
      * @return array{ok: bool, message: string}

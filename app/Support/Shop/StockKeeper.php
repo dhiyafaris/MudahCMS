@@ -59,8 +59,40 @@ final class StockKeeper
             Product::query()->whereKey($productId)
                 ->where('stock_status', Product::STOCK_OUT_OF_STOCK)
                 ->where('stock_qty', '>', 0)
+                ->update(['stock_status' => Product::STOCK_LOW_STOCK]);
+            Product::query()->whereKey($productId)
+                ->where('stock_status', Product::STOCK_LOW_STOCK)
+                ->where('stock_qty', '>', Product::lowStockThreshold())
                 ->update(['stock_status' => Product::STOCK_IN_STOCK]);
         }
+    }
+
+    /**
+     * After an order: products the order took to the low-stock count or below are marked Low
+     * Stock and returned, so the owner can be told once (only when the count was above the
+     * threshold before this order).
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return list<Product>
+     */
+    public static function markLowStock(array $lines): array
+    {
+        $threshold = Product::lowStockThreshold();
+        $crossed = [];
+        foreach (self::quantities($lines) as $productId => $qty) {
+            $product = Product::query()->find($productId);
+            if (! $product || $product->stock_qty === null || $product->stock_qty > $threshold) {
+                continue;
+            }
+            if ($product->stock_qty > 0 && $product->stock_status === Product::STOCK_IN_STOCK) {
+                $product->forceFill(['stock_status' => Product::STOCK_LOW_STOCK])->save();
+            }
+            if ($product->stock_qty + $qty > $threshold) {
+                $crossed[] = $product;
+            }
+        }
+
+        return $crossed;
     }
 
     /**

@@ -8,7 +8,10 @@
             <h1 class="page-title">{{ __('cms.orders.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.orders.subtitle') }}</p>
         </div>
-        <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">{{ __('cms.nav.products') }}</a>
+        <div class="btn-group">
+            <a href="{{ route('admin.orders.export', array_filter(['status' => $selectedStatus])) }}" class="btn btn-secondary">{!! cms_icon('download', 15) !!} {{ __('cms.common.export_csv') }}</a>
+            <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">{{ __('cms.nav.products') }}</a>
+        </div>
     </div>
 
     <div class="card">
