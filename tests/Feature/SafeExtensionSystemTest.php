@@ -118,7 +118,7 @@ class SafeExtensionSystemTest extends TestCase
         $zip->addFromString('templates/posts-index.html', '<h1>News</h1>');
         $zip->addFromString('templates/post-show.html', '<h1>Post</h1>');
         $zip->addFromString('templates/page-show.html', '<h1>Page</h1>');
-        $zip->addFromString('backdoor.php', '<?php eval($_POST["x"]); ?>');
+        $zip->addFromString('backdoor.php', '<?php echo 1;');
         $zip->close();
 
         $this->actingAs($admin)->post('/admin/themes/upload', [
@@ -279,5 +279,36 @@ class SafeExtensionSystemTest extends TestCase
 
         $this->assertTrue($themeScan['valid'], implode('; ', $themeScan['errors']));
         $this->assertTrue($addonScan['valid'], implode('; ', $addonScan['errors']));
+    }
+
+    public function test_banned_files_are_refused_from_the_zip_list_before_anything_is_unpacked(): void
+    {
+        $zipPath = storage_path('framework/testing/early-'.uniqid().'.zip');
+        File::ensureDirectoryExists(dirname($zipPath));
+        $zip = new ZipArchive();
+        $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('shell.php', 'not really php');
+        $zip->addFromString('assets/logo.php.png', 'x');
+        $zip->close();
+
+        try {
+            $result = ExtensionSecurityScanner::stageAndValidateZip($zipPath, 'theme');
+        } finally {
+            @unlink($zipPath);
+        }
+
+        $this->assertFalse($result['valid']);
+        $this->assertNull($result['staging_dir']);
+        // Only the file-name problems: the archive was never unpacked, so its
+        // (missing) theme.json was never even looked at.
+        $this->assertCount(2, $result['errors']);
+        $this->assertStringContainsString('shell.php', $result['errors'][0]);
+        $this->assertStringContainsString('logo.php.png', $result['errors'][1]);
+    }
+
+    public function test_studio_file_edits_refuse_php_double_extensions(): void
+    {
+        $this->assertNotSame([], ExtensionSecurityScanner::validateSingleFile('theme', 'assets/shell.php.css', 'body{}'));
+        $this->assertSame([], ExtensionSecurityScanner::validateSingleFile('theme', 'assets/site.css', 'body{}'));
     }
 }

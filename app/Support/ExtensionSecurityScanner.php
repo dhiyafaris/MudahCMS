@@ -233,18 +233,40 @@ class ExtensionSecurityScanner
             return ['Invalid or unsafe file path.'];
         }
 
-        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
-        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
-
-        if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
-            return ["File type '.{$ext}' is not permitted in a {$kind}."];
+        if ($problem = self::fileNameProblem($relativePath, $kind)) {
+            return [$problem];
         }
+
+        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
 
         if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relativePath, 'assets/')) {
             return ['JavaScript files in a theme are only permitted inside the assets/ directory.'];
         }
 
         return self::scanFileContents($kind, $relativePath, $ext, $content);
+    }
+
+    /**
+     * Why a file name is not allowed in a theme/add-on (hidden file, PHP double extension,
+     * banned or unknown extension), or null. Shared by the ZIP listing and the folder scan.
+     */
+    private static function fileNameProblem(string $relative, string $kind): ?string
+    {
+        $filename = basename($relative);
+        if (str_starts_with($filename, '.')) {
+            return "Hidden file is not allowed: {$relative}";
+        }
+        // Double extensions like evil.php.jpg or shell.php.html
+        if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
+            return "Forbidden executable/PHP filename detected: {$relative}";
+        }
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
+        if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
+            return "File '{$relative}' has disallowed extension '.{$ext}' for a {$kind}.";
+        }
+
+        return null;
     }
 
     /**
@@ -272,6 +294,7 @@ class ExtensionSecurityScanner
 
         // Detect optional single top-level directory inside ZIP
         $entries = [];
+        $nameErrors = [];
         $totalSize = 0;
         $topDirs = [];
 
@@ -306,7 +329,19 @@ class ExtensionSecurityScanner
                 $topDirs[$parts[0]] = true;
             }
 
+            // Refuse banned files from the ZIP's file list, before anything is written to disk,
+            // so a PHP shell never lands on the server even for a moment.
+            if (! str_ends_with($name, '/') && ($problem = self::fileNameProblem($name, $kind))) {
+                $nameErrors[] = $problem;
+            }
+
             $entries[] = [$i, $name];
+        }
+
+        if ($nameErrors !== []) {
+            $zip->close();
+
+            return ['valid' => false, 'errors' => $nameErrors, 'slug' => null, 'staging_dir' => null, 'manifest' => null];
         }
 
         $stripPrefix = '';
@@ -426,7 +461,6 @@ class ExtensionSecurityScanner
     private static function scanAllFiles(string $dir, string $kind): array
     {
         $errors = [];
-        $allowed = $kind === 'addon' ? self::ADDON_ALLOWED_EXTENSIONS : self::THEME_ALLOWED_EXTENSIONS;
 
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS)
@@ -447,23 +481,12 @@ class ExtensionSecurityScanner
             $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($realBase))), '/');
             $filename = $fileInfo->getFilename();
 
-            // Block dotfiles (.htaccess, .env, etc.)
-            if (str_starts_with($filename, '.')) {
-                $errors[] = "Hidden file is not allowed: {$relative}";
-                continue;
-            }
-
-            // Detect double extensions like evil.php.jpg or shell.php.html
-            if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
-                $errors[] = "Forbidden executable/PHP filename detected: {$relative}";
+            if ($problem = self::fileNameProblem($relative, $kind)) {
+                $errors[] = $problem;
                 continue;
             }
 
             $ext = strtolower($fileInfo->getExtension());
-            if (in_array($ext, self::FORBIDDEN_EXTENSIONS, true) || ! in_array($ext, $allowed, true)) {
-                $errors[] = "File '{$relative}' has disallowed extension '.{$ext}' for a {$kind}.";
-                continue;
-            }
 
             if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relative, 'assets/')) {
                 $errors[] = "Theme JS file '{$relative}' must be placed inside assets/.";
