@@ -11,6 +11,8 @@
     </div>
 
     @if(auth()->user()->isSuperAdmin())
+        @include('admin.extensions._replace_pending', ['kind' => 'addon'])
+
         <div class="form-grid" style="margin-bottom:24px;">
             <div class="card" style="margin-bottom:0;">
                 <div class="card-header">
@@ -125,6 +127,7 @@
                                         <a href="{{ route('admin.addons.editor', $slug) }}" class="btn btn-secondary btn-sm">
                                             Code
                                         </a>
+                                        @include('admin.extensions._restore_button', ['kind' => 'addon'])
                                         <form method="POST" action="{{ route('admin.addons.destroy', $slug) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')

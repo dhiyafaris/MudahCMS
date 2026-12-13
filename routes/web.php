@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
 use App\Http\Controllers\Admin\TwoFactorController;
+use App\Http\Controllers\Admin\ExtensionReplaceController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Api\InlineEditorController;
@@ -247,6 +248,11 @@ Route::prefix($adminPrefix)
             Route::get('addons/{slug}/editor', [AddonStudioController::class, 'editor'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor');
             Route::put('addons/{slug}/editor', [AddonStudioController::class, 'saveFile'])->where('slug', ExtensionSlug::PATTERN)->name('addons.editor.save');
             Route::delete('addons/{slug}', [AddonStudioController::class, 'destroy'])->where('slug', ExtensionSlug::PATTERN)->name('addons.destroy');
+
+            // Re-uploading an installed theme/add-on: confirm, cancel, or put the previous version back.
+            Route::post('extensions/{kind}/replace', [ExtensionReplaceController::class, 'confirm'])->whereIn('kind', ['theme', 'addon'])->name('extensions.replace.confirm');
+            Route::post('extensions/{kind}/replace/cancel', [ExtensionReplaceController::class, 'cancel'])->whereIn('kind', ['theme', 'addon'])->name('extensions.replace.cancel');
+            Route::post('extensions/{kind}/{slug}/restore', [ExtensionReplaceController::class, 'restore'])->whereIn('kind', ['theme', 'addon'])->where('slug', ExtensionSlug::PATTERN)->name('extensions.restore');
 
             // Analytics Admin Controls
             Route::post('analytics/toggle', [AnalyticsController::class, 'toggle'])->name('analytics.toggle');
