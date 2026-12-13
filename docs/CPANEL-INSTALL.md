@@ -78,10 +78,10 @@ Each GitHub Release provides **two ZIP files**:
 
 v1.1.3 closes many security holes, so a few things now work differently. Go through this list once after the normal upgrade steps above.
 
-1. **Run Database Updates.** This release adds two columns (theme limits for AI tokens, order status links). Until you run it, those two features stay off.
+1. **Run Database Updates.** This release adds two columns (theme limits for AI tokens, order status links) and saves every account email in lowercase. Until you run it, those two features stay off.
 2. **Delete `public/robots.txt`.** The site now makes its own `/robots.txt` (with your sitemap). Extracting a ZIP never deletes old files, and the old file would win.
 3. **Everyone signs in again once.** Sessions are now tied to each password.
-4. **Security key.** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` in cPanel **Terminal** from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data.
+4. **Security key.** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` in cPanel **Terminal** from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data. Backups saved before this can no longer be restored, so it saves a fresh backup for you.
 5. **Edited the built-in files?** The upgrade ZIP replaces `themes/starter` and the built-in add-ons. Your own themes and add-ons (other folder names) are not touched.
 6. **Custom themes with JavaScript.** Every page now has a Content Security Policy:
    - Inline handlers such as `onclick="..."` in theme templates no longer run. Move the code into a file in the theme's `assets/js/`.
@@ -201,10 +201,10 @@ Setiap keluaran di GitHub Releases menyediakan **2 fail ZIP**:
 
 v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi secara berbeza. Semak senarai ini sekali selepas langkah upgrade biasa di atas.
 
-1. **Jalankan Kemas Kini Pangkalan Data.** Keluaran ini menambah dua lajur (had tema untuk token AI, pautan status pesanan). Selagi belum dijalankan, dua ciri itu kekal tidak aktif.
+1. **Jalankan Kemas Kini Pangkalan Data.** Keluaran ini menambah dua lajur (had tema untuk token AI, pautan status pesanan) dan menyimpan setiap e-mel akaun dalam huruf kecil. Selagi belum dijalankan, dua ciri itu kekal tidak aktif.
 2. **Padam `public/robots.txt`.** Laman kini menjana `/robots.txt` sendiri (bersama sitemap anda). Ekstrak ZIP tidak pernah memadam fail lama, dan fail lama itu akan diutamakan.
 3. **Semua pengguna perlu log masuk semula sekali.** Sesi kini terikat kepada kata laluan setiap akaun.
-4. **Kunci keselamatan.** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dalam **Terminal** cPanel dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA.
+4. **Kunci keselamatan.** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dalam **Terminal** cPanel dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA. Sandaran yang disimpan sebelum ini tidak lagi boleh dipulihkan, jadi ia terus menyimpan sandaran baharu untuk anda.
 5. **Pernah mengubah fail terbina?** ZIP upgrade menggantikan `themes/starter` dan add-on terbina. Tema dan add-on anda sendiri (nama folder lain) tidak terjejas.
 6. **Tema tersuai dengan JavaScript.** Setiap halaman kini mempunyai Content Security Policy:
    - Pengendali sebaris seperti `onclick="..."` dalam templat tema tidak lagi berjalan. Pindahkan kod ke fail dalam `assets/js/` tema.

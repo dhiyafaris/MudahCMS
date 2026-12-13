@@ -62,8 +62,8 @@ class Media extends Model
      */
     public static function altFor(string $url): string
     {
-        $path = ltrim((string) parse_url($url, PHP_URL_PATH), '/');
-        if ($path === '' || ! str_starts_with($path, 'uploads/')) {
+        $path = Cms::uploadPath($url);
+        if ($path === null) {
             return '';
         }
 

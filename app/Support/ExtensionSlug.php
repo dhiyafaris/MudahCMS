@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Str;
+
 /**
  * Single source of truth for theme/add-on slugs and the relative file paths inside them.
  *
@@ -16,6 +18,22 @@ final class ExtensionSlug
     public static function isValid(string $slug): bool
     {
         return preg_match('/^'.self::PATTERN.'$/D', $slug) === 1;
+    }
+
+    /**
+     * Turn a name or slug from a manifest, form, AI reply or API call into a slug that passes
+     * isValid() (underscores kept, at most 60 characters), or '' when nothing usable is left.
+     * Every place that creates a theme or add-on uses this, so it can always be opened, edited
+     * and deleted again.
+     */
+    public static function normalize(string $raw): string
+    {
+        $slug = strtolower(Str::ascii(trim($raw)));
+        $slug = (string) preg_replace('/[^a-z0-9_-]+/', '-', $slug);
+        $slug = (string) preg_replace('/-{2,}/', '-', $slug);
+        $slug = rtrim(substr(ltrim($slug, '-_'), 0, 60), '-_');
+
+        return self::isValid($slug) ? $slug : '';
     }
 
     /**

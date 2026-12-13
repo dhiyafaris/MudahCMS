@@ -212,6 +212,8 @@ class SystemController extends Controller
 
             $email = (string) $request->user()?->email;
             $safety = BackupManager::restore($source);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['restore' => __('cms.system.restore_failed')]);
         } finally {
             if ($upload !== null) {
                 File::delete($upload);

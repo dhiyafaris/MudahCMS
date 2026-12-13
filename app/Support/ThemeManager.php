@@ -717,7 +717,7 @@ class ThemeManager
      */
     public static function applyBundle(string $slug, array $files, ?int $userId = null, bool $publish = false): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
             return [
                 'ok' => false,
@@ -949,7 +949,15 @@ class ThemeManager
             return $url;
         }
 
-        return str_starts_with($url, '/') ? url($url) : '';
+        if (! str_starts_with($url, '/')) {
+            return '';
+        }
+        // Site URLs from resolvePublicUrl() already carry a subfolder; only add the scheme and host.
+        $base = rtrim((string) request()->getBaseUrl(), '/');
+
+        return $base !== '' && str_starts_with($url, $base.'/')
+            ? request()->getSchemeAndHttpHost().$url
+            : url($url);
     }
 
     /**
@@ -1174,7 +1182,7 @@ HTML;
      */
     public static function duplicate(string $sourceSlug, string $newSlug, string $newName): array
     {
-        $newSlug = Str::slug($newSlug);
+        $newSlug = ExtensionSlug::normalize($newSlug);
         if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true)) {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid theme slug.'];
         }

@@ -333,6 +333,8 @@ return [
         'restore_damaged' => 'That backup file is damaged and cannot be restored.',
         'restore_not_cms' => 'That database is not from Mudah CMS.',
         'restore_no_admin' => 'That backup has no active Super Admin, so nobody could sign in after restoring it.',
+        'restore_wrong_key' => 'That backup was made with a different security key (before "cms:rotate-key", or on another site). Its 2FA data cannot be read, so restoring it would lock 2FA users out.',
+        'restore_failed' => 'The database file is in use and could not be replaced. Nothing was changed; try again in a minute.',
         'restore_done' => 'Backup restored. Please sign in again.',
         'cache_title' => 'Clear Application Cache',
         'cache_desc' => 'Clears compiled Blade views, configuration cache, route cache, and application cache.',

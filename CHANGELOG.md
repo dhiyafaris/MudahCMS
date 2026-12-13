@@ -40,6 +40,11 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
   - Only Super Admins can switch modules on or add sample data.
   - Changes to bank or DuitNow payment details are logged, and a security alert is sent.
 - **Backups:** downloading the database backup asks for your password and is logged.
+- **Password reset & devices:**
+  - Reset emails link to your site address (`APP_URL` in `.env`), never to an address taken from the visitor's request.
+  - A password reset also lifts the sign-in lock on that account.
+  - Signing out one device also ends its "remember me" cookie, and a restore ends all of them.
+- **Restore:** a backup made with a different security key (before `cms:rotate-key`, or on another site) is refused, because it would lock 2FA users out. `cms:rotate-key` saves a fresh backup straight away. The database swap never leaves a half-written file.
 - **AI Studio & AI API:**
   - Token permissions are checked on every action, and "Allow publishing" is off unless you tick it.
   - New tokens expire (30 days, 90 days, 1 year or never).
@@ -52,12 +57,16 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
   - Disguised `javascript:` links, redirects, forms that send data to other sites and stylesheets loaded from other sites are removed.
   - Disguised CSS and SVG tricks are caught.
 - **Content Security Policy:** every page now tells the browser to run only this site's own scripts, so a script injected into content can't run.
+- **Upgrade ZIP:** now also updates `public/uploads/.htaccess`, so upgraded sites get the images-only uploads rule. Your uploaded files are not touched.
 
 #### Shop & forms
 - Fixed a crash when changing an order's status in the admin.
 - **Stock counts:**
   - A placed order reduces the stock count, and two buyers can't both get the last item.
   - Cancelling an order puts the items back.
+  - Deleting an open order puts the items back. Reopening a cancelled order takes them again and marks low stock.
+  - Orders placed before v1.1.3 never change stock counts.
+  - Buyers checking out at the same moment no longer see an error.
   - Products without a stock count stay unlimited.
 - **After checkout:** the cart now shows the bank / DuitNow details and a **Send my order on WhatsApp** button. Before, nothing opened.
 - **WhatsApp checkout** is offered only when a WhatsApp number is set.
@@ -96,6 +105,12 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
   - Uploads no longer use the file name as alt text. The Media Library marks images without alt text, and pages use the alt text you write there.
   - The cart and gallery viewer keep keyboard focus inside, close with Escape and return focus when closed.
 - **GitHub workflows** run with read-only access by default.
+- **Fixes found before release:**
+  - Emails are saved in lowercase, so accounts saved with capital letters can sign in and reset their password.
+  - Sites in a subfolder get correct share images, image sizes and alt text.
+  - Very large images are skipped for smaller copies when the server is short of memory, instead of failing.
+  - Theme and add-on names from ZIPs, AI Studio and the AI API always come out valid, so the theme can be opened and deleted again. The AI API keeps underscores in names, and a token limited to some themes lists only those.
+  - AI Studio can refine the built-in theme again.
 
 ---
 
@@ -131,6 +146,11 @@ Keluaran besar untuk keselamatan dan pembaikan pepijat, serta alat untuk akaun, 
   - Hanya Super Admin boleh menghidupkan modul atau menambah data contoh.
   - Perubahan butiran bayaran bank atau DuitNow direkodkan, dan amaran keselamatan dihantar.
 - **Sandaran:** memuat turun sandaran pangkalan data meminta kata laluan dan direkodkan.
+- **Set semula kata laluan & peranti:**
+  - E-mel set semula memaut ke alamat laman anda (`APP_URL` dalam `.env`), tidak pernah ke alamat yang diambil daripada permintaan pelawat.
+  - Set semula kata laluan turut membuka kunci log masuk akaun itu.
+  - Log keluar satu peranti turut menamatkan kuki "ingat saya"nya, dan pemulihan sandaran menamatkan semuanya.
+- **Pemulihan:** sandaran yang dibuat dengan kunci keselamatan berbeza (sebelum `cms:rotate-key`, atau di laman lain) ditolak kerana ia akan mengunci keluar pengguna 2FA. `cms:rotate-key` terus menyimpan sandaran baharu. Pertukaran pangkalan data tidak pernah meninggalkan fail separuh ditulis.
 - **Studio AI & API AI:**
   - Kebenaran token disemak bagi setiap tindakan, dan "Benarkan penerbitan" dimatikan kecuali anda tandakan.
   - Token baharu mempunyai tempoh tamat (30 hari, 90 hari, 1 tahun atau tiada).
@@ -143,12 +163,16 @@ Keluaran besar untuk keselamatan dan pembaikan pepijat, serta alat untuk akaun, 
   - Pautan `javascript:` tersamar, ubah hala, borang yang menghantar data ke laman lain dan stylesheet dari laman lain dibuang.
   - Helah CSS dan SVG tersamar dikesan.
 - **Content Security Policy:** setiap halaman kini memberitahu pelayar supaya hanya menjalankan skrip laman ini sendiri, jadi skrip yang diselitkan ke dalam kandungan tidak boleh berjalan.
+- **ZIP naik taraf:** kini turut mengemas kini `public/uploads/.htaccess`, jadi laman yang dinaik taraf mendapat peraturan folder muat naik (imej sahaja). Fail yang anda muat naik tidak disentuh.
 
 #### Kedai & borang
 - Membaiki ralat semasa menukar status pesanan di admin.
 - **Kiraan stok:**
   - Pesanan yang dibuat mengurangkan kiraan stok, dan dua pembeli tidak boleh sama-sama mendapat item terakhir.
   - Membatalkan pesanan mengembalikan item ke stok.
+  - Memadam pesanan yang masih dibuka mengembalikan item ke stok. Membuka semula pesanan yang dibatalkan mengambilnya semula dan menandakan stok rendah.
+  - Pesanan yang dibuat sebelum v1.1.3 tidak pernah mengubah kiraan stok.
+  - Pembeli yang membuat pembayaran pada saat yang sama tidak lagi melihat ralat.
   - Produk tanpa kiraan stok kekal tanpa had.
 - **Selepas checkout:** bakul kini memaparkan butiran bank / DuitNow dan butang **Hantar pesanan saya melalui WhatsApp**. Sebelum ini, tiada apa-apa yang dibuka.
 - **Checkout WhatsApp** hanya ditawarkan apabila nombor WhatsApp telah ditetapkan.
@@ -187,3 +211,9 @@ Keluaran besar untuk keselamatan dan pembaikan pepijat, serta alat untuk akaun, 
   - Muat naik tidak lagi menggunakan nama fail sebagai teks alt. Pustaka Media menanda gambar tanpa teks alt, dan halaman menggunakan teks alt yang anda tulis di situ.
   - Bakul dan paparan galeri mengekalkan fokus papan kekunci di dalamnya, ditutup dengan Escape dan memulangkan fokus apabila ditutup.
 - **Aliran kerja GitHub** berjalan dengan akses baca sahaja secara lalai.
+- **Pembaikan yang ditemui sebelum keluaran:**
+  - E-mel disimpan dalam huruf kecil, jadi akaun yang disimpan dengan huruf besar boleh log masuk dan set semula kata laluan.
+  - Laman dalam subfolder mendapat imej kongsi, saiz imej dan teks alt yang betul.
+  - Imej yang sangat besar dilangkau untuk salinan lebih kecil apabila memori pelayan tidak mencukupi, bukannya gagal.
+  - Nama tema dan add-on daripada ZIP, AI Studio dan API AI sentiasa sah, jadi tema boleh dibuka dan dipadam semula. API AI mengekalkan garis bawah dalam nama, dan token yang dihadkan kepada tema tertentu hanya menyenaraikan tema itu.
+  - AI Studio boleh memperhalusi tema terbina dalam semula.

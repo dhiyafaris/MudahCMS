@@ -99,7 +99,7 @@ class AiThemeStudioController extends Controller
             'publish_now' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug($validated['slug']);
+        $slug = ExtensionSlug::normalize($validated['slug']);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
             return back()->withInput()->withErrors(['slug' => __('cms.ai.reserved_slug')]);
         }
@@ -173,7 +173,7 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->withErrors(['bundle_json' => $parsed['error']]);
         }
 
-        $slug = Str::slug((string) (($validated['import_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
+        $slug = ExtensionSlug::normalize((string) (($validated['import_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
         if ($slug === '') {
             $slug = 'ai-theme-'.strtolower(Str::random(5));
         }
@@ -304,7 +304,7 @@ class AiThemeStudioController extends Controller
             'enable_now' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug($validated['addon_slug']);
+        $slug = ExtensionSlug::normalize($validated['addon_slug']);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_slug' => __('cms.ai.addon_reserved_slug')]);
         }
@@ -368,7 +368,7 @@ class AiThemeStudioController extends Controller
             return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_bundle' => $parsed['error']]);
         }
 
-        $slug = Str::slug((string) (($validated['import_addon_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
+        $slug = ExtensionSlug::normalize((string) (($validated['import_addon_slug'] ?? '') ?: ($parsed['slug'] ?? '')));
         if ($slug === '') {
             $slug = 'ai-addon-'.strtolower(Str::random(5));
         }

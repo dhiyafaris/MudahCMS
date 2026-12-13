@@ -51,7 +51,8 @@ class ShopCheckoutController extends Controller
         }
 
         try {
-            $order = DB::transaction(fn () => $this->placeOrder($quantities, $validated));
+            // Two buyers at the same moment can make SQLite report "database is locked"; retry.
+            $order = DB::transaction(fn () => $this->placeOrder($quantities, $validated), 3);
         } catch (CheckoutRefused $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
         }
@@ -107,6 +108,9 @@ class ShopCheckoutController extends Controller
                 'price_sen' => $product->price_sen,
                 'qty' => $qty,
                 'subtotal_sen' => $lineTotal,
+                // This line took stock, so cancelling the order may give it back. Orders from
+                // before v1.1.3 never took stock and have no flag.
+                'stock' => $product->stock_qty !== null,
             ];
         }
 

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\Export\CsvExport;
+use App\Support\NotificationService;
 use App\Support\Shop\StockKeeper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,15 +88,29 @@ class OrderController extends Controller
             ? ($order->paid_at ?? now())
             : null;
 
-        $wasCancelled = $order->order_status === Order::STATUS_CANCELLED;
         $isCancelled = $validated['order_status'] === Order::STATUS_CANCELLED;
+        $lowStock = [];
 
-        DB::transaction(function () use ($order, $validated, $paidAt, $wasCancelled, $isCancelled) {
+        DB::transaction(function () use ($order, $validated, $paidAt, $isCancelled, &$lowStock) {
             // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
-            if (! $wasCancelled && $isCancelled) {
-                StockKeeper::giveBack((array) $order->items_json);
-            } elseif ($wasCancelled && ! $isCancelled) {
-                StockKeeper::take((array) $order->items_json, allowShort: true);
+            // The status is switched with a conditional update first, so a double submit (two tabs,
+            // a double click) moves the stock only once.
+            $lines = (array) $order->items_json;
+            if ($isCancelled) {
+                $switched = Order::query()->whereKey($order->id)
+                    ->where('order_status', '!=', Order::STATUS_CANCELLED)
+                    ->update(['order_status' => Order::STATUS_CANCELLED]);
+                if ($switched === 1) {
+                    StockKeeper::giveBack($lines);
+                }
+            } else {
+                $switched = Order::query()->whereKey($order->id)
+                    ->where('order_status', Order::STATUS_CANCELLED)
+                    ->update(['order_status' => $validated['order_status']]);
+                if ($switched === 1) {
+                    StockKeeper::take($lines, allowShort: true);
+                    $lowStock = StockKeeper::markLowStock($lines);
+                }
             }
 
             $order->update([
@@ -107,7 +122,8 @@ class OrderController extends Controller
                     : $order->payment_reference,
                 'paid_at' => $paidAt,
             ]);
-        });
+        }, 3);
+        NotificationService::notifyLowStock($lowStock);
 
         return redirect()
             ->route('admin.orders.index')
@@ -116,7 +132,17 @@ class OrderController extends Controller
 
     public function destroy(Order $order): RedirectResponse
     {
-        $order->delete();
+        DB::transaction(function () use ($order) {
+            // An open order still holds its stock; deleting it (a test or spam order) gives it back.
+            $deleted = Order::query()->whereKey($order->id)
+                ->where('order_status', '!=', Order::STATUS_CANCELLED)
+                ->delete();
+            if ($deleted === 1) {
+                StockKeeper::giveBack((array) $order->items_json);
+            } else {
+                $order->delete();
+            }
+        }, 3);
 
         return redirect()
             ->route('admin.orders.index')

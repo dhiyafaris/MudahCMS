@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -51,17 +52,26 @@ final class SessionList
             ->all();
     }
 
-    /** Ends one of the user's sessions; never the current one. */
+    /**
+     * Ends one of the user's sessions; never the current one. The user's "remember me" token is
+     * renewed as well, or that device's remember cookie would sign it straight back in.
+     */
     public static function endOne(User $user, string $sessionId, string $currentId): bool
     {
         if (! self::available() || $sessionId === '' || hash_equals($sessionId, $currentId)) {
             return false;
         }
 
-        return DB::table(self::table())
+        $ended = DB::table(self::table())
             ->where('id', $sessionId)
             ->where('user_id', $user->id)
             ->delete() > 0;
+        if ($ended) {
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+        }
+
+        return $ended;
     }
 
     public static function endAllFor(User $user): void

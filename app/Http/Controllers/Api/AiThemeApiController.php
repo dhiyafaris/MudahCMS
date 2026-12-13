@@ -7,12 +7,12 @@ use App\Models\AiApiToken;
 use App\Support\Ai\AiThemeSpec;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -41,7 +41,7 @@ class AiThemeApiController extends Controller
             return $denied;
         }
 
-        $themes = collect(ThemeManager::all())->map(fn (array $t) => [
+        $themes = collect($this->visibleThemes($request))->map(fn (array $t) => [
             'slug' => $t['slug'],
             'name' => $t['name'],
             'version' => $t['version'],
@@ -235,7 +235,7 @@ class AiThemeApiController extends Controller
                     'ok' => true,
                     'site_mode' => SiteMode::current(),
                     'active_theme' => Cms::activeTheme(),
-                    'themes' => array_keys(ThemeManager::all()),
+                    'themes' => array_keys($this->visibleThemes($request)),
                 ],
                 'save_theme' => $this->saveBundle(
                     $request,
@@ -278,11 +278,12 @@ class AiThemeApiController extends Controller
             return ['ok' => false, 'denied' => $denied];
         }
 
-        if ($denied = $this->slugError($request, Str::slug($slug))) {
+        $slug = ExtensionSlug::normalize($slug);
+        if ($denied = $this->slugError($request, $slug)) {
             return ['ok' => false, 'denied' => $denied];
         }
 
-        $touchesLiveTheme = Str::slug($slug) !== '' && Str::slug($slug) === Cms::activeTheme();
+        $touchesLiveTheme = $slug !== '' && $slug === Cms::activeTheme();
         if (($publish || $touchesLiveTheme) && ($denied = $this->abilityError($request, 'themes:publish'))) {
             return ['ok' => false, 'denied' => $touchesLiveTheme
                 ? 'This theme is live. Changing it needs a token with the themes:publish ability; save under a new slug to make a draft instead.'
@@ -308,7 +309,7 @@ class AiThemeApiController extends Controller
             return ['ok' => false, 'denied' => $denied];
         }
 
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($denied = $this->slugError($request, $slug)) {
             return ['ok' => false, 'denied' => $denied];
         }
@@ -324,6 +325,16 @@ class AiThemeApiController extends Controller
         $token = $request->attributes->get('ai_token');
 
         return $token && $token->hasAbility($ability) ? null : "Token lacks {$ability} ability.";
+    }
+
+    /**
+     * The themes this token may see: a token limited to some slugs only lists those.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function visibleThemes(Request $request): array
+    {
+        return array_filter(ThemeManager::all(), fn (array $theme, int|string $slug) => $this->slugError($request, (string) $slug) === null, ARRAY_FILTER_USE_BOTH);
     }
 
     private function slugError(Request $request, string $slug): ?string

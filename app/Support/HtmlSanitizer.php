@@ -358,7 +358,7 @@ class HtmlSanitizer
     /** Inline styles may set looks, but never load anything or use escapes to hide a keyword. */
     private static function isHarmlessStyle(string $style): bool
     {
-        return ! preg_match('/url\s*\(|expression|javascript|@import|behavior|-moz-binding|\\|<|image-set/i', $style);
+        return ! preg_match('/url\s*\(|expression|javascript|@import|behavior|-moz-binding|\\\\|<|image-set/i', $style);
     }
 
     /** Form targets must stay on this site: a relative /path or this site's own host. */

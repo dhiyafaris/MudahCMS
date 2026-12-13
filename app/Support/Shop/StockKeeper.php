@@ -96,6 +96,8 @@ final class StockKeeper
     }
 
     /**
+     * Quantities of the lines that track stock ('stock' flag, set at checkout since v1.1.3).
+     *
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, int> product id => total quantity
      */
@@ -103,6 +105,9 @@ final class StockKeeper
     {
         $totals = [];
         foreach ($lines as $line) {
+            if (empty($line['stock'])) {
+                continue;
+            }
             $id = (int) ($line['product_id'] ?? 0);
             $qty = (int) ($line['qty'] ?? 0);
             if ($id > 0 && $qty > 0) {

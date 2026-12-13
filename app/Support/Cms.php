@@ -141,6 +141,22 @@ class Cms
         return asset($value);
     }
 
+    /**
+     * The "uploads/..." path of an image URL from this site's uploads folder, or null. Accepts
+     * "/uploads/a.jpg", "uploads/a.jpg" and, on a site in a subfolder, "/sub/uploads/a.jpg".
+     */
+    public static function uploadPath(string $url): ?string
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $base = rtrim((string) request()->getBaseUrl(), '/');
+        if ($base !== '' && Str::startsWith($path, $base.'/')) {
+            $path = substr($path, strlen($base));
+        }
+        $path = ltrim($path, '/');
+
+        return Str::startsWith($path, 'uploads/') && ! str_contains($path, '..') ? $path : null;
+    }
+
     public static function image(string $key, string $default = ''): string
     {
         $blocks = self::allBlocks();

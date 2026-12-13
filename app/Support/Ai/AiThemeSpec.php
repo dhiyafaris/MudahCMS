@@ -257,7 +257,13 @@ PROMPT;
         $out = [];
         foreach (['theme.json', 'templates/layout.html', 'templates/home.html', 'assets/css/style.css'] as $rel) {
             if (File::isFile($dir.'/'.$rel)) {
-                $out[$rel] = (string) File::get($dir.'/'.$rel);
+                $content = (string) File::get($dir.'/'.$rel);
+                // AI themes may not contain JavaScript. Leave the existing theme's <script> tags
+                // out of the context, or the AI copies them and its theme is rejected.
+                if (str_ends_with($rel, '.html')) {
+                    $content = (string) preg_replace('#[ \t]*<script\b[^>]*>.*?</script>\s*#is', '', $content);
+                }
+                $out[$rel] = $content;
             }
         }
 

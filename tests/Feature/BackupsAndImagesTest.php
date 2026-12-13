@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ImageVariants;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -99,6 +100,32 @@ class BackupsAndImagesTest extends TestCase
         $this->assertGuest();
         $this->assertCount(1, array_filter(BackupManager::list(), fn ($b) => $b['kind'] === 'safety'));
         $this->assertTrue(SecurityLog::where('event', 'backup_restored')->exists());
+    }
+
+    public function test_restore_ends_remember_me_and_refuses_backups_made_with_another_key(): void
+    {
+        $name = BackupManager::create('manual');
+        DB::table('users')->update(['remember_token' => 'from-before-restore']);
+        $this->actingAs($this->admin)
+            ->post(route('admin.system.backups.restore'), ['saved_backup' => $name, 'current_password' => 'password'])
+            ->assertRedirect(route('login'));
+        $this->assertSame(0, DB::table('users')->whereNotNull('remember_token')->count());
+
+        // A backup whose 2FA secret was encrypted with another key (e.g. before cms:rotate-key).
+        $other = new Encrypter(random_bytes(32), 'AES-256-CBC');
+        DB::table('users')->where('email', 'admin@example.com')->update([
+            'two_factor_method' => 'totp',
+            'two_factor_secret' => $other->encryptString('JBSWY3DPEHPK3PXP'),
+        ]);
+        $oldKeyBackup = BackupManager::create('manual');
+        DB::table('users')->where('email', 'admin@example.com')->update(['two_factor_method' => null, 'two_factor_secret' => null]);
+        Cms::setSetting('site_title', 'Kept', 'general');
+
+        $this->actingAs($this->admin->fresh())
+            ->from(route('admin.system.index'))
+            ->post(route('admin.system.backups.restore'), ['saved_backup' => $oldKeyBackup, 'current_password' => 'password'])
+            ->assertSessionHasErrors(['restore' => __('cms.system.restore_wrong_key')]);
+        $this->assertSame('Kept', DB::table('settings')->where('key', 'site_title')->value('value'));
     }
 
     public function test_restore_refuses_files_that_are_not_healthy_cms_databases(): void

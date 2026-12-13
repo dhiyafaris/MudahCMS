@@ -64,16 +64,9 @@ class TotpService
     }
 
     /**
-     * Constant-time TOTP verification allowing +/- $window 30-second clock drift steps.
-     */
-    public static function verifyCode(string $base32Secret, string $code, int $window = 1, ?int $timestamp = null): bool
-    {
-        return self::matchingTimeStep($base32Secret, $code, $window, $timestamp) !== null;
-    }
-
-    /**
-     * Like verifyCode(), but each code works only once: a code seen for $replayKey
-     * is refused until it expires, so an intercepted code can't be reused.
+     * Constant-time TOTP verification allowing +/- $window 30-second clock drift steps. Each code
+     * works only once: a code seen for $replayKey is refused until it expires, so an intercepted
+     * code can't be reused.
      */
     public static function verifyCodeOnce(string $base32Secret, string $code, string $replayKey, int $window = 1): bool
     {
@@ -86,14 +79,14 @@ class TotpService
     }
 
     /** The 30-second time step the code belongs to, or null if it matches none in the window. */
-    public static function matchingTimeStep(string $base32Secret, string $code, int $window = 1, ?int $timestamp = null): ?int
+    private static function matchingTimeStep(string $base32Secret, string $code, int $window = 1): ?int
     {
         $normalized = preg_replace('/\s+|-/', '', trim($code)) ?? '';
         if (! preg_match('/^\d{6}$/', $normalized)) {
             return null;
         }
 
-        $now = $timestamp ?? time();
+        $now = time();
         for ($i = -$window; $i <= $window; $i++) {
             $at = $now + ($i * 30);
             $expected = self::codeForTimestamp($base32Secret, $at);

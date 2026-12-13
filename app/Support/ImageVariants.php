@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Media;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -19,6 +20,9 @@ final class ImageVariants
 
     /** Larger images would need too much memory on shared hosting to resize. */
     private const MAX_PIXELS = 24_000_000;
+
+    /** Images that could not be resized (damaged files); skipped so they never block the rest. */
+    private const FAILED_CACHE_KEY = 'cms.image_copies_failed';
 
     public static function supported(): bool
     {
@@ -38,7 +42,7 @@ final class ImageVariants
             return 0; // GIFs may be animated; leave them alone.
         }
         [$width, $height] = $info;
-        if ($width < 1 || $height < 1 || $width * $height > self::MAX_PIXELS) {
+        if (! self::canResize($width, $height)) {
             return 0;
         }
 
@@ -46,6 +50,8 @@ final class ImageVariants
         if ($todo === []) {
             return 0;
         }
+
+        @set_time_limit(60); // each image gets its own time, also after an upload of many images
 
         try {
             $image = match ($info[2]) {
@@ -93,12 +99,12 @@ final class ImageVariants
      */
     public static function attributes(string $url, string $sizes = '100vw'): string
     {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        if (! str_starts_with($path, '/uploads/') || str_contains($path, '..')) {
+        $path = Cms::uploadPath($url);
+        if ($path === null) {
             return '';
         }
 
-        $source = public_path(ltrim($path, '/'));
+        $source = public_path($path);
         $candidates = [];
         foreach (self::WIDTHS as $w) {
             if (File::isFile(self::variantPath($source, $w))) {
@@ -139,7 +145,10 @@ final class ImageVariants
                 break;
             }
             if (self::needsCopies($media)) {
-                self::generate($media);
+                if (self::generate($media) === 0) {
+                    $failed = (array) Cache::get(self::FAILED_CACHE_KEY, []);
+                    Cache::forever(self::FAILED_CACHE_KEY, array_values(array_unique([...$failed, $media->id])));
+                }
                 $done++;
             }
         }
@@ -150,12 +159,48 @@ final class ImageVariants
     private static function needsCopies(Media $media): bool
     {
         if ($media->mime_type === 'image/gif' || (int) $media->width <= self::WIDTHS[0]
-            || (int) $media->width * (int) $media->height > self::MAX_PIXELS) {
+            || ! self::canResize((int) $media->width, (int) $media->height)
+            || in_array($media->id, (array) Cache::get(self::FAILED_CACHE_KEY, []), true)) {
             return false;
         }
         $source = public_path($media->path);
 
         return File::isFile($source) && ! File::isFile(self::variantPath($source, self::WIDTHS[0]));
+    }
+
+    /**
+     * Whether GD can open an image this size within PHP's memory limit. A decoded image takes about
+     * 5 bytes a pixel, and running out of memory is a fatal error that no try/catch can stop.
+     */
+    private static function canResize(int $width, int $height): bool
+    {
+        if ($width < 1 || $height < 1 || $width * $height > self::MAX_PIXELS) {
+            return false;
+        }
+        $limit = self::bytes((string) ini_get('memory_limit'));
+        if ($limit <= 0) {
+            return true; // no limit
+        }
+        $largestCopy = max(self::WIDTHS) * (int) ceil($height * max(self::WIDTHS) / $width) * 5;
+        $needed = $width * $height * 5 + $largestCopy + 16 * 1024 * 1024;
+
+        return memory_get_usage() + $needed < $limit;
+    }
+
+    private static function bytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '' || $value === '-1') {
+            return -1;
+        }
+        $number = (int) $value;
+
+        return match (strtolower(substr($value, -1))) {
+            'g' => $number * 1024 ** 3,
+            'm' => $number * 1024 ** 2,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     private static function variantPath(string $source, int $width): string

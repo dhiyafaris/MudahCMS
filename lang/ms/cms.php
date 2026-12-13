@@ -333,6 +333,8 @@ return [
         'restore_damaged' => 'Fail sandaran itu rosak dan tidak boleh dipulihkan.',
         'restore_not_cms' => 'Pangkalan data itu bukan daripada Mudah CMS.',
         'restore_no_admin' => 'Sandaran itu tiada Super Admin aktif, jadi tiada sesiapa boleh log masuk selepas pemulihan.',
+        'restore_wrong_key' => 'Sandaran itu dibuat dengan kunci keselamatan berbeza (sebelum "cms:rotate-key", atau di laman lain). Data 2FA di dalamnya tidak boleh dibaca, jadi pemulihan akan mengunci keluar pengguna 2FA.',
+        'restore_failed' => 'Fail pangkalan data sedang digunakan dan tidak dapat diganti. Tiada apa-apa yang diubah; cuba lagi sebentar lagi.',
         'restore_done' => 'Sandaran dipulihkan. Sila log masuk semula.',
         'cache_title' => 'Kosongkan Cache Aplikasi',
         'cache_desc' => 'Membersihkan cache paparan Blade, konfigurasi, laluan (route), dan cache aplikasi.',

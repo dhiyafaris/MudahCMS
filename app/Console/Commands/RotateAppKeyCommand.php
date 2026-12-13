@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\Installer;
 use Illuminate\Console\Command;
@@ -119,6 +120,15 @@ class RotateAppKeyCommand extends Command
         Artisan::call('config:clear');
 
         $this->info("APP_KEY replaced. Re-encrypted {$reencrypted} saved value(s). Everyone needs to log in again.");
+        // Backups saved before now hold data encrypted with the old key and can't be restored
+        // (2FA would break), so start a new one right away.
+        if (BackupManager::available()) {
+            try {
+                $this->info('Saved a new backup with the new key: '.BackupManager::create('manual').'. Backups from before this can no longer be restored.');
+            } catch (Throwable $e) {
+                $this->warn('Could not save a new backup: '.$e->getMessage().'. Save one from System & Backup.');
+            }
+        }
         if ($unreadable > 0) {
             $this->warn("{$unreadable} value(s) could not be read with the old key and were left as they were. Re-enter those secrets (or reset that 2FA) in the admin panel.");
         }

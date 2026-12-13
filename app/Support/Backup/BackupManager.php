@@ -6,6 +6,7 @@ use App\Models\SecurityLog;
 use App\Support\Cms;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -190,6 +191,9 @@ final class BackupManager
             $admins = in_array('users', $tables, true)
                 ? (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'super_admin' AND is_active = 1")->fetchColumn()
                 : 0;
+            $secrets = $admins > 0 && in_array('two_factor_secret', array_column($pdo->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_ASSOC), 'name'), true)
+                ? $pdo->query("SELECT two_factor_secret FROM users WHERE is_active = 1 AND two_factor_secret IS NOT NULL AND two_factor_secret != ''")->fetchAll(PDO::FETCH_COLUMN)
+                : [];
             $pdo = null;
         } catch (Throwable) {
             return __('cms.system.restore_bad_file');
@@ -203,6 +207,15 @@ final class BackupManager
         }
         if ($admins === 0) {
             return __('cms.system.restore_no_admin');
+        }
+        // A backup from before "cms:rotate-key" (or from another site) holds 2FA secrets this site's
+        // key can't read: restoring it would lock every 2FA user out.
+        foreach ($secrets as $secret) {
+            try {
+                Crypt::decryptString((string) $secret);
+            } catch (Throwable) {
+                return __('cms.system.restore_wrong_key');
+            }
         }
 
         return null;
@@ -230,17 +243,28 @@ final class BackupManager
         foreach (['-wal', '-shm', '-journal'] as $suffix) {
             File::delete($target.$suffix);
         }
-        if (! @rename($staging, $target)) {
-            File::copy($staging, $target);
-            File::delete($staging);
+        // One atomic rename. Windows refuses it while another process has the file open, so try a
+        // few times; never fall back to copying over the live file, which could leave it half written.
+        $swapped = false;
+        for ($try = 0; $try < 5 && ! $swapped; $try++) {
+            $swapped = @rename($staging, $target);
+            if (! $swapped) {
+                usleep(200_000);
+            }
         }
         DB::reconnect();
+        if (! $swapped) {
+            File::delete($staging);
+            throw new RuntimeException('The database file is in use and could not be replaced. Nothing was changed.');
+        }
 
         Artisan::call('migrate', ['--force' => true]);
-        // Logins saved inside the backup must not come back to life: everyone signs in again.
+        // Logins saved inside the backup must not come back to life: everyone signs in again,
+        // and "remember me" cookies from the backup stop working.
         if (DB::getSchemaBuilder()->hasTable('sessions')) {
             DB::table('sessions')->delete();
         }
+        DB::table('users')->update(['remember_token' => null]);
         Cms::flushMemoryCache();
         Cache::flush();
 

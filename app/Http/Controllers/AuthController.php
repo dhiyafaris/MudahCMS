@@ -29,6 +29,12 @@ class AuthController extends Controller
 
     private const CHALLENGE_TTL_SECONDS = 600;
 
+    /** Lifts the per-account sign-in lock (after the owner proves who they are with a password reset). */
+    public static function clearAccountLock(string $email): void
+    {
+        RateLimiter::clear('mudah-login-account:'.sha1(strtolower(trim($email))));
+    }
+
     public function showLogin(): View
     {
         return view('admin.auth.login');

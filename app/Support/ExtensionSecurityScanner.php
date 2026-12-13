@@ -403,9 +403,9 @@ class ExtensionSecurityScanner
         }
 
         $rawSlug = (string) ($result['manifest']['slug'] ?? ($stripPrefix !== '' ? rtrim($stripPrefix, '/') : ($result['manifest']['name'] ?? 'custom')));
-        $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $rawSlug), '-'));
+        $slug = ExtensionSlug::normalize($rawSlug);
         if ($slug === '' || in_array($slug, ['starter', 'core', 'admin'], true)) {
-            $slug = ($slug ?: $kind).'-custom';
+            $slug = ExtensionSlug::normalize(($slug ?: $kind).'-custom');
         }
 
         return [
@@ -417,9 +417,6 @@ class ExtensionSecurityScanner
         ];
     }
 
-    /**
-     * Sanitize CSS string before inlining into <style> tags.
-     */
     /**
      * Add-on CSS printed into <head>. A stylesheet that hides anything dangerous (even behind
      * CSS escapes like "@\69mport" or "\6a avascript:") is dropped whole rather than patched.
@@ -502,9 +499,6 @@ class ExtensionSecurityScanner
         return $errors;
     }
 
-    /**
-     * @return list<string>
-     */
     /** Limits for AI / API file bundles, so one request can't fill the disk. */
     public const MAX_BUNDLE_FILES = 30;
 
@@ -562,6 +556,9 @@ class ExtensionSecurityScanner
         return $errors;
     }
 
+    /**
+     * @return list<string>
+     */
     private static function scanFileContents(string $kind, string $relative, string $ext, string $content): array
     {
         $errors = [];

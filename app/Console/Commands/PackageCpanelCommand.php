@@ -65,22 +65,26 @@ class PackageCpanelCommand extends Command
 
         $basePath = realpath(base_path());
         $excludePrefixes = [
-            '.git/',
-            '.github/',
-            '.claude/',
             'docs/',
             'node_modules/',
             'tests/',
             'storage/logs/',
-            'storage/app/private/backups/',
+            // Saved backups, restore uploads and theme/add-on staging folders: never ship them.
+            'storage/app/private/',
             'storage/framework/cache/data/',
             'storage/framework/sessions/',
             'storage/framework/views/',
             'storage/framework/testing/',
         ];
 
+        // Files kept even though their folder is excluded.
+        $keepFiles = ['storage/app/private/.gitignore'];
+
         if ($isUpgrade) {
             $excludePrefixes[] = 'public/uploads/';
+            // The site's own uploads stay as they are, but the folder's rules file is updated
+            // (since v1.1.3 it serves images only).
+            $keepFiles[] = 'public/uploads/.htaccess';
         }
 
         $iterator = new RecursiveIteratorIterator(
@@ -99,7 +103,11 @@ class PackageCpanelCommand extends Command
 
             $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($basePath))), '/');
 
-            if ($relative === '.git' || $relative === '.github' || $relative === 'docs' || str_ends_with($relative, '.zip')) {
+            if ($relative === 'docs' || str_ends_with($relative, '.zip')) {
+                continue;
+            }
+            // Top-level dot-folders (.git, .github, .claude, editor and tool folders) never ship.
+            if (str_starts_with($relative, '.') && ($fileInfo->isDir() || str_contains($relative, '/'))) {
                 continue;
             }
 
@@ -115,7 +123,7 @@ class PackageCpanelCommand extends Command
             }
 
             $skip = false;
-            foreach ($excludePrefixes as $prefix) {
+            foreach (in_array($relative, $keepFiles, true) ? [] : $excludePrefixes as $prefix) {
                 if (str_starts_with($relative.'/', $prefix) || str_starts_with($relative, $prefix)) {
                     $skip = true;
                     break;

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Controllers\AuthController;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Security\PasswordPolicy;
@@ -47,6 +48,7 @@ class ResetPasswordCommand extends Command
 
         $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
         $user->save();
+        AuthController::clearAccountLock($user->email);
         SecurityLog::record('password_reset', 'warning', $user, $user->email, 'Password changed with php artisan cms:reset-password.');
 
         $this->info("Password changed for {$user->email}. Other sessions are signed out; 2FA (if on) is still required.");

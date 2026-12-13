@@ -434,7 +434,7 @@ class AddonManager
      */
     public static function applyBundle(string $slug, array $files, bool $enable = false, ?int $userId = null): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '' || in_array($slug, ['core', 'admin', 'contact-form'], true)) {
             return [
                 'ok' => false,
@@ -543,7 +543,7 @@ class AddonManager
      */
     public static function scaffold(string $slug, string $name, string $slot = 'shortcode', string $description = ''): array
     {
-        $slug = Str::slug($slug);
+        $slug = ExtensionSlug::normalize($slug);
         if ($slug === '') {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid add-on slug.'];
         }
