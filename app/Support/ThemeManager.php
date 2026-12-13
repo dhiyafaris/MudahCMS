@@ -277,7 +277,8 @@ class ThemeManager
                     continue;
                 }
                 $label = trim((string) ($row['label'] ?? ''));
-                $url = trim((string) ($row['url'] ?? ''));
+                // Re-check on read so links saved before the allowlist existed cannot run script.
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($row['url'] ?? ''));
                 if ($label === '' || $url === '') {
                     continue;
                 }
@@ -311,7 +312,7 @@ class ThemeManager
 
         return [
             'logo_mode' => $logoMode,
-            'logo_url' => (string) Cms::setting('footer_logo_url', ''),
+            'logo_url' => HtmlSanitizer::sanitizeImageUrl((string) Cms::setting('footer_logo_url', '')),
             'logo_height' => $logoHeight,
             'description' => (string) Cms::setting('footer_description', ''),
             'copyright' => (string) Cms::setting('footer_text', $siteTitle),
@@ -338,10 +339,7 @@ class ThemeManager
             $logoMode = 'none';
         }
 
-        $logoUrl = trim((string) ($input['logo_url'] ?? ''));
-        if ($logoUrl !== '' && preg_match('/^\s*javascript:/i', $logoUrl)) {
-            $logoUrl = '';
-        }
+        $logoUrl = HtmlSanitizer::sanitizeImageUrl((string) ($input['logo_url'] ?? ''));
 
         $logoHeight = max(20, min(80, (int) ($input['logo_height'] ?? 32)));
         $description = trim(strip_tags((string) ($input['description'] ?? '')));
@@ -378,8 +376,8 @@ class ThemeManager
                     continue;
                 }
                 $label = trim(strip_tags((string) ($row['label'] ?? '')));
-                $url = trim((string) ($row['url'] ?? ''));
-                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($row['url'] ?? ''));
+                if ($label === '' || $url === '') {
                     continue;
                 }
                 $cleanLinks[] = [
@@ -392,8 +390,8 @@ class ThemeManager
             $count = max(count($rawLabels), count($rawUrls));
             for ($i = 0; $i < $count; $i++) {
                 $label = trim(strip_tags((string) ($rawLabels[$i] ?? '')));
-                $url = trim((string) ($rawUrls[$i] ?? ''));
-                if ($label === '' || $url === '' || preg_match('/^\s*javascript:/i', $url)) {
+                $url = HtmlSanitizer::sanitizeLinkUrl((string) ($rawUrls[$i] ?? ''));
+                if ($label === '' || $url === '') {
                     continue;
                 }
                 $cleanLinks[] = [
@@ -998,6 +996,7 @@ class ThemeManager
         if (link) { e.preventDefault(); }
     }, true);
     window.addEventListener('message', function(e){
+        if (e.source !== window.parent) return;
         if (!e.data || e.data.type !== 'mc-highlight-section') return;
         document.querySelectorAll('[data-builder-section]').forEach(function(el){
             var match = el.getAttribute('data-builder-section') === e.data.id;

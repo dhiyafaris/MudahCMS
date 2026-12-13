@@ -6,6 +6,7 @@ use App\Models\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class MediaUploader
 {
@@ -18,7 +19,13 @@ class MediaUploader
             File::makeDirectory($targetDir, 0755, true);
         }
 
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
+        // Name the file after its detected content type, never the client's extension
+        // (a GIF body uploaded as "evil.html" must not be stored or served as HTML).
+        $extension = strtolower((string) $file->guessExtension());
+        $allowed = (array) config('cms.allowed_image_mimes', ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+        if ($extension === '' || ! in_array($extension, $allowed, true)) {
+            throw new InvalidArgumentException('Unsupported image type.');
+        }
         $baseName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'image';
         $baseName = Str::limit($baseName, 40, '');
         $filename = $baseName.'-'.Str::lower(Str::random(8)).'.'.$extension;

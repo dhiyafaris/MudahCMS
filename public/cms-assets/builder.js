@@ -351,6 +351,8 @@
 
     // Receive section clicks from preview iframe
     window.addEventListener('message', (e) => {
+        // Only trust messages from our own preview iframe (srcdoc frames report a "null" origin).
+        if (!iframe || e.source !== iframe.contentWindow) return;
         if (!e.data || e.data.type !== 'mc-select-section') return;
         selectedId = e.data.id;
         renderOutline();

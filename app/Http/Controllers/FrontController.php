@@ -192,9 +192,15 @@ class FrontController extends Controller
             abort(404);
         }
 
+        // Re-check stored URLs so older entries such as "//evil.com" cannot act as an open redirect.
+        $target = HtmlSanitizer::sanitizeLinkUrl($bioLink->url);
+        if ($target === '' || str_starts_with($target, '#')) {
+            abort(404);
+        }
+
         $bioLink->increment('click_count');
 
-        return redirect()->away($bioLink->url);
+        return redirect()->away($target);
     }
 
     public function posts(Request $request): Response

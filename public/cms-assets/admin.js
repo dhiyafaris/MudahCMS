@@ -81,22 +81,39 @@
             const items = data.items || [];
 
             if (items.length === 0) {
-                pickerGrid.innerHTML = '<p style="color:#64748b;">' + emptyLabel + '</p>';
+                const empty = document.createElement('p');
+                empty.style.color = '#64748b';
+                empty.textContent = emptyLabel;
+                pickerGrid.replaceChildren(empty);
                 return;
             }
 
-            pickerGrid.innerHTML = '';
+            pickerGrid.replaceChildren();
             items.forEach((item) => {
+                // Build with DOM APIs: file names come from uploaders and must never be parsed as HTML.
                 const card = document.createElement('div');
                 card.className = 'picker-card';
-                card.innerHTML = `
-                    <img src="${item.url}" alt="">
-                    <div class="picker-card-foot">
-                        <span class="picker-card-name" title="${item.original_name}">${item.original_name}</span>
-                        <button type="button" class="btn btn-primary btn-sm">${useLabel}</button>
-                    </div>
-                `;
-                card.querySelector('button').addEventListener('click', () => {
+
+                const img = document.createElement('img');
+                img.src = item.url;
+                img.alt = '';
+
+                const foot = document.createElement('div');
+                foot.className = 'picker-card-foot';
+
+                const name = document.createElement('span');
+                name.className = 'picker-card-name';
+                name.title = item.original_name || '';
+                name.textContent = item.original_name || '';
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-primary btn-sm';
+                button.textContent = useLabel;
+
+                foot.append(name, button);
+                card.append(img, foot);
+                button.addEventListener('click', () => {
                     if (mediaPickerCallback) mediaPickerCallback(item.url, item);
                     closeMediaPicker();
                 });

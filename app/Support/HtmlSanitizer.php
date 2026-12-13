@@ -101,20 +101,44 @@ class HtmlSanitizer
         return trim(preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '');
     }
 
+    /**
+     * Allowlist for link targets (href / redirects): #anchors, same-site /paths,
+     * http(s), mailto: and tel:. Anything else, including javascript: hidden behind
+     * tabs or control characters and protocol-relative //host or /\host, returns ''.
+     */
+    public static function sanitizeLinkUrl(?string $url): string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return '';
+        }
+
+        $url = preg_replace('/["\'<>]/', '', $url) ?? '';
+
+        if (str_starts_with($url, '#')) {
+            return $url;
+        }
+        if (str_starts_with($url, '/')) {
+            // "//host" and "/\host" (any backslash) would leave the site.
+            return str_starts_with($url, '//') || str_contains($url, '\\') ? '' : $url;
+        }
+        if (preg_match('#^https?://[^\s/\\\\?\#]#i', $url) || preg_match('/^(mailto|tel):\S/i', $url)) {
+            return $url;
+        }
+
+        return '';
+    }
+
     public static function sanitizeImageUrl(?string $url): string
     {
         $url = trim((string) $url);
-        if ($url === '') {
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
             return '';
         }
 
         if (str_starts_with($url, '/')) {
-            // Prevent protocol-relative URLs like //evil.com
-            if (str_starts_with($url, '//')) {
-                return '';
-            }
-
-            return $url;
+            // "//host" and "/\host" (any backslash) would leave the site.
+            return str_starts_with($url, '//') || str_contains($url, '\\') ? '' : $url;
         }
 
         if (preg_match('#^https?://#i', $url)) {
