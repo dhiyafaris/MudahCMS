@@ -107,6 +107,46 @@ class ReleaseReviewFixesTest extends TestCase
         $this->assertSame(Product::STOCK_LOW_STOCK, $p->stock_status);
     }
 
+    public function test_paths_saved_at_one_address_of_a_subfolder_site_work_at_the_other(): void
+    {
+        // A site in /web also answers at /web/public. A logo picked while the admin was open at one
+        // address must still load when the page is opened at the other.
+        $this->app->instance('request', Request::create('http://example.test/web/public/', 'GET', server: [
+            'SCRIPT_NAME' => '/web/public/index.php', 'SCRIPT_FILENAME' => public_path('index.php'),
+        ]));
+        $this->assertSame('/web/public/uploads/logo.png', Cms::resolvePublicUrl('/web/uploads/logo.png'));
+        $this->assertSame('/web/public/uploads/logo.png', Cms::resolvePublicUrl('/web/public/uploads/logo.png'));
+        $this->assertSame('/web/public/about', Cms::resolvePublicUrl('/about'));
+        $this->assertSame('uploads/logo.png', Cms::uploadPath('/web/uploads/logo.png'));
+
+        $this->app->instance('request', Request::create('http://example.test/web/', 'GET', server: [
+            'SCRIPT_NAME' => '/web/index.php', 'SCRIPT_FILENAME' => public_path('index.php'),
+        ]));
+        $this->assertSame('/web/uploads/logo.png', Cms::resolvePublicUrl('/web/public/uploads/logo.png'));
+        $this->assertSame('/web/uploads/logo.png', Cms::resolvePublicUrl('/web/uploads/logo.png'));
+        $this->assertSame('/web/webinar', Cms::resolvePublicUrl('/webinar'), 'Only whole folder names are treated as the site folder.');
+        $this->assertSame('https://cdn.example.com/a.png', Cms::resolvePublicUrl('https://cdn.example.com/a.png'));
+        $this->assertSame('uploads/logo.png', Cms::uploadPath('/web/public/uploads/logo.png'));
+        $this->assertNull(Cms::uploadPath('/web/public/uploads/../.env'));
+
+        // At the domain root, an address through /public still works.
+        $this->app->instance('request', Request::create('http://example.test/', 'GET', server: [
+            'SCRIPT_NAME' => '/index.php', 'SCRIPT_FILENAME' => public_path('index.php'),
+        ]));
+        $this->assertSame('/uploads/logo.png', Cms::resolvePublicUrl('/public/uploads/logo.png'));
+        $this->assertSame('/uploads/logo.png', Cms::resolvePublicUrl('/uploads/logo.png'));
+    }
+
+    public function test_root_htaccess_removes_trailing_slashes_before_routing_into_public(): void
+    {
+        $htaccess = (string) file_get_contents(base_path('.htaccess'));
+        $redirect = strpos($htaccess, 'RewriteRule ^ %1 [L,R=301]');
+
+        $this->assertNotFalse($redirect);
+        $this->assertLessThan(strpos($htaccess, 'RewriteRule ^(.*)$ public/$1 [L]'), $redirect);
+        $this->assertGreaterThan(strpos($htaccess, 'RewriteRule ^\. - [F,L]'), $redirect, 'Blocked files stay blocked first.');
+    }
+
     public function test_upload_urls_and_share_images_work_on_a_site_in_a_subfolder(): void
     {
         $request = Request::create('http://example.test/sub/', 'GET', server: [

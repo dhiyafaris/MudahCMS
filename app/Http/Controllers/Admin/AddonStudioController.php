@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AddonState;
 use App\Support\AddonManager;
+use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use Illuminate\Http\RedirectResponse;
@@ -150,12 +151,14 @@ class AddonStudioController extends Controller
             return back()->withErrors(['addon_zip' => $result['errors']]);
         }
 
-        $targetDir = AddonManager::addonsPath().'/'.$result['slug'];
-        if (File::exists($targetDir)) {
-            File::deleteDirectory($targetDir);
+        // Same name as an installed addon: wait for the Super Admin to compare versions and confirm.
+        if (ExtensionReplacer::exists('addon', $result['slug'])) {
+            ExtensionReplacer::hold('addon', $result['slug'], $result['staging_dir'], $result['manifest'] ?? []);
+
+            return redirect()->route('admin.addons.index');
         }
 
-        File::moveDirectory($result['staging_dir'], $targetDir);
+        File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('addon', $result['slug']));
         AddonManager::flushCache();
 
         return redirect()
@@ -221,6 +224,8 @@ class AddonStudioController extends Controller
         if (File::isDirectory($dir)) {
             File::deleteDirectory($dir);
         }
+
+        ExtensionReplacer::forget('addon', $slug);
 
         AddonState::where('slug', $slug)->delete();
         AddonManager::flushCache();

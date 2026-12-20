@@ -543,6 +543,11 @@ class Updater
         foreach (['packages.php', 'services.php', 'config.php', 'events.php', 'routes-v7.php'] as $cache) {
             @unlink($this->root.'/bootstrap/cache/'.$cache);
         }
+        // Compiled page templates too: after Undo the restored templates are older than these
+        // copies, so Laravel would keep showing the other version's pages.
+        foreach (glob($this->root.'/storage/framework/views/*.php') ?: [] as $compiled) {
+            @unlink($compiled);
+        }
         if (function_exists('opcache_reset')) {
             @opcache_reset();
         }

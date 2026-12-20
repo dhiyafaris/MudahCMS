@@ -215,9 +215,15 @@ class OneClickUpdateTest extends TestCase
 
         // Content added after the update is lost on undo, as the page warns.
         DB::table('settings')->insert(['key' => 'after_update', 'value' => '1', 'group' => 'general']);
+        // A page template compiled by the new version must not outlive the undo.
+        File::ensureDirectoryExists($this->dir.'/site/storage/framework/views');
+        File::put($this->dir.'/site/storage/framework/views/compiled.php', '<?php // new version');
+        File::put($this->dir.'/site/storage/framework/views/.gitignore', '*');
 
         $state = $updater->undo();
         $this->assertSame('undone', $state['status']);
+        $this->assertFileDoesNotExist($this->dir.'/site/storage/framework/views/compiled.php');
+        $this->assertFileExists($this->dir.'/site/storage/framework/views/.gitignore');
         $this->assertStringContainsString('old autoload', File::get($this->dir.'/site/vendor/autoload.php'));
         $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
         $this->assertFalse(DB::table('settings')->where('key', 'after_update')->exists());
@@ -264,6 +270,25 @@ class OneClickUpdateTest extends TestCase
         $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
         $this->assertFalse($updater->busy());
         $this->assertFalse($updater->canUndo());
+    }
+
+    public function test_the_full_backup_and_host_check_show_even_with_no_update_out(): void
+    {
+        $current = (string) config('cms.version');
+        Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v'.$current, 'assets' => [
+            ['name' => "mudah-cms-{$current}-upgrade.zip", 'size' => 5000, 'browser_download_url' => "https://github.com/dhiyafaris/MudahCMS/releases/download/v{$current}/mudah-cms-{$current}-upgrade.zip"],
+        ]])]);
+
+        $page = $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk();
+        $page->assertSee(__('cms.update.up_to_date'));
+        $page->assertSee(__('cms.update.backup_title'))->assertSee(__('cms.update.full_backup_btn'));
+        $page->assertDontSee(__('cms.update.step1_title'))->assertDontSee(__('cms.update.step2_title'));
+
+        // The host check is shown either way: ready, or the reasons it is not.
+        $problems = app(Updater::class)->preflight(10 * 1024 * 1024, checkLoopback: false);
+        $problems === []
+            ? $page->assertSee(__('cms.update.host_ready'))
+            : $page->assertSee(__('cms.update.manual_title'));
     }
 
     public function test_system_page_and_endpoints_guard_the_update(): void

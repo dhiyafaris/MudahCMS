@@ -6,7 +6,7 @@ return [
     | Mudah CMS Version & Repository Metadata
     |--------------------------------------------------------------------------
     */
-    'version' => '1.1.4',
+    'version' => '1.1.5',
     'github_url' => 'https://github.com/dhiyafaris/MudahCMS',
 
     /*

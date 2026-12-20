@@ -13,6 +13,8 @@
         </a>
     </div>
 
+    @include('admin.extensions._replace_pending', ['kind' => 'theme'])
+
     <div class="form-grid" style="margin-bottom:24px;">
         <div class="card" style="margin-bottom:0;">
             <div class="card-header">
@@ -113,6 +115,7 @@
                                     <a href="{{ route('admin.themes.editor', $slug) }}" class="btn btn-secondary btn-sm">
                                         {{ __('cms.studio.open_editor') }}
                                     </a>
+                                    @include('admin.extensions._restore_button', ['kind' => 'theme'])
                                     @if($slug !== 'starter' && ! $theme['is_active'])
                                         <form method="POST" action="{{ route('admin.themes.destroy', $slug) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf

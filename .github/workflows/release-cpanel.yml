@@ -74,7 +74,7 @@ jobs:
           openssl dgst -sha256 -verify resources/update-key.pem -signature "$UPGRADE_ZIP.sig" "$UPGRADE_ZIP"
 
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mudah-cms-cpanel-zips
           path: |

@@ -101,7 +101,7 @@
                         @php($imgVal = old('image_url', $product->image_url))
                         <input type="hidden" name="image_url" value="{{ $imgVal }}">
                         <div class="image-field-preview" data-image-preview {{ $imgVal ? '' : 'hidden' }}>
-                            <img src="{{ $imgVal }}" alt="">
+                            <img src="{{ $imgVal ? \App\Support\Cms::resolvePublicUrl($imgVal) : '' }}" alt="">
                         </div>
                         <div class="btn-group">
                             <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>
