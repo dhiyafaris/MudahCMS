@@ -55,7 +55,7 @@ class SubmissionController extends Controller
         SecurityLog::record('form_messages_exported', 'info', $user, $user?->email, 'Exported form messages as CSV'.($addonFilter !== '' ? " (form: {$addonFilter})" : '').'.');
 
         return CsvExport::download(
-            'form-messages-'.now()->format('Y-m-d').'.csv',
+            'form-messages-'.Cms::localNow()->format('Y-m-d').'.csv',
             array_merge(['Date', 'Form', 'Page'], $fields),
             $query,
             fn (FormSubmission $s) => array_merge(

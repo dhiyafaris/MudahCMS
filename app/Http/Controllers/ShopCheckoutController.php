@@ -23,7 +23,7 @@ class ShopCheckoutController extends Controller
     {
         // Honeypot: bots fill the hidden field that people never see.
         if (filled($request->input('_hp_website'))) {
-            return response()->json(['ok' => false, 'message' => 'Invalid submission.'], 422);
+            return response()->json(['ok' => false, 'message' => __('cms.shop.invalid_submission')], 422);
         }
 
         $availableMethods = array_keys(PaymentManager::availableMethods());

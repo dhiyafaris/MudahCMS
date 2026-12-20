@@ -874,7 +874,7 @@ class SectionRenderer
         $cards = '';
         foreach ($posts as $post) {
             $img = $post->featuredImageUrl();
-            $date = Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y');
+            $date = Cms::localTime($post->published_at ?? $post->created_at)->translatedFormat('d M Y');
             $initial = strtoupper(substr($post->title, 0, 1) ?: 'N');
             $cards .= '<article class="mc-news-card">'
                 .'<a href="'.e($post->publicUrl()).'" class="mc-news-thumb">'
@@ -894,13 +894,18 @@ class SectionRenderer
 
     private static function renderGalleryLightboxMarkup(): string
     {
-        return <<<'HTML'
-<div id="mc-lightbox" class="mc-lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
+        $viewer = e(__('cms.sections.lb_viewer'));
+        $close = e(__('cms.sections.close'));
+        $prev = e(__('cms.sections.lb_prev'));
+        $next = e(__('cms.sections.lb_next'));
+
+        return <<<HTML
+<div id="mc-lightbox" class="mc-lightbox" hidden role="dialog" aria-modal="true" aria-label="{$viewer}">
     <div class="mc-lb-topbar">
         <span id="mc-lb-counter" class="mc-lb-counter"></span>
-        <button type="button" class="mc-lb-close" data-mc-lb-close aria-label="Close">&times;</button>
+        <button type="button" class="mc-lb-close" data-mc-lb-close aria-label="{$close}">&times;</button>
     </div>
-    <button type="button" class="mc-lb-nav mc-lb-prev" data-mc-lb-prev aria-label="Previous image">
+    <button type="button" class="mc-lb-nav mc-lb-prev" data-mc-lb-prev aria-label="{$prev}">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div class="mc-lb-inner">
@@ -911,7 +916,7 @@ class SectionRenderer
             <p id="mc-lb-caption"></p>
         </div>
     </div>
-    <button type="button" class="mc-lb-nav mc-lb-next" data-mc-lb-next aria-label="Next image">
+    <button type="button" class="mc-lb-nav mc-lb-next" data-mc-lb-next aria-label="{$next}">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 </div>

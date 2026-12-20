@@ -86,7 +86,7 @@ final class BackupManager
             throw new RuntimeException('Unknown backup kind.');
         }
 
-        $base = 'cms-'.$kind.'-'.now()->format('Y-m-d-His');
+        $base = 'cms-'.$kind.'-'.Cms::localNow()->format('Y-m-d-His');
         $name = $base.'.sqlite';
         for ($i = 2; File::exists(self::directory().'/'.$name); $i++) {
             $name = $base.'-'.$i.'.sqlite';

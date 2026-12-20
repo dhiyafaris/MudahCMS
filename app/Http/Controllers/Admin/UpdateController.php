@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Backup\FullBackup;
+use App\Support\Cms;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
@@ -42,9 +43,17 @@ class UpdateController extends Controller
         $updater->recordBackup((int) $request->user()->id);
         SecurityLog::record('full_backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full backup (database, uploads, themes, add-ons and .env).');
 
-        return response()
-            ->download($path, 'mudah-cms-full-backup-'.now()->format('Y-m-d-His').'.zip', ['Content-Type' => 'application/zip'])
+        $response = response()
+            ->download($path, 'mudah-cms-full-backup-'.Cms::localNow()->format('Y-m-d-His').'.zip', ['Content-Type' => 'application/zip'])
             ->deleteFileAfterSend(true);
+
+        // Tells the open System page the download has started, so it reloads and unlocks Update.
+        $ticket = (string) $request->input('download_token', '');
+        if (preg_match('/^[a-z0-9]{8,40}$/', $ticket) === 1) {
+            $response->headers->setCookie(cookie('mc_backup_ready', $ticket, 15, null, null, $request->isSecure(), false, false, 'lax'));
+        }
+
+        return $response;
     }
 
     public function start(Request $request, Updater $updater): JsonResponse

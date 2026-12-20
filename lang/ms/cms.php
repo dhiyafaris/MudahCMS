@@ -226,6 +226,7 @@ return [
     ],
 
     'pages' => [
+        'structure_locked' => 'Super Admin telah mengunci halaman dan menu laman. Anda masih boleh menyunting teks dan gambar setiap halaman.',
         'home_cannot_delete' => 'Laman Utama tidak boleh dipadam.',
         'title' => 'Halaman',
         'subtitle' => 'Cipta dan urus halaman laman web seperti Mengenai Kami, Perkhidmatan, atau Dasar Privasi.',
@@ -795,6 +796,14 @@ return [
     ],
 
     'front' => [
+        'draft_page_banner' => 'Mod Pratonton — Halaman ini masih Draf.',
+        'draft_post_banner' => 'Mod Pratonton — Artikel ini masih Draf.',
+        'edit_page_admin' => 'Sunting Halaman Ini di Panel Admin',
+        'edit_post_admin' => 'Sunting di Panel Admin',
+        'main_nav' => 'Navigasi Utama',
+        'pagination' => 'Penomboran halaman',
+        'select_placeholder' => 'Pilih',
+        'social_link' => 'Pautan Sosial',
         'home' => 'Utama',
         'news' => 'Berita & Blog',
         'read_more' => 'Baca Selanjutnya',
@@ -1024,6 +1033,9 @@ return [
     ],
 
     'sections' => [
+        'lb_viewer' => 'Paparan gambar',
+        'lb_prev' => 'Gambar sebelumnya',
+        'lb_next' => 'Gambar seterusnya',
         'no_image' => 'Tiada imej dipilih',
         'note_pick_image' => 'Pilih imej dalam tab Seksyen.',
         'note_no_gallery' => 'Belum ada foto galeri: tambah item dalam Admin > Galeri / Portfolio.',
@@ -1273,6 +1285,15 @@ return [
     ],
 
     'shop' => [
+        'wa_hello' => 'Helo :name!',
+        'wa_new_order' => 'Pesanan Baharu',
+        'wa_name' => 'Nama',
+        'wa_phone' => 'Telefon',
+        'wa_address' => 'Alamat',
+        'wa_items' => 'Barangan',
+        'wa_total' => 'Jumlah',
+        'wa_notes' => 'Nota',
+        'invalid_submission' => 'Penghantaran tidak sah.',
         'closed_admin' => 'Pelawat belum boleh membuat pesanan: tambah nombor WhatsApp, atau hidupkan DuitNow / pindahan bank dengan butiran bayaran anda, dalam Tetapan Laman.',
         'section_title' => 'Tetapan E-Commerce Basic & Checkout',
         'currency' => 'Simbol Mata Wang',
@@ -1761,6 +1782,7 @@ return [
         'step1_desc' => 'Butang Kemas Kini dibuka selepas anda memuat turun sandaran penuh: pangkalan data, fail yang dimuat naik, tema dan add-on anda, serta fail tetapan .env. Simpan di tempat yang selamat, bukan di pelayan ini.',
         'backup_private' => 'Simpan fail ini secara peribadi: ia mengandungi kunci rahsia laman anda.',
         'full_backup_btn' => 'Muat turun sandaran penuh',
+        'backup_preparing' => 'Sandaran sedang disediakan. Halaman ini dimuat semula sendiri sebaik sahaja muat turun bermula.',
         'backup_done' => 'Sandaran penuh dimuat turun pada :time. Butang Kemas Kini kekal dibuka selama 30 minit.',
         'step2_title' => 'Langkah 2: Kemas kini',
         'step2_desc' => 'Laman menyemak muat turun itu tulen, menyimpan salinan fail lama dan pangkalan data, memaparkan halaman "Sedang dikemas kini" kepada pelawat selama seminit, kemudian menyemak versi baharu berfungsi. Jika ada masalah, ia memulihkan versi lama dengan sendirinya.',
@@ -1805,5 +1827,85 @@ return [
         'progress_database' => 'Mengemas kini pangkalan data...',
         'done' => 'Dikemas kini ke Mudah CMS :version.',
         'failed' => 'Kemas kini ke :version tidak selesai. Versi sebelumnya telah dipulihkan.',
+    ],
+
+    // Text of the add-ons that ship with Mudah CMS, shown in the site's language while unchanged.
+    'addon_text' => [
+        'contact_form' => [
+            'name' => 'Borang Hubungi & Prospek',
+            'description' => 'Borang hubungi deklaratif tanpa PHP dengan CSRF, anti-spam honeypot dan Peti Masuk Borang SQLite. Benamkan di mana-mana dengan [addon:contact-form].',
+            'settings' => [
+                'heading' => [
+                    'label' => 'Tajuk Borang',
+                    'default' => 'Hantar Mesej Kepada Kami',
+                ],
+                'subtitle' => [
+                    'label' => 'Subtajuk Borang',
+                    'default' => 'Isi borang di bawah dan pasukan kami akan membalas segera.',
+                ],
+                'button_label' => [
+                    'label' => 'Teks Butang Hantar',
+                    'default' => 'Hantar Mesej',
+                ],
+                'success_message' => [
+                    'label' => 'Mesej Terima Kasih Selepas Dihantar',
+                    'default' => 'Terima kasih! Mesej anda telah diterima dan pasukan kami akan menghubungi anda tidak lama lagi.',
+                ],
+            ],
+            'form' => [
+                'fields' => [
+                    'name' => [
+                        'label' => 'Nama Penuh',
+                        'placeholder' => 'Nama anda',
+                    ],
+                    'email' => [
+                        'label' => 'Alamat E-mel',
+                    ],
+                    'phone' => [
+                        'label' => 'Telefon / WhatsApp (Pilihan)',
+                    ],
+                    'message' => [
+                        'label' => 'Mesej Anda',
+                        'placeholder' => 'Bagaimana kami boleh membantu anda?',
+                    ],
+                ],
+            ],
+        ],
+        'whatsapp_float' => [
+            'name' => 'Butang WhatsApp Terapung',
+            'description' => 'Menambah butang sembang pantas WhatsApp terapung di sudut bawah menggunakan nombor WhatsApp dalam Tetapan Laman.',
+            'settings' => [
+                'button_label' => [
+                    'label' => 'Label Butang',
+                    'default' => 'WhatsApp Kami',
+                ],
+                'bg_color' => [
+                    'label' => 'Warna Butang',
+                ],
+            ],
+        ],
+        'announcement_bar' => [
+            'name' => 'Bar Pengumuman',
+            'description' => 'Memaparkan sepanduk promosi atau notis di bahagian paling atas setiap halaman. Tanpa PHP & Tanpa JS.',
+            'settings' => [
+                'message' => [
+                    'label' => 'Mesej Pengumuman',
+                    'default' => 'Dibuka Isnin hingga Sabtu, 9:00 PG – 6:00 PTG. Hubungi kami bila-bila masa di WhatsApp!',
+                ],
+                'link_label' => [
+                    'label' => 'Teks Butang / Pautan (Pilihan)',
+                    'default' => 'Ketahui Lebih Lanjut',
+                ],
+                'link_url' => [
+                    'label' => 'URL Pautan (Pilihan, cth. /contact atau https://...)',
+                ],
+                'bg_color' => [
+                    'label' => 'Warna Latar',
+                ],
+                'text_color' => [
+                    'label' => 'Warna Teks',
+                ],
+            ],
+        ],
     ],
 ];

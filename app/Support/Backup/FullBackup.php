@@ -2,6 +2,7 @@
 
 namespace App\Support\Backup;
 
+use App\Support\Cms;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
@@ -90,7 +91,7 @@ class FullBackup
     private static function instructions(): string
     {
         $version = (string) config('cms.version');
-        $made = now()->format('Y-m-d H:i');
+        $made = Cms::localNow()->format('Y-m-d H:i').' ('.Cms::siteTimezone().')';
 
         return <<<TXT
         Mudah CMS full backup (version {$version}, made {$made})

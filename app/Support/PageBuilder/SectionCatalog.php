@@ -13,7 +13,9 @@ use Illuminate\Support\Str;
 class SectionCatalog
 {
     public const BACKGROUNDS = ['default', 'tint', 'accent', 'dark'];
+
     public const ALIGNS = ['left', 'center', 'right'];
+
     public const PADDINGS = ['compact', 'normal', 'spacious'];
 
     /**
@@ -103,9 +105,9 @@ class SectionCatalog
                     'title' => 'Simple, Transparent Pricing',
                     'subtitle' => '<p>Pick the package that fits your needs. No hidden fees.</p>',
                     'items' => [
-                        ['name' => 'Starter', 'price' => 'RM 99', 'badge' => '', 'features' => "<ul><li>Essential starter package</li><li>Standard delivery</li><li>WhatsApp support</li></ul>", 'button_label' => 'Choose Starter', 'button_url' => '#contact', 'featured' => false],
-                        ['name' => 'Popular Bundle', 'price' => 'RM 199', 'badge' => 'Most Popular', 'features' => "<ul><li>Best value for teams</li><li>Priority express processing</li><li>Free bonus consultation</li></ul>", 'button_label' => 'Choose Popular', 'button_url' => '#contact', 'featured' => true],
-                        ['name' => 'Premium VIP', 'price' => 'RM 399', 'badge' => '', 'features' => "<ul><li>Full concierge service</li><li>Custom setup included</li><li>12-month priority care</li></ul>", 'button_label' => 'Choose Premium', 'button_url' => '#contact', 'featured' => false],
+                        ['name' => 'Starter', 'price' => 'RM 99', 'badge' => '', 'features' => '<ul><li>Essential starter package</li><li>Standard delivery</li><li>WhatsApp support</li></ul>', 'button_label' => 'Choose Starter', 'button_url' => '#contact', 'featured' => false],
+                        ['name' => 'Popular Bundle', 'price' => 'RM 199', 'badge' => 'Most Popular', 'features' => '<ul><li>Best value for teams</li><li>Priority express processing</li><li>Free bonus consultation</li></ul>', 'button_label' => 'Choose Popular', 'button_url' => '#contact', 'featured' => true],
+                        ['name' => 'Premium VIP', 'price' => 'RM 399', 'badge' => '', 'features' => '<ul><li>Full concierge service</li><li>Custom setup included</li><li>12-month priority care</li></ul>', 'button_label' => 'Choose Premium', 'button_url' => '#contact', 'featured' => false],
                     ],
                     'bg' => 'default',
                     'align' => 'center',
@@ -542,16 +544,20 @@ class SectionCatalog
             $candidate = $incomingById[$id] ?? ($incoming[$idx] ?? null);
             if (! is_array($candidate) || ($candidate['type'] ?? '') !== $type) {
                 $merged[] = $orig;
+
                 continue;
             }
 
             $candData = is_array($candidate['data'] ?? null) ? $candidate['data'] : [];
             $sanitizedCand = self::sanitizeSectionData($type, array_merge($origData, $candData));
 
-            // Preserve locked structural styling from existing section
+            // Locked structural settings stay exactly as they were: kept when set, and not added when
+            // the section never had them (a client can't slip in a new anchor or layout).
             foreach ($structuralKeys as $sKey) {
                 if (array_key_exists($sKey, $origData)) {
                     $sanitizedCand[$sKey] = $origData[$sKey];
+                } else {
+                    unset($sanitizedCand[$sKey]);
                 }
             }
 

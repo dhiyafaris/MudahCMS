@@ -101,7 +101,7 @@ class FrontController extends Controller
                 'title' => $link->title,
                 'subtitle' => (string) ($link->subtitle ?? ''),
                 'url' => route('bio.go', $link),
-                'raw_url' => $link->url,
+                'raw_url' => Cms::siteHref($link->url),
                 'icon' => (string) ($link->icon ?? ''),
                 'button_style' => $link->button_style,
                 'is_highlight' => $link->button_style === BioLink::STYLE_HIGHLIGHT,
@@ -173,7 +173,8 @@ class FrontController extends Controller
             'gallery_categories' => $galleryCategories,
             'products' => $products,
             'product_categories' => $productCategories,
-            'shop' => [
+            // Payment details reach the theme only while the shop is open.
+            'shop' => ! $modules['shop'] ? [] : [
                 'currency' => $currency,
                 'checkout_url' => route('cms.shop.checkout'),
                 'csrf_token' => csrf_token(),
@@ -318,7 +319,7 @@ class FrontController extends Controller
                 'body' => $safeBody,
                 'featured_image' => $post->featuredImageUrl() ?: '',
                 'is_published' => $post->isPublished(),
-                'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y'),
+                'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->translatedFormat('d M Y'),
                 'author_name' => $post->author?->name ?? '',
                 'edit_url' => route('admin.posts.edit', $post),
             ],
@@ -412,7 +413,7 @@ class FrontController extends Controller
             'url' => $post->publicUrl(),
             'excerpt' => (string) ($post->excerpt ?? ''),
             'featured_image' => $post->featuredImageUrl() ?: '',
-            'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y'),
+            'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->translatedFormat('d M Y'),
             'author_name' => $post->author?->name ?? '',
         ];
     }

@@ -1,5 +1,5 @@
 @if ($paginator->hasPages())
-    <nav class="cms-pagination" role="navigation" aria-label="Pagination">
+    <nav class="cms-pagination" role="navigation" aria-label="{{ __('cms.front.pagination') }}">
         @if ($paginator->onFirstPage())
             <span class="cms-page-link is-disabled" aria-disabled="true">&larr; {{ __('cms.common.previous') }}</span>
         @else

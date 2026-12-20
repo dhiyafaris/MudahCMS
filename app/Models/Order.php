@@ -114,7 +114,7 @@ class Order extends Model
     public static function generateOrderNumber(): string
     {
         do {
-            $number = 'ORD-'.date('Ymd').'-'.strtoupper(Str::random(4));
+            $number = 'ORD-'.Cms::localNow()->format('Ymd').'-'.strtoupper(Str::random(4));
         } while (static::query()->where('order_number', $number)->exists());
 
         return $number;

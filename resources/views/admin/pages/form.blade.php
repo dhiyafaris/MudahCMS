@@ -34,8 +34,9 @@
 
                         <div class="form-group">
                             <label class="form-label" for="slug">{{ __('cms.pages.field_slug') }} ({{ __('cms.common.optional') }})</label>
-                            <input id="slug" type="text" name="slug" value="{{ old('slug', $page->slug) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'about-us']) }}">
-                            <span class="form-help">{{ __('cms.pages.field_slug_help') }}</span>
+                            @php($structureLocked = \App\Support\PageBuilder\BuilderPolicy::isStructureLockedFor(auth()->user()))
+                            <input id="slug" type="text" name="slug" value="{{ old('slug', $page->slug) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'about-us']) }}" @if($structureLocked) readonly @endif>
+                            <span class="form-help">{{ $structureLocked ? __('cms.pages.structure_locked') : __('cms.pages.field_slug_help') }}</span>
                         </div>
 
                         <div class="form-group" style="margin-bottom:0;">
@@ -83,14 +84,14 @@
 
                         <div class="form-group">
                             <label class="form-check">
-                                <input type="checkbox" name="show_in_nav" value="1" {{ old('show_in_nav', $page->show_in_nav) ? 'checked' : '' }}>
+                                <input type="checkbox" name="show_in_nav" value="1" {{ old('show_in_nav', $page->show_in_nav) ? 'checked' : '' }} @if($structureLocked) disabled @endif>
                                 <span>{{ __('cms.pages.field_show_in_nav') }}</span>
                             </label>
                         </div>
 
                         <div class="form-group">
                             <label class="form-label" for="nav_order">{{ __('cms.pages.field_nav_order') }}</label>
-                            <input id="nav_order" type="number" min="0" max="999" name="nav_order" value="{{ old('nav_order', $page->nav_order ?? 0) }}" class="form-control">
+                            <input id="nav_order" type="number" min="0" max="999" name="nav_order" value="{{ old('nav_order', $page->nav_order ?? 0) }}" class="form-control" @if($structureLocked) readonly @endif>
                             <span class="form-help">{{ __('cms.pages.field_nav_order_help') }}</span>
                         </div>
 

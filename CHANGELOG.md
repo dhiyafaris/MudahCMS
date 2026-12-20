@@ -30,6 +30,7 @@ A release from a full review of the CMS, from install to update. **Every site sh
 - The database copy for undoing an update is taken once visitors are paused, so no order or message is lost.
 - The site counts as started only when it really answers, not when it redirects to the installer.
 - A failed update check (GitHub busy) is retried after 30 minutes instead of 12 hours.
+- After **Download full backup**, the update page refreshes itself once the download starts, so the tick box unlocks straight away.
 - Backups check for free disk space first, and a backup this site saved can always be restored, whatever its size.
 - Restoring a backup also clears SQLite's side files, so the restored data shows straight away.
 - Releases are built only when their tests pass and the tag matches the version.
@@ -37,18 +38,19 @@ A release from a full review of the CMS, from install to update. **Every site sh
 **Fixes**
 - **Install:** the installer checks PHP and its extensions first and says what's missing. The Contact Form and WhatsApp button start switched on, as in a demo install.
 - **Shop:** the DuitNow / bank transfer tick is honoured (shops already offering it keep it switched on after the update). Deleting a completed or paid order no longer puts its items back in stock. A product with 0 in stock shows as sold out. Each order keeps the currency it was placed in, so changing currency later doesn't relabel old orders. Admin pages warn when visitors can't order because no way to pay is set up.
-- **Switched-off modules** (blog, shop, gallery, links) are closed to visitors too, not just hidden from menus.
+- **Switched-off modules** (blog, shop, gallery, links) are closed to visitors too, not just hidden from menus. A switched-off shop shows no payment details, and a switched-off blog gives themes no News link.
 - **Version history:** restoring a version first saves the current one, so a restore can be undone. Articles keep their category, publish date and address. **Reset design** saves fonts, layout and footer too, not just colours.
-- **Time zone:** new setting (default Asia/Kuala_Lumpur). Publish times are entered and shown in it, article dates on the site and dates in the admin follow it, and future articles show as **Scheduled**.
-- **Sites in a subfolder:** links typed as `/contact` in bio links, the footer and the announcement bar now work, as does the DuitNow QR.
+- **Time zone:** new setting (default Asia/Kuala_Lumpur). Publish times are entered and shown in it, article dates on the site and dates in the admin follow it, and future articles show as **Scheduled**. Backup and export file names, order numbers, visitor statistics and the times on the update page follow it too.
+- **Sites in a subfolder:** links and images typed as `/contact` anywhere (articles, pages, sections, themes, add-ons, bio links, the footer, the announcement bar) now get the site's folder, as do the DuitNow QR, share images and Page Builder previews. To link to something else on the same domain, use its full `https://` address.
 - **Blog address change:** old article links redirect to the new address.
 - **Page Builder:** empty sections are hidden from visitors (with a hint in the builder), shortcodes work in text and FAQ sections, shop text is translated, and category filters stay on the current page. "Contact" buttons lead to the Contact page or WhatsApp when the page has no form.
 - Page addresses can't take the blog or admin address. Gallery items need a usable image. Deleting an image still in use asks first and says where it's used. The media picker loads more and can search (the Page Builder's picker loads more too).
 - Wider images are offered at full sharpness on large screens.
-- Products' **Active** and **Featured** ticks and users' **Active** tick save correctly. Admin errors are shown instead of lost.
+- Products' **Active** and **Featured** ticks and users' **Active** tick save correctly. Admin errors are shown next to the form that was sent.
 - **White-label:** client sites use their own initial or logo as the tab icon, new sites don't say "Powered by Mudah CMS", and emails never name the CMS.
 - **Error pages** show the site's name in its language instead of a plain server page.
-- **Emails and admin screens** are fully translated. The sign-in code is no longer in the email subject.
+- **Emails, admin screens and visitor pages** are fully translated, including form errors, month names, the WhatsApp order message and the built-in add-ons' text (until you change it).
+- **Client Structure Lock** also covers the Pages screen: a locked client edits each page's words and pictures, but can't add, delete, re-address or re-order pages or change the menu. The sign-in code is no longer in the email subject.
 - Built-in themes and add-ons warn before editing that updates replace changes to them.
 
 **Theme check**
@@ -198,6 +200,7 @@ Keluaran hasil semakan penuh CMS, dari pemasangan hingga kemas kini. **Setiap la
 - Salinan pangkalan data untuk membatalkan kemas kini diambil selepas pelawat dijeda, jadi tiada pesanan atau mesej yang hilang.
 - Laman dikira telah bermula hanya apabila ia benar-benar menjawab, bukan apabila ia dialihkan ke pemasang.
 - Semakan kemas kini yang gagal (GitHub sibuk) dicuba semula selepas 30 minit, bukan 12 jam.
+- Selepas **Muat turun sandaran penuh**, halaman kemas kini dimuat semula sendiri sebaik sahaja muat turun bermula, jadi kotak tanda terbuka serta-merta.
 - Sandaran menyemak ruang cakera dahulu, dan sandaran yang disimpan oleh laman ini sentiasa boleh dipulihkan, walau apa pun saiznya.
 - Memulihkan sandaran turut membersihkan fail sampingan SQLite, jadi data yang dipulihkan terus dipaparkan.
 - Keluaran hanya dibina apabila ujiannya lulus dan tag sepadan dengan versi.
@@ -205,18 +208,19 @@ Keluaran hasil semakan penuh CMS, dari pemasangan hingga kemas kini. **Setiap la
 **Pembaikan**
 - **Pemasangan:** pemasang menyemak PHP dan sambungannya dahulu dan memberitahu apa yang tiada. Borang Hubungi dan butang WhatsApp dihidupkan sejak awal, seperti pemasangan demo.
 - **Kedai:** tanda DuitNow / pindahan bank dipatuhi (kedai yang sudah menawarkannya kekal dihidupkan selepas kemas kini). Memadam pesanan yang selesai atau sudah dibayar tidak lagi memulangkan item ke stok. Produk dengan stok 0 dipaparkan habis dijual. Setiap pesanan menyimpan mata wang semasa ia dibuat, jadi menukar mata wang kemudian tidak menukar label pesanan lama. Halaman admin memberi amaran apabila pelawat tidak boleh membuat pesanan kerana tiada cara bayaran disediakan.
-- **Modul yang dimatikan** (blog, kedai, galeri, pautan) turut ditutup kepada pelawat, bukan sekadar disembunyikan dari menu.
+- **Modul yang dimatikan** (blog, kedai, galeri, pautan) turut ditutup kepada pelawat, bukan sekadar disembunyikan dari menu. Kedai yang dimatikan tidak memaparkan butiran pembayaran, dan blog yang dimatikan tidak memberi tema pautan Berita.
 - **Sejarah versi:** memulihkan versi menyimpan versi semasa dahulu, jadi pemulihan boleh dibatalkan. Artikel menyimpan kategori, tarikh terbit dan alamatnya. **Tetapkan semula reka bentuk** turut menyimpan fon, susun atur dan footer, bukan hanya warna.
-- **Zon waktu:** tetapan baharu (lalai Asia/Kuala_Lumpur). Masa terbitan dimasukkan dan dipaparkan dalam zon ini, tarikh artikel di laman dan tarikh dalam admin mengikutnya, dan artikel akan datang ditanda **Dijadualkan**.
-- **Laman dalam subfolder:** pautan yang ditaip sebagai `/contact` dalam pautan bio, footer dan bar pengumuman kini berfungsi, begitu juga QR DuitNow.
+- **Zon waktu:** tetapan baharu (lalai Asia/Kuala_Lumpur). Masa terbitan dimasukkan dan dipaparkan dalam zon ini, tarikh artikel di laman dan tarikh dalam admin mengikutnya, dan artikel akan datang ditanda **Dijadualkan**. Nama fail sandaran dan eksport, nombor pesanan, statistik pelawat dan masa di halaman kemas kini juga mengikutnya.
+- **Laman dalam subfolder:** pautan dan gambar yang ditaip sebagai `/contact` di mana-mana (artikel, halaman, seksyen, tema, add-on, pautan bio, footer, bar pengumuman) kini diberi folder laman, begitu juga QR DuitNow, gambar perkongsian dan pratonton Page Builder. Untuk memaut ke sesuatu yang lain di domain yang sama, gunakan alamat penuh `https://`.
 - **Tukar alamat blog:** pautan artikel lama dialihkan ke alamat baharu.
 - **Page Builder:** seksyen kosong disembunyikan daripada pelawat (dengan petunjuk dalam builder), kod pendek berfungsi dalam seksyen teks dan FAQ, teks kedai diterjemah, dan penapis kategori kekal di halaman semasa. Butang "Hubungi" membawa ke halaman Hubungi atau WhatsApp apabila halaman itu tiada borang.
 - Alamat halaman tidak boleh mengambil alamat blog atau admin. Item galeri memerlukan imej yang boleh digunakan. Memadam imej yang masih digunakan bertanya dahulu dan memberitahu di mana ia digunakan. Pemilih media boleh memuatkan lagi dan mencari (pemilih dalam Page Builder juga boleh memuatkan lagi).
 - Imej yang lebih lebar ditawarkan dengan ketajaman penuh pada skrin besar.
-- Tanda **Aktif** dan **Pilihan** produk serta tanda **Aktif** pengguna disimpan dengan betul. Ralat admin dipaparkan, bukan hilang.
+- Tanda **Aktif** dan **Pilihan** produk serta tanda **Aktif** pengguna disimpan dengan betul. Ralat admin dipaparkan di sebelah borang yang dihantar.
 - **White-label:** laman pelanggan menggunakan huruf awal atau logo sendiri sebagai ikon tab, laman baharu tidak menyebut "Powered by Mudah CMS", dan e-mel tidak pernah menamakan CMS.
 - **Halaman ralat** memaparkan nama laman dalam bahasanya, bukan halaman pelayan biasa.
-- **E-mel dan skrin admin** diterjemah sepenuhnya. Kod log masuk tidak lagi dalam subjek e-mel.
+- **E-mel, skrin admin dan halaman pelawat** diterjemah sepenuhnya, termasuk ralat borang, nama bulan, mesej pesanan WhatsApp dan teks add-on terbina dalam (selagi anda tidak mengubahnya).
+- **Kunci Struktur Klien** turut meliputi skrin Halaman: klien yang dikunci boleh menyunting perkataan dan gambar setiap halaman, tetapi tidak boleh menambah, memadam, menukar alamat atau menyusun semula halaman, atau mengubah menu. Kod log masuk tidak lagi dalam subjek e-mel.
 - Tema dan add-on terbina dalam memberi amaran sebelum disunting bahawa kemas kini menggantikan perubahan padanya.
 
 **Semakan tema**

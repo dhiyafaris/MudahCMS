@@ -11,7 +11,7 @@
 <body>
 @php
     $builderConfig = [
-        'basePath' => rtrim((string) request()->getBaseUrl(), '/'),
+        'basePath' => \App\Support\Cms::sitePath(),
         'page' => [
             'id' => $page->id,
             'title' => $page->title,
@@ -50,7 +50,6 @@
             'saving' => __('cms.builder.saving'),
             'savedToast' => __('cms.builder.saved_toast'),
             'errorToast' => __('cms.builder.error_toast'),
-            'lockedMsg' => __('cms.builder.structure_locked_msg'),
             'selectSectionHint' => __('cms.builder.select_section_hint'),
             'confirmDeleteSection' => __('cms.builder.confirm_delete_section'),
             'confirmBlueprint' => __('cms.builder.confirm_blueprint'),

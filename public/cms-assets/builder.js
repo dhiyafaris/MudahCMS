@@ -679,11 +679,17 @@
         if (!url) return '';
         const s = String(url).trim();
         if (/^https?:\/\//i.test(s) || s.startsWith('data:')) return s;
+        if (!s.startsWith('/') || s.startsWith('//')) return s;
+        // Same rules as Cms::resolvePublicUrl: old /themes/ paths, and a path that already carries
+        // the site folder (with or without /public) is not given the folder twice.
+        let path = s.startsWith('/themes/') ? '/theme-assets/' + s.slice(8) : s;
         const base = String(cfg.basePath || '').replace(/\/+$/, '');
-        if (base && s.startsWith('/') && !s.startsWith(base + '/')) {
-            return base + s;
+        if (!base) return path;
+        const site = base.replace(/\/public$/, '');
+        for (const b of [site + '/public', base, site].filter(Boolean).sort((a, c) => c.length - a.length)) {
+            if (path.startsWith(b + '/')) { path = path.slice(b.length); break; }
         }
-        return s;
+        return base + path;
     }
 
     function addImageField(container, label, value, onChange) {

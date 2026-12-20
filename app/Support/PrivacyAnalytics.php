@@ -47,7 +47,7 @@ class PrivacyAnalytics
                 return;
             }
 
-            $today = now()->format('Y-m-d');
+            $today = Cms::localNow()->format('Y-m-d');
 
             DB::table('page_views')->upsert(
                 [
@@ -72,10 +72,10 @@ class PrivacyAnalytics
      */
     public static function summary(): array
     {
-        $today = now()->format('Y-m-d');
-        $last7Start = now()->subDays(6)->format('Y-m-d');
-        $last14Start = now()->subDays(13)->format('Y-m-d');
-        $last30Start = now()->subDays(29)->format('Y-m-d');
+        $today = Cms::localNow()->format('Y-m-d');
+        $last7Start = Cms::localNow()->subDays(6)->format('Y-m-d');
+        $last14Start = Cms::localNow()->subDays(13)->format('Y-m-d');
+        $last30Start = Cms::localNow()->subDays(29)->format('Y-m-d');
 
         $todayViews = (int) PageView::where('view_date', $today)->sum('views');
         $last7Views = (int) PageView::where('view_date', '>=', $last7Start)->sum('views');
@@ -93,14 +93,14 @@ class PrivacyAnalytics
         $daily = [];
         $maxDaily = 1;
         for ($i = 13; $i >= 0; $i--) {
-            $d = now()->subDays($i)->format('Y-m-d');
+            $d = Cms::localNow()->subDays($i)->format('Y-m-d');
             $val = (int) ($rawDaily[$d] ?? 0);
             if ($val > $maxDaily) {
                 $maxDaily = $val;
             }
             $daily[] = [
                 'date' => $d,
-                'label' => now()->subDays($i)->format('d M'),
+                'label' => Cms::localNow()->subDays($i)->format('d M'),
                 'views' => $val,
             ];
         }

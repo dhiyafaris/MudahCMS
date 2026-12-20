@@ -20,9 +20,11 @@
                         <span {{{ cms.attr('home.hero_cta', 'text', 'Primary Button Label', 'home') }}}>{{ cms.text('home.hero_cta', 'Chat With Us on WhatsApp') }}</span>
                     </a>
                 {{/if}}
+                {{#if routes.news}}
                 <a href="{{ routes.news }}" class="btn-theme btn-theme-outline">
                     {{ lang('cms.front.news') }}
                 </a>
+                {{/if}}
             </div>
         </div>
 
@@ -120,9 +122,11 @@
                     {{{ cms.richtext('home.news_subtitle', '<p>Announcements, tips, and stories from our team.</p>') }}}
                 </div>
             </div>
+            {{#if routes.news}}
             <a href="{{ routes.news }}" class="btn-theme btn-theme-outline btn-theme-sm">
                 {{ lang('cms.dashboard.view_all_posts') }} &rarr;
             </a>
+            {{/if}}
         </div>
 
         {{#each latest_posts}}

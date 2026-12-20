@@ -141,7 +141,7 @@ class SystemController extends Controller
         $backupDir = storage_path('app/private/backups');
         File::ensureDirectoryExists($backupDir, 0755);
 
-        $downloadName = 'cms-backup-'.now()->format('Y-m-d-His').'.sqlite';
+        $downloadName = 'cms-backup-'.Cms::localNow()->format('Y-m-d-His').'.sqlite';
         // Unique temp name: two backups in the same second must not share (or delete) one file.
         $tempFile = $backupDir.'/'.Str::random(16).'-'.$downloadName;
 
