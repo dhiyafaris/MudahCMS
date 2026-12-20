@@ -197,7 +197,8 @@
                         <label class="form-label" for="refine_slug">{{ __('cms.ai.field_refine') }}</label>
                         <select id="refine_slug" name="refine_slug" class="form-select">
                             <option value="">— {{ __('cms.ai.create_fresh') }} —</option>
-                            @foreach($customThemes as $cSlug => $cTheme)
+                            {{-- Any theme can be the starting point; the result is always saved under a new name. --}}
+                            @foreach($themes as $cSlug => $cTheme)
                                 <option value="{{ $cSlug }}" {{ old('refine_slug') === $cSlug ? 'selected' : '' }}>
                                     {{ $cTheme['name'] }} ({{ $cSlug }})
                                 </option>

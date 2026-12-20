@@ -18,6 +18,18 @@ class ThemeManager
 {
     public const EDITABLE_EXTENSIONS = ['html', 'css', 'json', 'js'];
 
+    /**
+     * Themes that ship with Mudah CMS. Every update replaces their files, so they are read-only:
+     * no file edits, no deleting, and AI, uploads and restores never write into them.
+     * Owners still change colours, fonts and the footer (kept in settings), or duplicate one to edit its files.
+     */
+    public const BUILT_IN = ['starter', 'editorial'];
+
+    public static function isBuiltIn(string $slug): bool
+    {
+        return in_array($slug, self::BUILT_IN, true);
+    }
+
     public static function themesPath(): string
     {
         return rtrim((string) config('cms.themes_path', base_path('themes')), '/');
@@ -764,12 +776,12 @@ class ThemeManager
     public static function applyBundle(string $slug, array $files, ?int $userId = null, bool $publish = false): array
     {
         $slug = ExtensionSlug::normalize($slug);
-        if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
+        if ($slug === '' || in_array($slug, ['core', 'admin'], true) || self::isBuiltIn($slug)) {
             return [
                 'ok' => false,
                 'slug' => $slug,
                 'published' => false,
-                'errors' => ['Theme slug is invalid or reserved (built-in fallback "starter" cannot be overwritten by AI).'],
+                'errors' => ['Theme slug is invalid or reserved (built-in themes '.implode(', ', self::BUILT_IN).' cannot be overwritten).'],
                 'preview_url' => '',
             ];
         }
@@ -1263,7 +1275,7 @@ HTML;
     public static function duplicate(string $sourceSlug, string $newSlug, string $newName): array
     {
         $newSlug = ExtensionSlug::normalize($newSlug);
-        if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true)) {
+        if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true) || self::isBuiltIn($newSlug)) {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid theme slug.'];
         }
 

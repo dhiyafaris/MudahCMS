@@ -1,0 +1,39 @@
+<section class="wrap page-head">
+    <h1 class="page-title">{{ site.blog_label }}</h1>
+    <p class="page-intro" {{{ cms.attr('news.intro', 'text', 'News Page Intro', 'news') }}}>
+        {{ cms.text('news.intro', 'Notices, stories and updates, newest first.') }}
+    </p>
+    {{#if post_categories}}
+        <nav class="topics" aria-label="{{ lang('cms.front.topics') }}">
+            {{#each post_categories}}
+                <a href="{{ url }}" class="topic{{#if is_active}} is-active{{/if}}">{{ name }}</a>
+            {{/each}}
+        </nav>
+    {{/if}}
+</section>
+
+<section class="wrap margin-list">
+    {{#each posts}}
+        <article class="entry{{#if @first}} entry-lead{{/if}}">
+            <div class="entry-margin">
+                <time>{{ published_date }}</time>{{#if category}}<span>{{ category }}</span>{{/if}}
+            </div>
+            <div class="entry-body">
+                {{#if @first}}
+                    {{#if featured_image}}
+                        <a href="{{ url }}" class="entry-image" tabindex="-1" aria-hidden="true"><img src="{{ featured_image }}" alt="" loading="lazy"></a>
+                    {{/if}}
+                {{/if}}
+                <h2 class="entry-title"><a href="{{ url }}">{{ title }}</a></h2>
+                {{#if excerpt}}<p class="entry-excerpt">{{ excerpt }}</p>{{/if}}
+                {{#if author_name}}<p class="entry-byline">{{ author_name }}</p>{{/if}}
+            </div>
+        </article>
+    {{else}}
+        <p class="empty-note">{{ lang('cms.front.no_posts') }}</p>
+    {{/each}}
+
+    {{#if pagination}}
+        <div class="pager">{{{ pagination }}}</div>
+    {{/if}}
+</section>

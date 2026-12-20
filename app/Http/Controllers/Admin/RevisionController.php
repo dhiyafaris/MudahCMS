@@ -138,6 +138,9 @@ class RevisionController extends Controller
                 if (! ExtensionSlug::isValid($slug) || ! ExtensionSlug::isSafeRelativePath($file)) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
+                if (ThemeManager::isBuiltIn($slug)) {
+                    return back()->withErrors(['revision' => __('cms.studio.built_in_read_only')]);
+                }
                 $errors = ExtensionSecurityScanner::validateSingleFile('theme', $file, $content);
                 if ($errors !== []) {
                     return back()->withErrors(['revision' => $errors]);

@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AiApiToken;
+use App\Models\Revision;
+use App\Models\User;
+use App\Support\Cms;
+use App\Support\ExtensionSecurityScanner;
+use App\Support\Update\OwnThemeRescue;
+use App\Support\Update\Updater;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+/** Works in a throw-away copy of the site folder: the real themes/ and storage/ are never touched. */
+class OwnThemeRescueTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $dir;
+
+    private string $themes;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = storage_path('framework/testing/rescue-'.uniqid());
+        $this->themes = $this->dir.'/site/themes';
+        File::copyDirectory(base_path('themes/starter'), $this->themes.'/starter');
+        File::copyDirectory(base_path('themes/editorial'), $this->themes.'/editorial');
+        config(['cms.themes_path' => $this->themes]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->dir);
+        parent::tearDown();
+    }
+
+    /** An updater in the middle of finishing an update, as the migration sees it. */
+    private function finishingUpdater(string $status = 'swapped'): Updater
+    {
+        $updater = new Updater($this->dir.'/site', $this->dir.'/work');
+        $updater->useMaintenanceMode = false;
+        File::ensureDirectoryExists($this->dir.'/work/rollback/files');
+        File::put($this->dir.'/work/state.json', json_encode(['status' => $status]));
+        File::put($this->dir.'/work/rollback/moved.json', '[]');
+        File::put($this->dir.'/work/rollback/created.json', '[]');
+
+        return $updater;
+    }
+
+    /** The owner's theme as the update moved it aside. */
+    private function ownersOldTheme(array $manifest = ['name' => 'Editorial', 'slug' => 'editorial', 'version' => '1.0.0']): string
+    {
+        $old = $this->dir.'/work/rollback/files/themes/editorial';
+        File::ensureDirectoryExists($old.'/templates');
+        File::ensureDirectoryExists($old.'/assets/css');
+        File::put($old.'/theme.json', json_encode($manifest));
+        File::put($old.'/templates/layout.html', '<!DOCTYPE html><html><head><title>{{ meta_title }}</title>{{{ slot.head }}}</head><body>{{{ slot.body_start }}}<main>{{{ slot.content }}}</main>{{{ slot.footer_top }}}{{{ slot.body_end }}}</body></html>');
+        File::put($old.'/templates/home.html', '<h1>Owner home</h1>');
+        foreach (['posts-index', 'post-show', 'page-show'] as $page) {
+            File::put($old."/templates/{$page}.html", '<h1>Owner page</h1>');
+        }
+        File::put($old.'/assets/css/style.css', '.owner{}');
+
+        return $old;
+    }
+
+    public function test_the_list_of_editorial_files_matches_what_ships(): void
+    {
+        $shipped = [];
+        foreach (File::allFiles(base_path('themes/editorial'), true) as $file) {
+            $shipped[] = str_replace('\\', '/', $file->getRelativePathname());
+        }
+        sort($shipped);
+        $known = OwnThemeRescue::EDITORIAL_FILES;
+        sort($known);
+
+        $this->assertSame($known, $shipped);
+    }
+
+    public function test_an_owners_own_editorial_theme_is_kept_and_undo_puts_everything_back(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
+        $updater = $this->finishingUpdater();
+        $old = $this->ownersOldTheme();
+        // A file the new version does not ship stayed in the live folder.
+        $leftover = $this->themes.'/editorial/assets/images/owner-logo.svg';
+        File::ensureDirectoryExists(dirname($leftover));
+        File::put($leftover, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+        $builtInLayout = File::get($this->themes.'/editorial/templates/layout.html');
+
+        Cms::setSetting('active_theme', 'editorial', 'design');
+        Cms::setSetting('theme_tokens_editorial', json_encode(['accent_color' => '#123456']), 'design');
+        $token = AiApiToken::query()->create([
+            'user_id' => $admin->id, 'name' => 'scoped', 'token_hash' => hash('sha256', 'x'), 'token_prefix' => 'mcms_test',
+            'abilities' => ['themes:write'], 'theme_slugs' => ['editorial', 'other'],
+        ]);
+        Revision::record(Revision::TYPE_THEME_FILE, 'editorial:templates/home.html', 'old file', [
+            'slug' => 'editorial', 'file' => 'templates/home.html', 'content' => '<h1>Older</h1>',
+        ], $admin->id, 20);
+        Revision::record(Revision::TYPE_THEME_TOKENS, 'editorial', 'old design', ['slug' => 'editorial', 'tokens' => []], $admin->id, 20);
+
+        $this->assertSame('editorial-custom', OwnThemeRescue::editorial($updater));
+
+        $new = $this->themes.'/editorial-custom';
+        $this->assertSame('<h1>Owner home</h1>', File::get($new.'/templates/home.html'));
+        $this->assertFileExists($new.'/assets/images/owner-logo.svg');
+        $manifest = json_decode(File::get($new.'/theme.json'), true);
+        $this->assertSame(['editorial-custom', 'Editorial (your copy)'], [$manifest['slug'], $manifest['name']]);
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($new);
+        $this->assertTrue($scan['valid'], implode(' | ', $scan['errors']));
+
+        // The extra file left the read-only built-in folder; the built-in files themselves are untouched.
+        $this->assertFileDoesNotExist($leftover);
+        $this->assertSame($builtInLayout, File::get($this->themes.'/editorial/templates/layout.html'));
+
+        Cms::flushMemoryCache();
+        $this->assertSame('editorial-custom', Cms::setting('active_theme'));
+        $this->assertSame(json_encode(['accent_color' => '#123456']), Cms::setting('theme_tokens_editorial-custom'));
+        $this->assertFalse(DB::table('settings')->where('key', 'theme_tokens_editorial')->exists());
+        $this->assertSame(['editorial-custom', 'other'], $token->fresh()->theme_slugs);
+        $this->assertSame(0, Revision::query()->where('resource_key', 'like', 'editorial%')->where('resource_key', 'not like', 'editorial-custom%')->count());
+        $this->assertSame('editorial-custom', Revision::query()->where('resource_type', Revision::TYPE_THEME_TOKENS)->firstOrFail()->payload['slug']);
+
+        // "Undo last update": the copy is removed and the owner's extra file goes back where it was.
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'done']));
+        $updater->undo();
+        $this->assertDirectoryDoesNotExist($new);
+        $this->assertFileExists($leftover);
+        $this->assertSame($builtInLayout, File::get($this->themes.'/editorial/templates/layout.html'));
+        $this->assertDirectoryDoesNotExist($old);
+    }
+
+    public function test_a_taken_name_gets_a_number(): void
+    {
+        $this->seed();
+        File::ensureDirectoryExists($this->themes.'/editorial-custom');
+        Cms::setSetting('theme_tokens_editorial-custom-2', '{}', 'design');
+        $updater = $this->finishingUpdater();
+        $this->ownersOldTheme(['name' => 'Mine']);
+
+        $this->assertSame('editorial-custom-3', OwnThemeRescue::editorial($updater));
+        $this->assertSame('Mine', json_decode(File::get($this->themes.'/editorial-custom-3/theme.json'), true)['name']);
+    }
+
+    public function test_nothing_happens_outside_an_update_or_without_an_old_copy(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        $this->assertNull(OwnThemeRescue::editorial($this->finishingUpdater('done')));
+
+        $updater = $this->finishingUpdater();
+        File::deleteDirectory($this->dir.'/work/rollback/files/themes');
+        $this->assertNull(OwnThemeRescue::editorial($updater));
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
+        $this->assertSame('[]', File::get($this->dir.'/work/rollback/created.json'));
+    }
+}

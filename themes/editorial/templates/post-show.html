@@ -1,0 +1,52 @@
+<article class="wrap story">
+    <aside class="story-margin">
+        {{#if routes.news}}
+            <a href="{{ routes.news }}" class="back-link">{{ lang('cms.front.back_to_news') }}</a>
+        {{/if}}
+        <p><time>{{ post.published_date }}</time></p>
+        {{#if post.author_name}}<p>{{ post.author_name }}</p>{{/if}}
+        {{#if post.category}}<p>{{ post.category }}</p>{{/if}}
+    </aside>
+
+    <div class="story-main">
+        {{#unless post.is_published}}
+            <p class="draft-note">{{ lang('cms.front.draft_post_banner') }}</p>
+        {{/unless}}
+
+        <h1 class="story-title">{{ post.title }}</h1>
+        {{#if post.excerpt}}
+            <p class="story-lead">{{ post.excerpt }}</p>
+        {{/if}}
+
+        {{#if post.featured_image}}
+            <figure class="story-figure">
+                <img src="{{ post.featured_image }}" alt="">
+            </figure>
+        {{/if}}
+
+        <div class="prose">
+            {{{ post.body }}}
+        </div>
+
+        {{#if can_edit}}
+            <p class="edit-link"><a href="{{ post.edit_url }}">{{ lang('cms.front.edit_post_admin') }}</a></p>
+        {{/if}}
+    </div>
+</article>
+
+{{#if related_posts}}
+    <section class="wrap related">
+        <h2 class="related-title">{{ lang('cms.front.related_news') }}</h2>
+        <div class="margin-list">
+            {{#each related_posts}}
+                <article class="entry">
+                    <div class="entry-margin"><time>{{ published_date }}</time></div>
+                    <div class="entry-body">
+                        <h3 class="entry-title"><a href="{{ url }}">{{ title }}</a></h3>
+                        {{#if excerpt}}<p class="entry-excerpt">{{ excerpt }}</p>{{/if}}
+                    </div>
+                </article>
+            {{/each}}
+        </div>
+    </section>
+{{/if}}

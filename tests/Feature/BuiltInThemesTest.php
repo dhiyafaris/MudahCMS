@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Post;
+use App\Models\Revision;
+use App\Models\User;
+use App\Support\ExtensionReplacer;
+use App\Support\ExtensionSecurityScanner;
+use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+use ZipArchive;
+
+class BuiltInThemesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** Built-in themes besides the starter fallback, which other tests already cover. */
+    private const BUILT_IN = ['editorial'];
+
+    /** @var list<string> */
+    private array $cleanupDirs = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->cleanupDirs as $dir) {
+            File::deleteDirectory($dir);
+        }
+        parent::tearDown();
+    }
+
+    private function fileHashes(string $slug): array
+    {
+        $hashes = [];
+        foreach (File::allFiles(base_path('themes/'.$slug)) as $file) {
+            $hashes[$file->getRelativePathname()] = md5_file($file->getPathname());
+        }
+
+        return $hashes;
+    }
+
+    public function test_every_built_in_theme_passes_the_scanner_and_has_no_empty_pages(): void
+    {
+        foreach (self::BUILT_IN as $slug) {
+            $scan = ExtensionSecurityScanner::validateThemeDirectory(base_path('themes/'.$slug));
+            $this->assertTrue($scan['valid'], $slug.': '.implode(' | ', $scan['errors']));
+            $this->assertSame([], ThemeTemplateCheck::forTheme($slug, 'en'), $slug.' has template warnings');
+        }
+    }
+
+    public function test_every_built_in_theme_ships_its_published_assets(): void
+    {
+        foreach (self::BUILT_IN as $slug) {
+            foreach (['css/style.css', 'js/main.js'] as $file) {
+                $this->assertFileEquals(
+                    base_path("themes/{$slug}/assets/{$file}"),
+                    public_path("theme-assets/{$slug}/{$file}"),
+                    "{$slug}: public copy of {$file} is out of date"
+                );
+            }
+        }
+    }
+
+    public function test_the_editorial_theme_renders_the_blog_and_an_article(): void
+    {
+        $this->seed();
+        $this->assertTrue(ThemeManager::activate('editorial', false)['ok']);
+        $post = Post::query()->whereNotNull('published_at')->firstOrFail();
+
+        $this->get('/news')
+            ->assertOk()
+            ->assertSee('theme-assets/editorial/css/style.css', false)
+            ->assertSee('class="wrap margin-list"', false)
+            ->assertSee($post->title);
+
+        $this->get('/news/'.$post->slug)
+            ->assertOk()
+            ->assertSee('class="story-title"', false)
+            ->assertSee($post->title)
+            ->assertSee('class="prose"', false);
+    }
+
+    public function test_editorial_colour_presets_cover_every_token(): void
+    {
+        $manifest = json_decode((string) file_get_contents(base_path('themes/editorial/theme.json')), true);
+        $tokenKeys = array_keys($manifest['tokens']);
+        sort($tokenKeys);
+
+        foreach ($manifest['presets'] as $key => $preset) {
+            $presetKeys = array_keys($preset['tokens']);
+            sort($presetKeys);
+            $this->assertSame($tokenKeys, $presetKeys, "preset {$key} misses a colour");
+        }
+    }
+
+    public function test_built_in_themes_are_read_only_everywhere(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
+        $this->assertSame(['starter', 'editorial'], ThemeManager::BUILT_IN);
+
+        foreach (ThemeManager::BUILT_IN as $slug) {
+            $before = $this->fileHashes($slug);
+
+            // The editor shows the files but offers no Save, only a way to duplicate.
+            $this->actingAs($admin)->get("/admin/themes/{$slug}/editor")
+                ->assertOk()
+                ->assertSee(__('cms.studio.duplicate_to_edit'))
+                ->assertDontSee(__('cms.studio.validate_save'));
+
+            // Saving, deleting, AI bundles and duplicating onto its name are all refused.
+            $this->actingAs($admin)->put("/admin/themes/{$slug}/editor", [
+                'file' => 'templates/home.html',
+                'content' => '<h1>Changed</h1>',
+            ])->assertSessionHasErrors('theme');
+            $this->actingAs($admin)->delete("/admin/themes/{$slug}")->assertSessionHasErrors('theme');
+            $this->assertFalse(ThemeManager::applyBundle($slug, ['templates/home.html' => '<h1>AI</h1>'])['ok']);
+            $this->assertFalse(ThemeManager::duplicate('starter', $slug, 'Copy')['ok']);
+
+            // An old file snapshot cannot be restored into it either.
+            $revision = Revision::record(Revision::TYPE_THEME_FILE, $slug.':templates/home.html', 'old', [
+                'slug' => $slug, 'file' => 'templates/home.html', 'content' => '<h1>Old</h1>',
+            ], $admin->id, 20);
+            $this->actingAs($admin)->post(route('admin.revisions.restore', $revision))->assertSessionHasErrors('revision');
+
+            // "Restore previous version" is refused too, even with an old backup lying around.
+            $this->actingAs($admin)->post(route('admin.extensions.restore', ['theme', $slug]))->assertSessionHasErrors('restore');
+            $this->expectExceptionThrown(fn () => ExtensionReplacer::restore('theme', $slug));
+
+            $this->assertSame($before, $this->fileHashes($slug), "{$slug} files changed");
+        }
+    }
+
+    public function test_an_uploaded_zip_using_a_built_in_name_installs_as_a_copy(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
+        $before = $this->fileHashes('editorial');
+        $this->cleanupDirs[] = base_path('themes/editorial-custom');
+        $this->cleanupDirs[] = public_path('theme-assets/editorial-custom');
+
+        $path = storage_path('app/private/built-in-name-test.zip');
+        $this->beforeApplicationDestroyed(fn () => File::delete($path));
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('theme.json', json_encode(['name' => 'Fake Editorial', 'slug' => 'editorial', 'version' => '9.9.9']));
+        $zip->addFromString('templates/layout.html', '<html><body>{{{ slot.content }}}</body></html>');
+        foreach (['home', 'posts-index', 'post-show', 'page-show'] as $t) {
+            $zip->addFromString("templates/{$t}.html", '<h1>fake</h1>');
+        }
+        $zip->close();
+
+        $this->actingAs($admin)->post('/admin/themes/upload', [
+            'theme_zip' => new UploadedFile($path, 'theme.zip', 'application/zip', null, true),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDirectoryExists(base_path('themes/editorial-custom'));
+        $this->assertSame($before, $this->fileHashes('editorial'));
+    }
+
+    public function test_a_built_in_theme_can_be_duplicated_and_the_copy_edited(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
+        $this->cleanupDirs[] = base_path('themes/my-editorial');
+        $this->cleanupDirs[] = public_path('theme-assets/my-editorial');
+
+        $this->actingAs($admin)->get('/admin/themes?duplicate=editorial')
+            ->assertOk()
+            ->assertSee('<option value="editorial" selected', false);
+
+        $this->actingAs($admin)->post('/admin/themes/duplicate', [
+            'source_slug' => 'editorial', 'new_slug' => 'my-editorial', 'new_name' => 'My Editorial',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->put('/admin/themes/my-editorial/editor', [
+            'file' => 'assets/css/style.css',
+            'content' => 'body { color: #111; }',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('body { color: #111; }', File::get(base_path('themes/my-editorial/assets/css/style.css')));
+    }
+
+    private function expectExceptionThrown(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\RuntimeException $e) {
+            $this->assertSame(__('cms.studio.built_in_read_only'), $e->getMessage());
+
+            return;
+        }
+        $this->fail('Expected the built-in theme to be refused.');
+    }
+}

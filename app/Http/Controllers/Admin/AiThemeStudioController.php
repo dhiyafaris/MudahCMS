@@ -31,7 +31,6 @@ class AiThemeStudioController extends Controller
     public function index(Request $request): View
     {
         $themes = ThemeManager::all();
-        $customThemes = array_filter($themes, fn (array $t) => $t['slug'] !== 'starter');
         $currentMode = SiteMode::current();
         $defaultAuthor = trim((string) ($request->user()?->name ?: 'Custom Studio'));
         $activeTab = in_array((string) $request->query('tab', session('ai_active_tab', 'themes')), ['themes', 'addons'], true)
@@ -46,7 +45,6 @@ class AiThemeStudioController extends Controller
             'currentMode' => $currentMode,
             'defaultAuthor' => $defaultAuthor,
             'themes' => $themes,
-            'customThemes' => $customThemes,
             'addons' => AddonManager::all(),
             'allowedSlots' => ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS,
             'slotOptions' => AddonManager::slotOptions(),
@@ -101,7 +99,7 @@ class AiThemeStudioController extends Controller
         ]);
 
         $slug = ExtensionSlug::normalize($validated['slug']);
-        if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
+        if ($slug === '' || in_array($slug, ['core', 'admin'], true) || ThemeManager::isBuiltIn($slug)) {
             return back()->withInput()->withErrors(['slug' => __('cms.ai.reserved_slug')]);
         }
 

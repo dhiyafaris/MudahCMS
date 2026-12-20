@@ -401,7 +401,7 @@ class AiThemeApiController extends Controller
                     'type' => 'object',
                     'required' => ['slug', 'files'],
                     'properties' => [
-                        'slug' => ['type' => 'string', 'description' => 'Lowercase kebab-case theme slug (cannot be "starter")'],
+                        'slug' => ['type' => 'string', 'description' => 'Lowercase kebab-case theme slug (cannot be a built-in theme: '.implode(', ', ThemeManager::BUILT_IN).')'],
                         'files' => ['type' => 'object', 'description' => 'Map of file paths (theme.json, templates/layout.html, templates/home.html, assets/css/style.css) to contents'],
                         'publish' => ['type' => 'boolean', 'description' => 'Set true to publish live immediately, false to save as draft for preview'],
                     ],

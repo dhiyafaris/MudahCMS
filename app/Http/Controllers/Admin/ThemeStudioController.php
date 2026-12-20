@@ -253,6 +253,7 @@ class ThemeStudioController extends Controller
             'content' => $content,
             'templateWarnings' => ThemeTemplateCheck::forFile($selectedFile, $content),
             'revisions' => $revisions,
+            'readOnly' => ThemeManager::isBuiltIn($slug),
         ]);
     }
 
@@ -260,6 +261,10 @@ class ThemeStudioController extends Controller
     {
         $theme = ThemeManager::find($slug);
         abort_unless($theme !== null, 404);
+
+        if (ThemeManager::isBuiltIn($slug)) {
+            return back()->withErrors(['theme' => __('cms.studio.built_in_read_only')]);
+        }
 
         $validated = $request->validate([
             'file' => ['required', 'string', 'max:150'],
@@ -309,8 +314,8 @@ class ThemeStudioController extends Controller
 
     public function destroy(string $slug): RedirectResponse
     {
-        if ($slug === 'starter') {
-            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_starter')]);
+        if (ThemeManager::isBuiltIn($slug)) {
+            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_built_in')]);
         }
 
         if ($slug === Cms::activeTheme()) {

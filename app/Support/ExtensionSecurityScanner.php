@@ -405,7 +405,7 @@ class ExtensionSecurityScanner
 
         $rawSlug = (string) ($result['manifest']['slug'] ?? ($stripPrefix !== '' ? rtrim($stripPrefix, '/') : ($result['manifest']['name'] ?? 'custom')));
         $slug = ExtensionSlug::normalize($rawSlug);
-        if ($slug === '' || in_array($slug, ['starter', 'core', 'admin'], true)) {
+        if ($slug === '' || in_array($slug, ['starter', 'core', 'admin'], true) || ($kind === 'theme' && ThemeManager::isBuiltIn($slug))) {
             $slug = ExtensionSlug::normalize(($slug ?: $kind).'-custom');
         }
 

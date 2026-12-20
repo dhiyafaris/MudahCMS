@@ -77,6 +77,9 @@ class ExtensionReplacer
         }
 
         $slug = (string) $pending['slug'];
+        if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
+            throw new RuntimeException(__('cms.studio.built_in_read_only'));
+        }
         $live = self::livePath($kind, $slug);
         $backup = self::backupPath($kind, $slug);
 
@@ -123,6 +126,9 @@ class ExtensionReplacer
     /** Puts the previous version back. The version it replaces is removed (one step of undo). */
     public static function restore(string $kind, string $slug): void
     {
+        if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
+            throw new RuntimeException(__('cms.studio.built_in_read_only'));
+        }
         $backup = self::backupPath($kind, $slug);
         if (! File::isDirectory($backup)) {
             throw new RuntimeException(__('cms.studio.restore_none'));
