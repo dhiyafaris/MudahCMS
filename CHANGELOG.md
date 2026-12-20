@@ -11,7 +11,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
-### Unreleased — Safer Theme & Add-on Re-uploads
+### v1.1.5 — Safer Theme & Add-on Re-uploads
 
 - **Confirm before replacing:** uploading a ZIP for a theme or add-on that is already installed no longer replaces it straight away. Theme Studio / Add-ons shows the installed and uploaded versions side by side, with a clear warning when the upload is older, and waits for **Replace** or **Cancel**.
 - **Previous version kept:** replacing keeps the old version, and a **Restore vX** button puts it back in one click (themes also refresh their public files). Deleting a theme or add-on removes its kept copy.
@@ -134,7 +134,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
 
-### Belum Dikeluarkan — Muat Naik Semula Tema & Add-on Lebih Selamat
+### v1.1.5 — Muat Naik Semula Tema & Add-on Lebih Selamat
 
 - **Sahkan sebelum menggantikan:** memuat naik ZIP bagi tema atau add-on yang sudah dipasang tidak lagi menggantikannya serta-merta. Studio Tema / Add-on menunjukkan versi yang dipasang dan yang dimuat naik, dengan amaran jelas jika muat naik itu versi lebih lama, dan menunggu **Ganti** atau **Batal**.
 - **Versi sebelumnya disimpan:** penggantian menyimpan versi lama, dan butang **Pulihkan vX** mengembalikannya dengan satu klik (tema turut menyegarkan fail awamnya). Memadam tema atau add-on turut membuang salinan simpanannya.
