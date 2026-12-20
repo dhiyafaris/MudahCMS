@@ -356,4 +356,25 @@ BUNDLE;
         $this->assertFalse($parsedBad['ok']);
         $this->assertStringContainsString('=== FILE:', (string) ($parsedBad['error'] ?? ''));
     }
+
+    public function test_ai_guide_lists_each_page_template_variables_and_starter_matches_them(): void
+    {
+        $spec = \App\Support\Ai\AiThemeSpec::toArray();
+        $pages = $spec['page_variables'];
+
+        // The starter theme's page templates only use lists the guide documents for that page.
+        foreach (['posts-index', 'post-show', 'page-show'] as $page) {
+            $documented = implode(' ', (array) $pages["templates/{$page}.html"]);
+            $template = File::get(base_path("themes/starter/templates/{$page}.html"));
+            preg_match_all('/\{\{#each\s+([a-z_]+)/', $template, $loops);
+            preg_match_all('/\{\{\{?\s*(post|page)\.[a-z_]+/', $template, $objects);
+            foreach (array_unique([...$loops[1], ...$objects[1]]) as $name) {
+                $this->assertMatchesRegularExpression('/(^|\s)'.$name.'[.\[ ]/', $documented.' ', "{$page}.html uses '{$name}', which the AI guide does not list for that page.");
+            }
+        }
+
+        // The homepage-only lists are called out, so an AI does not reuse them on the blog page.
+        $this->assertStringContainsString('{{#each posts}}', \App\Support\Ai\AiThemeSpec::systemPrompt());
+        $this->assertStringNotContainsString('other_blog_posts', implode(' ', (array) $pages['templates/posts-index.html']));
+    }
 }

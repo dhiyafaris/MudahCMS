@@ -95,7 +95,19 @@
     @if(session('ai_preview_slug'))
         @php
             $previewSlug = (string) session('ai_preview_slug');
+            $previewWarnings = \App\Support\ThemeTemplateCheck::forTheme($previewSlug);
         @endphp
+        @if($previewWarnings)
+        <div class="alert alert-warning" role="status">
+            {{ __('cms.studio.check_intro') }}
+            <ul>
+                @foreach($previewWarnings as $warning)
+                    <li>{{ $warning }}</li>
+                @endforeach
+            </ul>
+        </div>
+        @endif
+
         <div class="card" style="border:2px solid #10b981;background:#ecfdf5;">
             <div class="card-body" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                 <div>
