@@ -1,0 +1,63 @@
+name: Bug report / Laporan pepijat
+description: Something in Mudah CMS doesn't work as it should. / Sesuatu dalam Mudah CMS tidak berfungsi seperti sepatutnya.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. **Security problems: please do not post them here.** Use the private "Report a security problem" option instead.
+        Terima kasih kerana melaporkan. **Masalah keselamatan: sila jangan kongsikan di sini.** Gunakan pilihan peribadi "Laporkan masalah keselamatan".
+  - type: input
+    id: version
+    attributes:
+      label: Mudah CMS version / Versi Mudah CMS
+      description: Shown in Admin > System. / Dipaparkan di Admin > Sistem.
+      placeholder: "1.1.6"
+    validations:
+      required: true
+  - type: dropdown
+    id: hosting
+    attributes:
+      label: Where is the site running? / Di mana laman dijalankan?
+      options:
+        - cPanel shared hosting / Hos kongsi cPanel
+        - VPS or own server / VPS atau pelayan sendiri
+        - On my computer / Di komputer saya
+        - Other / Lain-lain
+    validations:
+      required: true
+  - type: input
+    id: php
+    attributes:
+      label: PHP version / Versi PHP
+      description: Shown in Admin > System, if you know it. / Dipaparkan di Admin > Sistem, jika anda tahu.
+      placeholder: "8.3"
+  - type: input
+    id: theme
+    attributes:
+      label: Active theme and add-ons / Tema dan add-on aktif
+      placeholder: "starter, contact-form"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Langkah untuk menghasilkan semula
+      placeholder: |
+        1. Go to ... / Pergi ke ...
+        2. Click ... / Klik ...
+        3. See ... / Lihat ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / Apa yang anda jangkakan?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead? / Apa yang berlaku?
+      description: Add screenshots or error messages if you have them. Remove passwords, keys and personal details first. / Lampirkan tangkapan skrin atau mesej ralat jika ada. Buang kata laluan, kunci dan maklumat peribadi dahulu.
+    validations:
+      required: true

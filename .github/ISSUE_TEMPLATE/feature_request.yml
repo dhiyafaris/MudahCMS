@@ -1,0 +1,35 @@
+name: Feature request / Cadangan ciri
+description: Suggest something new or a better way to do something. / Cadangkan sesuatu yang baharu atau cara yang lebih baik.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve? / Masalah apa yang akan diselesaikan?
+      description: Tell us what you are trying to do and what makes it hard today. / Beritahu apa yang anda cuba lakukan dan apa yang menyukarkannya sekarang.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Cadangan anda
+      description: How would you like it to work? / Bagaimana anda mahu ia berfungsi?
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who would use it? / Siapa yang akan menggunakannya?
+      options:
+        - Site owner / Pemilik laman
+        - Client (the person who edits the site) / Klien (yang menyunting laman)
+        - Visitors / Pelawat
+        - Developers (themes and add-ons) / Pembangun (tema dan add-on)
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? / Ada lagi?
+      description: Examples from other websites or screenshots help. / Contoh dari laman lain atau tangkapan skrin membantu.
