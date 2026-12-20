@@ -10,6 +10,7 @@ use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -59,6 +60,14 @@ class PostController extends Controller
             return back()
                 ->withInput()
                 ->withErrors(['blog_slug' => __('cms.posts.blog_slug_conflict')]);
+        }
+
+        // Remember earlier addresses so links already shared (Google, WhatsApp) still reach the articles.
+        $previous = Cms::blogSlug();
+        if ($previous !== $cleanSlug) {
+            $history = array_values(array_diff(Cms::previousBlogSlugs(), [$cleanSlug]));
+            $history = array_slice(array_values(array_unique([$previous, ...$history])), 0, 10);
+            Cms::setSetting('blog_slug_history', json_encode($history), 'technical');
         }
 
         Cms::setSetting('blog_label', trim($validated['blog_label']), 'general');
@@ -136,17 +145,8 @@ class PostController extends Controller
         Revision::record(
             Revision::TYPE_POST,
             (string) $post->id,
-            'Article: '.$post->title,
-            [
-                'title' => $post->title,
-                'slug' => $post->slug,
-                'excerpt' => $post->excerpt,
-                'body' => $post->body,
-                'featured_image' => $post->featured_image,
-                'status' => $post->status,
-                'meta_title' => $post->meta_title,
-                'meta_description' => $post->meta_description,
-            ],
+            __('cms.revisions.label_article', ['title' => $post->title]),
+            $post->revisionPayload(),
             $request->user()?->id,
             (int) config('cms.max_revisions', 20)
         );
@@ -185,6 +185,17 @@ class PostController extends Controller
      * @return array<string, mixed>
      */
     private function validatePost(Request $request, ?Post $post = null): array
+    {
+        $data = $this->validatedPost($request, $post);
+        // The owner types the time in the site's time zone; it is stored in UTC like every other time.
+        if (! empty($data['published_at'])) {
+            $data['published_at'] = Carbon::parse($data['published_at'], Cms::siteTimezone())->utc();
+        }
+
+        return $data;
+    }
+
+    private function validatedPost(Request $request, ?Post $post = null): array
     {
         $rawSlug = Str::slug((string) $request->input('slug', ''));
         $request->merge(['slug' => $rawSlug]);

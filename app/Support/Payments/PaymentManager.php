@@ -37,9 +37,7 @@ class PaymentManager
             ];
         }
 
-        $qrEnabled = Cms::setting('shop_enable_duitnow', '0') === '1'
-            || (string) Cms::setting('shop_duitnow_qr', '') !== ''
-            || (string) Cms::setting('shop_bank_account', '') !== '';
+        $qrEnabled = self::duitnowTicked() && self::hasDuitnowDetails();
 
         if ($qrEnabled) {
             $methods['duitnow_qr'] = [
@@ -84,7 +82,7 @@ class PaymentManager
             return self::$customDrivers[$method]->initiate($order);
         }
 
-        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $currency = $order->currencySymbol();
         $lines = [
             'Hello '.Cms::setting('site_title', 'Shop').'!',
             'New Order: *'.$order->order_number.'*',
@@ -101,7 +99,7 @@ class PaymentManager
             $lines[] = '- '.$item['name'].' x'.$item['qty'].' ('.$sub.')';
         }
         $lines[] = '';
-        $lines[] = '*Total: '.$order->formattedTotal($currency).'*';
+        $lines[] = '*Total: '.$order->formattedTotal().'*';
         if ($order->notes) {
             $lines[] = 'Notes: '.$order->notes;
         }
@@ -113,7 +111,7 @@ class PaymentManager
             return [
                 'method' => 'duitnow_qr',
                 'whatsapp_url' => $whatsappUrl,
-                'duitnow_qr' => (string) Cms::setting('shop_duitnow_qr', ''),
+                'duitnow_qr' => Cms::resolvePublicUrl((string) Cms::setting('shop_duitnow_qr', '')),
                 'bank_name' => (string) Cms::setting('shop_bank_name', ''),
                 'bank_account' => (string) Cms::setting('shop_bank_account', ''),
                 'bank_holder' => (string) Cms::setting('shop_bank_holder', ''),
@@ -124,5 +122,23 @@ class PaymentManager
             'method' => 'whatsapp',
             'whatsapp_url' => $whatsappUrl,
         ];
+    }
+
+    /** Whether a DuitNow QR or a bank account is saved for buyers to pay to. */
+    public static function hasDuitnowDetails(): bool
+    {
+        return (string) Cms::setting('shop_duitnow_qr', '') !== ''
+            || (string) Cms::setting('shop_bank_account', '') !== '';
+    }
+
+    /**
+     * The owner's DuitNow / bank transfer tick. Sites from before the tick was honoured have none
+     * saved: they keep offering it when payment details exist, as they did then.
+     */
+    public static function duitnowTicked(): bool
+    {
+        $tick = Cms::setting('shop_enable_duitnow', null);
+
+        return $tick === null ? self::hasDuitnowDetails() : $tick === '1';
     }
 }

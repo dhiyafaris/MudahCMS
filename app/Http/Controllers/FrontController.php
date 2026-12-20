@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\PageBuilder\SectionRenderer;
 use App\Support\Payments\PaymentManager;
 use App\Support\PrivacyAnalytics;
 use App\Support\ThemeManager;
@@ -34,7 +35,7 @@ class FrontController extends Controller
                 $homeMetaDesc = (string) ($homePage->meta_description ?: $metaDescription);
                 PrivacyAnalytics::record($request, $homeMetaTitle);
 
-                $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($homePage->sections(), false);
+                $sectionsHtml = SectionRenderer::render($homePage->sections(), false);
                 $html = ThemeManager::renderBuiltPage($sectionsHtml, [
                     'meta_title' => $homeMetaTitle,
                     'meta_description' => $homeMetaDesc,
@@ -178,7 +179,8 @@ class FrontController extends Controller
                 'csrf_token' => csrf_token(),
                 'payment_methods' => $paymentMethods,
                 'has_duitnow' => collect($paymentMethods)->contains('key', 'duitnow_qr'),
-                'duitnow_qr' => (string) Cms::setting('shop_duitnow_qr', ''),
+                // Uploaded as "/uploads/…": needs the site's folder in front on subfolder installs.
+                'duitnow_qr' => Cms::resolvePublicUrl((string) Cms::setting('shop_duitnow_qr', '')),
                 'bank_name' => (string) Cms::setting('shop_bank_name', ''),
                 'bank_account' => (string) Cms::setting('shop_bank_account', ''),
                 'bank_holder' => (string) Cms::setting('shop_bank_holder', ''),
@@ -192,7 +194,7 @@ class FrontController extends Controller
 
     public function goBioLink(BioLink $bioLink): RedirectResponse
     {
-        if (! $bioLink->is_active) {
+        if (! $bioLink->is_active || ! Cms::moduleEnabled('bio_links')) {
             abort(404);
         }
 
@@ -204,11 +206,13 @@ class FrontController extends Controller
 
         $bioLink->increment('click_count');
 
-        return redirect()->away($target);
+        return redirect()->away(Cms::siteHref($target));
     }
 
     public function posts(Request $request): Response
     {
+        abort_unless(Cms::moduleEnabled('blog') || Cms::canInlineEdit(), 404);
+
         $categoryFilter = trim((string) $request->query('category', ''));
         $searchQuery = trim((string) $request->query('q', ''));
 
@@ -261,9 +265,13 @@ class FrontController extends Controller
         return response($html);
     }
 
-    public function showDynamicPost(Request $request, string $prefix, string $slug): Response
+    public function showDynamicPost(Request $request, string $prefix, string $slug): Response|RedirectResponse
     {
         if ($prefix !== Cms::blogSlug()) {
+            // The blog moved: send old links to the article's new address for good (301).
+            if (in_array($prefix, Cms::previousBlogSlugs(), true) && ! Page::query()->where('slug', $prefix)->exists()) {
+                return redirect()->route('news.show', $slug, 301);
+            }
             abort(404);
         }
 
@@ -272,6 +280,8 @@ class FrontController extends Controller
 
     public function showPost(Request $request, string $slug): Response
     {
+        abort_unless(Cms::moduleEnabled('blog') || Cms::canInlineEdit(), 404);
+
         $query = Post::query()->with('author:id,name')->where('slug', $slug);
 
         if (! Cms::canInlineEdit()) {
@@ -308,7 +318,7 @@ class FrontController extends Controller
                 'body' => $safeBody,
                 'featured_image' => $post->featuredImageUrl() ?: '',
                 'is_published' => $post->isPublished(),
-                'published_date' => ($post->published_at ?? $post->created_at)->format('d M Y'),
+                'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y'),
                 'author_name' => $post->author?->name ?? '',
                 'edit_url' => route('admin.posts.edit', $post),
             ],
@@ -329,7 +339,7 @@ class FrontController extends Controller
         return response($html);
     }
 
-    public function showPage(Request $request, string $slug): Response
+    public function showPage(Request $request, string $slug): Response|RedirectResponse
     {
         if ($slug === Cms::blogSlug()) {
             return $this->posts($request);
@@ -341,7 +351,11 @@ class FrontController extends Controller
             $query->published();
         }
 
-        $page = $query->firstOrFail();
+        $page = $query->first();
+        if (! $page && in_array($slug, Cms::previousBlogSlugs(), true)) {
+            return redirect()->route('news.index', status: 301);
+        }
+        abort_if(! $page, 404);
 
         $metaTitle = (string) ($page->meta_title ?: ($page->title.' — '.Cms::setting('site_title', 'Website')));
         $metaDescription = (string) ($page->meta_description ?: Cms::setting('default_meta_description', ''));
@@ -352,7 +366,7 @@ class FrontController extends Controller
 
         // Render via All-in-One Section Builder if this page uses visual sections
         if ($page->hasSections()) {
-            $sectionsHtml = \App\Support\PageBuilder\SectionRenderer::render($page->sections(), false);
+            $sectionsHtml = SectionRenderer::render($page->sections(), false);
             $html = ThemeManager::renderBuiltPage($sectionsHtml, [
                 'meta_title' => $metaTitle,
                 'meta_description' => $metaDescription,
@@ -398,7 +412,7 @@ class FrontController extends Controller
             'url' => $post->publicUrl(),
             'excerpt' => (string) ($post->excerpt ?? ''),
             'featured_image' => $post->featuredImageUrl() ?: '',
-            'published_date' => ($post->published_at ?? $post->created_at)->format('d M Y'),
+            'published_date' => Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y'),
             'author_name' => $post->author?->name ?? '',
         ];
     }

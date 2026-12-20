@@ -17,7 +17,7 @@ Options -Indexes
 
     # 2. Block direct HTTP access to sensitive Laravel core directories & files
     RewriteRule ^(addons|app|bootstrap|config|database|lang|resources|routes|storage|tests|themes|vendor)(/.*)?$ - [F,L]
-    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md|CLAUDE(\.local)?\.md|AGENTS\.md)$ - [F,L]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README(\.ms)?\.md|CHANGELOG\.md|CONTRIBUTING\.md|LICENSE|NOTICE|CLAUDE(\.local)?\.md|AGENTS\.md)$ - [F,L]
     RewriteRule \.(sqlite|sqlite3|db|sql|env|log|bak|sh)$ - [F,L]
 
     # 3. Remove a trailing slash here, before routing into /public: when public/.htaccess does it

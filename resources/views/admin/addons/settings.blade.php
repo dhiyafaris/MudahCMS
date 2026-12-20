@@ -123,11 +123,11 @@
                                     </div>
                                     <div>
                                         <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_placeholder') }}</label>
-                                        <input type="text" name="ff_placeholder[{{ $fieldIdx }}]" value="{{ $fDef['placeholder'] ?? '' }}" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="Optional hint...">
+                                        <input type="text" name="ff_placeholder[{{ $fieldIdx }}]" value="{{ $fDef['placeholder'] ?? '' }}" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="{{ __('cms.forms.placeholder_hint') }}">
                                     </div>
                                     <div data-ff-options-wrap {{ $fType === 'select' ? '' : 'hidden' }}>
                                         <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_options') }}</label>
-                                        <input type="text" name="ff_options[{{ $fieldIdx }}]" value="{{ $fOpts }}" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="General Inquiry, Quotation, Support">
+                                        <input type="text" name="ff_options[{{ $fieldIdx }}]" value="{{ $fOpts }}" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="{{ __('cms.forms.options_placeholder') }}">
                                     </div>
                                 </div>
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
@@ -136,8 +136,8 @@
                                         <span>{{ __('cms.forms.field_required') }}</span>
                                     </label>
                                     <div class="btn-group">
-                                        <button type="button" class="btn btn-secondary btn-sm" data-ff-up title="Move up">&uarr;</button>
-                                        <button type="button" class="btn btn-secondary btn-sm" data-ff-down title="Move down">&darr;</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-ff-up title="{{ __('cms.common.move_up') }}">&uarr;</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-ff-down title="{{ __('cms.common.move_down') }}">&darr;</button>
                                         <button type="button" class="btn btn-danger-outline btn-sm" data-ff-remove>{{ __('cms.common.delete') }}</button>
                                     </div>
                                 </div>
@@ -212,7 +212,7 @@
                     <div class="form-grid" style="gap:10px;margin-bottom:10px;">
                         <div>
                             <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_label') }}</label>
-                            <input type="text" name="ff_label[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="e.g. Service Needed" required>
+                            <input type="text" name="ff_label[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="{{ __('cms.common.eg', ['example' => __('cms.forms.label_example')]) }}" required>
                         </div>
                         <div>
                             <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_type') }}</label>
@@ -228,11 +228,11 @@
                         </div>
                         <div>
                             <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_placeholder') }}</label>
-                            <input type="text" name="ff_placeholder[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="Optional hint...">
+                            <input type="text" name="ff_placeholder[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="{{ __('cms.forms.placeholder_hint') }}">
                         </div>
                         <div data-ff-options-wrap hidden>
                             <label class="form-label" style="font-size:12.5px;margin-bottom:4px;">{{ __('cms.forms.field_options') }}</label>
-                            <input type="text" name="ff_options[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="General Inquiry, Quotation, Support">
+                            <input type="text" name="ff_options[${idx}]" value="" class="form-control" style="padding:8px 10px;font-size:14px;" placeholder="{{ __('cms.forms.options_placeholder') }}">
                         </div>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
@@ -241,8 +241,8 @@
                             <span>{{ __('cms.forms.field_required') }}</span>
                         </label>
                         <div class="btn-group">
-                            <button type="button" class="btn btn-secondary btn-sm" data-ff-up title="Move up">&uarr;</button>
-                            <button type="button" class="btn btn-secondary btn-sm" data-ff-down title="Move down">&darr;</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-ff-up title="{{ __('cms.common.move_up') }}">&uarr;</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-ff-down title="{{ __('cms.common.move_down') }}">&darr;</button>
                             <button type="button" class="btn btn-danger-outline btn-sm" data-ff-remove>{{ __('cms.common.delete') }}</button>
                         </div>
                     </div>

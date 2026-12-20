@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Cms;
+use App\Support\Shop\StockKeeper;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
@@ -10,18 +13,28 @@ use Throwable;
 class Order extends Model
 {
     public const PAYMENT_UNPAID = 'unpaid';
+
     public const PAYMENT_PENDING = 'pending_verification';
+
     public const PAYMENT_PAID = 'paid';
+
     public const PAYMENT_FAILED = 'failed';
+
     public const PAYMENT_REFUNDED = 'refunded';
 
     public const STATUS_NEW = 'new';
+
     public const STATUS_CONFIRMED = 'confirmed';
+
     public const STATUS_COMPLETED = 'completed';
+
     public const STATUS_CANCELLED = 'cancelled';
 
     /** The buyer's status link works for this many days after the order. */
     public const STATUS_LINK_DAYS = 90;
+
+    /** Default hours an unpaid, unconfirmed order keeps its stock before it is cancelled. */
+    public const HOLD_HOURS_DEFAULT = 48;
 
     protected $fillable = [
         'order_number',
@@ -51,11 +64,21 @@ class Order extends Model
         ];
     }
 
-    public function formattedTotal(?string $currencySymbol = null): string
+    /**
+     * The currency the order was placed in, so changing the shop's currency later does not relabel
+     * old orders. Orders from before v1.1.6 all hold "MYR" whatever the shop used: they show the
+     * shop's current symbol, as they always did.
+     */
+    public function currencySymbol(): string
     {
-        $symbol = $currencySymbol ?: ($this->currency === 'MYR' ? 'RM' : $this->currency);
+        $stored = trim((string) $this->currency);
 
-        return $symbol.' '.number_format($this->total_sen / 100, 2);
+        return $stored !== '' && $stored !== 'MYR' ? $stored : (string) Cms::setting('shop_currency', 'RM');
+    }
+
+    public function formattedTotal(): string
+    {
+        return $this->currencySymbol().' '.number_format($this->total_sen / 100, 2);
     }
 
     /**
@@ -76,7 +99,7 @@ class Order extends Model
         $token = Str::random(40);
         $this->forceFill(['status_token_hash' => hash('sha256', $token)])->save();
 
-        return route('shop.order-status', ['number' => $this->order_number, 'token' => $token]);
+        return Cms::siteLink(fn () => route('shop.order-status', ['number' => $this->order_number, 'token' => $token]));
     }
 
     public function statusLinkMatches(string $token): bool
@@ -95,5 +118,48 @@ class Order extends Model
         } while (static::query()->where('order_number', $number)->exists());
 
         return $number;
+    }
+
+    /**
+     * Cancel orders nobody acted on, so their stock goes back on sale: still "new", still unpaid,
+     * older than the shop's hold time. Without this, fake orders could hold every product
+     * out of stock until the owner cancelled each one by hand. A hold time of 0 turns it off.
+     */
+    public static function releaseExpiredHolds(): int
+    {
+        try {
+            $hours = (int) Cms::setting('shop_hold_hours', (string) self::HOLD_HOURS_DEFAULT);
+            if ($hours <= 0 || ! Schema::hasTable('orders')) {
+                return 0;
+            }
+
+            // A DuitNow / bank transfer buyer may really have paid and be waiting for the owner to
+            // check: those orders get three times as long before their stock goes back on sale.
+            $released = 0;
+            $expired = self::query()
+                ->where('order_status', self::STATUS_NEW)
+                ->where(fn ($q) => $q
+                    ->where(fn ($w) => $w->where('payment_status', self::PAYMENT_UNPAID)->where('created_at', '<', now()->subHours($hours)))
+                    ->orWhere(fn ($w) => $w->where('payment_status', self::PAYMENT_PENDING)->where('created_at', '<', now()->subHours($hours * 3))))
+                ->limit(200)
+                ->get();
+
+            foreach ($expired as $order) {
+                DB::transaction(function () use ($order, &$released) {
+                    $switched = self::query()->whereKey($order->id)
+                        ->where('order_status', self::STATUS_NEW)
+                        ->where('payment_status', $order->payment_status)
+                        ->update(['order_status' => self::STATUS_CANCELLED]);
+                    if ($switched === 1) {
+                        StockKeeper::giveBack((array) $order->items_json);
+                        $released++;
+                    }
+                }, 3);
+            }
+
+            return $released;
+        } catch (Throwable) {
+            return 0;
+        }
     }
 }

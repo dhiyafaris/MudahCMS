@@ -25,7 +25,7 @@
                 </p>
 
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-                    @foreach([['Blog', 'blog'], ['News', 'news'], ['Articles', 'articles'], ['Updates', 'updates']] as [$pLabel, $pSlug])
+                    @foreach([[__('cms.posts.preset_blog'), 'blog'], [__('cms.posts.preset_news'), 'news'], [__('cms.posts.preset_articles'), 'articles'], [__('cms.posts.preset_updates'), 'updates']] as [$pLabel, $pSlug])
                         <button
                             type="button"
                             class="btn btn-secondary btn-sm"
@@ -116,11 +116,17 @@
                                         <div style="font-size:13px;color:var(--text-muted);">/{{ $blogSlug }}/{{ $post->slug }}</div>
                                     </td>
                                     <td>
-                                        <span class="badge {{ $post->isPublished() ? 'badge-success' : 'badge-warning' }}">
-                                            {{ __('cms.status.'.$post->status) }}
-                                        </span>
+                                        @if($post->isPublished() && $post->published_at && $post->published_at->isFuture())
+                                            <span class="badge badge-primary" title="{{ \App\Support\Cms::localTime($post->published_at)->format('d M Y, H:i') }}">
+                                                {{ __('cms.posts.scheduled') }}
+                                            </span>
+                                        @else
+                                            <span class="badge {{ $post->isPublished() ? 'badge-success' : 'badge-warning' }}">
+                                                {{ __('cms.status.'.$post->status) }}
+                                            </span>
+                                        @endif
                                     </td>
-                                    <td>{{ $post->updated_at->format('d M Y, H:i') }}</td>
+                                    <td>{{ \App\Support\Cms::localTime($post->updated_at)->format('d M Y, H:i') }}</td>
                                     <td>
                                         <div class="btn-group">
                                             <a href="{{ route('admin.posts.edit', $post) }}" class="btn btn-secondary btn-sm">

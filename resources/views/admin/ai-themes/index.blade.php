@@ -20,7 +20,7 @@
     </div>
 
     <div class="card" style="margin-bottom:20px;">
-        <div class="card-body" style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;" role="tablist" aria-label="AI Studio Mode">
+        <div class="card-body" style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;" role="tablist" aria-label="{{ __('cms.ai.studio_mode_aria') }}">
             <button type="button" role="tab" data-ai-tab-btn="themes" aria-selected="{{ $currentTab === 'themes' ? 'true' : 'false' }}" class="btn {{ $currentTab === 'themes' ? 'btn-primary' : 'btn-secondary' }}">
                 {!! cms_icon('palette', 15) !!} {{ __('cms.ai.tab_themes') }}
             </button>
@@ -57,7 +57,7 @@
                         <select id="ai_provider" name="ai_provider" class="form-select">
                             @foreach($providers as $pKey => $pDef)
                                 <option value="{{ $pKey }}" data-default-model="{{ $pDef['default_model'] }}" {{ old('ai_provider', $aiConfig['provider']) === $pKey ? 'selected' : '' }}>
-                                    {{ $pDef['label'] }} (default: {{ $pDef['default_model'] }})
+                                    {{ $pDef['label'] }} {{ __('cms.ai.default_model_hint', ['model' => $pDef['default_model']]) }}
                                 </option>
                             @endforeach
                         </select>
@@ -68,7 +68,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="ai_api_key">{{ __('cms.ai.field_api_key') }}</label>
-                        <input id="ai_api_key" type="password" name="ai_api_key" class="form-control" placeholder="{{ $aiConfig['has_key'] ? '•••••••••••••••• (Saved Encrypted — leave blank to keep)' : 'Paste your API key' }}" autocomplete="off">
+                        <input id="ai_api_key" type="password" name="ai_api_key" class="form-control" placeholder="{{ $aiConfig['has_key'] ? '•••••••••••••••• '.__('cms.ai.api_key_saved_placeholder') : __('cms.ai.api_key_placeholder') }}" autocomplete="off">
                         <span class="form-help">{{ __('cms.ai.field_api_key_help') }}</span>
                     </div>
                     <div class="form-group">
@@ -149,12 +149,12 @@
                 <p style="margin-top:0;color:#1e3a8a;">{{ __('cms.ai.new_token_warning') }}</p>
                 <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
                     <input id="ai-new-token-value" type="text" readonly value="{{ $plainToken }}" class="form-control" style="font-family:monospace;font-weight:700;">
-                    <button type="button" class="btn btn-primary btn-sm" data-copy-from="#ai-new-token-value" data-copied-label="Copied!">Copy Token</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-copy-from="#ai-new-token-value" data-copied-label="{{ __('cms.common.copied') }}">{{ __('cms.ai.copy_token_btn') }}</button>
                 </div>
 
-                <label class="form-label">MCP Client Config (Claude Desktop / Cursor / Windsurf / Antigravity)</label>
+                <label class="form-label" for="ai-mcp-config">{{ __('cms.ai.mcp_config_label') }}</label>
                 <textarea id="ai-mcp-config" readonly class="form-textarea" rows="10" style="font-family:monospace;font-size:0.84rem;">{{ $mcpConfigJson }}</textarea>
-                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-copy-from="#ai-mcp-config" data-copied-label="Copied!">Copy MCP JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-copy-from="#ai-mcp-config" data-copied-label="{{ __('cms.common.copied') }}">{{ __('cms.ai.copy_mcp_btn') }}</button>
             </div>
         </div>
     @endif
@@ -173,12 +173,12 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label" for="slug">{{ __('cms.ai.field_slug') }}</label>
-                        <input id="slug" type="text" name="slug" value="{{ old('slug', 'ai-custom-theme') }}" class="form-control" placeholder="e.g. kopi-minimal" required>
+                        <input id="slug" type="text" name="slug" value="{{ old('slug', 'ai-custom-theme') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'kopi-minimal']) }}" required>
                         <span class="form-help">{{ __('cms.ai.field_slug_help') }}</span>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="author">{{ __('cms.ai.field_author') }}</label>
-                        <input id="author" type="text" name="author" value="{{ old('author', $defaultAuthor) }}" class="form-control" placeholder="e.g. DhiyaFaris Studio">
+                        <input id="author" type="text" name="author" value="{{ old('author', $defaultAuthor) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'DhiyaFaris Studio']) }}">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="target_mode">{{ __('cms.ai.field_mode') }}</label>
@@ -206,11 +206,11 @@
 
                 <div class="form-group">
                     <label class="form-label" for="ai-prompt-input">{{ __('cms.ai.field_prompt') }}</label>
-                    <textarea id="ai-prompt-input" name="prompt" class="form-textarea" rows="4" placeholder="e.g. Buatkan tema kedai kopi minimalis warna krim & coklat gelap, bergaya moden, mesra telefon bimbit dengan butang WhatsApp menonjol." required>{{ old('prompt') }}</textarea>
+                    <textarea id="ai-prompt-input" name="prompt" class="form-textarea" rows="4" placeholder="{{ __('cms.ai.prompt_placeholder') }}" required>{{ old('prompt') }}</textarea>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.&quot;}">Kopi Artisan</button>
-                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.&quot;}">Dark Tech Bio</button>
-                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.&quot;}">Wedding Gallery</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Minimalist Malaysian artisan coffee shop landing page with warm cream background, deep espresso brown accents, crisp serif headings, and clear WhatsApp CTA.&quot;}">{{ __('cms.ai.preset_kopi') }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Elegant modern dark-mode tech creator Link-in-Bio page with electric indigo accents, glass-feel link cards, and smooth hover animations.&quot;}">{{ __('cms.ai.preset_dark_tech') }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-prompt-input&quot;: &quot;Clean luxury Malay wedding photography portfolio gallery with soft champagne tint, sharp photo grid, and minimalist serif typography.&quot;}">{{ __('cms.ai.preset_wedding') }}</button>
                     </div>
                 </div>
 
@@ -229,7 +229,7 @@
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">2. {{ __('cms.ai.copypaste_heading') }}</h2>
-            <span class="badge badge-success">Free • Zero API Key</span>
+            <span class="badge badge-success">{{ __('cms.ai.badge_free_no_key') }}</span>
         </div>
         <div class="card-body">
             <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.copypaste_help') }}</p>
@@ -239,33 +239,33 @@
                 <div class="form-grid" style="margin-bottom:10px;">
                     <div class="form-group">
                         <label class="form-label" for="cp-slug">{{ __('cms.ai.field_slug') }}</label>
-                        <input id="cp-slug" type="text" name="import_slug" class="form-control" value="{{ old('import_slug', 'ai-custom-theme') }}" placeholder="e.g. bold-gothic">
+                        <input id="cp-slug" type="text" name="import_slug" class="form-control" value="{{ old('import_slug', 'ai-custom-theme') }}" placeholder="{{ __('cms.common.eg', ['example' => 'bold-gothic']) }}">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="cp-author">{{ __('cms.ai.field_author') }}</label>
-                        <input id="cp-author" type="text" name="import_author" class="form-control" value="{{ old('import_author', $defaultAuthor) }}" placeholder="e.g. DhiyaFaris Studio">
+                        <input id="cp-author" type="text" name="import_author" class="form-control" value="{{ old('import_author', $defaultAuthor) }}" placeholder="{{ __('cms.common.eg', ['example' => 'DhiyaFaris Studio']) }}">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="cp-idea">{{ __('cms.ai.field_prompt') }}</label>
-                    <input id="cp-idea" type="text" class="form-control" value="Design a modern, clean, mobile-friendly Malaysian business theme with warm minimal aesthetics." placeholder="Describe your desired theme style, colors, and mood...">
+                    <input id="cp-idea" type="text" class="form-control" value="Design a modern, clean, mobile-friendly Malaysian business theme with warm minimal aesthetics." placeholder="{{ __('cms.ai.idea_placeholder') }}">
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">{{ __('cms.ai.step_copy_prompt') }}</label>
+                    <label class="form-label" for="ai-copy-prompt">{{ __('cms.ai.step_copy_prompt') }}</label>
                     <textarea id="ai-copy-prompt" readonly class="form-textarea" rows="6" style="font-family:monospace;font-size:0.8rem;">{{ $copyPrompt }}</textarea>
                     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;">
                         <button type="button" id="ai-copy-prompt-btn" class="btn btn-secondary btn-sm">
                             {!! cms_icon('copy', 14) !!} <span>{{ __('cms.ai.copy_prompt_btn') }}</span>
                         </button>
-                        <span id="ai-copy-feedback" style="font-size:0.84rem;font-weight:600;color:#059669;display:none;">Copied!</span>
+                        <span id="ai-copy-feedback" style="font-size:0.84rem;font-weight:600;color:#059669;display:none;">{{ __('cms.common.copied') }}</span>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="bundle_json">{{ __('cms.ai.step_paste_json') }}</label>
-                    <textarea id="bundle_json" name="bundle_json" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="Paste the AI code block here (supports === FILE: theme.json === format or valid JSON)" required>{{ old('bundle_json') }}</textarea>
-                    <span class="form-help">Tip: Always click the AI's "Copy code" button inside the code box so quotes and HTML tags stay intact.</span>
+                    <textarea id="bundle_json" name="bundle_json" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="{{ __('cms.ai.bundle_placeholder') }}" required>{{ old('bundle_json') }}</textarea>
+                    <span class="form-help">{{ __('cms.ai.paste_tip') }}</span>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -342,16 +342,16 @@
             <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.external_help') }}</p>
 
             <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:18px;font-size:0.88rem;">
-                <div><strong>MCP Endpoint:</strong> <code>POST {{ $mcpEndpoint }}</code></div>
-                <div style="margin-top:4px;"><strong>REST Spec:</strong> <code>GET {{ $apiBaseUrl }}/theme-spec</code></div>
-                <div style="margin-top:4px;"><strong>REST Save/Publish:</strong> <code>POST {{ $apiBaseUrl }}/themes</code> &middot; <code>POST {{ $apiBaseUrl }}/themes/{slug}/publish</code></div>
+                <div><strong>{{ __('cms.ai.endpoint_mcp') }}:</strong> <code>POST {{ $mcpEndpoint }}</code></div>
+                <div style="margin-top:4px;"><strong>{{ __('cms.ai.endpoint_rest_spec') }}:</strong> <code>GET {{ $apiBaseUrl }}/theme-spec</code></div>
+                <div style="margin-top:4px;"><strong>{{ __('cms.ai.endpoint_rest_save') }}:</strong> <code>POST {{ $apiBaseUrl }}/themes</code> &middot; <code>POST {{ $apiBaseUrl }}/themes/{slug}/publish</code></div>
             </div>
 
             <form method="POST" action="{{ route('admin.ai-themes.tokens.create') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:18px;">
                 @csrf
                 <div style="flex:1;min-width:220px;">
                     <label class="form-label" for="token_name">{{ __('cms.ai.token_name_label') }}</label>
-                    <input id="token_name" type="text" name="token_name" class="form-control" placeholder="e.g. Claude Desktop / Cursor AI" required>
+                    <input id="token_name" type="text" name="token_name" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'Claude Desktop / Cursor AI']) }}" required>
                 </div>
                 <div style="min-width:200px;">
                     <label class="form-label" for="theme_slugs">{{ __('cms.ai.token_slugs_label') }}</label>
@@ -380,12 +380,12 @@
                     <table class="admin-table">
                         <thead>
                             <tr>
-                                <th>Name</th>
-                                <th>Token Prefix</th>
-                                <th>Abilities</th>
-                                <th>Last Used</th>
+                                <th>{{ __('cms.common.name') }}</th>
+                                <th>{{ __('cms.ai.col_token_prefix') }}</th>
+                                <th>{{ __('cms.ai.col_abilities') }}</th>
+                                <th>{{ __('cms.ai.col_last_used') }}</th>
                                 <th>{{ __('cms.ai.token_expires_col') }}</th>
-                                <th>Status</th>
+                                <th>{{ __('cms.common.status') }}</th>
                                 <th>{{ __('cms.common.actions') }}</th>
                             </tr>
                         </thead>
@@ -398,20 +398,20 @@
                                         <code>{{ implode(', ', (array) $tok->abilities) }}</code>
                                         <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">{{ __('cms.ai.token_slugs_col') }}: {{ $tok->theme_slugs ? implode(', ', (array) $tok->theme_slugs) : __('cms.ai.token_slugs_any') }}</div>
                                     </td>
-                                    <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : 'Never' }}</td>
+                                    <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : __('cms.ai.never_used') }}</td>
                                     <td>{{ $tok->expires_at ? $tok->expires_at->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
                                     <td>
                                         @if($tok->revoked_at)
-                                            <span class="badge badge-danger">Revoked</span>
+                                            <span class="badge badge-danger">{{ __('cms.ai.token_revoked_badge') }}</span>
                                         @elseif($tok->isExpired())
                                             <span class="badge badge-danger">{{ __('cms.ai.token_expired') }}</span>
                                         @else
-                                            <span class="badge badge-success">Active</span>
+                                            <span class="badge badge-success">{{ __('cms.status.active') }}</span>
                                         @endif
                                     </td>
                                     <td>
                                         @if(!$tok->revoked_at)
-                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" data-confirm="Revoke this AI API token immediately?">
+                                            <form method="POST" action="{{ route('admin.ai-themes.tokens.revoke', $tok) }}" data-confirm="{{ __('cms.ai.confirm_revoke') }}">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.ai.revoke_btn') }}</button>
@@ -436,8 +436,8 @@
             <table class="admin-table">
                 <thead>
                     <tr>
-                        <th>Theme</th>
-                        <th>Status</th>
+                        <th>{{ __('cms.studio.col_theme') }}</th>
+                        <th>{{ __('cms.common.status') }}</th>
                         <th>{{ __('cms.common.actions') }}</th>
                     </tr>
                 </thead>
@@ -517,7 +517,7 @@
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="addon_slug">{{ __('cms.ai.addon_field_slug') }}</label>
-                            <input id="addon_slug" type="text" name="addon_slug" value="{{ old('addon_slug', 'ai-custom-addon') }}" class="form-control" placeholder="e.g. business-hours-card" required>
+                            <input id="addon_slug" type="text" name="addon_slug" value="{{ old('addon_slug', 'ai-custom-addon') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'business-hours-card']) }}" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="addon_author">{{ __('cms.ai.addon_field_author') }}</label>
@@ -536,11 +536,11 @@
 
                     <div class="form-group">
                         <label class="form-label" for="ai-addon-prompt-input">{{ __('cms.ai.addon_field_prompt') }}</label>
-                        <textarea id="ai-addon-prompt-input" name="addon_prompt" class="form-textarea" rows="4" placeholder="e.g. Create a clean Business Operating Hours & Location card with configurable hours, address, and WhatsApp button." required>{{ old('addon_prompt') }}</textarea>
+                        <textarea id="ai-addon-prompt-input" name="addon_prompt" class="form-textarea" rows="4" placeholder="{{ __('cms.ai.addon_prompt_placeholder') }}" required>{{ old('addon_prompt') }}</textarea>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Build a clean Business Operating Hours &amp; Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Operating Hours Card</button>
-                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.&quot;, &quot;#addon_slot&quot;: &quot;body_start&quot;}">Promo Ribbon Banner</button>
-                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Design a minimalist Trust Badges &amp; Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">Trust Badges Strip</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Build a clean Business Operating Hours &amp; Location card with configurable opening hours, phone, and WhatsApp button using pure HTML and CSS.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">{{ __('cms.ai.preset_hours_card') }}</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Create a sleek promotional discount ribbon banner for the top of the page (body_start) with configurable promo text, badge label, and accent color.&quot;, &quot;#addon_slot&quot;: &quot;body_start&quot;}">{{ __('cms.ai.preset_promo_ribbon') }}</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-fill="{&quot;#ai-addon-prompt-input&quot;: &quot;Design a minimalist Trust Badges &amp; Guarantees strip (Halal Certified, Fast Delivery, 100% Local Support) with editable titles and descriptions using inline stroke SVGs.&quot;, &quot;#addon_slot&quot;: &quot;footer_top&quot;}">{{ __('cms.ai.preset_trust_badges') }}</button>
                         </div>
                     </div>
 
@@ -559,7 +559,7 @@
         <div class="card">
             <div class="card-header">
                 <h2 class="card-title">2. {{ __('cms.ai.addon_copypaste_heading') }}</h2>
-                <span class="badge badge-success">Free &bull; Zero API Key</span>
+                <span class="badge badge-success">{{ __('cms.ai.badge_free_no_key') }}</span>
             </div>
             <div class="card-body">
                 <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.ai.addon_copypaste_desc') }}</p>
@@ -568,7 +568,7 @@
                     <div class="form-grid" style="margin-bottom:10px;">
                         <div class="form-group">
                             <label class="form-label" for="cp-addon-slug">{{ __('cms.ai.addon_field_slug') }}</label>
-                            <input id="cp-addon-slug" type="text" name="import_addon_slug" class="form-control" value="{{ old('import_addon_slug', 'ai-custom-addon') }}" placeholder="e.g. business-hours">
+                            <input id="cp-addon-slug" type="text" name="import_addon_slug" class="form-control" value="{{ old('import_addon_slug', 'ai-custom-addon') }}" placeholder="{{ __('cms.common.eg', ['example' => 'business-hours']) }}">
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="cp-addon-author">{{ __('cms.ai.addon_field_author') }}</label>
@@ -590,7 +590,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">{{ __('cms.ai.step_copy_prompt') }}</label>
+                        <label class="form-label" for="ai-addon-copy-prompt">{{ __('cms.ai.step_copy_prompt') }}</label>
                         <textarea id="ai-addon-copy-prompt" readonly class="form-textarea" rows="6" style="font-family:monospace;font-size:0.8rem;">{{ $addonCopyPrompt }}</textarea>
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;">
                             <button type="button" id="ai-addon-copy-btn" class="btn btn-secondary btn-sm">
@@ -602,7 +602,7 @@
 
                     <div class="form-group">
                         <label class="form-label" for="addon_bundle">{{ __('cms.ai.addon_paste_label') }}</label>
-                        <textarea id="addon_bundle" name="addon_bundle" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="Paste the AI code block here (=== FILE: addon.json ===, template.html, style.css)" required>{{ old('addon_bundle') }}</textarea>
+                        <textarea id="addon_bundle" name="addon_bundle" class="form-textarea" rows="7" style="font-family:monospace;font-size:0.84rem;" placeholder="{{ __('cms.ai.addon_bundle_placeholder') }}" required>{{ old('addon_bundle') }}</textarea>
                     </div>
 
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
@@ -626,9 +626,9 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Add-on</th>
-                            <th>Slots / Shortcode</th>
-                            <th>Status</th>
+                            <th>{{ __('cms.studio.col_addon') }}</th>
+                            <th>{{ __('cms.studio.col_slots') }}</th>
+                            <th>{{ __('cms.common.status') }}</th>
                             <th>{{ __('cms.common.actions') }}</th>
                         </tr>
                     </thead>

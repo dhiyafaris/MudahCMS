@@ -17,6 +17,7 @@ use ZipArchive;
 class ExtensionSecurityScanner
 {
     public const MAX_ZIP_FILES = 120;
+
     public const MAX_ZIP_UNCOMPRESSED_BYTES = 15 * 1024 * 1024; // 15 MB
 
     public const REQUIRED_THEME_TEMPLATES = [
@@ -280,7 +281,7 @@ class ExtensionSecurityScanner
             return ['valid' => false, 'errors' => ['PHP ZipArchive extension is not available.'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($zipPath) !== true) {
             return ['valid' => false, 'errors' => ['Could not open uploaded ZIP archive.'], 'slug' => null, 'staging_dir' => null, 'manifest' => null];
         }
@@ -480,6 +481,7 @@ class ExtensionSecurityScanner
 
             if ($problem = self::fileNameProblem($relative, $kind)) {
                 $errors[] = $problem;
+
                 continue;
             }
 
@@ -487,6 +489,7 @@ class ExtensionSecurityScanner
 
             if ($kind === 'theme' && $ext === 'js' && ! str_starts_with($relative, 'assets/')) {
                 $errors[] = "Theme JS file '{$relative}' must be placed inside assets/.";
+
                 continue;
             }
 
@@ -538,6 +541,7 @@ class ExtensionSecurityScanner
      */
     public static function zeroJsErrors(string $relative, string $html): array
     {
+        $html = self::zeroJsView($html);
         $errors = [];
         if (preg_match('/<\s*script\b/i', $html)) {
             $errors[] = "{$relative}: <script> tags are forbidden here (Zero-JS Sandbox).";
@@ -545,15 +549,27 @@ class ExtensionSecurityScanner
         if (preg_match('/\bon[a-z]+\s*=/i', $html)) {
             $errors[] = "{$relative}: Inline JS event handlers (onclick, onload, etc.) are forbidden here.";
         }
-        // Entities decoded first: "jav&#x61;script&colon;" is still javascript:.
-        if (preg_match('/(javascript|vbscript)\s*:/i', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+        // Entities decoded and ASCII whitespace/control characters dropped, as browsers do inside URLs:
+        // "jav&#x61;script&colon;" and "java&#10;script:" are both still javascript:.
+        $decoded = preg_replace('/[\x00-\x20]+/', '', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '';
+        if (preg_match('/(javascript|vbscript):/i', $decoded)) {
             $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden here.";
         }
-        if (preg_match('/<\s*(iframe|object|embed|applet)\b/i', $html)) {
-            $errors[] = "{$relative}: Embedded active frames (<iframe/object/embed>) are forbidden here.";
+        if (preg_match('/<\s*(iframe|frame|frameset|object|embed|applet|portal)\b/i', $html)) {
+            $errors[] = "{$relative}: Embedded active frames (<iframe/frame/object/embed>) are forbidden here.";
         }
 
         return $errors;
+    }
+
+    /**
+     * The template as the browser could end up seeing it: template comments vanish and any
+     * {{ value }} may render empty, so "<{{! x }}script>" or "o{{ x }}nerror" must be checked
+     * as "<script>" and "onerror".
+     */
+    private static function zeroJsView(string $html): string
+    {
+        return preg_replace('/\{\{\{?.*?\}?\}\}/s', '', $html) ?? $html;
     }
 
     /**

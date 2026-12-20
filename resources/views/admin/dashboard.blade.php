@@ -3,6 +3,7 @@
 @section('title', __('cms.dashboard.title'))
 
 @section('content')
+    @include('admin.shop._closed-notice')
     <div class="page-header">
         <div>
             <h1 class="page-title">{{ __('cms.dashboard.welcome', ['name' => auth()->user()->name]) }}</h1>
@@ -133,7 +134,7 @@
                                         {{ __('cms.status.'.$post->status) }}
                                     </span>
                                 </td>
-                                <td>{{ $post->updated_at->format('d M Y, H:i') }}</td>
+                                <td>{{ \App\Support\Cms::localTime($post->updated_at)->format('d M Y, H:i') }}</td>
                                 <td>
                                     <div class="btn-group">
                                         <a href="{{ route('admin.posts.edit', $post) }}" class="btn btn-secondary btn-sm">

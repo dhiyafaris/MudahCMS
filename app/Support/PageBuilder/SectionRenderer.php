@@ -5,9 +5,12 @@ namespace App\Support\PageBuilder;
 use App\Models\BioLink;
 use App\Models\GalleryItem;
 use App\Models\Media;
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
+use App\Support\AddonManager;
 use App\Support\Cms;
+use App\Support\Icons;
 use App\Support\ImageVariants;
 use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
@@ -23,6 +26,65 @@ class SectionRenderer
      */
     public static function render(array $sections, bool $builderMode = false): string
     {
+        $previousMode = self::$builderMode;
+        self::$builderMode = $builderMode;
+        try {
+            $html = self::renderSections($sections, $builderMode);
+        } finally {
+            self::$builderMode = $previousMode;
+        }
+
+        // Starter layouts point "Contact" buttons at #contact. When nothing on the finished page
+        // carries that id (no form, or the form add-on is off), the jump would go nowhere.
+        if (! $builderMode && str_contains($html, 'href="#contact"') && ! str_contains($html, 'id="contact"')) {
+            $fallback = self::contactFallbackUrl();
+            if ($fallback !== null) {
+                $html = str_replace('href="#contact"', 'href="'.e($fallback).'"', $html);
+            }
+        }
+
+        return $html;
+    }
+
+    /** Where "Contact" buttons go when the page has no form: a page with the form, else WhatsApp. */
+    private static function contactFallbackUrl(): ?string
+    {
+        if (Schema::hasTable('pages') && (AddonManager::find('contact-form')['is_enabled'] ?? false)) {
+            $page = Page::query()->published()
+                ->where(fn ($q) => $q->where('body', 'like', '%[addon:contact-form]%')->orWhere('sections_json', 'like', '%"contact_form"%'))
+                ->orderByDesc('is_home')
+                ->first(['slug', 'is_home']);
+            if ($page !== null && ! $page->is_home) {
+                return route('pages.show', $page->slug).'#contact';
+            }
+        }
+
+        return Cms::whatsappUrl();
+    }
+
+    /** True while drawing the builder's editing canvas, where setup hints are shown. */
+    private static bool $builderMode = false;
+
+    /** A setup hint for the page builder; visitors never see it. */
+    private static function builderNote(string $key): string
+    {
+        return self::$builderMode ? '<div class="mc-empty-note">'.e(__('cms.sections.'.$key)).'</div>' : '';
+    }
+
+    /**
+     * A section with nothing to show: its hint in the builder, nothing (so no empty section)
+     * on the public page.
+     */
+    private static function emptySection(string $wrapClass, string $header, string $noteKey): string
+    {
+        return self::$builderMode
+            ? '<div class="'.$wrapClass.'">'.$header.self::builderNote($noteKey).'</div>'
+            : '';
+    }
+
+    /** @param  list<array<string, mixed>>  $sections */
+    private static function renderSections(array $sections, bool $builderMode): string
+    {
         $chunks = [];
         $hasProducts = false;
         $hasGallery = false;
@@ -32,14 +94,15 @@ class SectionRenderer
             $id = (string) ($section['id'] ?? 'sec_'.$index);
             $data = is_array($section['data'] ?? null) ? $section['data'] : [];
 
-            if ($type === 'products') {
+            $inner = self::renderSectionBody($type, $data);
+            // The cart drawer and lightbox go out only for a section that drew something (a module
+            // switched off draws nothing).
+            if ($type === 'products' && $inner !== '') {
                 $hasProducts = true;
             }
-            if ($type === 'gallery') {
+            if ($type === 'gallery' && $inner !== '') {
                 $hasGallery = true;
             }
-
-            $inner = self::renderSectionBody($type, $data);
             if ($inner === '') {
                 continue;
             }
@@ -155,14 +218,8 @@ class SectionRenderer
         if ($url === '') {
             return '#';
         }
-        if (str_starts_with($url, '#') || preg_match('/^(https?:|mailto:|tel:)/i', $url)) {
-            return $url;
-        }
-        if (str_starts_with($url, '/')) {
-            return Cms::resolvePublicUrl($url);
-        }
 
-        return $url;
+        return Cms::siteHref($url);
     }
 
     /** @param array<string, mixed> $d */
@@ -241,7 +298,7 @@ class SectionRenderer
             $cards .= '<article class="mc-card">'
                 .($icon !== '' ? '<div class="mc-card-icon">'.e($icon).'</div>' : '')
                 .($title !== '' ? '<h3 class="mc-card-title">'.e($title).'</h3>' : '')
-                .($text !== '' ? '<div class="mc-card-text mc-prose">'.$text.'</div>' : '')
+                .($text !== '' ? '<div class="mc-card-text mc-prose">'.AddonManager::expandShortcodes($text).'</div>' : '')
                 .'</article>';
         }
 
@@ -261,7 +318,7 @@ class SectionRenderer
 
         $media = $img !== ''
             ? '<div class="mc-split-media"><img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 50vw, 100vw').' alt="'.e(self::altText($img, $title)).'" loading="lazy"></div>'
-            : '<div class="mc-split-media mc-split-empty">No image selected</div>';
+            : (self::$builderMode ? '<div class="mc-split-media mc-split-empty">'.e(__('cms.sections.no_image')).'</div>' : '');
 
         $copy = '<div class="mc-split-copy">'
             .($eyebrow !== '' ? '<div class="mc-eyebrow">'.e($eyebrow).'</div>' : '')
@@ -286,7 +343,7 @@ class SectionRenderer
             $name = trim((string) ($item['name'] ?? ''));
             $price = trim((string) ($item['price'] ?? ''));
             $features = (string) ($item['features'] ?? '');
-            $btnLabel = trim((string) ($item['button_label'] ?? 'Choose'));
+            $btnLabel = trim((string) ($item['button_label'] ?? __('cms.sections.choose')));
             $btnUrl = self::resolveHref((string) ($item['button_url'] ?? '#contact'));
 
             $cls = $featured ? 'mc-price-card is-featured' : 'mc-price-card';
@@ -394,7 +451,7 @@ class SectionRenderer
 
         return '<div class="mc-container mc-narrow">'
             .($title !== '' ? '<h2 class="mc-title" style="margin-bottom:14px;">'.e($title).'</h2>' : '')
-            .'<div class="mc-prose mc-rich-block">'.$body.'</div>'
+            .'<div class="mc-prose mc-rich-block">'.AddonManager::expandShortcodes($body).'</div>'
             .'</div>';
     }
 
@@ -427,7 +484,7 @@ class SectionRenderer
             $open = $i === 0 ? ' open' : '';
             $list .= "<details class=\"mc-faq-item\"{$open}>"
                 .'<summary class="mc-faq-q">'.e((string) ($item['question'] ?? '')).'</summary>'
-                .'<div class="mc-faq-a mc-prose">'.((string) ($item['answer'] ?? '')).'</div>'
+                .'<div class="mc-faq-a mc-prose">'.AddonManager::expandShortcodes((string) ($item['answer'] ?? '')).'</div>'
                 .'</details>';
         }
 
@@ -443,7 +500,7 @@ class SectionRenderer
         $size = (string) ($d['size'] ?? 'wide');
 
         if ($img === '') {
-            return '<div class="mc-container mc-narrow"><div class="mc-empty-note">Select an image in the Section tab.</div></div>';
+            return self::emptySection('mc-container mc-narrow', '', 'note_pick_image');
         }
 
         $imgTag = '<img src="'.e($img).'"'.ImageVariants::attributes($img).' alt="'.e(self::altText($img, $caption)).'" loading="lazy" class="mc-figure-img">';
@@ -463,6 +520,9 @@ class SectionRenderer
     /** @param array<string, mixed> $d */
     private static function renderGallery(array $d): string
     {
+        if (! Cms::moduleEnabled('gallery')) {
+            return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_module_off');
+        }
         $source = (string) ($d['source'] ?? 'sqlite');
         $gs = Cms::gallerySettings();
         $showFilters = ((bool) ($d['show_filters'] ?? true)) && $gs['show_filters'];
@@ -500,7 +560,7 @@ class SectionRenderer
         $categories = array_values(array_unique(array_filter(array_column($items, 'category'))));
         $filterBar = '';
         if ($showFilters && count($categories) > 1) {
-            $filterBar = '<div class="mc-filters" data-mc-gallery-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">All</button>';
+            $filterBar = '<div class="mc-filters" data-mc-gallery-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">'.e(__('cms.sections.all')).'</button>';
             foreach ($categories as $cat) {
                 $filterBar .= '<button type="button" class="mc-filter-btn" data-filter="'.e($cat).'">'.e($cat).'</button>';
             }
@@ -508,7 +568,7 @@ class SectionRenderer
         }
 
         if ($items === []) {
-            return '<div class="mc-container">'.self::renderSectionHeader($d).'<div class="mc-empty-note">No gallery photos yet — add items in Admin &rarr; Gallery / Portfolio.</div></div>';
+            return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_no_gallery');
         }
 
         $ratioSlug = str_replace('/', '-', $gs['aspect_ratio']);
@@ -565,7 +625,10 @@ class SectionRenderer
 
         $body = $embed
             ? '<div class="mc-video-wrap"><iframe src="'.e($embed).'" title="'.e((string) ($d['title'] ?? 'Video')).'" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
-            : '<div class="mc-empty-note">Paste a YouTube or Vimeo URL in the Section tab to embed a video.</div>';
+            : self::builderNote('note_video_url');
+        if (! $embed && ! self::$builderMode) {
+            return '';
+        }
 
         return '<div class="mc-container mc-narrow">'.self::renderSectionHeader($d).$body
             .($caption !== '' ? '<p class="mc-figcaption">'.e($caption).'</p>' : '')
@@ -575,7 +638,7 @@ class SectionRenderer
     /** @param array<string, mixed> $d */
     private static function renderButton(array $d): string
     {
-        $label = trim((string) ($d['label'] ?? 'Learn More'));
+        $label = trim((string) ($d['label'] ?? __('cms.sections.learn_more')));
         $url = self::resolveHref((string) ($d['url'] ?? '#'));
         $style = ($d['style'] ?? 'primary') === 'outline' ? 'mc-btn-outline' : 'mc-btn-primary';
 
@@ -586,6 +649,9 @@ class SectionRenderer
     private static function renderLinkList(array $d): string
     {
         $source = (string) ($d['source'] ?? 'sqlite');
+        if ($source === 'sqlite' && ! Cms::moduleEnabled('bio_links')) {
+            return self::emptySection('mc-container mc-bio-wrap', self::renderSectionHeader($d), 'note_module_off');
+        }
         $links = [];
 
         if ($source === 'sqlite' && Schema::hasTable('bio_links')) {
@@ -597,12 +663,12 @@ class SectionRenderer
                 'highlight' => $b->button_style === BioLink::STYLE_HIGHLIGHT,
             ])->all();
         }
-        if ($links === [] && is_array($d['items'] ?? null)) {
+        if ($source !== 'sqlite' && is_array($d['items'] ?? null)) {
             $links = $d['items'];
         }
 
         if ($links === []) {
-            return '<div class="mc-container mc-bio-wrap">'.self::renderSectionHeader($d).'<div class="mc-empty-note">Add clickable links in Admin &rarr; Bio Links or switch source to Custom.</div></div>';
+            return self::emptySection('mc-container mc-bio-wrap', self::renderSectionHeader($d), 'note_no_bio_links');
         }
 
         $html = '<div class="mc-bio-list">';
@@ -611,8 +677,8 @@ class SectionRenderer
             $icon = trim((string) ($l['icon'] ?? ''));
             $iconHtml = '';
             if ($icon !== '') {
-                $iconHtml = \App\Support\Icons::has($icon)
-                    ? '<span class="mc-bio-icon">'.\App\Support\Icons::svg($icon, 18).'</span>'
+                $iconHtml = Icons::has($icon)
+                    ? '<span class="mc-bio-icon">'.Icons::svg($icon, 18).'</span>'
                     : '<span class="mc-bio-icon">'.e($icon).'</span>';
             }
             $sub = trim((string) ($l['subtitle'] ?? ''));
@@ -634,7 +700,7 @@ class SectionRenderer
     {
         $socials = Cms::socialLinks();
         if ($socials === []) {
-            return '<div class="mc-container mc-narrow">'.self::renderSectionHeader($d).'<div class="mc-empty-note">Add your social profiles in Admin &rarr; Site Settings.</div></div>';
+            return self::emptySection('mc-container mc-narrow', self::renderSectionHeader($d), 'note_no_socials');
         }
 
         $pills = '<div class="mc-social-row">';
@@ -655,19 +721,20 @@ class SectionRenderer
 
         $btns = [];
         if ($wa) {
-            $btns[] = '<a href="'.e($wa).'" target="_blank" rel="noopener noreferrer" class="mc-btn mc-btn-wa">'.\App\Support\Icons::svg('message', 16).' '.e(__('cms.front.whatsapp_us')).'</a>';
+            $btns[] = '<a href="'.e($wa).'" target="_blank" rel="noopener noreferrer" class="mc-btn mc-btn-wa">'.Icons::svg('message', 16).' '.e(__('cms.front.whatsapp_us')).'</a>';
         }
         if ($phone !== '') {
             $href = 'tel:'.preg_replace('/[^0-9+]/', '', $phone);
-            $btns[] = '<a href="'.e($href).'" class="mc-btn mc-btn-primary">'.\App\Support\Icons::svg('phone', 16).' '.e(__('cms.front.call_us')).'</a>';
+            $btns[] = '<a href="'.e($href).'" class="mc-btn mc-btn-primary">'.Icons::svg('phone', 16).' '.e(__('cms.front.call_us')).'</a>';
         }
         if ($email !== '') {
-            $btns[] = '<a href="mailto:'.e($email).'" class="mc-btn mc-btn-outline">'.\App\Support\Icons::svg('mail', 16).' '.e($email).'</a>';
+            $btns[] = '<a href="mailto:'.e($email).'" class="mc-btn mc-btn-outline">'.Icons::svg('mail', 16).' '.e($email).'</a>';
         }
 
-        $inner = $btns !== []
-            ? '<div class="mc-actions">'.implode('', $btns).'</div>'
-            : '<div class="mc-empty-note">Configure WhatsApp, Phone, or Email in Admin &rarr; Site Settings.</div>';
+        if ($btns === []) {
+            return self::emptySection('mc-container mc-narrow', self::renderSectionHeader($d), 'note_no_contact');
+        }
+        $inner = '<div class="mc-actions">'.implode('', $btns).'</div>';
 
         return '<div class="mc-container mc-narrow">'.self::renderSectionHeader($d).$inner.'</div>';
     }
@@ -675,6 +742,12 @@ class SectionRenderer
     /** @param array<string, mixed> $d */
     private static function renderContactForm(array $d): string
     {
+        // The form posts to the contact-form add-on: while it is switched off, a visitor's message
+        // would be refused, so the form is not shown at all.
+        $addon = AddonManager::find('contact-form');
+        if (! ($addon['is_enabled'] ?? false)) {
+            return self::emptySection('mc-container mc-narrow', self::renderSectionHeader($d), 'note_contact_form_off');
+        }
         $csrf = csrf_token();
         $action = route('cms.forms.submit', 'contact-form');
         $success = session('addon_form_success_contact-form') ?: session('cms_form_success');
@@ -682,14 +755,8 @@ class SectionRenderer
             ? '<div class="mc-checkout-msg" role="status" style="margin-bottom:14px;">'.e($success).'</div>'
             : '';
 
-        $addon = \App\Support\AddonManager::find('contact-form');
-        $btnLabel = (string) ($addon['config']['button_label'] ?? 'Send Message');
-        $fieldsHtml = $addon
-            ? \App\Support\AddonManager::renderFormFieldsHtml($addon, 'mc-field')
-            : '<div class="mc-field"><label>Full Name *</label><input type="text" name="name" required placeholder="Your name"></div>'
-                .'<div class="mc-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@example.com"></div>'
-                .'<div class="mc-field"><label>Phone / WhatsApp</label><input type="text" name="phone" placeholder="+60 12-345 6789"></div>'
-                .'<div class="mc-field"><label>Message *</label><textarea name="message" rows="4" required placeholder="How can we help you?"></textarea></div>';
+        $btnLabel = (string) ($addon['config']['button_label'] ?? __('cms.sections.send_message'));
+        $fieldsHtml = AddonManager::renderFormFieldsHtml($addon, 'mc-field');
 
         return '<div class="mc-container mc-narrow">'.self::renderSectionHeader($d)
             .$successHtml
@@ -704,6 +771,9 @@ class SectionRenderer
     /** @param array<string, mixed> $d */
     private static function renderProducts(array $d): string
     {
+        if (! Cms::moduleEnabled('shop')) {
+            return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_module_off');
+        }
         $currency = (string) Cms::setting('shop_currency', 'RM');
         $showFilters = (bool) ($d['show_filters'] ?? true);
 
@@ -712,17 +782,17 @@ class SectionRenderer
             : collect();
 
         $topBar = '<div class="mc-shop-bar">'
-            .'<button type="button" class="mc-btn mc-btn-primary mc-shop-cart-trigger" data-mc-open-cart>'.\App\Support\Icons::svg('cart', 16).' Cart <span class="mc-cart-count" data-mc-cart-count>0</span></button>'
+            .'<button type="button" class="mc-btn mc-btn-primary mc-shop-cart-trigger" data-mc-open-cart>'.Icons::svg('cart', 16).' '.e(__('cms.sections.cart')).' <span class="mc-cart-count" data-mc-cart-count>0</span></button>'
             .'</div>';
 
         if ($products->isEmpty()) {
-            return '<div class="mc-container">'.self::renderSectionHeader($d).'<div class="mc-empty-note">No products yet — add products in Admin &rarr; Products.</div></div>';
+            return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_no_products');
         }
 
         $categories = $products->pluck('category')->filter()->unique()->values()->all();
         $filterBar = '';
         if ($showFilters && count($categories) > 1) {
-            $filterBar = '<div class="mc-filters" data-mc-shop-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">All</button>';
+            $filterBar = '<div class="mc-filters" data-mc-shop-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">'.e(__('cms.sections.all')).'</button>';
             foreach ($categories as $cat) {
                 $filterBar .= '<button type="button" class="mc-filter-btn" data-filter="'.e((string) $cat).'">'.e((string) $cat).'</button>';
             }
@@ -739,8 +809,8 @@ class SectionRenderer
             $grid .= '<article class="mc-product-card" data-category="'.e($cat).'">'
                 .'<div class="mc-product-img">'
                 .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 50vw').' alt="'.e($p->name).'" loading="lazy">' : '<div class="mc-product-fallback">'.e($p->name).'</div>')
-                .($p->stock_status === Product::STOCK_LOW_STOCK ? '<span class="mc-badge mc-badge-warn">Low Stock</span>' : '')
-                .($p->stock_status === Product::STOCK_OUT_OF_STOCK ? '<span class="mc-badge mc-badge-danger">Out of Stock</span>' : '')
+                .($p->stock_status === Product::STOCK_LOW_STOCK ? '<span class="mc-badge mc-badge-warn">'.e(__('cms.sections.low_stock')).'</span>' : '')
+                .($p->stock_status === Product::STOCK_OUT_OF_STOCK ? '<span class="mc-badge mc-badge-danger">'.e(__('cms.sections.out_of_stock')).'</span>' : '')
                 .'</div><div class="mc-product-body">'
                 .'<div class="mc-gal-cat">'.e($cat).'</div>'
                 .'<h3 class="mc-card-title">'.e($p->name).'</h3>'
@@ -749,8 +819,8 @@ class SectionRenderer
                 .($compare ? '<s>'.e($compare).'</s>' : '')
                 .'</div>'
                 .($available
-                    ? '<button type="button" class="mc-btn mc-btn-primary mc-btn-full" data-mc-add-cart data-id="'.$p->id.'" data-name="'.e($p->name).'" data-price="'.$p->price_sen.'">+ Add to Cart</button>'
-                    : '<button type="button" class="mc-btn mc-btn-outline mc-btn-full" disabled>Out of Stock</button>')
+                    ? '<button type="button" class="mc-btn mc-btn-primary mc-btn-full" data-mc-add-cart data-id="'.$p->id.'" data-name="'.e($p->name).'" data-price="'.$p->price_sen.'">+ '.e(__('cms.sections.add_to_cart')).'</button>'
+                    : '<button type="button" class="mc-btn mc-btn-outline mc-btn-full" disabled>'.e(__('cms.sections.out_of_stock')).'</button>')
                 .'</div></article>';
         }
         $grid .= '</div>';
@@ -761,6 +831,9 @@ class SectionRenderer
     /** @param array<string, mixed> $d */
     private static function renderLatestNews(array $d): string
     {
+        if (! Cms::moduleEnabled('blog')) {
+            return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_module_off');
+        }
         $limit = max(1, min(12, (int) ($d['limit'] ?? 3)));
         $showCategories = (bool) ($d['show_categories'] ?? false);
         $activeCat = trim((string) request()->query('category', ''));
@@ -784,9 +857,11 @@ class SectionRenderer
                 ->pluck('category')
                 ->all();
             if ($cats !== []) {
-                $filterBar = '<div class="mc-filters"><a href="'.e(route('home')).'" class="mc-filter-btn'.($activeCat === '' ? ' is-active' : '').'">All</a>';
+                // Filter on the page the section sits on, not always on the home page.
+                $here = url()->current();
+                $filterBar = '<div class="mc-filters"><a href="'.e($here).'" class="mc-filter-btn'.($activeCat === '' ? ' is-active' : '').'">'.e(__('cms.sections.all')).'</a>';
                 foreach ($cats as $cat) {
-                    $filterBar .= '<a href="'.e(route('home', ['category' => $cat])).'" class="mc-filter-btn'.($activeCat === $cat ? ' is-active' : '').'">'.e($cat).'</a>';
+                    $filterBar .= '<a href="'.e($here.'?'.http_build_query(['category' => $cat])).'" class="mc-filter-btn'.($activeCat === $cat ? ' is-active' : '').'">'.e($cat).'</a>';
                 }
                 $filterBar .= '</div>';
             }
@@ -799,7 +874,7 @@ class SectionRenderer
         $cards = '';
         foreach ($posts as $post) {
             $img = $post->featuredImageUrl();
-            $date = ($post->published_at ?? $post->created_at)->format('d M Y');
+            $date = Cms::localTime($post->published_at ?? $post->created_at)->format('d M Y');
             $initial = strtoupper(substr($post->title, 0, 1) ?: 'N');
             $cards .= '<article class="mc-news-card">'
                 .'<a href="'.e($post->publicUrl()).'" class="mc-news-thumb">'
@@ -868,6 +943,17 @@ HTML;
             ? '<p class="mc-checkout-msg is-error">'.e(__('cms.shop.checkout_closed')).'</p>'
             : '';
         $submitDisabled = $methods === [] ? ' disabled' : '';
+        $t = fn (string $key): string => e(__('cms.sections.'.$key));
+        $lCart = $t('shopping_cart');
+        $lClose = $t('close');
+        $lTotal = $t('total');
+        $lName = $t('full_name');
+        $lPhone = $t('phone');
+        $lAddress = $t('address_optional');
+        $lPlace = $t('place_order');
+        $lEmpty = $t('cart_empty');
+        $lFailed = $t('checkout_failed');
+        $lPlaced = $t('order_placed');
 
         $methodRadios = '';
         foreach ($methods as $idx => $m) {
@@ -876,24 +962,24 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}">
-    <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}" data-empty-label="{$lEmpty}" data-failed-label="{$lFailed}" data-placed-label="{$lPlaced}">
+    <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="{$lCart}">
         <div class="mc-drawer-head">
-            <h3>Shopping Cart</h3>
-            <button type="button" class="mc-drawer-close" data-mc-close-cart aria-label="Close">&times;</button>
+            <h3>{$lCart}</h3>
+            <button type="button" class="mc-drawer-close" data-mc-close-cart aria-label="{$lClose}">&times;</button>
         </div>
         <div id="mc-cart-items" class="mc-drawer-body"></div>
         <form id="mc-checkout-form" class="mc-drawer-foot">
-            <div class="mc-cart-total"><span>Total</span><strong id="mc-cart-total-val">{$currency} 0.00</strong></div>
-            <div class="mc-field"><input type="text" name="customer_name" required placeholder="Full Name *"></div>
-            <div class="mc-field"><input type="text" name="customer_phone" required placeholder="Phone / WhatsApp *"></div>
+            <div class="mc-cart-total"><span>{$lTotal}</span><strong id="mc-cart-total-val">{$currency} 0.00</strong></div>
+            <div class="mc-field"><input type="text" name="customer_name" required placeholder="{$lName} *" aria-label="{$lName}"></div>
+            <div class="mc-field"><input type="text" name="customer_phone" required placeholder="{$lPhone} *" aria-label="{$lPhone}"></div>
             {$emailField}
-            <div class="mc-field"><input type="text" name="customer_address" placeholder="Delivery Address (Optional)"></div>
+            <div class="mc-field"><input type="text" name="customer_address" placeholder="{$lAddress}" aria-label="{$lAddress}"></div>
             <input type="text" name="_hp_website" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="mc-pay-list">{$methodRadios}</div>
             {$closed}
             <div id="mc-checkout-msg" class="mc-checkout-msg" hidden></div>
-            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full"{$submitDisabled}>Place Order</button>
+            <button type="submit" class="mc-btn mc-btn-primary mc-btn-full"{$submitDisabled}>{$lPlace}</button>
         </form>
     </aside>
 </div>

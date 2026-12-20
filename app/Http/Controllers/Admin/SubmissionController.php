@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FormSubmission;
 use App\Models\SecurityLog;
+use App\Support\Cms;
 use App\Support\Export\CsvExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ class SubmissionController extends Controller
             array_merge(['Date', 'Form', 'Page'], $fields),
             $query,
             fn (FormSubmission $s) => array_merge(
-                [$s->created_at?->format('Y-m-d H:i'), $s->form_title ?: $s->addon_slug, $s->page_url],
+                [Cms::localTime($s->created_at)?->format('Y-m-d H:i'), $s->form_title ?: $s->addon_slug, $s->page_url],
                 array_map(fn ($f) => is_scalar($v = ((array) $s->data)[$f] ?? '') ? $v : json_encode($v), $fields),
             ),
         );

@@ -3,6 +3,7 @@
 @section('title', __('cms.products.title'))
 
 @section('content')
+    @include('admin.shop._closed-notice')
     <div class="page-header">
         <div>
             <h1 class="page-title">{{ __('cms.products.title') }}</h1>
@@ -73,7 +74,7 @@
                                 <td>
                                     <div class="btn-group">
                                         <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-secondary btn-sm">{{ __('cms.common.edit') }}</a>
-                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete this product?">
+                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="{{ __('cms.products.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

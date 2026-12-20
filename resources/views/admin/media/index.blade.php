@@ -10,6 +10,23 @@
         </div>
     </div>
 
+    @if($inUse = session('media_in_use'))
+        <div class="alert alert-warning" role="alert">
+            <p style="margin:0 0 8px;">{{ __('cms.media.in_use', ['name' => $inUse['name']]) }}</p>
+            <ul style="margin:0 0 12px;padding-left:20px;">
+                @foreach($inUse['places'] as $place)
+                    <li>{{ $place }}</li>
+                @endforeach
+            </ul>
+            <form method="POST" action="{{ route('admin.media.destroy', $inUse['id']) }}">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="confirm_in_use" value="1">
+                <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.media.delete_anyway') }}</button>
+            </form>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.media.upload_heading') }}</h2>

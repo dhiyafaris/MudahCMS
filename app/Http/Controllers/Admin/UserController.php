@@ -56,7 +56,7 @@ class UserController extends Controller
             'email' => $validated['email'],
             'role' => $validated['role'],
             'password' => $validated['password'],
-            'is_active' => $request->boolean('is_active', true),
+            'is_active' => $request->boolean('is_active'),
         ]);
 
         SecurityLog::record('user_created', 'info', $request->user(), $request->user()?->email, "Created user {$created->email} ({$created->role}).");
@@ -165,7 +165,7 @@ class UserController extends Controller
         SessionList::endAllFor($user);
 
         SecurityLog::record('2fa_reset_by_admin', 'warning', $admin, $admin->email, "Reset 2FA ({$oldMethod}) for {$user->email} and signed them out.");
-        NotificationService::notifySecurityAlert('2FA reset by Super Admin', "{$admin->email} reset two-factor sign-in for {$user->email}.");
+        NotificationService::notifySecurityAlert(__('cms.mail.alert_2fa_reset'), __('cms.mail.alert_2fa_reset_body', ['admin' => $admin->email, 'user' => $user->email]));
 
         return redirect()
             ->route('admin.users.edit', $user)

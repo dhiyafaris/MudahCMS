@@ -8,14 +8,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', $panelBrand) }}</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3EM%3C/text%3E%3C/svg%3E">
+    <link rel="icon" href="{{ \App\Support\Cms::faviconHref(\App\Support\Cms::clientBrandName()) }}">
     <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}?v={{ @filemtime(public_path('cms-assets/admin.css')) ?: 1 }}">
 </head>
 <body>
 <div class="admin-shell">
     <div id="admin-sidebar-backdrop" class="sidebar-backdrop"></div>
 
-    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="{{ __('cms.nav.admin_navigation') }}">
         @php
             $enabledModules = \App\Support\Cms::enabledModules();
         @endphp
@@ -149,6 +149,12 @@
                 </div>
             @endif
 
+            @if(session('error'))
+                <div class="alert alert-danger" role="alert">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="alert alert-danger" role="alert">
                     <ul>
@@ -192,7 +198,12 @@
         </div>
         <div class="admin-modal-body">
             <div id="admin-picker-tab-library">
+                <input type="search" id="admin-picker-search" class="form-control" style="margin-bottom:12px;"
+                    placeholder="{{ __('cms.media.search_placeholder') }}" aria-label="{{ __('cms.media.search_placeholder') }}">
                 <div id="admin-picker-grid" class="picker-grid"></div>
+                <div style="text-align:center;margin-top:12px;">
+                    <button type="button" id="admin-picker-more" class="btn btn-secondary btn-sm" hidden>{{ __('cms.media.load_more') }}</button>
+                </div>
             </div>
             <div id="admin-picker-tab-upload" hidden>
                 <div class="form-group">
@@ -209,6 +220,62 @@
     </div>
 </div>
 
+@php
+    // Admin script text, keyed by its English wording (English is the fallback in admin.js).
+    $adminUiText = [
+        'Loading...' => __('cms.media.js_loading'),
+        'Failed to load media library.' => __('cms.media.js_load_failed'),
+        'Please select an image file first.' => __('cms.media.js_select_first'),
+        'Uploading...' => __('cms.media.js_uploading'),
+        'Upload failed.' => __('cms.media.js_upload_failed'),
+        'Copy URL:' => __('cms.media.js_copy_url_prompt'),
+        'Text formatting' => __('cms.common.wysiwyg_toolbar'),
+        'Text style' => __('cms.common.wysiwyg_text_style'),
+        'Paragraph' => __('cms.common.wysiwyg_paragraph'),
+        'Heading 2' => __('cms.common.wysiwyg_h2'),
+        'Heading 3' => __('cms.common.wysiwyg_h3'),
+        'Heading 4' => __('cms.common.wysiwyg_h4'),
+        'Quote' => __('cms.common.wysiwyg_quote'),
+        'Code Block' => __('cms.common.wysiwyg_code_block'),
+        'Bold (Ctrl+B)' => __('cms.common.wysiwyg_bold'),
+        'Italic (Ctrl+I)' => __('cms.common.wysiwyg_italic'),
+        'Underline (Ctrl+U)' => __('cms.common.wysiwyg_underline'),
+        'Strikethrough' => __('cms.common.wysiwyg_strike'),
+        'Inline Code' => __('cms.common.wysiwyg_inline_code'),
+        'Clear Formatting' => __('cms.common.wysiwyg_clear'),
+        'Text Color' => __('cms.common.wysiwyg_text_color'),
+        'Highlight Color' => __('cms.common.wysiwyg_highlight'),
+        'Align Left' => __('cms.common.wysiwyg_align_left'),
+        'Align Center' => __('cms.common.wysiwyg_align_center'),
+        'Align Right' => __('cms.common.wysiwyg_align_right'),
+        'Justify' => __('cms.common.wysiwyg_justify'),
+        'Bullet List' => __('cms.common.wysiwyg_bullets'),
+        'Numbered List' => __('cms.common.wysiwyg_numbers'),
+        'Horizontal Line' => __('cms.common.wysiwyg_hr'),
+        'Table' => __('cms.common.wysiwyg_table'),
+        'Insert Table' => __('cms.common.wysiwyg_insert_table'),
+        'Table size (rows x columns, e.g. 3x3):' => __('cms.common.wysiwyg_table_prompt'),
+        'Header' => __('cms.common.wysiwyg_table_header'),
+        'Cell' => __('cms.common.wysiwyg_table_cell'),
+        'https://example.com or /about' => __('cms.common.wysiwyg_link_placeholder'),
+        'New tab' => __('cms.common.wysiwyg_new_tab'),
+        'Apply' => __('cms.common.wysiwyg_apply'),
+        'Unlink' => __('cms.common.wysiwyg_unlink'),
+        'Link' => __('cms.common.wysiwyg_link'),
+        'Insert / Edit Link' => __('cms.common.wysiwyg_link_title'),
+        'Image' => __('cms.common.wysiwyg_image'),
+        'Insert Image from Media Library' => __('cms.common.wysiwyg_image_title'),
+        'Shortcode' => __('cms.common.wysiwyg_shortcode'),
+        'Insert Add-on Shortcode' => __('cms.common.wysiwyg_shortcode_title'),
+        'Enter Add-on slug (e.g. contact-form):' => __('cms.common.wysiwyg_shortcode_prompt'),
+        'Undo' => __('cms.common.wysiwyg_undo'),
+        'Redo' => __('cms.common.wysiwyg_redo'),
+        'Toggle HTML Source View' => __('cms.common.wysiwyg_source'),
+        'Copied!' => __('cms.common.copied'),
+    ];
+@endphp
+<script id="admin-error-fields" type="application/json">{!! json_encode(array_keys($errors->getMessages()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+<script id="admin-i18n-json" type="application/json">{!! json_encode($adminUiText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
 </body>
 </html>

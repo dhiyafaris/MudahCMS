@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\AddonManager;
 use App\Support\Cms;
@@ -142,7 +141,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
         $capturedTelegramOtp = '';
         Http::fake([
             'api.telegram.org/*' => function ($request) use (&$capturedTelegramOtp) {
-                if (preg_match('/Verification Code:\s*(\d{6})/', (string) ($request['text'] ?? ''), $m)) {
+                if (preg_match('/sign-in code:\s*(\d{6})/', (string) ($request['text'] ?? ''), $m)) {
                     $capturedTelegramOtp = $m[1];
                 }
 
@@ -214,7 +213,7 @@ class SecurityHardeningAndTwoFactorTest extends TestCase
         ]);
 
         // Brute-force Telegram alert was sent to Super Admin
-        Http::assertSent(fn ($req) => str_contains((string) ($req['text'] ?? ''), 'Brute-Force Login Lockout'));
+        Http::assertSent(fn ($req) => str_contains((string) ($req['text'] ?? ''), __('cms.mail.alert_lockout')));
 
         // Super Admin sees Audit Log in System & Backup and can clear it
         $admin = User::where('email', $email)->firstOrFail();

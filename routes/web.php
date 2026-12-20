@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BioLinkController;
 use App\Http\Controllers\Admin\ContentBlockController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ExtensionReplaceController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\MediaController;
@@ -22,7 +23,6 @@ use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
 use App\Http\Controllers\Admin\TwoFactorController;
-use App\Http\Controllers\Admin\ExtensionReplaceController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Api\InlineEditorController;
@@ -70,7 +70,7 @@ Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
 
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:shop-checkout')
     ->name('cms.shop.checkout');
 Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
     ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])

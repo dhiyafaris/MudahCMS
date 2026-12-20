@@ -6,7 +6,7 @@
     <div class="page-header">
         <div>
             <h1 class="page-title">{{ $theme['name'] }} (<code>themes/{{ $theme['slug'] }}</code>)</h1>
-            <p class="page-subtitle">Safe Zero-PHP Template &amp; CSS Editor — every save is automatically scanned for syntax &amp; security and snapshotted for 1-click rollback.</p>
+            <p class="page-subtitle">{{ __('cms.studio.theme_editor_subtitle') }}</p>
         </div>
         <div class="btn-group">
             <a href="{{ route('admin.themes.index') }}" class="btn btn-secondary">&larr; {{ __('cms.common.back') }}</a>
@@ -17,7 +17,7 @@
     <div class="form-layout-sidebar">
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">Editing: <code>{{ $selectedFile }}</code></h2>
+                <h2 class="card-title">{{ __('cms.studio.editing') }} <code>{{ $selectedFile }}</code></h2>
                 <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
             </div>
             <div class="card-body">
@@ -30,6 +30,10 @@
                             @endforeach
                         </ul>
                     </div>
+                @endif
+
+                @if($theme['slug'] === 'starter')
+                    <div class="alert alert-warning" role="status">{{ __('cms.studio.built_in_warning') }}</div>
                 @endif
 
                 <form method="POST" action="{{ route('admin.themes.editor.save', $theme['slug']) }}">
@@ -47,7 +51,7 @@
                         >{{ old('content', $content) }}</textarea>
                     </div>
 
-                    <button type="submit" class="btn btn-primary">Validate &amp; {{ __('cms.common.save') }}</button>
+                    <button type="submit" class="btn btn-primary">{{ __('cms.studio.validate_save') }}</button>
                 </form>
             </div>
         </div>
@@ -55,7 +59,7 @@
         <div>
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Theme Files</h2>
+                    <h2 class="card-title">{{ __('cms.studio.theme_files') }}</h2>
                 </div>
                 <div class="card-body" style="padding:12px;">
                     <div style="display:grid;gap:6px;">
@@ -72,31 +76,31 @@
 
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Safe Tag Cheat Sheet</h2>
+                    <h2 class="card-title">{{ __('cms.studio.cheat_sheet') }}</h2>
                 </div>
                 <div class="card-body" style="font-size:13px;display:grid;gap:8px;">
-                    <div><code>@{{ site.title }}</code> — Website title</div>
-                    <div><code>@{{ cms.text('key', 'Default') }}</code> — Inline text</div>
-                    <div><code>@{{{ cms.richtext('key', '&lt;p&gt;...&lt;/p&gt;') }}}</code> — Rich text</div>
-                    <div><code>@{{{ cms.attr('key', 'text', 'Label') }}}</code> — Click-to-edit hook</div>
-                    <div><code>@{{ cms.image('key', 'images/hero.svg') }}</code> — Swappable image</div>
-                    <div><code>@{{{ addon('contact-form') }}}</code> — Embed Add-on</div>
-                    <div><code>@{{#each latest_posts}} ... @{{/each}}</code> — Loop posts</div>
+                    <div><code>@{{ site.title }}</code> — {{ __('cms.studio.tag_site_title') }}</div>
+                    <div><code>@{{ cms.text('key', 'Default') }}</code> — {{ __('cms.studio.tag_inline_text') }}</div>
+                    <div><code>@{{{ cms.richtext('key', '&lt;p&gt;...&lt;/p&gt;') }}}</code> — {{ __('cms.studio.tag_rich_text') }}</div>
+                    <div><code>@{{{ cms.attr('key', 'text', 'Label') }}}</code> — {{ __('cms.studio.tag_edit_hook') }}</div>
+                    <div><code>@{{ cms.image('key', 'images/hero.svg') }}</code> — {{ __('cms.studio.tag_image') }}</div>
+                    <div><code>@{{{ addon('contact-form') }}}</code> — {{ __('cms.studio.tag_addon') }}</div>
+                    <div><code>@{{#each latest_posts}} ... @{{/each}}</code> — {{ __('cms.studio.tag_loop_posts') }}</div>
                 </div>
             </div>
 
             @if($revisions->isNotEmpty())
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">File Snapshots</h2>
+                        <h2 class="card-title">{{ __('cms.studio.file_snapshots') }}</h2>
                     </div>
                     <div class="card-body" style="padding:14px;display:grid;gap:10px;">
                         @foreach($revisions as $rev)
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;">
-                                <span>{{ $rev->created_at->format('d M, H:i') }}</span>
+                                <span>{{ \App\Support\Cms::localTime($rev->created_at)->format('d M, H:i') }}</span>
                                 <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
+                                    <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.studio.restore') }}</button>
                                 </form>
                             </div>
                         @endforeach

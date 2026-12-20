@@ -30,7 +30,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.5`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.6`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -71,7 +71,9 @@ What the site does: it downloads the upgrade ZIP from GitHub and refuses it unle
 
 If one-click is not possible on your hosting (no PHP zip extension, folders not writable, or the site cannot reach itself over the web), the card says why: use the steps below instead.
 
-> **Stuck on the "Updating" page** (for example the browser was closed halfway)? Open `/admin/system` in the same browser and click **Continue the update**. From another browser, delete `storage/framework/down` and `storage/framework/maintenance.php` in File Manager; the old files are kept in `storage/app/private/update/rollback/files`.
+> **Stuck on the "Updating" page** (for example the browser was closed halfway)? Open `/admin/system` in the same browser and click **Continue the update**: it finishes the update, or puts the old files back if the server stopped it part-way. From another browser, delete `storage/framework/down` and `storage/framework/maintenance.php` in File Manager first, then do the same; the old files stay in `storage/app/private/update/rollback/files` until then.
+>
+> **Updating by hand with the ZIP** replaces `.htaccess`. If cPanel's MultiPHP Manager set your PHP version, open it again afterwards and click **Apply** for your domain (one-click updates from v1.1.6 keep that setting by themselves).
 
 #### Update by hand (any version)
 
@@ -167,7 +169,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.5`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.6`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).

@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\SecurityLog;
 use App\Models\User;
+use App\Support\Cms;
 use App\Support\NotificationService;
 use App\Support\Security\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -38,7 +38,7 @@ class PasswordResetController extends Controller
 
         // One link per account per minute (the broker's own throttle); inactive accounts get nothing.
         if ($user && $user->is_active && ! $broker->getRepository()->recentlyCreatedToken($user)) {
-            $url = self::linkFromSiteUrl(fn () => route('password.reset', ['token' => $broker->createToken($user), 'email' => $user->email]));
+            $url = Cms::siteLink(fn () => route('password.reset', ['token' => $broker->createToken($user), 'email' => $user->email]));
             // Sent after the response, so a slow mail server cannot reveal which emails have accounts.
             defer(fn () => NotificationService::sendPasswordResetLink($user, $url));
             SecurityLog::record('password_reset_requested', 'info', $user, $user->email, 'Reset link sent by email.');
@@ -46,29 +46,6 @@ class PasswordResetController extends Controller
 
         // The same answer whether or not the email has an account.
         return back()->with('status', __('cms.auth.reset_link_sent'));
-    }
-
-    /**
-     * Build an emailed link from the site address saved at install (APP_URL), not from the request's
-     * Host header: a forged Host must not turn the owner's reset email into a link to another site.
-     * Falls back to the request when APP_URL is still a placeholder.
-     */
-    private static function linkFromSiteUrl(callable $build): string
-    {
-        $root = rtrim((string) config('app.url'), '/');
-        $host = strtolower((string) parse_url($root, PHP_URL_HOST));
-        if ($host === '' || in_array($host, ['localhost', '127.0.0.1', 'yourdomain.com'], true)) {
-            return $build();
-        }
-
-        URL::forceRootUrl($root);
-        URL::forceScheme((string) parse_url($root, PHP_URL_SCHEME));
-        try {
-            return $build();
-        } finally {
-            URL::forceRootUrl(null);
-            URL::forceScheme(null);
-        }
     }
 
     public function showReset(Request $request, string $token): View
@@ -114,7 +91,7 @@ class PasswordResetController extends Controller
         AuthController::clearAccountLock($resetUser->email);
         SecurityLog::record('password_reset', 'warning', $resetUser, $resetUser->email, 'Password changed with an email reset link.');
         if ($resetUser->isSuperAdmin()) {
-            NotificationService::notifySecurityAlert('Super Admin password reset', "Account: {$resetUser->email}\nIP: ".$request->ip());
+            NotificationService::notifySecurityAlert(__('cms.mail.alert_password_reset'), __('cms.mail.alert_password_reset_body', ['email' => $resetUser->email, 'ip' => $request->ip()]));
         }
 
         return redirect()->route('login')->with('status', __('cms.auth.reset_done'));

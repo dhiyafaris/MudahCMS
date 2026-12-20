@@ -24,7 +24,7 @@
                 <form method="POST" action="{{ route('admin.themes.duplicate') }}">
                     @csrf
                     <div class="form-group">
-                        <label class="form-label" for="source_slug">Clone From</label>
+                        <label class="form-label" for="source_slug">{{ __('cms.studio.clone_from') }}</label>
                         <select id="source_slug" name="source_slug" class="form-select">
                             @foreach($themes as $slug => $meta)
                                 <option value="{{ $slug }}">{{ $meta['name'] }} ({{ $slug }})</option>
@@ -32,15 +32,15 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="new_name">New Theme Name</label>
-                        <input id="new_name" type="text" name="new_name" value="{{ old('new_name') }}" class="form-control" placeholder="e.g. Clinic Harmony Theme" required>
+                        <label class="form-label" for="new_name">{{ __('cms.studio.new_theme_name') }}</label>
+                        <input id="new_name" type="text" name="new_name" value="{{ old('new_name') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'Clinic Harmony Theme']) }}" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="new_slug">Folder Slug</label>
-                        <input id="new_slug" type="text" name="new_slug" value="{{ old('new_slug') }}" class="form-control" placeholder="e.g. clinic-harmony" required>
-                        <span class="form-help">Letters, numbers, dashes only. Created at <code>themes/&lt;slug&gt;/</code>.</span>
+                        <label class="form-label" for="new_slug">{{ __('cms.studio.folder_slug') }}</label>
+                        <input id="new_slug" type="text" name="new_slug" value="{{ old('new_slug') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'clinic-harmony']) }}" required>
+                        <span class="form-help">{!! __('cms.studio.theme_slug_help', ['path' => '<code>themes/&lt;slug&gt;/</code>']) !!}</span>
                     </div>
-                    <button type="submit" class="btn btn-primary">+ Create Safe Theme</button>
+                    <button type="submit" class="btn btn-primary">+ {{ __('cms.studio.create_theme_btn') }}</button>
                 </form>
             </div>
         </div>
@@ -53,11 +53,11 @@
                 <form method="POST" action="{{ route('admin.themes.upload') }}" enctype="multipart/form-data">
                     @csrf
                     <div class="form-group">
-                        <label class="form-label" for="theme_zip">Theme ZIP Package</label>
+                        <label class="form-label" for="theme_zip">{{ __('cms.studio.theme_zip_label') }}</label>
                         <input id="theme_zip" type="file" name="theme_zip" accept=".zip" class="form-control" required>
                         <span class="form-help">{{ __('cms.studio.upload_theme_help') }}</span>
                     </div>
-                    <button type="submit" class="btn btn-secondary">Scan &amp; Install Theme ZIP</button>
+                    <button type="submit" class="btn btn-secondary">{{ __('cms.studio.install_theme_zip') }}</button>
                 </form>
             </div>
         </div>
@@ -65,14 +65,14 @@
 
     <div class="card">
         <div class="card-header">
-            <h2 class="card-title">Installed Zero-PHP Themes ({{ count($themes) }})</h2>
+            <h2 class="card-title">{{ __('cms.studio.installed_themes', ['count' => count($themes)]) }}</h2>
         </div>
         <div class="table-responsive">
             <table class="admin-table">
                 <thead>
                     <tr>
-                        <th>Theme</th>
-                        <th>Security Status</th>
+                        <th>{{ __('cms.studio.col_theme') }}</th>
+                        <th>{{ __('cms.studio.col_security') }}</th>
                         <th>{{ __('cms.common.actions') }}</th>
                     </tr>
                 </thead>

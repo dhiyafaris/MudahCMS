@@ -92,6 +92,17 @@ final class BackupManager
             $name = $base.'-'.$i.'.sqlite';
         }
 
+        // A copy needs about the database's size in free space; a full disk mid-copy would leave a
+        // broken backup and could stop the site writing at all.
+        $source = self::databasePath();
+        if ($source !== null && File::isFile($source) && function_exists('disk_free_space')) {
+            File::ensureDirectoryExists(self::directory(), 0755);
+            $free = @disk_free_space(self::directory());
+            if ($free !== false && $free < File::size($source) * 1.2 + 20 * 1024 * 1024) {
+                throw new RuntimeException(__('cms.system.backup_no_space'));
+            }
+        }
+
         self::snapshotTo(self::directory().'/'.$name);
         self::rotate();
 
@@ -169,9 +180,11 @@ final class BackupManager
     /**
      * Checks that a file is a healthy Mudah CMS SQLite database. Returns an error message, or null.
      */
-    public static function inspect(string $path): ?string
+    public static function inspect(string $path, bool $uploaded = false): ?string
     {
-        if (! File::isFile($path) || File::size($path) === 0 || File::size($path) > self::MAX_RESTORE_BYTES) {
+        // The size cap is for uploads. A backup this site saved itself is restored whatever its
+        // size, or a large site could make backups it can never put back.
+        if (! File::isFile($path) || File::size($path) === 0 || ($uploaded && File::size($path) > self::MAX_RESTORE_BYTES)) {
             return __('cms.system.restore_bad_file');
         }
 
@@ -265,8 +278,13 @@ final class BackupManager
         File::copy($source, $staging);
 
         DB::disconnect();
+        // The live database's side files belong to it: set them aside (not deleted) so a failed
+        // swap can give them back and the live database stays exactly as it was.
+        $aside = [];
         foreach (['-wal', '-shm', '-journal'] as $suffix) {
-            File::delete($target.$suffix);
+            if (File::exists($target.$suffix) && @rename($target.$suffix, $staging.$suffix.'-live')) {
+                $aside[$target.$suffix] = $staging.$suffix.'-live';
+            }
         }
         // Windows refuses the rename while another process has the file open, so try a few times;
         // never fall back to copying over the live file, which could leave it half written.
@@ -277,11 +295,18 @@ final class BackupManager
                 usleep(200_000);
             }
         }
-        DB::reconnect();
         if (! $swapped) {
+            foreach ($aside as $original => $moved) {
+                @rename($moved, $original);
+            }
+            DB::reconnect();
             File::delete($staging);
             throw new RuntimeException('The database file is in use and could not be replaced. Nothing was changed.');
         }
+        foreach ($aside as $moved) {
+            File::delete($moved);
+        }
+        DB::reconnect();
     }
 
     private static function rotate(): void

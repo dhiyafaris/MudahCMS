@@ -138,7 +138,7 @@ class AiThemeStudioController extends Controller
                 $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt);
                 $attemptResult = $this->parseAndApply($slug, $repairedRaw, $request->user()?->id, $publishNow, $author);
             } catch (Throwable $e) {
-                return back()->withInput()->withErrors(['prompt' => 'Repair attempt failed: '.$e->getMessage()]);
+                return back()->withInput()->withErrors(['prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);
             }
         }
 
@@ -332,7 +332,7 @@ class AiThemeStudioController extends Controller
                 $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
                 $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $request->user()?->id, $author);
             } catch (Throwable $e) {
-                return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => 'Repair attempt failed: '.$e->getMessage()]);
+                return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);
             }
         }
 

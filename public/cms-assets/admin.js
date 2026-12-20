@@ -8,6 +8,33 @@
 (function () {
     'use strict';
 
+    // Translated UI text from the admin layout, keyed by the English wording (English is the fallback).
+    const uiText = (() => {
+        const el = document.getElementById('admin-i18n-json');
+        try { return el ? JSON.parse(el.textContent || '{}') : {}; } catch (e) { return {}; }
+    })();
+    const T = (text) => (Object.prototype.hasOwnProperty.call(uiText, text) ? uiText[text] : text);
+    const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    // Fields the server rejected: mark them for screen readers and move focus to the first one.
+    (() => {
+        const el = document.getElementById('admin-error-fields');
+        let names = [];
+        try { names = el ? JSON.parse(el.textContent || '[]') : []; } catch (e) { names = []; }
+        let first = null;
+        names.forEach((name) => {
+            // "items.0.qty" arrives as a dotted name; form fields use items[0][qty].
+            const parts = String(name).split('.');
+            const field = parts[0] + parts.slice(1).map((p) => '[' + p + ']').join('');
+            document.querySelectorAll('[name="' + CSS.escape(field) + '"], [name="' + CSS.escape(field + '[]') + '"]').forEach((input) => {
+                if (input.type === 'hidden') return;
+                input.setAttribute('aria-invalid', 'true');
+                if (!first) first = input;
+            });
+        });
+        if (first && typeof first.focus === 'function') first.focus({ preventScroll: true });
+    })();
+
     // 1. Mobile Sidebar Drawer
     const menuBtn = document.getElementById('admin-mobile-menu-btn');
     const sidebar = document.getElementById('admin-sidebar');
@@ -109,20 +136,41 @@
         }
     }
 
-    async function fetchPickerMedia() {
+    const pickerSearch = document.getElementById('admin-picker-search');
+    const pickerMore = document.getElementById('admin-picker-more');
+    let pickerPage = 1;
+    let pickerTerm = '';
+    let pickerRequest = 0;
+
+    // Page 1 replaces the grid; "Load more" appends the next 60. The search box filters by name.
+    async function fetchPickerMedia(page = 1) {
         if (!modal || !pickerGrid) return;
-        const listUrl = modal.dataset.listUrl;
         const useLabel = modal.dataset.useLabel || 'Use Image';
         const emptyLabel = modal.dataset.emptyLabel || 'No images uploaded yet.';
+        const url = new URL(modal.dataset.listUrl, window.location.href);
+        // Page 1 starts a new list for what is typed now; later pages continue that same list.
+        if (page === 1) pickerTerm = pickerSearch ? pickerSearch.value.trim() : '';
+        const request = ++pickerRequest;
+        url.searchParams.set('page', String(page));
+        if (pickerTerm !== '') url.searchParams.set('q', pickerTerm);
 
-        pickerGrid.innerHTML = '<p style="color:#64748b;">Loading...</p>';
+        if (page === 1) {
+            pickerGrid.innerHTML = '<p style="color:#64748b;">' + escHtml(T('Loading...')) + '</p>';
+        }
+        if (pickerMore) pickerMore.disabled = true;
 
         try {
-            const res = await fetch(listUrl, { headers: { 'Accept': 'application/json' } });
+            const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
             const data = await res.json();
+            if (request !== pickerRequest) return; // a newer search or page has been asked for since
             const items = data.items || [];
+            pickerPage = page;
+            if (pickerMore) {
+                pickerMore.hidden = !data.has_more;
+                pickerMore.disabled = false;
+            }
 
-            if (items.length === 0) {
+            if (items.length === 0 && page === 1) {
                 const empty = document.createElement('p');
                 empty.style.color = '#64748b';
                 empty.textContent = emptyLabel;
@@ -130,7 +178,7 @@
                 return;
             }
 
-            pickerGrid.replaceChildren();
+            if (page === 1) pickerGrid.replaceChildren();
             items.forEach((item) => {
                 // Build with DOM APIs: file names come from uploaders and must never be parsed as HTML.
                 const card = document.createElement('div');
@@ -162,8 +210,28 @@
                 pickerGrid.appendChild(card);
             });
         } catch (err) {
-            pickerGrid.innerHTML = '<p style="color:#b91c1c;">Failed to load media library.</p>';
+            if (request !== pickerRequest) return;
+            if (pickerMore) pickerMore.disabled = false;
+            // A failed "Load more" keeps the images already shown; the button can be tried again.
+            if (page === 1) {
+                pickerGrid.innerHTML = '<p style="color:#b91c1c;">' + escHtml(T('Failed to load media library.')) + '</p>';
+            }
         }
+    }
+
+    if (pickerMore) {
+        pickerMore.addEventListener('click', () => {
+            // Typed a new search that hasn't run yet: start it instead of adding to the old list.
+            const typed = pickerSearch ? pickerSearch.value.trim() : '';
+            fetchPickerMedia(typed === pickerTerm ? pickerPage + 1 : 1);
+        });
+    }
+    if (pickerSearch) {
+        let searchTimer = null;
+        pickerSearch.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => fetchPickerMedia(1), 300);
+        });
     }
 
     if (modal) {
@@ -180,12 +248,12 @@
             uploadBtn.addEventListener('click', async () => {
                 const file = uploadInput.files && uploadInput.files[0];
                 if (!file) {
-                    uploadStatus.textContent = 'Please select an image file first.';
+                    uploadStatus.textContent = T('Please select an image file first.');
                     return;
                 }
 
                 uploadBtn.disabled = true;
-                uploadStatus.textContent = 'Uploading...';
+                uploadStatus.textContent = T('Uploading...');
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -202,7 +270,7 @@
 
                     if (!res.ok) {
                         const err = await res.json().catch(() => ({}));
-                        throw new Error(err.message || 'Upload failed.');
+                        throw new Error(err.message || T('Upload failed.'));
                     }
 
                     const data = await res.json();
@@ -211,7 +279,7 @@
                         closeMediaPicker();
                     }
                 } catch (err) {
-                    uploadStatus.textContent = err.message || 'Upload failed.';
+                    uploadStatus.textContent = err.message || T('Upload failed.');
                 } finally {
                     uploadBtn.disabled = false;
                 }
@@ -265,7 +333,7 @@
         const toolbar = document.createElement('div');
         toolbar.className = 'wysiwyg-toolbar';
         toolbar.setAttribute('role', 'toolbar');
-        toolbar.setAttribute('aria-label', 'Text formatting');
+        toolbar.setAttribute('aria-label', T('Text formatting'));
 
         const editor = document.createElement('div');
         editor.className = 'wysiwyg-editor';
@@ -321,8 +389,8 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'wysiwyg-btn' + (extraClass ? ' ' + extraClass : '');
-            btn.title = title;
-            btn.setAttribute('aria-label', title);
+            btn.title = T(title);
+            btn.setAttribute('aria-label', T(title));
             btn.innerHTML = html;
             btn.addEventListener('mousedown', (e) => {
                 e.preventDefault();
@@ -336,7 +404,7 @@
         // Block style selector
         const blockSelect = document.createElement('select');
         blockSelect.className = 'wysiwyg-select';
-        blockSelect.setAttribute('aria-label', 'Text style');
+        blockSelect.setAttribute('aria-label', T('Text style'));
         [
             ['P', 'Paragraph'],
             ['H2', 'Heading 2'],
@@ -347,7 +415,7 @@
         ].forEach(([val, label]) => {
             const opt = document.createElement('option');
             opt.value = val;
-            opt.textContent = label;
+            opt.textContent = T(label);
             blockSelect.appendChild(opt);
         });
         blockSelect.addEventListener('change', () => {
@@ -382,8 +450,8 @@
         const createColorControl = (labelHtml, title, cmd, defaultColor) => {
             const holder = document.createElement('label');
             holder.className = 'wysiwyg-color-btn';
-            holder.title = title;
-            holder.innerHTML = `${labelHtml}<input type="color" value="${defaultColor}" aria-label="${title}">`;
+            holder.title = T(title);
+            holder.innerHTML = `${labelHtml}<input type="color" value="${defaultColor}" aria-label="${escHtml(T(title))}">`;
             const colorInput = holder.querySelector('input');
             holder.addEventListener('mousedown', () => saveSelection());
             colorInput.addEventListener('input', () => {
@@ -411,19 +479,19 @@
         addBtn(ico('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'), 'Bullet List', () => exec('insertUnorderedList'));
         addBtn(ico('<line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'), 'Numbered List', () => exec('insertOrderedList'));
         addBtn('&mdash;', 'Horizontal Line', () => exec('insertHorizontalRule'));
-        addBtn('Table', 'Insert Table', () => {
+        addBtn(escHtml(T('Table')), 'Insert Table', () => {
             if (isSourceMode) return;
-            const dims = window.prompt('Table size (rows x columns, e.g. 3x3):', '3x3');
+            const dims = window.prompt(T('Table size (rows x columns, e.g. 3x3):'), '3x3');
             if (!dims) return;
             const m = dims.match(/(\d+)\s*[xX×, ]\s*(\d+)/);
             const rows = Math.max(1, Math.min(12, m ? parseInt(m[1], 10) : 3));
             const cols = Math.max(1, Math.min(8, m ? parseInt(m[2], 10) : 3));
             let html = '<table><thead><tr>';
-            for (let c = 1; c <= cols; c++) html += `<th>Header ${c}</th>`;
+            for (let c = 1; c <= cols; c++) html += `<th>${escHtml(T('Header'))} ${c}</th>`;
             html += '</tr></thead><tbody>';
             for (let r = 1; r <= rows; r++) {
                 html += '<tr>';
-                for (let c = 1; c <= cols; c++) html += '<td>Cell</td>';
+                for (let c = 1; c <= cols; c++) html += '<td>' + escHtml(T('Cell')) + '</td>';
                 html += '</tr>';
             }
             html += '</tbody></table><p><br></p>';
@@ -438,12 +506,12 @@
         linkBar.className = 'wysiwyg-subbar';
         linkBar.hidden = true;
         linkBar.innerHTML = `
-            <input type="text" class="form-control wysiwyg-link-url" placeholder="https://example.com or /about" style="flex:1;min-width:180px;padding:6px 10px;font-size:14px;">
+            <input type="text" class="form-control wysiwyg-link-url" placeholder="${escHtml(T('https://example.com or /about'))}" style="flex:1;min-width:180px;padding:6px 10px;font-size:14px;">
             <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;white-space:nowrap;">
-                <input type="checkbox" class="wysiwyg-link-blank"> New tab
+                <input type="checkbox" class="wysiwyg-link-blank"> ${escHtml(T('New tab'))}
             </label>
-            <button type="button" class="btn btn-primary btn-sm wysiwyg-link-apply">Apply</button>
-            <button type="button" class="btn btn-secondary btn-sm wysiwyg-link-remove">Unlink</button>
+            <button type="button" class="btn btn-primary btn-sm wysiwyg-link-apply">${escHtml(T('Apply'))}</button>
+            <button type="button" class="btn btn-secondary btn-sm wysiwyg-link-remove">${escHtml(T('Unlink'))}</button>
             <button type="button" class="btn btn-secondary btn-sm wysiwyg-link-cancel">&times;</button>
         `;
         const linkUrlInput = linkBar.querySelector('.wysiwyg-link-url');
@@ -477,7 +545,7 @@
             linkBar.hidden = true;
         });
 
-        addBtn('Link', 'Insert / Edit Link', () => {
+        addBtn(escHtml(T('Link')), 'Insert / Edit Link', () => {
             if (isSourceMode) return;
             linkBar.hidden = !linkBar.hidden;
             if (!linkBar.hidden) {
@@ -488,7 +556,7 @@
             }
         });
 
-        addBtn('Image', 'Insert Image from Media Library', () => {
+        addBtn(escHtml(T('Image')), 'Insert Image from Media Library', () => {
             if (isSourceMode) return;
             openMediaPicker((url, item) => {
                 restoreSelection();
@@ -498,9 +566,9 @@
             });
         });
 
-        addBtn('Shortcode', 'Insert Add-on Shortcode', () => {
+        addBtn(escHtml(T('Shortcode')), 'Insert Add-on Shortcode', () => {
             if (isSourceMode) return;
-            const slug = window.prompt('Enter Add-on slug (e.g. contact-form):', 'contact-form');
+            const slug = window.prompt(T('Enter Add-on slug (e.g. contact-form):'), 'contact-form');
             if (!slug) return;
             const clean = slug.trim().replace(/[^a-zA-Z0-9_-]/g, '');
             if (!clean) return;
@@ -556,14 +624,14 @@
     document.querySelectorAll('[data-copy-url]').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const url = btn.dataset.copyUrl;
-            const copiedText = btn.dataset.copiedText || 'Copied!';
+            const copiedText = btn.dataset.copiedText || T('Copied!');
             const origText = btn.textContent;
             try {
                 await navigator.clipboard.writeText(url);
                 btn.textContent = copiedText;
                 setTimeout(() => { btn.textContent = origText; }, 1800);
             } catch (err) {
-                window.prompt('Copy URL:', url);
+                window.prompt(T('Copy URL:'), url);
             }
         });
     });

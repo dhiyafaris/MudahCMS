@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\FormSubmission;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
 use App\Support\Security\SecretScrubber;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -24,7 +26,9 @@ use function Illuminate\Support\defer;
 class NotificationService
 {
     public const EMAIL_MODE_OFF = 'off';
+
     public const EMAIL_MODE_CPANEL = 'cpanel';
+
     public const EMAIL_MODE_SMTP = 'smtp';
 
     /**
@@ -135,13 +139,13 @@ class NotificationService
             return;
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $formTitle = (string) ($submission->form_title ?: 'Contact Form');
-        $subject = "[{$siteTitle}] New {$formTitle} Message";
+        $siteTitle = self::siteName();
+        $formTitle = (string) ($submission->form_title ?: __('cms.mail.contact_form'));
+        $subject = '['.$siteTitle.'] '.__('cms.mail.form_subject', ['form' => $formTitle]);
 
         $lines = [
-            "New message received on {$siteTitle}",
-            "Form: {$formTitle}",
+            __('cms.mail.form_intro', ['site' => $siteTitle]),
+            __('cms.mail.form_name', ['form' => $formTitle]),
             '----------------------------------------',
         ];
 
@@ -159,9 +163,9 @@ class NotificationService
 
         $lines[] = '----------------------------------------';
         if (! empty($submission->page_url)) {
-            $lines[] = 'Page: '.$submission->page_url;
+            $lines[] = __('cms.mail.form_page', ['url' => $submission->page_url]);
         }
-        $lines[] = 'Admin Inbox: '.route('admin.submissions.index');
+        $lines[] = __('cms.mail.manage_inbox').' '.Cms::siteLink(fn () => route('admin.submissions.index'));
 
         $body = implode("\n", $lines);
 
@@ -178,33 +182,35 @@ class NotificationService
             return;
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $currency = (string) Cms::setting('shop_currency', 'RM');
-        $totalFormatted = $order->formattedTotal($currency);
-        $subject = "[{$siteTitle}] New Order {$order->order_number} ({$totalFormatted})";
+        $siteTitle = self::siteName();
+        $currency = $order->currencySymbol();
+        $totalFormatted = $order->formattedTotal();
+        $subject = '['.$siteTitle.'] '.__('cms.mail.order_subject', ['number' => $order->order_number, 'total' => $totalFormatted]);
+        $method = (string) $order->payment_method;
+        $methodLabel = __('cms.shop.pay_'.($method === 'duitnow_qr' ? 'duitnow' : $method));
 
         $lines = [
-            "New order received on {$siteTitle}",
-            "Order #: {$order->order_number}",
-            "Total: {$totalFormatted}",
-            'Payment Method: '.strtoupper(str_replace('_', ' ', (string) $order->payment_method)),
+            __('cms.mail.order_intro', ['site' => $siteTitle]),
+            __('cms.mail.order_number', ['number' => $order->order_number]),
+            __('cms.mail.order_total', ['total' => $totalFormatted]),
+            __('cms.mail.order_method', ['method' => str_starts_with($methodLabel, 'cms.') ? $method : $methodLabel]),
             '----------------------------------------',
-            "Customer: {$order->customer_name}",
-            "Phone: {$order->customer_phone}",
+            __('cms.mail.order_customer', ['name' => $order->customer_name]),
+            __('cms.mail.order_phone', ['phone' => $order->customer_phone]),
         ];
 
         if (! empty($order->customer_email)) {
-            $lines[] = "Email: {$order->customer_email}";
+            $lines[] = __('cms.mail.order_email', ['email' => $order->customer_email]);
         }
         if (! empty($order->customer_address)) {
-            $lines[] = "Address: {$order->customer_address}";
+            $lines[] = __('cms.mail.order_address', ['address' => $order->customer_address]);
         }
         if (! empty($order->notes)) {
-            $lines[] = "Notes: {$order->notes}";
+            $lines[] = __('cms.mail.order_notes', ['notes' => $order->notes]);
         }
 
         $lines[] = '----------------------------------------';
-        $lines[] = 'Items:';
+        $lines[] = __('cms.mail.order_items');
         foreach ((array) $order->items_json as $item) {
             $qty = (int) ($item['qty'] ?? 1);
             $name = (string) ($item['name'] ?? 'Item');
@@ -212,7 +218,7 @@ class NotificationService
             $lines[] = "- {$qty}x {$name} ({$currency} {$sub})";
         }
         $lines[] = '----------------------------------------';
-        $lines[] = 'Manage Orders: '.route('admin.orders.index');
+        $lines[] = __('cms.mail.manage_orders').' '.Cms::siteLink(fn () => route('admin.orders.index'));
 
         $body = implode("\n", $lines);
         $replyTo = filter_var((string) $order->customer_email, FILTER_VALIDATE_EMAIL)
@@ -233,8 +239,8 @@ class NotificationService
             return;
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $siteTitle = self::siteName();
+        $currency = $order->currencySymbol();
         $lines = [
             __('cms.shop.receipt_intro', ['name' => $order->customer_name, 'site' => $siteTitle]),
             '',
@@ -244,7 +250,7 @@ class NotificationService
             $sub = number_format(((int) ($item['subtotal_sen'] ?? 0)) / 100, 2);
             $lines[] = '- '.(int) ($item['qty'] ?? 1).'x '.(string) ($item['name'] ?? '').' ('.$currency.' '.$sub.')';
         }
-        $lines[] = __('cms.shop.receipt_total', ['total' => $order->formattedTotal($currency)]);
+        $lines[] = __('cms.shop.receipt_total', ['total' => $order->formattedTotal()]);
         if ($statusUrl !== null) {
             $lines[] = '';
             $lines[] = __('cms.shop.receipt_status_link', ['days' => Order::STATUS_LINK_DAYS]);
@@ -267,7 +273,7 @@ class NotificationService
      * Tell the owner (email/Telegram) that products are running low. Follows the "new order"
      * notification switch, since it is part of the same shop flow.
      *
-     * @param  list<\App\Models\Product>  $products
+     * @param  list<Product>  $products
      */
     public static function notifyLowStock(array $products): void
     {
@@ -275,15 +281,15 @@ class NotificationService
             return;
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $lines = ["Products running low on {$siteTitle}:"];
+        $siteTitle = self::siteName();
+        $lines = [__('cms.mail.low_stock_intro', ['site' => $siteTitle])];
         foreach ($products as $product) {
-            $lines[] = "- {$product->name}: {$product->stock_qty} left";
+            $lines[] = '- '.__('cms.mail.low_stock_item', ['name' => $product->name, 'qty' => $product->stock_qty]);
         }
         $lines[] = '----------------------------------------';
-        $lines[] = 'Manage Products: '.route('admin.products.index');
+        $lines[] = __('cms.mail.manage_products').' '.Cms::siteLink(fn () => route('admin.products.index'));
 
-        self::dispatchSafe("[{$siteTitle}] Low stock (".count($products).')', implode("\n", $lines));
+        self::dispatchSafe('['.$siteTitle.'] '.__('cms.mail.low_stock_subject', ['count' => count($products)]), implode("\n", $lines));
     }
 
     /**
@@ -307,14 +313,14 @@ class NotificationService
             return ['ok' => false, 'message' => __('cms.notifications.err_smtp_missing_host')];
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $subject = "[{$siteTitle}] Test Notification Email";
+        $siteTitle = self::siteName();
+        $subject = '['.$siteTitle.'] '.__('cms.mail.test_subject');
         $body = implode("\n", [
-            "Hello from {$siteTitle}!",
+            __('cms.mail.test_hello', ['site' => $siteTitle]),
             '',
-            'Your Mudah CMS email notification settings are working properly.',
-            'Mode: '.strtoupper((string) $cfg['email_mode']),
-            'Sent at: '.now()->toDateTimeString(),
+            __('cms.mail.test_email_ok'),
+            __('cms.mail.test_mode', ['mode' => strtoupper((string) $cfg['email_mode'])]),
+            __('cms.mail.sent_at', ['time' => self::localNow()]),
         ]);
 
         try {
@@ -349,11 +355,11 @@ class NotificationService
             return ['ok' => false, 'message' => __('cms.notifications.err_telegram_missing')];
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $siteTitle = self::siteName();
         $text = implode("\n", [
-            "[{$siteTitle}] Test Telegram Notification",
-            'Your Mudah CMS Telegram bot alert is connected and working properly.',
-            'Sent at: '.now()->toDateTimeString(),
+            '['.$siteTitle.'] '.__('cms.mail.test_telegram_subject'),
+            __('cms.mail.test_telegram_ok'),
+            __('cms.mail.sent_at', ['time' => self::localNow()]),
         ]);
 
         try {
@@ -375,19 +381,20 @@ class NotificationService
      *
      * @return array{ok: bool, error?: string}
      */
-    public static function sendLoginOtp(\App\Models\User $user, string $channel, string $code): array
+    public static function sendLoginOtp(User $user, string $channel, string $code): array
     {
         $cfg = self::configSummary();
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $subject = "[{$siteTitle}] Your 2FA Verification Code: {$code}";
+        $siteTitle = self::siteName();
+        // The code stays out of the subject: subjects show on lock screens and in inbox previews.
+        $subject = '['.$siteTitle.'] '.__('cms.mail.otp_subject');
         $body = implode("\n", [
-            "Verification Code: {$code}",
+            __('cms.mail.otp_code', ['code' => $code]),
             '',
-            "Account: {$user->email}",
-            "Website: {$siteTitle}",
-            'Valid for: 5 minutes',
+            __('cms.mail.otp_account', ['email' => $user->email]),
+            __('cms.mail.otp_site', ['site' => $siteTitle]),
+            __('cms.mail.otp_valid', ['minutes' => 5]),
             '',
-            'If you did not try to sign in, please change your password immediately.',
+            __('cms.mail.otp_not_you'),
         ]);
 
         if ($channel === 'telegram') {
@@ -432,13 +439,13 @@ class NotificationService
      * Email a password reset link to the account owner. Failures are logged, never shown,
      * so the page cannot reveal which emails have accounts.
      */
-    public static function sendPasswordResetLink(\App\Models\User $user, string $url): bool
+    public static function sendPasswordResetLink(User $user, string $url): bool
     {
         if (! self::emailEnabled()) {
             return false;
         }
 
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $siteTitle = self::siteName();
         $minutes = (int) config('auth.passwords.users.expire', 60);
 
         try {
@@ -462,18 +469,29 @@ class NotificationService
      */
     public static function notifySecurityAlert(string $title, string $details): void
     {
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
-        $subject = "[{$siteTitle}] Security Alert: {$title}";
+        $siteTitle = self::siteName();
+        $subject = '['.$siteTitle.'] '.__('cms.mail.security_subject', ['title' => $title]);
         $body = implode("\n", [
-            "Security Alert on {$siteTitle}",
-            "Event: {$title}",
+            __('cms.mail.security_intro', ['site' => $siteTitle]),
+            __('cms.mail.security_event', ['title' => $title]),
             '----------------------------------------',
             $details,
             '----------------------------------------',
-            'Time: '.now()->toDateTimeString(),
+            __('cms.mail.sent_at', ['time' => self::localNow()]),
         ]);
 
         self::dispatchSafe($subject, $body);
+    }
+
+    /** The site's own name for subjects and greetings: never the CMS's name on a client's site. */
+    private static function siteName(): string
+    {
+        return trim((string) Cms::setting('site_title', '')) ?: (parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'Website');
+    }
+
+    private static function localNow(): string
+    {
+        return now()->setTimezone(Cms::siteTimezone())->format('d M Y, H:i').' ('.Cms::siteTimezone().')';
     }
 
     private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null): void
@@ -518,7 +536,7 @@ class NotificationService
      */
     private static function sendEmailNow(array $cfg, array $recipients, string $subject, string $body, ?string $replyTo = null): void
     {
-        $siteTitle = (string) Cms::setting('site_title', 'Mudah CMS');
+        $siteTitle = self::siteName();
         $host = parse_url((string) config('app.url', 'http://localhost'), PHP_URL_HOST) ?: 'localhost';
         $defaultFrom = $cfg['email_mode'] === self::EMAIL_MODE_SMTP && filter_var($cfg['smtp_username'], FILTER_VALIDATE_EMAIL)
             ? (string) $cfg['smtp_username']

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\EnsureAppKey;
 use App\Models\User;
+use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\Installer;
 use App\Support\Security\PasswordPolicy;
@@ -29,6 +30,9 @@ class InstallController extends Controller
 {
     public function show(Request $request): View|RedirectResponse|Response
     {
+        if (($missing = Installer::missingRequirements()) !== []) {
+            return Installer::requirementsResponse($missing);
+        }
         $this->ensureDatabaseReady();
 
         if (SiteMode::isSetupCompleted()) {
@@ -57,8 +61,11 @@ class InstallController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|Response
     {
+        if (($missing = Installer::missingRequirements()) !== []) {
+            return Installer::requirementsResponse($missing);
+        }
         $this->ensureDatabaseReady();
 
         if (SiteMode::isSetupCompleted()) {
@@ -93,7 +100,7 @@ class InstallController extends Controller
         Cms::setSetting('site_locale', $validated['site_locale'], 'technical');
         Cms::setSetting('site_title', $validated['site_title'], 'general');
         Cms::setSetting('site_tagline', (string) ($validated['site_tagline'] ?? ''), 'general');
-        Cms::setSetting('footer_text', $validated['site_title'].'. Powered by Mudah CMS.', 'general');
+        Cms::setSetting('footer_text', '© '.$validated['site_title'], 'general');
         Cms::setSetting('whatsapp', (string) ($validated['whatsapp'] ?? ''), 'contact');
         Cms::setSetting('email', (string) ($validated['email'] ?? $validated['admin_email']), 'contact');
         Cms::setSetting('default_meta_title', $validated['site_title'], 'seo');
@@ -113,6 +120,8 @@ class InstallController extends Controller
         );
 
         Installer::removeDemoAccounts($admin->id);
+        // The seeder is not run on a web install: without this the contact form would be off.
+        AddonManager::applyDefaultStates();
 
         $loadDemo = $request->boolean('load_demo', true);
         SiteMode::apply($validated['site_mode'], switchTheme: true, seedDemoIfEmpty: $loadDemo);

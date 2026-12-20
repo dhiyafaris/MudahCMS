@@ -3,10 +3,13 @@
 namespace App\Providers;
 
 use App\Support\Cms;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -20,6 +23,19 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // One visitor may place a few orders a minute and 20 an hour: enough for real buyers,
+        // too few to hold a whole shop's stock with fake orders.
+        RateLimiter::for('shop-checkout', fn (Request $request) => [
+            Limit::perMinute(5)->by('checkout-m|'.$request->ip()),
+            Limit::perHour(20)->by('checkout-h|'.$request->ip()),
+        ]);
+
+        // Unless SESSION_SECURE_COOKIE says otherwise, a site served over HTTPS marks its session
+        // cookie Secure, so it is never sent over plain HTTP.
+        if (config('session.secure') === null && ! $this->app->runningInConsole() && request()->isSecure()) {
+            config(['session.secure' => true]);
+        }
+
         Paginator::defaultView('cms.pagination');
         Paginator::defaultSimpleView('cms.pagination');
 

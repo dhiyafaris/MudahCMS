@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Cms;
+use App\Support\Security\SecurityService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +13,7 @@ use Illuminate\Support\Str;
 class Page extends Model
 {
     public const STATUS_DRAFT = 'draft';
+
     public const STATUS_PUBLISHED = 'published';
 
     protected $fillable = [
@@ -103,13 +106,34 @@ class Page extends Model
             return null;
         }
 
-        return \App\Support\Cms::resolvePublicUrl($this->featured_image);
+        return Cms::resolvePublicUrl($this->featured_image);
+    }
+
+    /** Admin-path words that only clash with longer addresses (/order/…, /go/…, /sitemap.xml), never with a page. */
+    private const FREE_FOR_PAGES = ['order', 'sitemap', 'robots', 'go', 'api', 'cms-forms', 'cms-shop'];
+
+    /**
+     * Addresses a page can never use: the system's own folders and routes, the blog and the admin
+     * panel own them, so a page there could never be opened. $keep is the page's current address,
+     * which it may always keep.
+     *
+     * @return list<string>
+     */
+    public static function reservedSlugs(?string $keep = null): array
+    {
+        $reserved = array_merge(
+            (array) config('cms.reserved_slugs', []),
+            array_diff(SecurityService::RESERVED_PREFIXES, self::FREE_FOR_PAGES),
+            [Cms::blogSlug(), SecurityService::resolveAdminPrefix()],
+        );
+
+        return array_values(array_diff(array_unique($reserved), $keep !== null ? [$keep] : []));
     }
 
     public static function generateUniqueSlug(string $title, ?int $ignoreId = null): string
     {
         $base = Str::slug($title) ?: 'page';
-        $reserved = config('cms.reserved_slugs', []);
+        $reserved = static::reservedSlugs($ignoreId ? static::query()->whereKey($ignoreId)->value('slug') : null);
         $slug = in_array($base, $reserved, true) ? $base.'-page' : $base;
         $counter = 2;
 
@@ -124,5 +148,22 @@ class Page extends Model
         }
 
         return $slug;
+    }
+
+    /** Everything a saved version of this page holds, its builder sections included. */
+    public function revisionPayload(): array
+    {
+        return [
+            'title' => $this->title,
+            'slug' => $this->slug,
+            'body' => $this->body,
+            'sections_json' => $this->sections_json,
+            'featured_image' => $this->featured_image,
+            'status' => $this->status,
+            'show_in_nav' => $this->show_in_nav,
+            'nav_order' => $this->nav_order,
+            'meta_title' => $this->meta_title,
+            'meta_description' => $this->meta_description,
+        ];
     }
 }

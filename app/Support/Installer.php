@@ -6,6 +6,7 @@ use App\Models\AiApiToken;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
@@ -205,5 +206,53 @@ final class Installer
         }
 
         return $removed;
+    }
+
+    /**
+     * What this server lacks to run the site, in words a site owner can pass to their host.
+     * Checked before the installer touches anything, so a missing extension or a read-only
+     * folder is named instead of ending in a bare "500 Server Error".
+     *
+     * @return list<string>
+     */
+    public static function missingRequirements(): array
+    {
+        $missing = [];
+        if (version_compare(PHP_VERSION, '8.3.0', '<')) {
+            $missing[] = __('cms.install.req_php', ['version' => PHP_VERSION]);
+        }
+        foreach (['pdo_sqlite', 'mbstring', 'openssl', 'fileinfo'] as $extension) {
+            if (! extension_loaded($extension)) {
+                $missing[] = __('cms.install.req_extension', ['name' => $extension]);
+            }
+        }
+        foreach (['database', 'storage', 'bootstrap/cache', 'public/uploads'] as $folder) {
+            $path = base_path($folder);
+            if (is_dir($path) && ! is_writable($path)) {
+                $missing[] = __('cms.install.req_writable', ['folder' => $folder]);
+            }
+        }
+        $env = base_path('.env');
+        if (is_file($env) ? ! is_writable($env) : ! is_writable(base_path())) {
+            $missing[] = __('cms.install.req_writable', ['folder' => '.env']);
+        }
+
+        return $missing;
+    }
+
+    /** @param list<string> $missing */
+    public static function requirementsResponse(array $missing): Response
+    {
+        $items = implode('', array_map(fn (string $line) => '<li>'.e($line).'</li>', $missing));
+
+        return response(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Mudah CMS</title></head>'
+            .'<body style="font-family:system-ui,sans-serif;max-width:640px;margin:60px auto;padding:0 20px;line-height:1.6;">'
+            .'<h1>'.e(__('cms.install.req_title')).'</h1>'
+            .'<p>'.e(__('cms.install.req_body')).'</p><ul>'.$items.'</ul>'
+            .'</body></html>',
+            503,
+            ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']
+        );
     }
 }

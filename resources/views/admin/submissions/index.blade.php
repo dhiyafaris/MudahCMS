@@ -43,7 +43,7 @@
                                         {{ $item->is_read ? __('cms.forms.read') : __('cms.forms.unread') }}
                                     </span>
                                     <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">
-                                        {{ $item->created_at->format('d M Y, H:i') }}
+                                        {{ \App\Support\Cms::localTime($item->created_at)->format('d M Y, H:i') }}
                                         @if($item->page_url)
                                             &middot; {{ $item->page_url }}
                                         @endif

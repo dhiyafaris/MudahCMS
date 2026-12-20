@@ -41,6 +41,24 @@ jobs:
           extensions: pdo_sqlite, sqlite3, mbstring, gd, zip, fileinfo, xml, dom
           coverage: none
 
+      - name: Check the tag matches the version in config/cms.php
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          CODE_VERSION=$(grep -oP "'version'\s*=>\s*'\K[^']+" config/cms.php)
+          if [ "${GITHUB_REF_NAME#v}" != "$CODE_VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match config/cms.php version ${CODE_VERSION}. Sites would refuse this update."
+            exit 1
+          fi
+
+      - name: Run the test suite before building anything
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate --force
+          touch database/database.sqlite
+          php artisan test
+          rm .env database/database.sqlite
+
       - name: Install production Composer dependencies
         run: composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
 

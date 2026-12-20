@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Revision;
+use App\Models\Setting;
 use App\Support\Security\Csp;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -423,15 +426,58 @@ class ThemeManager
         Cms::setSetting('footer_align', $align, 'design');
     }
 
+    /** Settings the Design page writes besides colour tokens: fonts, layout and the footer. */
+    public const DESIGN_SETTING_KEYS = [
+        'design_heading_font', 'design_heading_font_custom', 'design_body_font', 'design_body_font_custom',
+        'design_page_align', 'design_container_width', 'design_header_style', 'design_card_style', 'design_button_style',
+        'footer_logo_mode', 'footer_logo_url', 'footer_logo_height', 'footer_description', 'footer_text',
+        'footer_links', 'footer_show_auto_nav', 'footer_show_contact', 'footer_show_socials',
+        'footer_bg_color', 'footer_text_color', 'footer_size', 'footer_align',
+    ];
+
+    /**
+     * The whole design of a theme as one saved version: colours, fonts, layout and footer.
+     *
+     * @return array{slug: string, tokens: array<string, string>, settings: array<string, string|null>}
+     */
+    public static function designSnapshot(string $slug): array
+    {
+        $settings = [];
+        foreach (self::DESIGN_SETTING_KEYS as $key) {
+            $value = Setting::query()->where('key', $key)->value('value');
+            $settings[$key] = $value === null ? null : (string) $value;
+        }
+
+        return ['slug' => $slug, 'tokens' => self::getTokens($slug), 'settings' => $settings];
+    }
+
+    /** Puts a saved design back. Older versions hold colour tokens only; then only those change. */
+    public static function restoreDesignSnapshot(array $payload, string $fallbackSlug): void
+    {
+        $slug = (string) ($payload['slug'] ?? $fallbackSlug);
+        self::saveTokens($slug, is_array($payload['tokens'] ?? null) ? $payload['tokens'] : []);
+
+        // Fonts, layout and footer belong to the site, not to one theme: a version saved under
+        // another theme only brings back its colours, so the active theme's look is left alone.
+        $settings = is_array($payload['settings'] ?? null) && $slug === Cms::activeTheme() ? $payload['settings'] : [];
+        foreach (self::DESIGN_SETTING_KEYS as $key) {
+            if (! array_key_exists($key, $settings)) {
+                continue;
+            }
+            if ($settings[$key] === null) {
+                Setting::query()->where('key', $key)->delete();
+            } else {
+                Cms::setSetting($key, (string) $settings[$key], $key === 'footer_text' ? 'general' : 'design');
+            }
+        }
+        Cms::flushMemoryCache();
+    }
+
     public static function resetFooterConfig(): void
     {
-        foreach ([
-            'footer_logo_mode', 'footer_logo_url', 'footer_logo_height', 'footer_description',
-            'footer_links', 'footer_show_auto_nav', 'footer_show_contact', 'footer_show_socials',
-            'footer_bg_color', 'footer_text_color', 'footer_size', 'footer_align',
-        ] as $key) {
-            \App\Models\Setting::query()->where('key', $key)->delete();
-        }
+        // Every footer setting of the Design page except the copyright line (also a Site Setting).
+        $keys = array_filter(self::DESIGN_SETTING_KEYS, fn ($k) => str_starts_with($k, 'footer_') && $k !== 'footer_text');
+        Setting::query()->whereIn('key', $keys)->delete();
         Cms::flushMemoryCache();
     }
 
@@ -611,7 +657,7 @@ class ThemeManager
         $rules['--theme-card-border'] = "    --theme-card-border: {$cardBorder};";
         $rules['--theme-card-shadow'] = "    --theme-card-shadow: {$cardShadow};";
 
-        $extraCss[] = ".btn-theme, .lp-btn, .mc-btn { border-radius: var(--theme-btn-radius); }";
+        $extraCss[] = '.btn-theme, .lp-btn, .mc-btn { border-radius: var(--theme-btn-radius); }';
 
         if ($width !== '1140px') {
             $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container, .mc-container { max-width: {$width}; }";
@@ -622,7 +668,7 @@ class ThemeManager
             $extraCss[] = "main .hero-actions, main .lp-cta-row, main .lp-trust-row { justify-content: {$flexAlign}; }";
         }
         if ($headerStyle === 'centered') {
-            $extraCss[] = "@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }";
+            $extraCss[] = '@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }';
         }
 
         // Complete Footer Customizer CSS variables (colors, logo size, spacing, alignment)
@@ -681,7 +727,7 @@ class ThemeManager
             if ($extraCss !== []) {
                 $css .= "\n".implode("\n", $extraCss);
             }
-            $out[] = "<style data-cms-tokens=\"".e($slug)."\">\n{$css}\n</style>";
+            $out[] = '<style data-cms-tokens="'.e($slug)."\">\n{$css}\n</style>";
         }
 
         return implode("\n", $out);
@@ -692,7 +738,7 @@ class ThemeManager
      */
     public static function resolvePreviewTheme(): ?string
     {
-        $user = \Illuminate\Support\Facades\Auth::user();
+        $user = Auth::user();
         if (! $user || ! $user->is_active || ! $user->isSuperAdmin()) {
             return null;
         }
@@ -740,7 +786,8 @@ class ThemeManager
 
         // AI / API bundles never carry JavaScript (no assets/js, no <script> or on* handlers in templates).
         // Uploaded theme ZIPs are the trusted route for theme JS.
-        $allowedPrefixes = ['templates/', 'assets/css/'];
+        // Each folder takes one kind of file: an .html page under assets/ would be served as-is.
+        $allowedPrefixes = ['templates/' => 'html', 'assets/css/' => 'css'];
         $allowedExts = ['json', 'html', 'css'];
         $cleanFiles = [];
         $errors = ExtensionSecurityScanner::bundleSizeErrors($files);
@@ -751,32 +798,35 @@ class ThemeManager
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
                 $errors[] = 'Every bundle entry must map a file path string to text content.';
+
                 continue;
             }
 
             $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
             if (! ExtensionSlug::isSafeRelativePath($relPath)) {
                 $errors[] = "Unsafe file path rejected: {$rawPath}";
+
                 continue;
             }
 
             $ext = strtolower(pathinfo($relPath, PATHINFO_EXTENSION));
             if (! in_array($ext, $allowedExts, true)) {
                 $errors[] = "Disallowed file extension in bundle: {$relPath}";
+
                 continue;
             }
 
-            $isManifest = $relPath === 'theme.json';
-            $isAllowedPath = $isManifest;
-            foreach ($allowedPrefixes as $prefix) {
-                if (str_starts_with($relPath, $prefix)) {
+            $isAllowedPath = $relPath === 'theme.json';
+            foreach ($allowedPrefixes as $prefix => $prefixExt) {
+                if (str_starts_with($relPath, $prefix) && $ext === $prefixExt) {
                     $isAllowedPath = true;
                     break;
                 }
             }
 
             if (! $isAllowedPath) {
-                $errors[] = "File path outside allowed theme directories (theme.json, templates/, assets/css/): {$relPath}";
+                $errors[] = "File not allowed here (theme.json, templates/*.html, assets/css/*.css only): {$relPath}";
+
                 continue;
             }
 
@@ -839,10 +889,10 @@ class ThemeManager
                 foreach ($cleanFiles as $relPath => $_) {
                     $existingFile = $targetDir.'/'.$relPath;
                     if (File::isFile($existingFile)) {
-                        \App\Models\Revision::record(
-                            \App\Models\Revision::TYPE_THEME_FILE,
+                        Revision::record(
+                            Revision::TYPE_THEME_FILE,
                             $slug.':'.$relPath,
-                            "AI Snapshot ({$slug}/{$relPath})",
+                            __('cms.revisions.label_ai_snapshot', ['path' => $slug.'/'.$relPath]),
                             [
                                 'slug' => $slug,
                                 'file' => $relPath,
@@ -1154,7 +1204,22 @@ HTML;
 
         $target = public_path('theme-assets/'.$slug);
         File::ensureDirectoryExists($target);
-        File::copyDirectory($source, $target);
+        // Static assets only: a page (.html, .xml) served from the site's own address would run
+        // outside the Content Security Policy, so such files are never published.
+        $isPage = fn (string $path): bool => (bool) preg_match('/\.(x?html?|xht|xml|shtml)$/i', $path);
+        foreach (File::allFiles($source) as $file) {
+            if ($isPage($file->getFilename())) {
+                continue;
+            }
+            $dest = $target.'/'.str_replace('\\', '/', $file->getRelativePathname());
+            File::ensureDirectoryExists(dirname($dest));
+            File::copy($file->getPathname(), $dest);
+        }
+        foreach (File::allFiles($target) as $file) {
+            if ($isPage($file->getFilename())) {
+                File::delete($file->getPathname());
+            }
+        }
     }
 
     /**
@@ -1358,6 +1423,8 @@ HTML;
         ])->all();
 
         $footer = self::getFooterConfig();
+        // Saved as typed ("/privacy"); shown with the site's folder in front on subfolder installs.
+        $footer['links'] = array_map(fn (array $l) => ['url' => Cms::siteHref($l['url'])] + $l, $footer['links']);
         $footerLogoUrl = '';
         if ($footer['logo_mode'] === 'site') {
             $footerLogoUrl = $siteLogoUrl;
@@ -1388,6 +1455,7 @@ HTML;
             'site' => [
                 'title' => $siteTitle,
                 'initial' => strtoupper(substr($siteTitle, 0, 1)),
+                'favicon' => Cms::faviconHref($siteTitle),
                 'tagline' => (string) Cms::setting('site_tagline', ''),
                 'logo' => $siteLogoUrl,
                 'footer_text' => (string) Cms::setting('footer_text', $siteTitle),
@@ -1468,6 +1536,7 @@ HTML;
 
             if (is_array($def) && isset($def['css_var'])) {
                 $normalized[$key] = $def;
+
                 continue;
             }
 

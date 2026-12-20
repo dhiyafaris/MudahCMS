@@ -56,8 +56,18 @@ class MediaController extends Controller
         return back()->with('success', __('cms.media.alt_updated'));
     }
 
-    public function destroy(Media $medium): RedirectResponse
+    public function destroy(Request $request, Media $medium): RedirectResponse
     {
+        // Deleting an image still shown somewhere leaves a broken picture there: say where first.
+        if (! $request->boolean('confirm_in_use')) {
+            $places = $medium->usedIn();
+            if ($places !== []) {
+                return redirect()
+                    ->route('admin.media.index')
+                    ->with('media_in_use', ['id' => $medium->id, 'name' => $medium->original_name, 'places' => $places]);
+            }
+        }
+
         MediaUploader::deleteMedia($medium);
 
         return redirect()
@@ -65,11 +75,24 @@ class MediaController extends Controller
             ->with('success', __('cms.media.deleted'));
     }
 
-    public function listJson(): JsonResponse
+    public function listJson(Request $request): JsonResponse
     {
-        $items = Media::query()
-            ->latest('id')
-            ->limit(60)
+        // The picker shows 60 at a time, newest first; "Load more" asks for the next page and the
+        // search box filters by file name or alt text.
+        $search = trim((string) $request->query('q', ''));
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 60;
+
+        $query = Media::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->whereRaw("original_name LIKE ? ESCAPE '!'", [Media::likePattern($search)])
+                ->orWhereRaw("alt_text LIKE ? ESCAPE '!'", [Media::likePattern($search)])))
+            ->latest('id');
+        $total = (clone $query)->count();
+
+        $items = $query
+            ->skip(($page - 1) * $perPage)
+            ->limit($perPage)
             ->get()
             ->map(fn (Media $m) => [
                 'id' => $m->id,
@@ -81,7 +104,7 @@ class MediaController extends Controller
                 'dimensions' => ($m->width && $m->height) ? "{$m->width}×{$m->height}" : null,
             ]);
 
-        return response()->json(['items' => $items]);
+        return response()->json(['items' => $items, 'has_more' => $total > $page * $perPage, 'page' => $page]);
     }
 
     public function uploadJson(Request $request): JsonResponse

@@ -27,7 +27,7 @@
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="category">{{ __('cms.products.field_category') }}</label>
-                                <input id="category" type="text" name="category" list="product-cat-list" value="{{ old('category', $product->category) }}" class="form-control" placeholder="e.g. Bestseller">
+                                <input id="category" type="text" name="category" list="product-cat-list" value="{{ old('category', $product->category) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => __('cms.products.badge_example')]) }}">
                                 <datalist id="product-cat-list">
                                     @foreach($categories as $cat)
                                         <option value="{{ $cat }}"></option>
@@ -84,6 +84,10 @@
                             <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
                                 <input type="checkbox" name="is_active" value="1" {{ old('is_active', $product->is_active ?? true) ? 'checked' : '' }}>
                                 <span>{{ __('cms.status.active') }}</span>
+                            </label>
+                            <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin-top:8px;">
+                                <input type="checkbox" name="is_featured" value="1" {{ old('is_featured', $product->is_featured ?? false) ? 'checked' : '' }}>
+                                <span>{{ __('cms.products.featured') }}</span>
                             </label>
                         </div>
 

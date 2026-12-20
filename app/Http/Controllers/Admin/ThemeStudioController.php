@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Revision;
+use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
-use App\Support\ThemeTemplateCheck;
 use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -46,18 +47,7 @@ class ThemeStudioController extends Controller
     public function updateTokens(Request $request): RedirectResponse
     {
         $activeSlug = Cms::activeTheme();
-        $previous = ThemeManager::getTokens($activeSlug);
-
-        if ($previous !== []) {
-            Revision::record(
-                Revision::TYPE_THEME_TOKENS,
-                $activeSlug,
-                'Design Tokens ('.$activeSlug.')',
-                ['slug' => $activeSlug, 'tokens' => $previous],
-                $request->user()?->id,
-                (int) config('cms.max_revisions', 20)
-            );
-        }
+        $this->keepDesignVersion($request, $activeSlug, 'label_design_tokens');
 
         ThemeManager::saveTokens($activeSlug, $request->input('tokens', []));
 
@@ -105,18 +95,7 @@ class ThemeStudioController extends Controller
     public function resetTokens(Request $request): RedirectResponse
     {
         $activeSlug = Cms::activeTheme();
-        $previous = ThemeManager::getTokens($activeSlug);
-
-        if ($previous !== []) {
-            Revision::record(
-                Revision::TYPE_THEME_TOKENS,
-                $activeSlug,
-                'Design Tokens before reset ('.$activeSlug.')',
-                ['slug' => $activeSlug, 'tokens' => $previous],
-                $request->user()?->id,
-                (int) config('cms.max_revisions', 20)
-            );
-        }
+        $this->keepDesignVersion($request, $activeSlug, 'label_design_tokens_reset');
 
         Cms::setSetting('theme_tokens_'.$activeSlug, '', 'design');
         ThemeManager::saveTypographyAndLayout([
@@ -145,18 +124,7 @@ class ThemeStudioController extends Controller
         ]);
 
         $activeSlug = Cms::activeTheme();
-        $previous = ThemeManager::getTokens($activeSlug);
-
-        if ($previous !== []) {
-            Revision::record(
-                Revision::TYPE_THEME_TOKENS,
-                $activeSlug,
-                'Design Tokens before preset ('.$activeSlug.')',
-                ['slug' => $activeSlug, 'tokens' => $previous],
-                $request->user()?->id,
-                (int) config('cms.max_revisions', 20)
-            );
-        }
+        $this->keepDesignVersion($request, $activeSlug, 'label_design_tokens_preset');
 
         $applied = ThemeManager::applyPreset($activeSlug, $validated['preset']);
         if ($applied === null) {
@@ -188,7 +156,7 @@ class ThemeStudioController extends Controller
             return back()->withErrors(['theme' => implode(' ', $res['errors'])]);
         }
 
-        \App\Models\SecurityLog::record('theme_activated', 'info', request()->user(), request()->user()?->email, "Activated theme '{$slug}'.");
+        SecurityLog::record('theme_activated', 'info', request()->user(), request()->user()?->email, "Activated theme '{$slug}'.");
 
         return redirect()
             ->route('admin.themes.index')
@@ -241,7 +209,7 @@ class ThemeStudioController extends Controller
         File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('theme', $result['slug']));
         ThemeManager::syncAssetsToPublic($result['slug']);
 
-        \App\Models\SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");
+        SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");
 
         return redirect()
             ->route('admin.themes.index')
@@ -292,7 +260,7 @@ class ThemeStudioController extends Controller
         $relFile = ltrim(str_replace('\\', '/', $validated['file']), '/');
         $editableFiles = ThemeManager::listEditableFiles($slug);
         if (! in_array($relFile, $editableFiles, true)) {
-            return back()->withErrors(['file' => 'Selected file is not editable.']);
+            return back()->withErrors(['file' => __('cms.studio.file_not_editable')]);
         }
 
         // Security & Syntax Auto-Validator BEFORE saving!
@@ -308,7 +276,7 @@ class ThemeStudioController extends Controller
             Revision::record(
                 Revision::TYPE_THEME_FILE,
                 $slug.':'.$relFile,
-                "Theme {$slug} — {$relFile}",
+                __('cms.revisions.label_theme_file', ['slug' => $slug, 'file' => $relFile]),
                 [
                     'slug' => $slug,
                     'file' => $relFile,
@@ -359,5 +327,21 @@ class ThemeStudioController extends Controller
         return redirect()
             ->route('admin.themes.index')
             ->with('success', __('cms.studio.theme_deleted', ['theme' => $slug]));
+    }
+
+    /**
+     * Saves the whole current design (colours, fonts, layout, footer) as a version before a change,
+     * so any change can be undone, even on a site that never changed its colours.
+     */
+    private function keepDesignVersion(Request $request, string $slug, string $labelKey): void
+    {
+        Revision::record(
+            Revision::TYPE_THEME_TOKENS,
+            $slug,
+            __('cms.revisions.'.$labelKey, ['theme' => $slug]),
+            ThemeManager::designSnapshot($slug),
+            $request->user()?->id,
+            (int) config('cms.max_revisions', 20)
+        );
     }
 }

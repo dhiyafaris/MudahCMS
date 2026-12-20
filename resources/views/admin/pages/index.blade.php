@@ -112,7 +112,7 @@
                                             </form>
                                         @endif
                                     </td>
-                                    <td>{{ $page->updated_at->format('d M Y, H:i') }}</td>
+                                    <td>{{ \App\Support\Cms::localTime($page->updated_at)->format('d M Y, H:i') }}</td>
                                     <td>
                                         <div class="btn-group">
                                             <a href="{{ route('admin.builder.edit', $page) }}" class="btn btn-primary btn-sm">

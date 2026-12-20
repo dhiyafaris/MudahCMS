@@ -23,7 +23,7 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label" for="title">{{ __('cms.bio_links.field_title') }}</label>
-                        <input id="title" type="text" name="title" value="{{ old('title') }}" class="form-control" placeholder="e.g. Order on WhatsApp" required>
+                        <input id="title" type="text" name="title" value="{{ old('title') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => __('cms.bio_links.title_example')]) }}" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="url">{{ __('cms.bio_links.field_url') }}</label>
@@ -31,7 +31,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="subtitle">{{ __('cms.bio_links.field_subtitle') }}</label>
-                        <input id="subtitle" type="text" name="subtitle" value="{{ old('subtitle') }}" class="form-control" placeholder="Fast reply 9am - 9pm">
+                        <input id="subtitle" type="text" name="subtitle" value="{{ old('subtitle') }}" class="form-control" placeholder="{{ __('cms.bio_links.subtitle_example') }}">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="icon">{{ __('cms.bio_links.field_icon') }}</label>
@@ -105,7 +105,7 @@
                                                 {{ $link->is_active ? __('cms.studio.disable') : __('cms.studio.enable') }}
                                             </button>
                                         </form>
-                                        <form method="POST" action="{{ route('admin.bio-links.destroy', $link) }}" data-confirm="Delete this link?">
+                                        <form method="POST" action="{{ route('admin.bio-links.destroy', $link) }}" data-confirm="{{ __('cms.bio_links.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

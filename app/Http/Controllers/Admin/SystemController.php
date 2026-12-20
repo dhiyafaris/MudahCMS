@@ -106,7 +106,7 @@ class SystemController extends Controller
         } catch (Throwable $e) {
             return redirect()
                 ->route('admin.system.index')
-                ->withErrors(['migrate' => 'Migration failed: '.$e->getMessage()]);
+                ->withErrors(['migrate' => __('cms.system.migrate_failed', ['error' => $e->getMessage()])]);
         }
     }
 
@@ -135,7 +135,7 @@ class SystemController extends Controller
         }
 
         if (! BackupManager::available()) {
-            return back()->withErrors(['backup' => 'SQLite database file not found.']);
+            return back()->withErrors(['backup' => __('cms.system.db_missing')]);
         }
 
         $backupDir = storage_path('app/private/backups');
@@ -167,10 +167,14 @@ class SystemController extends Controller
     public function saveBackup(Request $request): RedirectResponse
     {
         if (! BackupManager::available()) {
-            return back()->withErrors(['backup' => 'SQLite database file not found.']);
+            return back()->withErrors(['backup' => __('cms.system.db_missing')]);
         }
 
-        $name = BackupManager::create('manual');
+        try {
+            $name = BackupManager::create('manual');
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['backup' => $e->getMessage()]);
+        }
         SecurityLog::record('backup_saved', 'info', $request->user(), $request->user()?->email, "Saved a backup on the server ({$name}).");
 
         return redirect()->to(route('admin.system.index').'#saved-backups')->with('success', __('cms.system.backup_saved'));
@@ -212,7 +216,7 @@ class SystemController extends Controller
             return $failed;
         }
         if (! BackupManager::available()) {
-            return back()->withErrors(['restore' => 'SQLite database file not found.']);
+            return back()->withErrors(['restore' => __('cms.system.db_missing')]);
         }
 
         $upload = null;
@@ -231,7 +235,7 @@ class SystemController extends Controller
             if ($source === null) {
                 return back()->withErrors(['restore' => __('cms.system.restore_pick')]);
             }
-            if ($problem = BackupManager::inspect($source)) {
+            if ($problem = BackupManager::inspect($source, $upload !== null)) {
                 return back()->withErrors(['restore' => $problem]);
             }
 

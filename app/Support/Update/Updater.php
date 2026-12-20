@@ -4,6 +4,7 @@ namespace App\Support\Update;
 
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
+use App\Support\ExtensionSlug;
 use Closure;
 use Illuminate\Foundation\Console\DownCommand;
 use Illuminate\Foundation\Console\UpCommand;
@@ -93,7 +94,7 @@ class Updater
 
     public function busy(): bool
     {
-        return in_array($this->state()['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapped'], true);
+        return in_array($this->state()['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapping', 'swapped'], true);
     }
 
     public function canUndo(): bool
@@ -170,9 +171,24 @@ class Updater
                     (string) parse_url(url('/'), PHP_URL_HOST)
                 );
             }
-            $status = $request->get(url($path))->status();
+            $response = $request->get(url($path));
+            $status = $response->status();
+            if ($status >= 200 && $status < 300) {
+                return true;
+            }
+            // A redirect is no proof the new code runs (a CDN or an http->https rule answers it
+            // without PHP). The health page must answer itself; the home page may only redirect
+            // within the site, and never to the installer.
+            if ($path === '/up' || $status < 300 || $status >= 400) {
+                return false;
+            }
+            $location = (string) $response->header('Location');
+            // "www." and the bare domain count as the same site (a common host redirect rule).
+            $bare = fn ($h) => is_string($h) ? preg_replace('/^www\./i', '', strtolower($h)) : null;
+            $host = $bare(parse_url($location, PHP_URL_HOST));
 
-            return $status >= 200 && $status < 400;
+            return ($host === null || $host === $bare(parse_url(url('/'), PHP_URL_HOST)))
+                && ! str_contains((string) parse_url($location, PHP_URL_PATH), '/install');
         } catch (Throwable) {
             return false;
         }
@@ -237,6 +253,9 @@ class Updater
             'to' => $version,
             'user' => $userId,
             'zip' => $zipPath,
+            // Made now, not at the swap: every step's answer then gives this browser the cookie
+            // that gets it past the "Updating" page, even if the swap's own answer is lost.
+            'secret' => Str::random(40),
             'staged' => 0,
             'total' => count($files),
             'started_at' => now()->getTimestamp(),
@@ -278,7 +297,7 @@ class Updater
         try {
             $state = $this->state();
             // Finished, failed or idle: report it, never treat it as a failure (that would undo a good update).
-            if (! in_array($state['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapped'], true)) {
+            if (! in_array($state['status'] ?? 'idle', ['ready', 'staging', 'staged', 'swapping', 'swapped'], true)) {
                 return $state;
             }
 
@@ -286,6 +305,9 @@ class Updater
                 return match ($state['status']) {
                     'ready', 'staging' => $this->stage($state),
                     'staged' => $this->swap($state),
+                    // The swap request died part-way (host time limit, killed process): never swap
+                    // again over half-moved files; the journal says what to put back.
+                    'swapping' => $this->fail(__('cms.update.interrupted')),
                     'swapped' => $this->finish($state),
                 };
             } catch (Throwable $e) {
@@ -350,9 +372,7 @@ class Updater
         ignore_user_abort(true);
         $this->preload();
 
-        BackupManager::snapshotTo($this->work.'/rollback/database.sqlite');
-
-        $state['secret'] = Str::random(40);
+        $state['secret'] = (string) ($state['secret'] ?? '') ?: Str::random(40);
         $this->save($state);
         // Also loads the HTTP client classes before their files may be replaced below.
         if (! $this->siteAnswers('/up')) {
@@ -360,19 +380,42 @@ class Updater
         }
         $this->maintenance(true, $state['secret']);
 
+        // The database copy is taken once visitors are held at the maintenance page: an order or
+        // message sent while it was being made would otherwise be lost if the update is undone.
+        try {
+            BackupManager::snapshotTo($this->work.'/rollback/database.sqlite');
+        } catch (Throwable $e) {
+            $this->maintenance(false);
+            throw $e;
+        }
+
+        // From here on, every file is written to the journal before it is touched. If this request
+        // is killed part-way, the next step finds 'swapping' and puts back exactly what moved.
+        $state['status'] = 'swapping';
+        $this->save($state);
+        $journal = $this->work.'/rollback/journal.txt';
+        File::ensureDirectoryExists(dirname($journal), 0755);
+        File::put($journal, '');
+
         $moved = $created = [];
         try {
             foreach ($this->files() as $rel) {
                 $live = $this->root.'/'.$rel;
                 File::ensureDirectoryExists(dirname($live), 0755);
+                if (basename($rel) === '.htaccess' && is_file($live)) {
+                    // Keep what the host added (cPanel's PHP version block, cache rules).
+                    File::put($this->work.'/staging/'.$rel, self::mergeHtaccess((string) File::get($live), (string) File::get($this->work.'/staging/'.$rel)));
+                }
                 if (is_file($live)) {
                     $aside = $this->work.'/rollback/files/'.$rel;
                     File::ensureDirectoryExists(dirname($aside), 0755);
+                    File::append($journal, 'M '.$rel."\n");
                     if (! @rename($live, $aside)) {
                         throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
                     }
                     $moved[] = $rel;
                 } else {
+                    File::append($journal, 'C '.$rel."\n");
                     $created[] = $rel;
                 }
                 if (! @rename($this->work.'/staging/'.$rel, $live)) {
@@ -405,6 +448,19 @@ class Updater
     /** Runs on the new version: database updates, then a last look at the home page. */
     private function finish(array $state): array
     {
+        @set_time_limit(300);
+        ignore_user_abort(true);
+        // A time-out or out-of-memory error is not an exception: without this the site would stay
+        // on the "Updating" page with half-run database updates.
+        register_shutdown_function(function () {
+            $error = error_get_last();
+            if ($error !== null && in_array($error['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR], true)
+                && ($this->state()['status'] ?? '') === 'swapped') {
+                @set_time_limit(120);
+                $this->fail(__('cms.update.check_failed_after', ['version' => $this->state()['to'] ?? '']).' '.$error['message']);
+            }
+        });
+
         Artisan::call('migrate', ['--force' => true]);
         Artisan::call('optimize:clear');
         Cms::flushMemoryCache();
@@ -464,6 +520,9 @@ class Updater
         $state = $this->state();
         $restored = true;
         try {
+            if (! is_file($this->work.'/rollback/moved.json') && is_file($this->work.'/rollback/journal.txt')) {
+                $this->listsFromJournal();
+            }
             if (is_file($this->work.'/rollback/moved.json')) {
                 // The files were already swapped (and database updates may have run).
                 $this->restoreEverything();
@@ -506,6 +565,47 @@ class Updater
         Cms::flushMemoryCache();
     }
 
+    /**
+     * Rebuilds moved.json / created.json from the journal of a swap that never finished: a file
+     * counts as moved only if its old copy really is in rollback/files, and as created only if
+     * the new copy really left staging.
+     */
+    private function listsFromJournal(): void
+    {
+        $moved = $created = [];
+        foreach (file($this->work.'/rollback/journal.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            [$kind, $rel] = array_pad(explode(' ', $line, 2), 2, '');
+            if ($rel === '' || ! ExtensionSlug::isSafeRelativePath($rel)) {
+                continue;
+            }
+            if ($kind === 'M' && is_file($this->work.'/rollback/files/'.$rel)) {
+                $moved[] = $rel;
+            } elseif ($kind === 'C' && ! is_file($this->work.'/staging/'.$rel) && is_file($this->root.'/'.$rel)) {
+                $created[] = $rel;
+            }
+        }
+        File::put($this->work.'/rollback/moved.json', json_encode($moved));
+        File::put($this->work.'/rollback/created.json', json_encode($created));
+    }
+
+    /**
+     * The new .htaccess, with the blocks the host or the owner's tools added to the old one put
+     * back on top: cPanel's "php -- BEGIN cPanel-generated handler" (the PHP version), LiteSpeed
+     * cache and similar "# BEGIN x" ... "# END x" sections.
+     */
+    public static function mergeHtaccess(string $old, string $new): string
+    {
+        preg_match_all('/^#\s*(?:php\s*--\s*)?BEGIN\s+(.+?)\s*$.*?^#\s*(?:php\s*--\s*)?END\s+\1\s*$/ims', $old, $blocks);
+        $keep = [];
+        foreach ($blocks[0] as $block) {
+            if (! str_contains($new, trim($block))) {
+                $keep[] = rtrim($block);
+            }
+        }
+
+        return $keep === [] ? $new : implode("\n\n", $keep)."\n\n".$new;
+    }
+
     /** @param list<string> $moved @param list<string> $created */
     private function putFilesBack(array $moved, array $created): void
     {
@@ -530,7 +630,7 @@ class Updater
      */
     private function preload(): void
     {
-        foreach ([BackupManager::class, Cms::class, MaintenanceModeBypassCookie::class,
+        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, MaintenanceModeBypassCookie::class,
             UpCommand::class, DownCommand::class,
             JsonResponse::class, Cookie::class] as $class) {
             class_exists($class);

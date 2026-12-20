@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\AddonManager;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -157,11 +158,6 @@ class DatabaseSeeder extends Seeder
         }
 
         // Enable safe Zero-PHP starter add-ons out of the box
-        foreach (['contact-form' => true, 'whatsapp-float' => true, 'announcement-bar' => false] as $addonSlug => $enabled) {
-            \App\Models\AddonState::firstOrCreate(
-                ['slug' => $addonSlug],
-                ['is_enabled' => $enabled]
-            );
-        }
+        AddonManager::applyDefaultStates();
     }
 }

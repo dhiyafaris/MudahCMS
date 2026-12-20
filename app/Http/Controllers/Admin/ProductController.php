@@ -146,8 +146,9 @@ class ProductController extends Controller
             'description' => trim((string) ($validated['description'] ?? '')) ?: null,
             'stock_status' => $validated['stock_status'],
             'stock_qty' => $validated['stock_qty'] ?? null,
-            'is_featured' => $request->boolean('is_featured', false),
-            'is_active' => $request->boolean('is_active', true),
+            // Unticked boxes are not sent at all, so a missing field means "off".
+            'is_featured' => $request->boolean('is_featured'),
+            'is_active' => $request->boolean('is_active'),
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
         ];
     }

@@ -27,7 +27,7 @@ class ShopCheckoutController extends Controller
         }
 
         $availableMethods = array_keys(PaymentManager::availableMethods());
-        if ($availableMethods === []) {
+        if ($availableMethods === [] || ! Cms::moduleEnabled('shop')) {
             return response()->json(['ok' => false, 'message' => __('cms.shop.checkout_closed')], 422);
         }
 
@@ -52,6 +52,7 @@ class ShopCheckoutController extends Controller
 
         try {
             // Two buyers at the same moment can make SQLite report "database is locked"; retry.
+            Order::releaseExpiredHolds();
             $order = DB::transaction(fn () => $this->placeOrder($quantities, $validated), 3);
         } catch (CheckoutRefused $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
@@ -62,13 +63,11 @@ class ShopCheckoutController extends Controller
         $statusUrl = $order->issueStatusLink();
         NotificationService::sendOrderReceipt($order, $statusUrl);
 
-        $currency = (string) Cms::setting('shop_currency', 'RM');
-
         return response()->json([
             'ok' => true,
             'order_number' => $order->order_number,
             'total_sen' => $order->total_sen,
-            'total_formatted' => $order->formattedTotal($currency),
+            'total_formatted' => $order->formattedTotal(),
             'payment' => PaymentManager::initiate($order),
             'status_url' => $statusUrl,
             'message' => __('cms.shop.order_placed', ['number' => $order->order_number]),
@@ -129,7 +128,8 @@ class ShopCheckoutController extends Controller
             'items_json' => $lineItems,
             'subtotal_sen' => $subtotalSen,
             'total_sen' => $subtotalSen,
-            'currency' => 'MYR',
+            // The shop's own currency at the time of the order, so a later change does not relabel it.
+            'currency' => mb_substr((string) Cms::setting('shop_currency', 'RM'), 0, 10) ?: 'RM',
             'payment_method' => $validated['payment_method'],
             'payment_status' => $validated['payment_method'] === 'duitnow_qr'
                 ? Order::PAYMENT_PENDING

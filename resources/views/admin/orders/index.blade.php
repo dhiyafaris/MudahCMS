@@ -3,6 +3,7 @@
 @section('title', __('cms.orders.title'))
 
 @section('content')
+    @include('admin.shop._closed-notice')
     <div class="page-header">
         <div>
             <h1 class="page-title">{{ __('cms.orders.title') }}</h1>
@@ -41,7 +42,7 @@
                             <tr>
                                 <td>
                                     <strong>{{ $order->order_number }}</strong>
-                                    <div style="font-size:0.8rem;color:var(--text-muted);">{{ $order->created_at->format('d M Y, H:i') }}</div>
+                                    <div style="font-size:0.8rem;color:var(--text-muted);">{{ \App\Support\Cms::localTime($order->created_at)->format('d M Y, H:i') }}</div>
                                 </td>
                                 <td>
                                     <strong>{{ $order->customer_name }}</strong>
@@ -50,18 +51,18 @@
                                         <div style="font-size:0.8rem;color:var(--text-muted);max-width:220px;">{{ $order->customer_address }}</div>
                                     @endif
                                     @if($order->notes)
-                                        <div style="font-size:0.8rem;color:#b45309;">Note: {{ $order->notes }}</div>
+                                        <div style="font-size:0.8rem;color:#b45309;">{{ __('cms.orders.note_prefix', ['note' => $order->notes]) }}</div>
                                     @endif
                                 </td>
                                 <td>
                                     <ul style="margin:0;padding-left:16px;font-size:0.86rem;">
                                         @foreach((array) $order->items_json as $item)
-                                            <li>{{ $item['name'] ?? 'Item' }} &times;{{ $item['qty'] ?? 1 }}</li>
+                                            <li>{{ $item['name'] ?? __('cms.orders.item_fallback') }} &times;{{ $item['qty'] ?? 1 }}</li>
                                         @endforeach
                                     </ul>
                                 </td>
                                 <td>
-                                    <strong>{{ $order->formattedTotal($currency) }}</strong>
+                                    <strong>{{ $order->formattedTotal() }}</strong>
                                     <div style="font-size:0.78rem;color:var(--text-muted);">{{ strtoupper($order->payment_method) }}</div>
                                 </td>
                                 <td>
@@ -71,14 +72,14 @@
                                         <select name="payment_status" class="form-select" style="padding:4px 8px;font-size:0.84rem;">
                                             @foreach(['unpaid', 'pending_verification', 'paid', 'failed', 'refunded'] as $ps)
                                                 <option value="{{ $ps }}" {{ $order->payment_status === $ps ? 'selected' : '' }}>
-                                                    Pay: {{ ucwords(str_replace('_', ' ', $ps)) }}
+                                                    {{ __('cms.orders.pay_prefix', ['status' => __('cms.shop.payment_status_'.$ps)]) }}
                                                 </option>
                                             @endforeach
                                         </select>
                                         <select name="order_status" class="form-select" style="padding:4px 8px;font-size:0.84rem;">
                                             @foreach(['new', 'confirmed', 'completed', 'cancelled'] as $os)
                                                 <option value="{{ $os }}" {{ $order->order_status === $os ? 'selected' : '' }}>
-                                                    Order: {{ ucfirst($os) }}
+                                                    {{ __('cms.orders.order_prefix', ['status' => __('cms.shop.order_status_'.$os)]) }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -86,7 +87,7 @@
                                     </form>
                                 </td>
                                 <td>
-                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" data-confirm="Delete this order?">
+                                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}" data-confirm="{{ __('cms.orders.confirm_delete') }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>

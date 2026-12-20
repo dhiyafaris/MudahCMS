@@ -337,4 +337,58 @@ class OneClickUpdateTest extends TestCase
         File::ensureDirectoryExists($this->dir.'/site');
         $this->assertContains(__('cms.update.need_write', ['folder' => 'app']), $this->updater()->preflight(1000, checkLoopback: false));
     }
+
+    public function test_a_swap_killed_part_way_puts_back_exactly_what_moved(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['app/New.php' => '<?php // brand new']), '9.9.9', $this->admin->id);
+        $this->assertNotSame('', (string) ($updater->state()['secret'] ?? ''), 'The bypass secret exists before any file moves.');
+        while ($updater->state()['status'] !== 'staged') {
+            $updater->step();
+        }
+
+        // What a swap request killed by the host leaves behind: two files swapped, one old file
+        // moved aside without its new copy, the rest untouched, and no moved.json.
+        $site = $this->dir.'/site';
+        $work = $this->dir.'/work';
+        $journal = [];
+        foreach (['config/cms.php', 'vendor/autoload.php'] as $rel) {
+            File::ensureDirectoryExists(dirname($work.'/rollback/files/'.$rel));
+            rename($site.'/'.$rel, $work.'/rollback/files/'.$rel);
+            rename($work.'/staging/'.$rel, $site.'/'.$rel);
+            $journal[] = 'M '.$rel;
+        }
+        File::ensureDirectoryExists(dirname($work.'/rollback/files/public/index.php'));
+        rename($site.'/public/index.php', $work.'/rollback/files/public/index.php');
+        $journal[] = 'M public/index.php';
+        File::put($work.'/rollback/journal.txt', implode("\n", $journal)."\n");
+        $state = $updater->state();
+        $state['status'] = 'swapping';
+        File::put($work.'/state.json', json_encode($state));
+
+        $state = $updater->step();
+
+        $this->assertSame('failed', $state['status']);
+        $this->assertSame(__('cms.update.interrupted'), $state['error']);
+        $this->assertSame('<?php // old config', File::get($site.'/config/cms.php'));
+        $this->assertSame('<?php // old autoload', File::get($site.'/vendor/autoload.php'));
+        $this->assertSame('<?php // old index', File::get($site.'/public/index.php'));
+        $this->assertFileDoesNotExist($site.'/app/New.php');
+        $this->assertFalse($updater->busy());
+    }
+
+    public function test_host_blocks_in_htaccess_survive_an_update(): void
+    {
+        $old = "# php -- BEGIN cPanel-generated handler, do not edit\nAddHandler application/x-httpd-ea-php83 .php\n# php -- END cPanel-generated handler, do not edit\n\nRewriteEngine On\nOldRule\n";
+        $new = "RewriteEngine On\nNewRule\n";
+
+        $merged = Updater::mergeHtaccess($old, $new);
+        $this->assertStringContainsString('ea-php83', $merged);
+        $this->assertStringContainsString('NewRule', $merged);
+        $this->assertStringNotContainsString('OldRule', $merged);
+        $this->assertSame($merged, Updater::mergeHtaccess($merged, $merged), 'A block already there is not added twice.');
+        $this->assertSame($new, Updater::mergeHtaccess("OldRule\n", $new));
+    }
 }

@@ -69,7 +69,10 @@ class ThemeTemplateCheckTest extends TestCase
 
         // Fields inside a loop belong to the loop's items, and other files aren't page templates.
         $this->assertSame([], ThemeTemplateCheck::forFile('templates/post-show.html', '{{{ post.body }}}{{#each related_posts}}{{ title }}{{/each}}'));
-        $this->assertSame([], ThemeTemplateCheck::forFile('templates/layout.html', '{{{ slot.content }}}'));
+        $this->assertSame([], ThemeTemplateCheck::forFile('templates/layout.html', '{{{ slot.head }}}{{{ slot.content }}}{{{ slot.body_end }}}'));
+        // A layout that leaves out a slot, or prints it as text with two braces, is reported.
+        $this->assertCount(2, ThemeTemplateCheck::forFile('templates/layout.html', '{{ slot.head }}{{{ slot.content }}}'));
+        $this->assertSame([], ThemeTemplateCheck::forTheme('starter'));
         $this->assertSame([], ThemeTemplateCheck::forFile('assets/css/style.css', '.a{}'));
     }
 

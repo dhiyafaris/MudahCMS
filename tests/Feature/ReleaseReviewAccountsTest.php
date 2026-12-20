@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PasswordResetController;
 use App\Models\AiApiToken;
 use App\Models\User;
 use App\Support\Cms;
@@ -45,10 +44,9 @@ class ReleaseReviewAccountsTest extends TestCase
         AuthController::clearAccountLock('x@example.com'); // harmless when nothing is locked
     }
 
-    public function test_reset_links_use_the_saved_site_address_not_the_request_host(): void
+    public function test_emailed_links_use_the_saved_site_address_not_the_request_host(): void
     {
-        $build = new \ReflectionMethod(PasswordResetController::class, 'linkFromSiteUrl');
-        $link = fn () => $build->invoke(null, fn () => route('password.reset', ['token' => 't', 'email' => 'a@b.c']));
+        $link = fn () => Cms::siteLink(fn () => route('password.reset', ['token' => 't', 'email' => 'a@b.c']));
 
         config(['app.url' => 'https://client-site.my']);
         $this->get('http://evil.example/'); // a forged Host on the current request

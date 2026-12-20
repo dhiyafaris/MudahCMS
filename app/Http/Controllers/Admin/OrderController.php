@@ -20,6 +20,8 @@ class OrderController extends Controller
 {
     public function index(Request $request): View
     {
+        // Sites without a cron job still release stale holds when the owner looks at orders.
+        Order::releaseExpiredHolds();
         $status = (string) $request->query('status', '');
 
         $orders = Order::query()
@@ -31,29 +33,28 @@ class OrderController extends Controller
         return view('admin.orders.index', [
             'orders' => $orders,
             'selectedStatus' => $status,
-            'currency' => (string) Cms::setting('shop_currency', 'RM'),
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
         $status = (string) $request->query('status', '');
-        $currency = (string) Cms::setting('shop_currency', 'RM');
         $user = $request->user();
         SecurityLog::record('orders_exported', 'info', $user, $user?->email, 'Exported orders as CSV'.($status !== '' ? " (status: {$status})" : '').'.');
 
         return CsvExport::download(
             'orders-'.now()->format('Y-m-d').'.csv',
-            ['Order #', 'Date', 'Customer', 'Phone', 'Email', 'Address', 'Items', 'Total ('.$currency.')', 'Payment method', 'Payment status', 'Order status', 'Payment reference', 'Notes'],
+            ['Order #', 'Date', 'Customer', 'Phone', 'Email', 'Address', 'Items', 'Currency', 'Total', 'Payment method', 'Payment status', 'Order status', 'Payment reference', 'Notes'],
             Order::query()->when($status !== '', fn ($q) => $q->where('order_status', $status)),
             fn (Order $o) => [
                 $o->order_number,
-                $o->created_at?->format('Y-m-d H:i'),
+                Cms::localTime($o->created_at)?->format('Y-m-d H:i'),
                 $o->customer_name,
                 $o->customer_phone,
                 $o->customer_email,
                 $o->customer_address,
                 collect((array) $o->items_json)->map(fn ($i) => (int) ($i['qty'] ?? 1).'x '.($i['name'] ?? ''))->implode('; '),
+                $o->currencySymbol(),
                 number_format($o->total_sen / 100, 2, '.', ''),
                 $o->payment_method,
                 $o->payment_status,
@@ -133,9 +134,11 @@ class OrderController extends Controller
     public function destroy(Order $order): RedirectResponse
     {
         DB::transaction(function () use ($order) {
-            // An open order still holds its stock; deleting it (a test or spam order) gives it back.
+            // An open, unpaid order still holds its stock: deleting it (a test or spam order) gives it
+            // back. A completed or paid order's goods are sold, so deleting the record keeps stock as is.
             $deleted = Order::query()->whereKey($order->id)
-                ->where('order_status', '!=', Order::STATUS_CANCELLED)
+                ->whereIn('order_status', [Order::STATUS_NEW, Order::STATUS_CONFIRMED])
+                ->where('payment_status', '!=', Order::PAYMENT_PAID)
                 ->delete();
             if ($deleted === 1) {
                 StockKeeper::giveBack((array) $order->items_json);
