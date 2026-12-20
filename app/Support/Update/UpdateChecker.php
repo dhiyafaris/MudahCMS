@@ -33,7 +33,17 @@ class UpdateChecker
             Cache::forget(self::CACHE_KEY);
         }
 
-        return Cache::remember(self::CACHE_KEY, now()->addHours(12), fn () => self::fetch());
+        $cached = Cache::get(self::CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        // A good answer is kept 12 hours. A failed check (GitHub busy, no network) only 30 minutes,
+        // so one bad moment does not hide a new version for half a day.
+        $result = self::fetch();
+        Cache::put(self::CACHE_KEY, $result, isset($result['error']) ? now()->addMinutes(30) : now()->addHours(12));
+
+        return $result;
     }
 
     /** The newer release when there is one, otherwise null (also when the check failed). */
@@ -55,12 +65,12 @@ class UpdateChecker
                 ->withHeaders(['User-Agent' => 'MudahCMS-Updater'])
                 ->get("https://api.github.com/repos/{$repo}/releases/latest");
             if (! $response->successful()) {
-                return ['error' => 'GitHub answered '.$response->status().'.', 'checked_at' => time()];
+                return ['error' => __('cms.update.err_github_status', ['status' => $response->status()]), 'checked_at' => time()];
             }
 
             return self::parse((array) $response->json(), $repo) + ['checked_at' => time()];
         } catch (Throwable) {
-            return ['error' => 'Could not reach GitHub.', 'checked_at' => time()];
+            return ['error' => __('cms.update.err_github_unreachable'), 'checked_at' => time()];
         }
     }
 
@@ -69,7 +79,7 @@ class UpdateChecker
     {
         $tag = (string) ($release['tag_name'] ?? '');
         if (! preg_match('/^v?(\d+\.\d+\.\d+)$/', $tag, $m) || ! empty($release['draft']) || ! empty($release['prerelease'])) {
-            return ['error' => 'The latest release has no usable version number.'];
+            return ['error' => __('cms.update.err_release_version')];
         }
         $version = $m[1];
         $zipName = "mudah-cms-{$version}-upgrade.zip";
@@ -88,7 +98,7 @@ class UpdateChecker
             }
         }
         if ($zip === null) {
-            return ['error' => "Release {$version} has no upgrade ZIP."];
+            return ['error' => __('cms.update.err_release_zip', ['version' => $version])];
         }
 
         return [

@@ -10,7 +10,9 @@ use Illuminate\Support\Str;
 class Product extends Model
 {
     public const STOCK_IN_STOCK = 'in_stock';
+
     public const STOCK_LOW_STOCK = 'low_stock';
+
     public const STOCK_OUT_OF_STOCK = 'out_of_stock';
 
     /** Settings > Shop "Low stock at": default count at or below which a product is low. */
@@ -56,7 +58,9 @@ class Product extends Model
 
     public function isAvailable(): bool
     {
-        return $this->is_active && $this->stock_status !== self::STOCK_OUT_OF_STOCK;
+        // A counted stock of 0 is sold out whatever the status says.
+        return $this->is_active && $this->stock_status !== self::STOCK_OUT_OF_STOCK
+            && ($this->stock_qty === null || $this->stock_qty > 0);
     }
 
     public function formattedPrice(string $currency = 'RM'): string

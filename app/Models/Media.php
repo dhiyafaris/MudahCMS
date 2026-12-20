@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Support\Cms;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Media extends Model
 {
@@ -108,5 +110,58 @@ class Media extends Model
         }
 
         return $bytes.' B';
+    }
+
+    /**
+     * Where this file is still shown on the site, by name, e.g. ["Page: About Us", "Product: Mug"].
+     * Looks for the file's path (with or without the site's folder in front).
+     *
+     * @return list<string>
+     */
+    public function usedIn(): array
+    {
+        $needle = '/'.ltrim((string) $this->path, '/');
+        $like = self::likePattern($needle);
+        $places = [];
+
+        $checks = [
+            ['pages', ['body', 'sections_json', 'featured_image'], 'title', 'cms.media.used_page'],
+            ['posts', ['body', 'featured_image'], 'title', 'cms.media.used_post'],
+            ['products', ['image_url', 'description'], 'name', 'cms.media.used_product'],
+            ['gallery_items', ['image_url'], 'title', 'cms.media.used_gallery'],
+            ['content_blocks', ['content'], 'label', 'cms.media.used_block'],
+            ['settings', ['value'], 'key', 'cms.media.used_setting'],
+        ];
+        foreach ($checks as [$table, $columns, $labelColumn, $key]) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+            $existing = array_values(array_filter($columns, fn ($c) => Schema::hasColumn($table, $c)));
+            if ($existing === []) {
+                continue;
+            }
+            $rows = DB::table($table)
+                ->where(function ($q) use ($existing, $like) {
+                    foreach ($existing as $column) {
+                        $q->orWhereRaw($column." LIKE ? ESCAPE '!'", [$like]);
+                    }
+                })
+                ->limit(5)
+                ->pluck($labelColumn);
+            foreach ($rows as $label) {
+                $places[] = __($key, ['name' => (string) $label]);
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * "%text%" for a LIKE … ESCAPE '!' query, with %, _ and ! matched literally. A declared escape
+     * character works the same on SQLite (which has no default one) and MySQL.
+     */
+    public static function likePattern(string $text): string
+    {
+        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text).'%';
     }
 }

@@ -34,7 +34,7 @@
 
                         <div class="form-group">
                             <label class="form-label" for="slug">{{ __('cms.pages.field_slug') }} ({{ __('cms.common.optional') }})</label>
-                            <input id="slug" type="text" name="slug" value="{{ old('slug', $page->slug) }}" class="form-control" placeholder="e.g. about-us">
+                            <input id="slug" type="text" name="slug" value="{{ old('slug', $page->slug) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'about-us']) }}">
                             <span class="form-help">{{ __('cms.pages.field_slug_help') }}</span>
                         </div>
 

@@ -120,18 +120,8 @@ class PageController extends Controller
         Revision::record(
             Revision::TYPE_PAGE,
             (string) $page->id,
-            'Page: '.$page->title,
-            [
-                'title' => $page->title,
-                'slug' => $page->slug,
-                'body' => $page->body,
-                'featured_image' => $page->featured_image,
-                'status' => $page->status,
-                'show_in_nav' => $page->show_in_nav,
-                'nav_order' => $page->nav_order,
-                'meta_title' => $page->meta_title,
-                'meta_description' => $page->meta_description,
-            ],
+            __('cms.revisions.label_page', ['title' => $page->title]),
+            $page->revisionPayload(),
             $request->user()?->id,
             (int) config('cms.max_revisions', 20)
         );
@@ -148,7 +138,7 @@ class PageController extends Controller
         if ($page->is_home) {
             return redirect()
                 ->route('admin.pages.index')
-                ->withErrors(['page' => 'The Homepage cannot be deleted.']);
+                ->withErrors(['page' => __('cms.pages.home_cannot_delete')]);
         }
 
         $page->delete();
@@ -166,10 +156,7 @@ class PageController extends Controller
         $rawSlug = Str::slug((string) $request->input('slug', ''));
         $request->merge(['slug' => $rawSlug]);
 
-        $reserved = array_values(array_unique(array_merge(
-            (array) config('cms.reserved_slugs', []),
-            [Cms::blogSlug()]
-        )));
+        $reserved = Page::reservedSlugs($page?->slug);
 
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],

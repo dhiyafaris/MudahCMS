@@ -48,7 +48,7 @@ class InlineEditorController extends Controller
                     Revision::record(
                         Revision::TYPE_BLOCK,
                         $existing->key,
-                        'Inline Block: '.($existing->label ?: $existing->key),
+                        __('cms.revisions.label_inline_block', ['label' => $existing->label ?: $existing->key]),
                         [
                             'key' => $existing->key,
                             'type' => $existing->type,

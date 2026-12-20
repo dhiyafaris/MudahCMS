@@ -6,10 +6,12 @@ use App\Models\ContentBlock;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Support\Security\SecurityService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Throwable;
@@ -635,6 +637,24 @@ class Cms
         return 'Social Link';
     }
 
+    /**
+     * The browser-tab icon: the site's logo when there is one, otherwise the first letter of
+     * $name on a dark square. Never the CMS's own "M", so client sites carry their own brand.
+     */
+    public static function faviconHref(string $name): string
+    {
+        $logo = self::siteLogoUrl();
+        if ($logo !== null) {
+            return $logo;
+        }
+        $letter = preg_match('/[\p{L}\p{N}]/u', $name, $m) ? mb_strtoupper($m[0]) : 'W';
+        $svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#0f172a'/>"
+            ."<text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' fill='#fff' font-family='system-ui,sans-serif' font-size='18' font-weight='700'>"
+            .$letter.'</text></svg>';
+
+        return 'data:image/svg+xml,'.rawurlencode($svg);
+    }
+
     public static function siteLogoUrl(): ?string
     {
         $logo = (string) self::setting('site_logo', '');
@@ -643,5 +663,65 @@ class Cms
         }
 
         return self::resolvePublicUrl($logo);
+    }
+
+    /**
+     * Build a link that leaves the site (an email or Telegram message) from the site address saved
+     * at install (APP_URL), not from the request's Host header: a forged Host must not turn a
+     * receipt or an alert into a link to another site. Falls back to the request when APP_URL is
+     * still a placeholder.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $build
+     * @return T
+     */
+    public static function siteLink(callable $build): mixed
+    {
+        $root = rtrim((string) config('app.url'), '/');
+        $host = strtolower((string) parse_url($root, PHP_URL_HOST));
+        if ($host === '' || in_array($host, ['localhost', '127.0.0.1', 'yourdomain.com'], true)) {
+            return $build();
+        }
+
+        URL::forceRootUrl($root);
+        URL::forceScheme((string) parse_url($root, PHP_URL_SCHEME));
+        try {
+            return $build();
+        } finally {
+            URL::forceRootUrl(null);
+            URL::forceScheme(null);
+        }
+    }
+
+    /** The time zone the owner works in. Dates are stored in UTC and shown/entered in this one. */
+    public static function siteTimezone(): string
+    {
+        $zone = (string) self::setting('site_timezone', 'Asia/Kuala_Lumpur');
+
+        return in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Kuala_Lumpur';
+    }
+
+    /** A stored (UTC) time as the owner reads it. */
+    public static function localTime(?\DateTimeInterface $time): ?Carbon
+    {
+        return $time === null ? null : Carbon::instance($time)->setTimezone(self::siteTimezone());
+    }
+
+    /** @return list<string> Addresses the blog had before, newest first. */
+    public static function previousBlogSlugs(): array
+    {
+        $history = json_decode((string) self::setting('blog_slug_history', '[]'), true);
+
+        return is_array($history) ? array_values(array_filter($history, 'is_string')) : [];
+    }
+
+    /**
+     * A link the owner typed, ready for a visitor: "/contact" gains the folder the site lives in
+     * (a site in /web links to /web/contact); full URLs, "#…", mailto: and tel: stay as they are.
+     */
+    public static function siteHref(string $url): string
+    {
+        return str_starts_with($url, '/') && ! str_starts_with($url, '//') ? self::resolvePublicUrl($url) : $url;
     }
 }

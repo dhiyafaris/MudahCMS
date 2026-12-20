@@ -191,7 +191,10 @@
         cartTotalEl.textContent = currency + ' ' + (totalSen / 100).toFixed(2);
 
         if (cart.length === 0) {
-            cartItemsEl.innerHTML = '<p style="text-align:center;opacity:0.65;">Your cart is empty.</p>';
+            const empty = document.createElement('p');
+            empty.style.cssText = 'text-align:center;opacity:0.65;';
+            empty.textContent = drawer.dataset.emptyLabel || 'Your cart is empty.';
+            cartItemsEl.replaceChildren(empty);
             return;
         }
 
@@ -255,7 +258,7 @@
         };
 
         checkoutMsg.replaceChildren();
-        add('strong', data.message || 'Order placed!');
+        add('strong', data.message || drawer.dataset.placedLabel || 'Order placed!');
 
         if (pay.method === 'duitnow_qr') {
             let labels = {};
@@ -322,13 +325,13 @@
                     body: JSON.stringify(payload),
                 });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Checkout failed.');
+                if (!res.ok) throw new Error(data.message || drawer.dataset.failedLabel || 'Checkout failed.');
 
                 cart = [];
                 renderCart();
                 showPaymentSteps(data);
             } catch (err) {
-                checkoutMsg.textContent = err.message || 'Checkout failed.';
+                checkoutMsg.textContent = err.message || drawer.dataset.failedLabel || 'Checkout failed.';
                 checkoutMsg.classList.add('is-error');
                 checkoutMsg.hidden = false;
             }

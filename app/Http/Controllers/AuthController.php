@@ -24,6 +24,9 @@ class AuthController extends Controller
     /** Failed sign-ins allowed per account from all IPs together, so spreading guesses across IPs doesn't help. */
     private const MAX_ACCOUNT_ATTEMPTS = 10;
 
+    /** Remembers that this browser has signed in to an account before (see login()). */
+    private const DEVICE_COOKIE = 'mudah_known_device';
+
     /** Wrong 2FA codes allowed per account (all IPs) before the challenge locks for 10 minutes. */
     private const MAX_2FA_ATTEMPTS = 5;
 
@@ -53,9 +56,13 @@ class AuthController extends Controller
         $ipKey = 'mudah-login-ip:'.sha1($ip);
         $accountKey = 'mudah-login-account:'.sha1($email);
 
+        // The account-wide lock stops guessing from many addresses, but it must not let a stranger
+        // keep the owner out: a browser that has signed in to this account before skips it
+        // (the cookie is encrypted, so it cannot be forged). Its own per-address limits still apply.
+        $knownDevice = hash_equals(sha1($email), (string) $request->cookie(self::DEVICE_COOKIE, ''));
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)
             || RateLimiter::tooManyAttempts($ipKey, self::MAX_LOGIN_ATTEMPTS * 3)
-            || RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS)) {
+            || (! $knownDevice && RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS))) {
             $seconds = max(
                 RateLimiter::availableIn($throttleKey),
                 RateLimiter::availableIn($ipKey),
@@ -93,8 +100,8 @@ class AuthController extends Controller
                 $alertCacheKey = 'mudah-bf-alert:'.sha1($ip);
                 if (SecurityService::bruteForceAlertsEnabled() && Cache::add($alertCacheKey, true, self::LOCKOUT_SECONDS)) {
                     NotificationService::notifySecurityAlert(
-                        'Brute-Force Login Lockout',
-                        "Email targeted: {$email}\nSource IP: {$ip}\nFailed attempts: {$attempts}\nAction: Blocked for 15 minutes."
+                        __('cms.mail.alert_lockout'),
+                        __('cms.mail.alert_lockout_body', ['email' => $email, 'ip' => $ip, 'attempts' => $attempts, 'minutes' => 15])
                     );
                 }
 
@@ -120,6 +127,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
         RateLimiter::clear($accountKey);
+        cookie()->queue(self::DEVICE_COOKIE, sha1($email), 60 * 24 * 365);
 
         // If 2FA is active on this account, pause login and challenge for 2nd factor
         if (SecurityService::hasTwoFactorSchema() && $user->hasTwoFactorEnabled()) {

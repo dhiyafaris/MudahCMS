@@ -26,6 +26,9 @@ class SecurityService
         'login', 'logout', 'install', 'news', 'go', 'api', 'up',
         'cms-forms', 'cms-shop', 'cms-api', 'cms-assets', 'theme-assets',
         'themes', 'addons', 'uploads', 'storage', 'vendor', 'public',
+        // Folders the root .htaccess answers with 403: an admin path here could never be opened.
+        'app', 'bootstrap', 'config', 'database', 'lang', 'resources', 'routes', 'tests',
+        'artisan', 'sitemap', 'order', 'robots',
     ];
 
     /**

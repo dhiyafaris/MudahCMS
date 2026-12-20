@@ -34,13 +34,13 @@
 
                         <div class="form-group">
                             <label class="form-label" for="slug">{{ __('cms.posts.field_slug') }} ({{ __('cms.common.optional') }})</label>
-                            <input id="slug" type="text" name="slug" value="{{ old('slug', $post->slug) }}" class="form-control" placeholder="e.g. company-update-2026">
+                            <input id="slug" type="text" name="slug" value="{{ old('slug', $post->slug) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'company-update-2026']) }}">
                             <span class="form-help">{{ __('cms.posts.field_slug_help') }}</span>
                         </div>
 
                         <div class="form-group">
                             <label class="form-label" for="category">{{ __('cms.products.field_category') }} ({{ __('cms.common.optional') }})</label>
-                            <input id="category" type="text" name="category" value="{{ old('category', $post->category) }}" class="form-control" placeholder="e.g. Guides, News, Tips">
+                            <input id="category" type="text" name="category" value="{{ old('category', $post->category) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => __('cms.posts.category_examples')]) }}">
                         </div>
 
                         <div class="form-group">
@@ -98,9 +98,10 @@
                                 id="published_at"
                                 type="datetime-local"
                                 name="published_at"
-                                value="{{ old('published_at', $post->published_at ? $post->published_at->format('Y-m-d\TH:i') : '') }}"
+                                value="{{ old('published_at', $post->published_at ? \App\Support\Cms::localTime($post->published_at)->format('Y-m-d\TH:i') : '') }}"
                                 class="form-control"
                             >
+                            <span class="form-help">{{ __('cms.posts.published_at_help', ['zone' => \App\Support\Cms::siteTimezone()]) }}</span>
                         </div>
 
                         <button type="submit" class="btn btn-primary" style="width:100%;">

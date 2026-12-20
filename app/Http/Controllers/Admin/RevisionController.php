@@ -53,8 +53,11 @@ class RevisionController extends Controller
             abort(403, __('cms.auth.forbidden'));
         }
 
+        // Each case saves what is there now just before overwriting it (once its checks pass),
+        // so a restore can itself be undone.
         switch ($revision->resource_type) {
             case Revision::TYPE_BLOCK:
+                $this->keepCurrentVersion($revision, $user->id);
                 $blockType = (string) ($payload['type'] ?? ContentBlock::TYPE_TEXT);
                 ContentBlock::updateOrCreate(
                     ['key' => $payload['key'] ?? $revision->resource_key],
@@ -75,9 +78,12 @@ class RevisionController extends Controller
                 if (! $post) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
+                $this->keepCurrentVersion($revision, $user->id);
                 $post->update([
                     'title' => $payload['title'] ?? $post->title,
                     'excerpt' => $payload['excerpt'] ?? $post->excerpt,
+                    'category' => array_key_exists('category', $payload) ? $payload['category'] : $post->category,
+                    'published_at' => array_key_exists('published_at', $payload) ? $payload['published_at'] : $post->published_at,
                     'body' => HtmlSanitizer::sanitize((string) ($payload['body'] ?? $post->body)),
                     'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) ($payload['featured_image'] ?? $post->featured_image)) ?: null,
                     'status' => $payload['status'] ?? $post->status,
@@ -91,6 +97,7 @@ class RevisionController extends Controller
                 if (! $page) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
+                $this->keepCurrentVersion($revision, $user->id);
                 $locked = BuilderPolicy::isStructureLockedFor($user);
                 $updates = [
                     'title' => $payload['title'] ?? $page->title,
@@ -120,8 +127,8 @@ class RevisionController extends Controller
                 break;
 
             case Revision::TYPE_THEME_TOKENS:
-                $slug = (string) ($payload['slug'] ?? $revision->resource_key);
-                ThemeManager::saveTokens($slug, is_array($payload['tokens'] ?? null) ? $payload['tokens'] : []);
+                $this->keepCurrentVersion($revision, $user->id);
+                ThemeManager::restoreDesignSnapshot($payload, $revision->resource_key);
                 break;
 
             case Revision::TYPE_THEME_FILE:
@@ -139,6 +146,7 @@ class RevisionController extends Controller
                 if (! File::isDirectory(dirname($targetPath))) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
+                $this->keepCurrentVersion($revision, $user->id);
                 File::put($targetPath, $content);
                 if (str_starts_with($file, 'assets/')) {
                     ThemeManager::syncAssetsToPublic($slug);
@@ -157,11 +165,56 @@ class RevisionController extends Controller
                 if ($errors !== []) {
                     return back()->withErrors(['revision' => $errors]);
                 }
+                $this->keepCurrentVersion($revision, $user->id);
                 File::put($targetDir.'/'.$file, $content);
                 AddonManager::flushCache();
                 break;
         }
 
         return back()->with('success', __('cms.revisions.restored', ['label' => $revision->label]));
+    }
+
+    /** Records the item's current state as a version of its own, labelled as taken before a restore. */
+    private function keepCurrentVersion(Revision $revision, int $userId): void
+    {
+        $key = $revision->resource_key;
+        $payload = null;
+        switch ($revision->resource_type) {
+            case Revision::TYPE_BLOCK:
+                $block = ContentBlock::query()->where('key', $key)->first();
+                $payload = $block ? $block->only(['key', 'type', 'page_group', 'label', 'content']) : null;
+                break;
+            case Revision::TYPE_POST:
+                $payload = Post::find((int) $key)?->revisionPayload();
+                break;
+            case Revision::TYPE_PAGE:
+                $payload = Page::find((int) $key)?->revisionPayload();
+                break;
+            case Revision::TYPE_THEME_TOKENS:
+                $payload = ThemeManager::designSnapshot((string) ($revision->payload['slug'] ?? $key));
+                break;
+            case Revision::TYPE_THEME_FILE:
+            case Revision::TYPE_ADDON_FILE:
+                $slug = (string) ($revision->payload['slug'] ?? '');
+                $file = (string) ($revision->payload['file'] ?? '');
+                $base = $revision->resource_type === Revision::TYPE_THEME_FILE ? ThemeManager::themesPath() : AddonManager::addonsPath();
+                $path = $base.'/'.$slug.'/'.$file;
+                if (ExtensionSlug::isValid($slug) && ExtensionSlug::isSafeRelativePath($file) && is_file($path)) {
+                    $payload = ['slug' => $slug, 'file' => $file, 'content' => (string) File::get($path)];
+                }
+                break;
+        }
+        if ($payload === null) {
+            return;
+        }
+
+        Revision::record(
+            $revision->resource_type,
+            $key,
+            __('cms.revisions.before_restore', ['label' => $revision->label]),
+            $payload,
+            $userId,
+            (int) config('cms.max_revisions', 20)
+        );
     }
 }

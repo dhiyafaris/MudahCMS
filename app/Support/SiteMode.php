@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\PageBuilder\SectionCatalog;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -19,10 +20,15 @@ use Throwable;
 class SiteMode
 {
     public const MODE_BUSINESS = 'business';
+
     public const MODE_LANDING = 'landing';
+
     public const MODE_LINK_IN_BIO = 'link-in-bio';
+
     public const MODE_GALLERY = 'gallery';
+
     public const MODE_ECOMMERCE = 'ecommerce';
+
     public const MODE_BLOG = 'blog';
 
     /**
@@ -209,7 +215,7 @@ class SiteMode
 
         // Bootstrap or update the Visual Page Builder Home page with the chosen Starter Blueprint
         if (Schema::hasTable('pages') && Schema::hasColumn('pages', 'is_home') && Schema::hasColumn('pages', 'sections_json')) {
-            $sections = \App\Support\PageBuilder\SectionCatalog::blueprint($mode);
+            $sections = SectionCatalog::blueprint($mode);
             $hideChrome = $mode === self::MODE_LINK_IN_BIO;
             $hasChromeCols = Schema::hasColumn('pages', 'hide_header') && Schema::hasColumn('pages', 'hide_footer');
             $homePage = Page::query()->where('is_home', true)->first();
@@ -273,16 +279,16 @@ class SiteMode
                 [
                     'title' => 'View Latest Updates & Articles',
                     'subtitle' => 'Read our announcements and guides',
-                    'url' => url('/news'),
+                    'url' => '/'.Cms::blogSlug(),
                     'icon' => 'news',
                     'button_style' => BioLink::STYLE_DEFAULT,
                     'sort_order' => 2,
                     'is_active' => true,
                 ],
                 [
-                    'title' => 'Our Services & Packages',
-                    'subtitle' => 'Explore what we offer for you',
-                    'url' => url('/services'),
+                    'title' => 'Contact Us',
+                    'subtitle' => 'Send us a message',
+                    'url' => '/contact',
                     'icon' => 'sparkles',
                     'button_style' => BioLink::STYLE_DEFAULT,
                     'sort_order' => 3,
@@ -291,7 +297,7 @@ class SiteMode
                 [
                     'title' => 'About Us',
                     'subtitle' => 'Get to know our story & location',
-                    'url' => url('/about-us'),
+                    'url' => '/about-us',
                     'icon' => 'mappin',
                     'button_style' => BioLink::STYLE_OUTLINE,
                     'sort_order' => 4,
@@ -300,6 +306,12 @@ class SiteMode
             ];
 
             foreach ($links as $row) {
+                // A sample link to a page this site does not have would lead to "Not Found".
+                $path = ltrim((string) $row['url'], '/');
+                if (str_starts_with((string) $row['url'], '/') && $path !== Cms::blogSlug()
+                    && ! (Schema::hasTable('pages') && Page::query()->where('slug', $path)->exists())) {
+                    continue;
+                }
                 BioLink::create($row);
             }
         }

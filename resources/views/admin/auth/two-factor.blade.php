@@ -42,7 +42,7 @@
             @csrf
             <div class="form-group">
                 <label class="form-label" for="code">{{ __('cms.security.2fa_code_label') }}</label>
-                <input id="code" type="text" name="code" class="form-control" inputmode="text" autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX" required autofocus style="font-size:1.15rem;letter-spacing:0.15em;text-align:center;font-family:monospace;">
+                <input id="code" type="text" name="code" class="form-control" inputmode="text" autocomplete="one-time-code" placeholder="{{ __('cms.security.2fa_code_placeholder') }}" required autofocus style="font-size:1.15rem;letter-spacing:0.15em;text-align:center;font-family:monospace;">
                 <span class="form-help">{{ __('cms.security.2fa_recovery_hint') }}</span>
             </div>
 

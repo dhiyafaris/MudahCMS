@@ -8,6 +8,7 @@ use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class GalleryController extends Controller
@@ -107,6 +108,10 @@ class GalleryController extends Controller
         ]);
 
         $validated['image_url'] = HtmlSanitizer::sanitizeImageUrl($validated['image_url']);
+        // An address the cleaner throws away (javascript:, a typo) would save an item with no picture.
+        if ($validated['image_url'] === '') {
+            throw ValidationException::withMessages(['image_url' => __('cms.gallery.image_invalid')]);
+        }
         $validated['category'] = trim((string) ($validated['category'] ?? '')) ?: null;
         $validated['sort_order'] = (int) ($validated['sort_order'] ?? 0);
 

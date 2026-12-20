@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\FormSubmission;
+use App\Models\Order;
+use App\Models\Page;
 use App\Models\Product;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
+use App\Support\Security\SecurityService;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,11 +35,11 @@ class SettingController extends Controller
             'modules' => Cms::enabledModules(),
             'notifications' => NotificationService::configSummary(),
             'security' => [
-                'admin_path' => \App\Support\Security\SecurityService::resolveAdminPrefix(),
+                'admin_path' => SecurityService::resolveAdminPrefix(),
                 'admin_path_env_locked' => trim((string) env('MUDAH_ADMIN_PATH', '')) !== '',
-                'require_2fa' => \App\Support\Security\SecurityService::isTwoFactorRequired(),
-                'alert_bruteforce' => \App\Support\Security\SecurityService::bruteForceAlertsEnabled(),
-                'form_retention_months' => (string) \App\Models\FormSubmission::retentionMonths(),
+                'require_2fa' => SecurityService::isTwoFactorRequired(),
+                'alert_bruteforce' => SecurityService::bruteForceAlertsEnabled(),
+                'form_retention_months' => (string) FormSubmission::retentionMonths(),
             ],
             'locales' => config('cms.locales', ['en' => 'English']),
         ]);
@@ -50,6 +54,7 @@ class SettingController extends Controller
         $rules = [
             'site_title' => ['required', 'string', 'max:120'],
             'site_tagline' => ['nullable', 'string', 'max:255'],
+            'site_timezone' => ['nullable', 'timezone:all'],
             'site_logo' => ['nullable', 'string', 'max:500'],
             'footer_text' => ['nullable', 'string', 'max:255'],
 
@@ -76,6 +81,7 @@ class SettingController extends Controller
             // Basic E-Commerce / Shop Checkout Settings (Client/Editor & Super Admin)
             'shop_currency' => ['nullable', 'string', 'max:10'],
             'shop_low_stock' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'shop_hold_hours' => ['nullable', 'integer', 'min:0', 'max:720'],
             'shop_enable_whatsapp' => ['nullable', 'boolean'],
             'shop_enable_duitnow' => ['nullable', 'boolean'],
             'shop_duitnow_qr' => ['nullable', 'string', 'max:500'],
@@ -112,7 +118,7 @@ class SettingController extends Controller
                 $rules['security_admin_path'] = ['nullable', 'string', 'max:40'];
                 $rules['security_require_2fa'] = ['nullable', 'boolean'];
                 $rules['security_alert_bruteforce'] = ['nullable', 'boolean'];
-                $rules['form_retention_months'] = ['nullable', Rule::in(\App\Models\FormSubmission::RETENTION_CHOICES)];
+                $rules['form_retention_months'] = ['nullable', Rule::in(FormSubmission::RETENTION_CHOICES)];
             }
         }
 
@@ -121,8 +127,11 @@ class SettingController extends Controller
         $newAdminPath = null;
         if ($isSuperAdmin && $request->has('security_settings_present') && trim((string) env('MUDAH_ADMIN_PATH', '')) === '') {
             $rawAdminPath = (string) ($validated['security_admin_path'] ?? '');
-            $sanitizedPath = \App\Support\Security\SecurityService::sanitizeAdminPrefix($rawAdminPath);
-            if ($sanitizedPath === null) {
+            $sanitizedPath = SecurityService::sanitizeAdminPrefix($rawAdminPath);
+            // The blog and existing pages already answer at their own address, which would hide the admin.
+            $takenBySite = $sanitizedPath !== null && $sanitizedPath !== SecurityService::resolveAdminPrefix()
+                && ($sanitizedPath === Cms::blogSlug() || Page::query()->where('slug', $sanitizedPath)->exists());
+            if ($sanitizedPath === null || $takenBySite) {
                 return back()
                     ->withInput()
                     ->withErrors(['security_admin_path' => __('cms.security.invalid_admin_path')]);
@@ -133,6 +142,7 @@ class SettingController extends Controller
         $groupMap = [
             'site_title' => 'general',
             'site_tagline' => 'general',
+            'site_timezone' => 'general',
             'site_logo' => 'general',
             'footer_text' => 'general',
             'phone' => 'contact',
@@ -148,6 +158,7 @@ class SettingController extends Controller
             'default_meta_description' => 'seo',
             'shop_currency' => 'shop',
             'shop_low_stock' => 'shop',
+            'shop_hold_hours' => 'shop',
             'shop_duitnow_qr' => 'shop',
             'shop_bank_name' => 'shop',
             'shop_bank_account' => 'shop',
@@ -199,6 +210,10 @@ class SettingController extends Controller
                 $value = trim((string) $value) ?: 'RM';
             }
 
+            if ($key === 'shop_hold_hours') {
+                $value = $value === null || $value === '' ? (string) Order::HOLD_HOURS_DEFAULT : (string) (int) $value;
+            }
+
             if ($key === 'shop_low_stock') {
                 $value = $value === null || $value === '' ? (string) Product::LOW_STOCK_DEFAULT : (string) (int) $value;
             }
@@ -240,7 +255,7 @@ class SettingController extends Controller
             ]);
         }
 
-        $oldAdminPath = \App\Support\Security\SecurityService::resolveAdminPrefix();
+        $oldAdminPath = SecurityService::resolveAdminPrefix();
         if ($isSuperAdmin && $request->has('security_settings_present')) {
             if ($newAdminPath !== null) {
                 Cms::setSetting('security_admin_path', $newAdminPath, 'security');
@@ -249,9 +264,9 @@ class SettingController extends Controller
             Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
             Cms::setSetting('form_retention_months', (string) $request->input('form_retention_months', '0'), 'security');
             Cms::flushMemoryCache();
-            \App\Models\FormSubmission::pruneExpired(force: true);
+            FormSubmission::pruneExpired(force: true);
 
-            \App\Models\SecurityLog::record(
+            SecurityLog::record(
                 'security_settings_updated',
                 'warning',
                 $request->user(),
@@ -300,10 +315,10 @@ class SettingController extends Controller
 
         $user = $request->user();
         $lines = array_map(fn ($k) => "{$k}: \"{$before[$k]}\" -> \"{$after[$k]}\"", $changed);
-        $details = 'Changed by '.$user->email.' ('.$user->role.")\n".implode("\n", $lines);
+        $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
 
         SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
-        NotificationService::notifySecurityAlert('Payment details changed', $details);
+        NotificationService::notifySecurityAlert(__('cms.mail.alert_payment_changed'), $details);
     }
 
     public function testEmail(): RedirectResponse

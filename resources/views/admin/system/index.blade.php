@@ -31,7 +31,7 @@
                         </button>
                     </form>
                 @else
-                    <p style="color:var(--danger);font-weight:700;">SQLite database file not available.</p>
+                    <p style="color:var(--danger);font-weight:700;">{{ __('cms.system.sqlite_missing') }}</p>
                 @endif
             </div>
         </div>
@@ -242,7 +242,7 @@
                             };
                         @endphp
                         <tr>
-                            <td style="white-space:nowrap;font-size:0.84rem;color:var(--text-muted);">{{ $log->created_at?->format('Y-m-d H:i:s') }}</td>
+                            <td style="white-space:nowrap;font-size:0.84rem;color:var(--text-muted);">{{ \App\Support\Cms::localTime($log->created_at)?->format('Y-m-d H:i:s') }}</td>
                             <td><span class="badge {{ $badgeClass }}">{{ $log->event }}</span></td>
                             <td style="font-size:0.88rem;">{{ $log->user_email ?: '—' }}</td>
                             <td style="font-family:monospace;font-size:0.84rem;">{{ $log->ip_address ?: '—' }}</td>

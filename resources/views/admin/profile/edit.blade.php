@@ -75,7 +75,7 @@
                             <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px;text-align:center;">{{ $rc }}</div>
                         @endforeach
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ implode("\n", $freshCodes) }}" data-copied-label="Copied!">
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ implode("\n", $freshCodes) }}" data-copied-label="{{ __('cms.common.copied') }}">
                         {!! cms_icon('copy', 14) !!} {{ __('cms.security.copy_recovery_codes') }}
                     </button>
                 </div>
@@ -117,8 +117,8 @@
                         <div style="flex:1;min-width:220px;">
                             <div class="form-label">{{ __('cms.security.manual_secret_key') }}</div>
                             <code style="display:block;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:8px;font-size:0.95rem;word-break:break-all;margin-bottom:10px;">{{ $pendingTotpSecret }}</code>
-                            <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ $pendingTotpSecret }}" data-copied-label="Copied!">
-                                {!! cms_icon('copy', 14) !!} Copy Key
+                            <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ $pendingTotpSecret }}" data-copied-label="{{ __('cms.common.copied') }}">
+                                {!! cms_icon('copy', 14) !!} {{ __('cms.security.copy_key') }}
                             </button>
                         </div>
                     </div>

@@ -12,7 +12,7 @@
     <main class="login-card" style="max-width:520px;">
         <p class="login-subtitle" style="margin-bottom:4px;">{{ cms_setting('site_title', __('cms.app_name')) }}</p>
         <h1 class="login-title">{{ __('cms.shop.status_title', ['number' => $order->order_number]) }}</h1>
-        <p class="login-subtitle">{{ __('cms.shop.status_placed', ['date' => $order->created_at->format('Y-m-d H:i')]) }}</p>
+        <p class="login-subtitle">{{ __('cms.shop.status_placed', ['date' => \App\Support\Cms::localTime($order->created_at)->format('Y-m-d H:i')]) }}</p>
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
             <span class="badge {{ $order->order_status === 'cancelled' ? 'badge-danger' : ($order->order_status === 'completed' ? 'badge-success' : 'badge-primary') }}">
@@ -33,7 +33,7 @@
                 @endforeach
                 <tr>
                     <td><strong>{{ __('cms.orders.total') }}</strong></td>
-                    <td style="text-align:right;"><strong>{{ $order->formattedTotal($currency) }}</strong></td>
+                    <td style="text-align:right;"><strong>{{ $order->formattedTotal() }}</strong></td>
                 </tr>
             </tbody>
         </table>

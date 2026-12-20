@@ -33,7 +33,7 @@
                         <label class="form-label" for="gallery_columns">{{ __('cms.gallery.columns') }}</label>
                         <select id="gallery_columns" name="gallery_columns" class="form-select">
                             <option value="2" {{ (int) $gs['columns'] === 2 ? 'selected' : '' }}>2 {{ __('cms.gallery.cols_unit') }}</option>
-                            <option value="3" {{ (int) $gs['columns'] === 3 ? 'selected' : '' }}>3 {{ __('cms.gallery.cols_unit') }} (Default)</option>
+                            <option value="3" {{ (int) $gs['columns'] === 3 ? 'selected' : '' }}>3 {{ __('cms.gallery.cols_unit') }} ({{ __('cms.common.default') }})</option>
                             <option value="4" {{ (int) $gs['columns'] === 4 ? 'selected' : '' }}>4 {{ __('cms.gallery.cols_unit') }}</option>
                         </select>
                     </div>
@@ -122,7 +122,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="category">{{ __('cms.gallery.field_category') }}</label>
-                        <input id="category" type="text" name="category" list="gallery-cat-list" value="{{ old('category') }}" class="form-control" placeholder="Branding">
+                        <input id="category" type="text" name="category" list="gallery-cat-list" value="{{ old('category') }}" class="form-control" placeholder="{{ __('cms.gallery.category_example') }}">
                         <datalist id="gallery-cat-list">
                             @foreach($categories as $cat)
                                 <option value="{{ $cat }}"></option>
@@ -132,11 +132,11 @@
                 </div>
 
                 <div class="form-group" data-image-picker>
-                    <label class="form-label">{{ __('cms.gallery.field_image') }}</label>
+                    <label class="form-label" for="gallery-image-url">{{ __('cms.gallery.field_image') }}</label>
                     @php($imgVal = old('image_url', ''))
-                    <input type="text" name="image_url" value="{{ $imgVal }}" class="form-control" placeholder="/uploads/... or pick from Media Library" required style="margin-bottom:8px;">
+                    <input type="text" id="gallery-image-url" name="image_url" value="{{ $imgVal }}" class="form-control" placeholder="{{ __('cms.gallery.image_url_placeholder') }}" required style="margin-bottom:8px;">
                     <div class="image-field-preview" data-image-preview style="max-width:240px;" {{ $imgVal ? '' : 'hidden' }}>
-                        <img src="{{ $imgVal ? \App\Support\Cms::resolvePublicUrl($imgVal) : '' }}" alt="Preview">
+                        <img src="{{ $imgVal ? \App\Support\Cms::resolvePublicUrl($imgVal) : '' }}" alt="{{ __('cms.common.preview') }}">
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>

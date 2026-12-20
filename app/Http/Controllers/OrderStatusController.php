@@ -17,7 +17,7 @@ class OrderStatusController extends Controller
         $order = Order::query()->where('order_number', $number)->first();
         abort_unless($order && $order->statusLinkMatches($token), 404);
 
-        $currency = (string) Cms::setting('shop_currency', 'RM');
+        $currency = $order->currencySymbol();
         $awaitingTransfer = $order->payment_method === 'duitnow_qr'
             && ! in_array($order->payment_status, [Order::PAYMENT_PAID, Order::PAYMENT_REFUNDED], true)
             && $order->order_status !== Order::STATUS_CANCELLED;

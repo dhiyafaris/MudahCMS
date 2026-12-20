@@ -12,6 +12,16 @@
     const linkTargets = Array.isArray(cfg.linkTargets) ? cfg.linkTargets : [];
     const routes = cfg.routes || {};
     const i18n = cfg.i18n || {};
+    const uiText = i18n.ui || {};
+
+    // Translated UI text, keyed by the English string (English is the fallback).
+    function T(text) {
+        return Object.prototype.hasOwnProperty.call(uiText, text) ? uiText[text] : text;
+    }
+
+    function escHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
     const structureLocked = Boolean(cfg.structureLocked);
 
     let pageMeta = Object.assign({}, cfg.page);
@@ -103,7 +113,7 @@
     if (pageSwitcher) {
         const currentPageSelectValue = pageSwitcher.value;
         pageSwitcher.addEventListener('change', () => {
-            if (isDirty && !window.confirm('You have unsaved changes. Switch page anyway?')) {
+            if (isDirty && !window.confirm(T('You have unsaved changes. Switch page anyway?'))) {
                 pageSwitcher.value = currentPageSelectValue;
                 return;
             }
@@ -132,7 +142,7 @@
     if (mobilePreviewBtn) {
         mobilePreviewBtn.addEventListener('click', () => {
             const showing = appEl.classList.toggle('mobile-show-preview');
-            mobilePreviewBtn.innerHTML = showing ? (SVG_ICO.edit + ' Edit') : (SVG_ICO.eye + ' Preview');
+            mobilePreviewBtn.innerHTML = showing ? (SVG_ICO.edit + ' ' + escHtml(T('Edit'))) : (SVG_ICO.eye + ' ' + escHtml(T('Preview')));
         });
     }
 
@@ -191,7 +201,7 @@
                     body: JSON.stringify({ blueprint: btn.dataset.applyBlueprint }),
                 });
                 const data = await res.json();
-                if (!res.ok || !data.sections) throw new Error(data.message || 'Failed');
+                if (!res.ok || !data.sections) throw new Error(data.message || T('Failed'));
                 sections = data.sections;
                 selectedId = sections[0] ? sections[0].id : null;
                 if (typeof data.hide_header === 'boolean') {
@@ -209,9 +219,9 @@
                 renderOutline();
                 renderInspector();
                 schedulePreview(true);
-                showToast('Blueprint loaded! Click Save to publish.');
+                showToast(T('Blueprint loaded! Click Save to publish.'));
             } catch (err) {
-                showToast(err.message || 'Could not load blueprint.', true);
+                showToast(err.message || T('Could not load blueprint.'), true);
             }
         });
     });
@@ -245,7 +255,7 @@
     if (liveCheckbox) {
         liveCheckbox.addEventListener('change', () => {
             pageMeta.status = liveCheckbox.checked ? 'published' : 'draft';
-            if (liveLabel) liveLabel.textContent = liveCheckbox.checked ? 'Live' : 'Draft';
+            if (liveLabel) liveLabel.textContent = liveCheckbox.checked ? (i18n.statusLive || 'Live') : (i18n.statusDraft || 'Draft');
             setDirty(true);
         });
     }
@@ -270,6 +280,11 @@
 
     // Save Page via PUT JSON
     saveBtn.addEventListener('click', async () => {
+        // An emptied title used to be saved as "Page"; ask for one instead of renaming the page.
+        if (!String(pageMeta.title || '').trim()) {
+            showToast(T('Give the page a title before saving.'), true);
+            return;
+        }
         saveBtn.disabled = true;
         saveStatusEl.textContent = i18n.saving || 'Saving...';
 
@@ -282,7 +297,7 @@
                     'X-CSRF-TOKEN': cfg.csrf,
                 },
                 body: JSON.stringify({
-                    title: pageMeta.title || 'Page',
+                    title: String(pageMeta.title).trim(),
                     slug: pageMeta.slug || '',
                     status: pageMeta.status || 'published',
                     show_in_nav: Boolean(pageMeta.show_in_nav),
@@ -296,7 +311,7 @@
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {
-                throw new Error(data.message || 'Save failed');
+                throw new Error(data.message || T('Save failed'));
             }
             if (Array.isArray(data.sections)) {
                 sections = data.sections;
@@ -305,11 +320,11 @@
                 viewLink.href = data.public_url;
             }
             setDirty(false);
-            showToast(data.message || i18n.savedToast || 'Saved!');
+            showToast(data.message || i18n.savedToast || T('Saved!'));
             schedulePreview(false);
         } catch (err) {
             setDirty(true);
-            showToast(err.message || i18n.errorToast || 'Failed to save.', true);
+            showToast(err.message || i18n.errorToast || T('Save failed'), true);
         } finally {
             saveBtn.disabled = false;
         }
@@ -361,7 +376,7 @@
         renderInspector();
         switchTab('section');
         appEl.classList.remove('mobile-show-preview');
-        if (mobilePreviewBtn) mobilePreviewBtn.innerHTML = SVG_ICO.eye + ' Preview';
+        if (mobilePreviewBtn) mobilePreviewBtn.innerHTML = SVG_ICO.eye + ' ' + escHtml(T('Preview'));
     });
 
     // Outline ("On This Page") Renderer with Drag-and-Drop
@@ -377,7 +392,7 @@
             if (!structureLocked) row.draggable = true;
 
             const leftHtml =
-                (!structureLocked ? '<span class="b-outline-drag" title="Drag to reorder">⋮⋮</span>' : '') +
+                (!structureLocked ? '<span class="b-outline-drag" title="' + escHtml(T('Drag to reorder')) + '">⋮⋮</span>' : '') +
                 '<span class="b-outline-label"></span>';
             row.innerHTML = leftHtml;
             const lblSpan = row.querySelector('.b-outline-label');
@@ -393,9 +408,9 @@
                 const acts = document.createElement('div');
                 acts.className = 'b-outline-actions';
                 acts.innerHTML =
-                    '<button type="button" data-up title="Move Up">↑</button>' +
-                    '<button type="button" data-down title="Move Down">↓</button>' +
-                    '<button type="button" data-del title="Delete">&times;</button>';
+                    '<button type="button" data-up title="' + escHtml(T('Move Up')) + '">↑</button>' +
+                    '<button type="button" data-down title="' + escHtml(T('Move Down')) + '">↓</button>' +
+                    '<button type="button" data-del title="' + escHtml(T('Delete')) + '">&times;</button>';
                 acts.querySelector('[data-up]').addEventListener('click', (ev) => { ev.stopPropagation(); moveSection(idx, -1); });
                 acts.querySelector('[data-down]').addEventListener('click', (ev) => { ev.stopPropagation(); moveSection(idx, 1); });
                 acts.querySelector('[data-del]').addEventListener('click', (ev) => { ev.stopPropagation(); deleteSection(idx); });
@@ -476,21 +491,41 @@
         loadMediaGrid();
     }
 
-    async function loadMediaGrid() {
-        mediaGrid.innerHTML = '<p style="color:#78716c;">Loading media...</p>';
+    // The library comes 60 images at a time, newest first; "Load more" adds the next 60.
+    let mediaPage = 1;
+    let mediaMoreBtn = null;
+    async function loadMediaGrid(page = 1) {
+        if (!mediaMoreBtn) {
+            mediaMoreBtn = document.createElement('button');
+            mediaMoreBtn.type = 'button';
+            mediaMoreBtn.className = 'b-btn';
+            mediaMoreBtn.style.margin = '12px auto 0';
+            mediaMoreBtn.style.display = 'block';
+            mediaMoreBtn.textContent = T('Load more');
+            mediaMoreBtn.addEventListener('click', () => loadMediaGrid(mediaPage + 1));
+            mediaGrid.after(mediaMoreBtn);
+        }
+        mediaMoreBtn.hidden = true;
+        if (page === 1) {
+            mediaGrid.innerHTML = '<p style="color:#78716c;">' + escHtml(T('Loading media...')) + '</p>';
+        }
         try {
-            const res = await fetch(routes.mediaList, { headers: { 'Accept': 'application/json' } });
+            const url = new URL(routes.mediaList, window.location.href);
+            url.searchParams.set('page', String(page));
+            const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
             const data = await res.json();
             const items = data.items || [];
-            if (items.length === 0) {
-                mediaGrid.innerHTML = '<p style="color:#78716c;">No images yet. Upload one above!</p>';
+            mediaPage = page;
+            mediaMoreBtn.hidden = !data.has_more;
+            if (items.length === 0 && page === 1) {
+                mediaGrid.innerHTML = '<p style="color:#78716c;">' + escHtml(T('No images yet. Upload one above!')) + '</p>';
                 return;
             }
-            mediaGrid.innerHTML = '';
+            if (page === 1) mediaGrid.innerHTML = '';
             items.forEach((it) => {
                 const card = document.createElement('div');
                 card.className = 'b-media-card';
-                card.innerHTML = '<img alt=""><button type="button">Use Image</button>';
+                card.innerHTML = '<img alt=""><button type="button">' + escHtml(T('Use Image')) + '</button>';
                 card.querySelector('img').src = it.url;
                 card.querySelector('button').addEventListener('click', () => {
                     if (mediaCallback) mediaCallback(it.url);
@@ -499,7 +534,11 @@
                 mediaGrid.appendChild(card);
             });
         } catch (err) {
-            mediaGrid.innerHTML = '<p style="color:#dc2626;">Could not load media library.</p>';
+            if (page === 1) {
+                mediaGrid.innerHTML = '<p style="color:#dc2626;">' + escHtml(T('Could not load media library.')) + '</p>';
+            } else {
+                mediaMoreBtn.hidden = false;
+            }
         }
     }
 
@@ -517,13 +556,13 @@
                     body: fd,
                 });
                 const data = await res.json();
-                if (!res.ok || !data.media) throw new Error(data.message || 'Upload failed');
+                if (!res.ok || !data.media) throw new Error(data.message || T('Upload failed'));
                 mediaFile.value = '';
                 if (mediaCallback) mediaCallback(data.media.url);
                 mediaModal.hidden = true;
-                showToast('Image uploaded!');
+                showToast(T('Image uploaded!'));
             } catch (err) {
-                showToast(err.message || 'Upload failed.', true);
+                showToast(err.message || T('Upload failed'), true);
             } finally {
                 mediaUploadBtn.disabled = false;
             }
@@ -535,10 +574,10 @@
         const wrap = document.createElement('div');
         wrap.className = 'b-field';
         wrap.innerHTML = '<label></label><input type="text" class="b-input">';
-        wrap.querySelector('label').textContent = label;
+        wrap.querySelector('label').textContent = T(label);
         const input = wrap.querySelector('input');
         input.value = value || '';
-        input.placeholder = placeholder;
+        input.placeholder = T(placeholder);
         input.addEventListener('input', () => {
             onChange(input.value);
             setDirty(true);
@@ -553,10 +592,10 @@
         const wrap = document.createElement('div');
         wrap.className = 'b-field';
         wrap.innerHTML = '<label></label><input type="text" class="b-input">';
-        wrap.querySelector('label').textContent = label;
+        wrap.querySelector('label').textContent = T(label);
         const input = wrap.querySelector('input');
         input.value = value || '';
-        input.placeholder = placeholder;
+        input.placeholder = T(placeholder);
         input.addEventListener('input', () => {
             onChange(input.value);
             setDirty(true);
@@ -602,12 +641,12 @@
         const wrap = document.createElement('div');
         wrap.className = 'b-field';
         wrap.innerHTML = '<label></label><select class="b-select"></select>';
-        wrap.querySelector('label').textContent = label;
+        wrap.querySelector('label').textContent = T(label);
         const sel = wrap.querySelector('select');
         options.forEach(([val, text]) => {
             const opt = document.createElement('option');
             opt.value = val;
-            opt.textContent = text;
+            opt.textContent = T(text);
             if (String(value) === String(val)) opt.selected = true;
             sel.appendChild(opt);
         });
@@ -626,7 +665,7 @@
         wrap.innerHTML = '<label style="display:flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox"><span></span></label>';
         const cb = wrap.querySelector('input');
         cb.checked = Boolean(checked);
-        wrap.querySelector('span').textContent = label;
+        wrap.querySelector('span').textContent = T(label);
         cb.addEventListener('change', () => {
             onChange(cb.checked);
             pushHistory();
@@ -654,10 +693,10 @@
             '<label></label>' +
             '<div class="b-img-preview" ' + (value ? '' : 'hidden') + '><img alt=""></div>' +
             '<div style="display:flex;gap:6px;">' +
-                '<button type="button" class="b-btn b-btn-sm" data-pick style="flex:1;">' + SVG_ICO.image + ' Choose / Upload</button>' +
+                '<button type="button" class="b-btn b-btn-sm" data-pick style="flex:1;">' + SVG_ICO.image + ' ' + escHtml(T('Choose / Upload')) + '</button>' +
                 '<button type="button" class="b-btn b-btn-sm b-btn-danger" data-clear ' + (value ? '' : 'hidden') + '>&times;</button>' +
             '</div>';
-        wrap.querySelector('label').textContent = label;
+        wrap.querySelector('label').textContent = T(label);
         const preview = wrap.querySelector('.b-img-preview');
         const img = preview.querySelector('img');
         const clearBtn = wrap.querySelector('[data-clear]');
@@ -693,23 +732,23 @@
             '<label></label>' +
             '<div class="b-rt-wrap">' +
                 '<div class="b-rt-bar">' +
-                    '<button type="button" data-cmd="bold" title="Bold">B</button>' +
-                    '<button type="button" data-cmd="italic" title="Italic"><em>I</em></button>' +
-                    '<button type="button" data-cmd="underline" title="Underline"><u>U</u></button>' +
-                    '<button type="button" data-cmd="formatBlock" data-val="h2" title="Heading 2">H2</button>' +
-                    '<button type="button" data-cmd="formatBlock" data-val="h3" title="Heading 3">H3</button>' +
-                    '<button type="button" data-cmd="formatBlock" data-val="p" title="Paragraph">P</button>' +
-                    '<button type="button" data-cmd="insertUnorderedList" title="Bullets">&bull;</button>' +
-                    '<button type="button" data-cmd="insertOrderedList" title="Numbers">1.</button>' +
-                    '<button type="button" data-cmd="align" data-val="left" title="Align Left">L</button>' +
-                    '<button type="button" data-cmd="align" data-val="center" title="Align Center">C</button>' +
-                    '<button type="button" data-cmd="align" data-val="right" title="Align Right">R</button>' +
-                    '<button type="button" data-cmd="createLink" title="Link">' + SVG_ICO.link + '</button>' +
-                    '<button type="button" data-cmd="insertImage" title="Insert Image">' + SVG_ICO.image + '</button>' +
+                    '<button type="button" data-cmd="bold" title="' + escHtml(T('Bold')) + '">B</button>' +
+                    '<button type="button" data-cmd="italic" title="' + escHtml(T('Italic')) + '"><em>I</em></button>' +
+                    '<button type="button" data-cmd="underline" title="' + escHtml(T('Underline')) + '"><u>U</u></button>' +
+                    '<button type="button" data-cmd="formatBlock" data-val="h2" title="' + escHtml(T('Heading 2')) + '">H2</button>' +
+                    '<button type="button" data-cmd="formatBlock" data-val="h3" title="' + escHtml(T('Heading 3')) + '">H3</button>' +
+                    '<button type="button" data-cmd="formatBlock" data-val="p" title="' + escHtml(T('Paragraph')) + '">P</button>' +
+                    '<button type="button" data-cmd="insertUnorderedList" title="' + escHtml(T('Bullets')) + '">&bull;</button>' +
+                    '<button type="button" data-cmd="insertOrderedList" title="' + escHtml(T('Numbers')) + '">1.</button>' +
+                    '<button type="button" data-cmd="align" data-val="left" title="' + escHtml(T('Align Left')) + '">L</button>' +
+                    '<button type="button" data-cmd="align" data-val="center" title="' + escHtml(T('Align Center')) + '">C</button>' +
+                    '<button type="button" data-cmd="align" data-val="right" title="' + escHtml(T('Align Right')) + '">R</button>' +
+                    '<button type="button" data-cmd="createLink" title="' + escHtml(T('Link')) + '">' + SVG_ICO.link + '</button>' +
+                    '<button type="button" data-cmd="insertImage" title="' + escHtml(T('Insert Image')) + '">' + SVG_ICO.image + '</button>' +
                 '</div>' +
                 '<div class="b-rt-editor" contenteditable="true" spellcheck="true"></div>' +
             '</div>';
-        wrap.querySelector('label').textContent = label;
+        wrap.querySelector('label').textContent = T(label);
         const editor = wrap.querySelector('.b-rt-editor');
         editor.innerHTML = value || '<p></p>';
 
@@ -734,7 +773,7 @@
             const val = btn.dataset.val || null;
 
             if (cmd === 'createLink') {
-                const url = window.prompt('Enter URL (https://... or /page):', 'https://');
+                const url = window.prompt(T('Enter URL (https://... or /page):'), 'https://');
                 if (url) document.execCommand('createLink', false, url);
             } else if (cmd === 'insertImage') {
                 openMediaPicker((url) => {
@@ -793,10 +832,10 @@
         head.querySelector('strong').textContent = def.label;
         const btnBox = head.querySelector('div');
         if (!structureLocked) {
-            const up = document.createElement('button'); up.type = 'button'; up.className = 'b-btn b-btn-sm'; up.textContent = '↑'; up.title = 'Move Up';
-            const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'b-btn b-btn-sm'; dn.textContent = '↓'; dn.title = 'Move Down';
-            const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.innerHTML = SVG_ICO.copy; dup.title = 'Duplicate';
-            const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.innerHTML = SVG_ICO.trash; del.title = 'Delete';
+            const up = document.createElement('button'); up.type = 'button'; up.className = 'b-btn b-btn-sm'; up.textContent = '↑'; up.title = T('Move Up');
+            const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'b-btn b-btn-sm'; dn.textContent = '↓'; dn.title = T('Move Down');
+            const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.innerHTML = SVG_ICO.copy; dup.title = T('Duplicate');
+            const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.innerHTML = SVG_ICO.trash; del.title = T('Delete');
             up.addEventListener('click', () => moveSection(idx, -1));
             dn.addEventListener('click', () => moveSection(idx, 1));
             dup.addEventListener('click', () => duplicateSection(idx));
@@ -847,7 +886,7 @@
                 if (!structureLocked) {
                     addSelectField(inspectorEl, 'Columns', d.cols, [['2', '2 Columns'], ['3', '3 Columns'], ['4', '4 Columns']], (v) => { d.cols = parseInt(v, 10); });
                 }
-                renderRepeater(inspectorEl, 'Column Cards', d.items || (d.items = []), () => ({ icon: '04', title: 'New Feature', text: '<p>Describe this benefit.</p>' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Column Cards', d.items || (d.items = []), () => ({ icon: '04', title: T('New Feature'), text: '<p>' + escHtml(T('Describe this benefit.')) + '</p>' }), (card, item) => {
                     addTextField(card, 'Icon / Number', item.icon, (v) => { item.icon = v; });
                     addTextField(card, 'Title', item.title, (v) => { item.title = v; });
                     addRichTextField(card, 'Description', item.text, (v) => { item.text = v; });
@@ -858,7 +897,7 @@
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Section Title', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Subtitle', d.subtitle, (v) => { d.subtitle = v; });
-                renderRepeater(inspectorEl, 'Pricing Plans', d.items || (d.items = []), () => ({ name: 'New Plan', price: 'RM 149', badge: '', features: '<ul><li>Feature 1</li><li>Feature 2</li></ul>', button_label: 'Choose Plan', button_url: '#contact', featured: false }), (card, item) => {
+                renderRepeater(inspectorEl, 'Pricing Plans', d.items || (d.items = []), () => ({ name: T('New Plan'), price: 'RM 149', badge: '', features: '<ul><li>' + escHtml(T('Feature 1')) + '</li><li>' + escHtml(T('Feature 2')) + '</li></ul>', button_label: T('Choose Plan'), button_url: '#contact', featured: false }), (card, item) => {
                     addTextField(card, 'Plan Name', item.name, (v) => { item.name = v; });
                     addTextField(card, 'Price', item.price, (v) => { item.price = v; });
                     addTextField(card, 'Badge (Optional)', item.badge, (v) => { item.badge = v; });
@@ -873,7 +912,7 @@
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Section Title', d.title, (v) => { d.title = v; });
                 addRichTextField(inspectorEl, 'Subtitle', d.subtitle, (v) => { d.subtitle = v; });
-                renderRepeater(inspectorEl, 'Steps', d.items || (d.items = []), () => ({ title: 'Next Step', text: '<p>Explain what happens here.</p>' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Steps', d.items || (d.items = []), () => ({ title: T('Next Step'), text: '<p>' + escHtml(T('Explain what happens here.')) + '</p>' }), (card, item) => {
                     addTextField(card, 'Step Title', item.title, (v) => { item.title = v; });
                     addRichTextField(card, 'Description', item.text, (v) => { item.text = v; });
                 });
@@ -888,7 +927,7 @@
 
             case 'numbers':
                 addTextField(inspectorEl, 'Heading (Optional)', d.title, (v) => { d.title = v; });
-                renderRepeater(inspectorEl, 'Figures', d.items || (d.items = []), () => ({ value: '100+', label: 'Projects' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Figures', d.items || (d.items = []), () => ({ value: '100+', label: T('Projects') }), (card, item) => {
                     addTextField(card, 'Value', item.value, (v) => { item.value = v; });
                     addTextField(card, 'Label', item.label, (v) => { item.label = v; });
                 });
@@ -914,7 +953,7 @@
             case 'quote':
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Section Title', d.title, (v) => { d.title = v; });
-                renderRepeater(inspectorEl, 'Testimonials', d.items || (d.items = []), () => ({ quote: 'Great experience!', author: 'Customer Name', role: 'Kuala Lumpur' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Testimonials', d.items || (d.items = []), () => ({ quote: T('Great experience!'), author: T('Customer Name'), role: 'Kuala Lumpur' }), (card, item) => {
                     addTextField(card, 'Quote', item.quote, (v) => { item.quote = v; });
                     addTextField(card, 'Author', item.author, (v) => { item.author = v; });
                     addTextField(card, 'Location / Role', item.role, (v) => { item.role = v; });
@@ -924,7 +963,7 @@
             case 'faq':
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
                 addTextField(inspectorEl, 'Section Title', d.title, (v) => { d.title = v; });
-                renderRepeater(inspectorEl, 'Questions', d.items || (d.items = []), () => ({ question: 'New Question?', answer: '<p>Your answer here.</p>' }), (card, item) => {
+                renderRepeater(inspectorEl, 'Questions', d.items || (d.items = []), () => ({ question: T('New Question?'), answer: '<p>' + escHtml(T('Your answer here.')) + '</p>' }), (card, item) => {
                     addTextField(card, 'Question', item.question, (v) => { item.question = v; });
                     addRichTextField(card, 'Answer', item.answer, (v) => { item.answer = v; });
                 });
@@ -943,7 +982,7 @@
                 if (routes.gallery) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.gallery + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Gallery Photos &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.gallery + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Gallery Photos')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
@@ -954,7 +993,7 @@
                     addCheckboxField(inspectorEl, 'Show Category Filter Buttons', d.show_filters, (v) => { d.show_filters = v; });
                 }
                 if (d.source === 'custom') {
-                    renderRepeater(inspectorEl, 'Custom Photos', d.items || (d.items = []), () => ({ image: '', title: 'Photo Title', category: 'General', caption: '' }), (card, item) => {
+                    renderRepeater(inspectorEl, 'Custom Photos', d.items || (d.items = []), () => ({ image: '', title: T('Photo Title'), category: T('General'), caption: '' }), (card, item) => {
                         addImageField(card, 'Photo', item.image, (v) => { item.image = v; });
                         addTextField(card, 'Title', item.title, (v) => { item.title = v; });
                         addTextField(card, 'Category', item.category, (v) => { item.category = v; });
@@ -980,7 +1019,7 @@
                 if (routes.bioLinks) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.bioLinks + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Bio Links &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.bioLinks + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Bio Links')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Heading (Optional)', d.title, (v) => { d.title = v; });
@@ -988,7 +1027,7 @@
                     addSelectField(inspectorEl, 'Links Source', d.source, [['sqlite', 'Bio Links Module (Auto + Click Tracking)'], ['custom', 'Custom Inline Links']], (v) => { d.source = v; renderInspector(); });
                 }
                 if (d.source === 'custom') {
-                    renderRepeater(inspectorEl, 'Links', d.items || (d.items = []), () => ({ icon: 'link', title: 'New Link', subtitle: '', url: 'https://', highlight: false }), (card, item) => {
+                    renderRepeater(inspectorEl, 'Links', d.items || (d.items = []), () => ({ icon: 'link', title: T('New Link'), subtitle: '', url: 'https://', highlight: false }), (card, item) => {
                         addTextField(card, 'Icon Name (e.g. link, message, globe)', item.icon, (v) => { item.icon = v; });
                         addTextField(card, 'Title', item.title, (v) => { item.title = v; });
                         addTextField(card, 'Subtitle', item.subtitle, (v) => { item.subtitle = v; });
@@ -1013,7 +1052,7 @@
                 if (routes.products) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.products + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Shop Products &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.products + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Shop Products')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
@@ -1028,7 +1067,7 @@
                 if (routes.posts) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">Manage Blog &amp; News &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Blog & News')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });
@@ -1044,7 +1083,7 @@
         if (!structureLocked) {
             const styleHead = document.createElement('div');
             styleHead.className = 'b-cat-heading';
-            styleHead.textContent = 'Section Style';
+            styleHead.textContent = T('Section Style');
             inspectorEl.appendChild(styleHead);
 
             addSelectField(inspectorEl, 'Background', d.bg, [
@@ -1071,7 +1110,7 @@
     function renderRepeater(container, heading, list, createBlank, renderFields) {
         const title = document.createElement('div');
         title.className = 'b-cat-heading';
-        title.textContent = heading;
+        title.textContent = T(heading);
         container.appendChild(title);
 
         list.forEach((item, i) => {
@@ -1105,7 +1144,7 @@
             addBtn.className = 'b-btn b-btn-sm';
             addBtn.style.width = '100%';
             addBtn.style.marginBottom = '12px';
-            addBtn.textContent = '+ Add Item';
+            addBtn.textContent = '+ ' + T('Add Item');
             addBtn.addEventListener('click', () => {
                 list.push(createBlank());
                 pushHistory();

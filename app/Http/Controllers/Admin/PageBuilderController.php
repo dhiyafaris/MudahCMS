@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -54,29 +55,29 @@ class PageBuilderController extends Controller
             ->get(['id', 'title', 'slug', 'is_home', 'status']);
 
         $linkTargets = [
-            ['label' => 'Home (/)', 'url' => '/'],
+            ['label' => __('cms.builder.link_home'), 'url' => '/'],
         ];
         foreach ($allPages as $p) {
             if ($p->is_home) {
                 continue;
             }
             $linkTargets[] = [
-                'label' => 'Page: '.$p->title.' (/'.$p->slug.')',
+                'label' => __('cms.builder.link_page', ['title' => $p->title, 'slug' => $p->slug]),
                 'url' => '/'.$p->slug,
             ];
         }
         if (Cms::moduleEnabled('blog')) {
             $linkTargets[] = ['label' => Cms::blogLabel().' (/'.Cms::blogSlug().')', 'url' => '/'.Cms::blogSlug()];
         }
-        $linkTargets[] = ['label' => 'Section: #contact (Contact Form)', 'url' => '#contact'];
-        $linkTargets[] = ['label' => 'Section: #features (Features)', 'url' => '#features'];
-        $linkTargets[] = ['label' => 'Section: #pricing (Pricing)', 'url' => '#pricing'];
-        $linkTargets[] = ['label' => 'Section: #shop-catalog (Products Shop)', 'url' => '#shop-catalog'];
+        $linkTargets[] = ['label' => __('cms.builder.link_section', ['anchor' => 'contact', 'name' => __('cms.builder.link_contact')]), 'url' => '#contact'];
+        $linkTargets[] = ['label' => __('cms.builder.link_section', ['anchor' => 'features', 'name' => __('cms.builder.link_features')]), 'url' => '#features'];
+        $linkTargets[] = ['label' => __('cms.builder.link_section', ['anchor' => 'pricing', 'name' => __('cms.builder.link_pricing')]), 'url' => '#pricing'];
+        $linkTargets[] = ['label' => __('cms.builder.link_section', ['anchor' => 'shop-catalog', 'name' => __('cms.builder.link_shop')]), 'url' => '#shop-catalog'];
 
         return view('admin.builder.edit', [
             'page' => $page,
             'sections' => $sections,
-            'catalog' => SectionCatalog::definitions(),
+            'catalog' => $this->translatedCatalog(),
             'allPages' => $allPages,
             'linkTargets' => $linkTargets,
             'structureLocked' => $structureLocked,
@@ -165,11 +166,11 @@ class PageBuilderController extends Controller
         if (! $this->hasBuilderSchema()) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Database update required. Open System & Backup -> Run Database Updates first.',
+                'message' => __('cms.builder.db_update_required'),
             ], 409);
         }
 
-        $reserved = config('cms.reserved_slugs', []);
+        $reserved = Page::reservedSlugs($page->slug);
         $isHome = (bool) $page->is_home;
         $structureLocked = $this->isStructureLockedFor($request);
 
@@ -206,19 +207,8 @@ class PageBuilderController extends Controller
         Revision::record(
             Revision::TYPE_PAGE,
             (string) $page->id,
-            'Builder: '.$page->title,
-            [
-                'title' => $page->title,
-                'slug' => $page->slug,
-                'body' => $page->body,
-                'sections_json' => $page->sections_json,
-                'featured_image' => $page->featured_image,
-                'status' => $page->status,
-                'show_in_nav' => $page->show_in_nav,
-                'nav_order' => $page->nav_order,
-                'meta_title' => $page->meta_title,
-                'meta_description' => $page->meta_description,
-            ],
+            __('cms.revisions.label_builder', ['title' => $page->title]),
+            $page->revisionPayload(),
             $request->user()?->id,
             (int) config('cms.max_revisions', 20)
         );
@@ -271,7 +261,7 @@ class PageBuilderController extends Controller
     public function applyBlueprint(Request $request, Page $page): JsonResponse
     {
         if (! $this->hasBuilderSchema()) {
-            return response()->json(['ok' => false, 'message' => 'Database update required first.'], 409);
+            return response()->json(['ok' => false, 'message' => __('cms.builder.db_update_required_short')], 409);
         }
 
         if ($this->isStructureLockedFor($request)) {
@@ -332,7 +322,25 @@ class PageBuilderController extends Controller
 
         return redirect()
             ->route($target)
-            ->withErrors(['migrate' => 'Please click "Run Database Updates" in System & Backup before opening Visual Page Builder.']);
+            ->withErrors(['migrate' => __('cms.builder.db_update_before_open')]);
+    }
+
+    /**
+     * Section catalog with its labels and descriptions in the admin's language.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function translatedCatalog(): array
+    {
+        $catalog = SectionCatalog::definitions();
+        foreach ($catalog as $type => $def) {
+            $labelKey = 'cms.builder.sec_'.$type.'_label';
+            $descKey = 'cms.builder.sec_'.$type.'_desc';
+            $catalog[$type]['label'] = Lang::has($labelKey) ? __($labelKey) : ($def['label'] ?? $type);
+            $catalog[$type]['desc'] = Lang::has($descKey) ? __($descKey) : ($def['desc'] ?? '');
+        }
+
+        return $catalog;
     }
 
     private function findOrCreateHomePage(?int $userId): Page

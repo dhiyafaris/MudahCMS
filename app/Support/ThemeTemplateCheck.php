@@ -45,7 +45,7 @@ final class ThemeTemplateCheck
     public static function forTheme(string $slug): array
     {
         $warnings = [];
-        foreach (['home', ...array_keys(self::PAGES)] as $page) {
+        foreach (['layout', 'home', ...array_keys(self::PAGES)] as $page) {
             $path = ThemeManager::themesPath().'/'.$slug.'/templates/'.$page.'.html';
             if (File::isFile($path)) {
                 array_push($warnings, ...self::forFile('templates/'.$page.'.html', (string) File::get($path)));
@@ -62,8 +62,11 @@ final class ThemeTemplateCheck
      */
     public static function forFile(string $file, string $content): array
     {
-        if (! preg_match('#^templates/([a-z-]+)\.html$#', $file, $m) || $m[1] === 'layout') {
+        if (! preg_match('#^templates/([a-z-]+)\.html$#', $file, $m)) {
             return [];
+        }
+        if ($m[1] === 'layout') {
+            return self::forLayout($file, $content);
         }
         $page = $m[1];
         $warnings = [];
@@ -103,6 +106,27 @@ final class ThemeTemplateCheck
                 if (in_array($name, $rules['fields'], true)) {
                     $warnings[] = __('cms.studio.check_bare', ['file' => $file, 'name' => $name, 'object' => $rules['object']]);
                 }
+            }
+        }
+
+        return $warnings;
+    }
+
+    /** Places the layout must leave open: every page's content, and where add-ons and the CMS add their parts. */
+    private const LAYOUT_SLOTS = [
+        'content' => 'check_layout_content',
+        'head' => 'check_layout_slot',
+        'body_end' => 'check_layout_slot',
+    ];
+
+    /** @return list<string> */
+    private static function forLayout(string $file, string $content): array
+    {
+        $warnings = [];
+        foreach (self::LAYOUT_SLOTS as $slot => $key) {
+            // Triple braces: with two, the HTML would be shown as text.
+            if (! preg_match('/\{\{\{\s*slot\.'.$slot.'\s*\}\}\}/', $content)) {
+                $warnings[] = __('cms.studio.'.$key, ['file' => $file, 'shows' => '{{{ slot.'.$slot.' }}}']);
             }
         }
 

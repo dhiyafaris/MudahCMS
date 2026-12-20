@@ -16,9 +16,9 @@
       "default": "Learn More"
     },
     "link_url": {
-      "label": "Optional Link URL (e.g. /services or https://...)",
+      "label": "Optional Link URL (e.g. /contact or https://...)",
       "type": "url",
-      "default": "/services"
+      "default": ""
     },
     "bg_color": {
       "label": "Background Color",

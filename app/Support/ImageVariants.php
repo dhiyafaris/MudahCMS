@@ -106,9 +106,11 @@ final class ImageVariants
 
         $source = public_path($path);
         $candidates = [];
+        $widest = 0;
         foreach (self::WIDTHS as $w) {
             if (File::isFile(self::variantPath($source, $w))) {
                 $candidates[] = e(self::variantUrl($url, $w)).' '.$w.'w';
+                $widest = $w;
             }
         }
         if ($candidates === []) {
@@ -116,8 +118,9 @@ final class ImageVariants
         }
 
         $size = @getimagesize($source);
-        if (is_array($size) && $size[0] > max(self::WIDTHS)) {
-            // The original is still the best choice for very wide screens.
+        if (is_array($size) && $size[0] > $widest) {
+            // Wider than every copy (say 1200px, with copies up to 960): the original is still the
+            // sharpest choice for wide and retina screens.
             $candidates[] = e($url).' '.$size[0].'w';
         }
 

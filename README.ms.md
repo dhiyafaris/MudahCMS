@@ -35,8 +35,8 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 
 ### Hosting cPanel (Tanpa Terminal)
 Muat turun di **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.5.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
-- **`mudah-cms-1.1.5-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
+- **`mudah-cms-1.1.6.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
+- **`mudah-cms-1.1.6-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
 
 ### Pembangunan Tempatan / Local (PHP 8.3+)
 ```bash

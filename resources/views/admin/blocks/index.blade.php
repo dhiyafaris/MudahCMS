@@ -36,7 +36,7 @@
                                         <div style="font-size:13px;color:var(--text-muted);">{{ $block->page_group }}</div>
                                     </td>
                                     <td>
-                                        <span class="badge badge-neutral">{{ $block->type }}</span>
+                                        <span class="badge badge-neutral">{{ \Illuminate\Support\Facades\Lang::has('cms.blocks.type_'.$block->type) ? __('cms.blocks.type_'.$block->type) : $block->type }}</span>
                                     </td>
                                     <td style="min-width:300px;">
                                         <form method="POST" action="{{ route('admin.blocks.update', $block) }}" style="display:flex;gap:8px;align-items:flex-start;">

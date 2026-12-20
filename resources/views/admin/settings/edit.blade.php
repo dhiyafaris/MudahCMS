@@ -28,6 +28,15 @@
                         <label class="form-label" for="site_tagline">{{ __('cms.settings.site_tagline') }}</label>
                         <input id="site_tagline" type="text" name="site_tagline" value="{{ old('site_tagline', $settings['site_tagline'] ?? '') }}" class="form-control">
                     </div>
+                    <div class="form-group">
+                        <label class="form-label" for="site_timezone">{{ __('cms.settings.site_timezone') }}</label>
+                        <select id="site_timezone" name="site_timezone" class="form-control">
+                            @foreach(timezone_identifiers_list() as $zone)
+                                <option value="{{ $zone }}" @selected(old('site_timezone', \App\Support\Cms::siteTimezone()) === $zone)>{{ $zone }}</option>
+                            @endforeach
+                        </select>
+                        <span class="form-help">{{ __('cms.settings.site_timezone_help') }}</span>
+                    </div>
                 </div>
 
                 <div class="form-group" data-image-picker>
@@ -38,7 +47,7 @@
                     <input type="hidden" name="site_logo" value="{{ $logoVal }}">
 
                     <div class="image-field-preview" data-image-preview style="max-width:280px;" {{ $logoVal ? '' : 'hidden' }}>
-                        <img src="{{ $logoVal ? \App\Support\Cms::resolvePublicUrl($logoVal) : '' }}" alt="Logo preview">
+                        <img src="{{ $logoVal ? \App\Support\Cms::resolvePublicUrl($logoVal) : '' }}" alt="{{ __('cms.settings.logo_preview_alt') }}">
                     </div>
 
                     <div class="btn-group">
@@ -180,6 +189,11 @@
                         <span class="form-help">{{ __('cms.shop.low_stock_help') }}</span>
                     </div>
                     <div class="form-group">
+                        <label class="form-label" for="shop_hold_hours">{{ __('cms.shop.hold_hours_label') }}</label>
+                        <input id="shop_hold_hours" type="number" name="shop_hold_hours" value="{{ old('shop_hold_hours', $settings['shop_hold_hours'] ?? \App\Models\Order::HOLD_HOURS_DEFAULT) }}" class="form-control" min="0" max="720" step="1">
+                        <span class="form-help">{{ __('cms.shop.hold_hours_help') }}</span>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">{{ __('cms.orders.payment') }}</label>
                         <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -187,7 +201,7 @@
                                 <span>{{ __('cms.shop.enable_whatsapp') }}</span>
                             </label>
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                                <input type="checkbox" name="shop_enable_duitnow" value="1" {{ old('shop_enable_duitnow', ($settings['shop_enable_duitnow'] ?? '0') === '1') ? 'checked' : '' }}>
+                                <input type="checkbox" name="shop_enable_duitnow" value="1" {{ old('shop_enable_duitnow', \App\Support\Payments\PaymentManager::duitnowTicked()) ? 'checked' : '' }}>
                                 <span>{{ __('cms.shop.enable_duitnow') }}</span>
                             </label>
                         </div>
@@ -197,7 +211,7 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label" for="shop_bank_name">{{ __('cms.shop.bank_name') }}</label>
-                        <input id="shop_bank_name" type="text" name="shop_bank_name" value="{{ old('shop_bank_name', $settings['shop_bank_name'] ?? '') }}" class="form-control" placeholder="e.g. Maybank / CIMB">
+                        <input id="shop_bank_name" type="text" name="shop_bank_name" value="{{ old('shop_bank_name', $settings['shop_bank_name'] ?? '') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'Maybank / CIMB']) }}">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="shop_bank_account">{{ __('cms.shop.bank_account') }}</label>
@@ -216,7 +230,7 @@
                     @endphp
                     <input type="hidden" name="shop_duitnow_qr" value="{{ $qrVal }}">
                     <div class="image-field-preview" data-image-preview style="max-width:200px;" {{ $qrVal ? '' : 'hidden' }}>
-                        <img src="{{ $qrVal ? \App\Support\Cms::resolvePublicUrl($qrVal) : '' }}" alt="DuitNow QR preview">
+                        <img src="{{ $qrVal ? \App\Support\Cms::resolvePublicUrl($qrVal) : '' }}" alt="{{ __('cms.settings.qr_preview_alt') }}">
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm" data-choose-image>{{ __('cms.common.choose_image') }}</button>
@@ -351,7 +365,7 @@
                                     <select id="notify_smtp_encryption" name="notify_smtp_encryption" class="form-select">
                                         <option value="ssl" {{ $smtpEnc === 'ssl' ? 'selected' : '' }}>SSL (Port 465)</option>
                                         <option value="tls" {{ $smtpEnc === 'tls' ? 'selected' : '' }}>TLS / STARTTLS (Port 587)</option>
-                                        <option value="none" {{ $smtpEnc === '' || $smtpEnc === 'none' ? 'selected' : '' }}>None</option>
+                                        <option value="none" {{ $smtpEnc === '' || $smtpEnc === 'none' ? 'selected' : '' }}>{{ __('cms.settings.smtp_enc_none') }}</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -401,7 +415,7 @@
                             </div>
                             <div class="form-group" style="margin-bottom:0;">
                                 <label class="form-label" for="notify_telegram_chat_id">{{ __('cms.notifications.telegram_chat_id') }}</label>
-                                <input id="notify_telegram_chat_id" type="text" name="notify_telegram_chat_id" value="{{ old('notify_telegram_chat_id', $notifications['telegram_chat_id']) }}" class="form-control" placeholder="e.g. 123456789 or -1001234567890">
+                                <input id="notify_telegram_chat_id" type="text" name="notify_telegram_chat_id" value="{{ old('notify_telegram_chat_id', $notifications['telegram_chat_id']) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => '123456789, -1001234567890']) }}">
                             </div>
                         </div>
                     </div>

@@ -111,7 +111,7 @@ class InstallCmsCommand extends Command
         Cms::setSetting('site_locale', $locale, 'technical');
         Cms::setSetting('site_title', $title, 'general');
         Cms::setSetting('site_tagline', $tagline, 'general');
-        Cms::setSetting('footer_text', $title.'. Powered by Mudah CMS.', 'general');
+        Cms::setSetting('footer_text', '© '.$title, 'general');
         Cms::setSetting('whatsapp', $whatsapp, 'contact');
         Cms::setSetting('email', $adminEmail, 'contact');
         Cms::setSetting('default_meta_title', $title, 'seo');

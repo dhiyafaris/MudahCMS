@@ -12,7 +12,7 @@
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-secondary">
                 {{ __('cms.nav.view_website') }} &#8599;
             </a>
-            <form method="POST" action="{{ route('admin.design.reset') }}" data-confirm="Reset colors and typography back to theme defaults?">
+            <form method="POST" action="{{ route('admin.design.reset') }}" data-confirm="{{ __('cms.design.confirm_reset') }}">
                 @csrf
                 <button type="submit" class="btn btn-danger-outline">{{ __('cms.studio.reset_tokens_btn') }}</button>
             </form>
@@ -57,7 +57,7 @@
         @if(!empty($theme['tokens_schema']))
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">{{ $theme['name'] ?? 'Active Theme' }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>
+                    <h2 class="card-title">{{ $theme['name'] ?? __('cms.studio.active_badge') }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>
                     <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
                 </div>
                 <div class="card-body">
@@ -93,7 +93,7 @@
                                     <input id="token-{{ $key }}" type="text" name="tokens[{{ $key }}]" value="{{ $val }}" class="form-control">
                                 @endif
                                 @if(!empty($def['css_var']))
-                                    <span class="form-help">CSS token: <code>{{ $def['css_var'] }}</code></span>
+                                    <span class="form-help">{{ __('cms.design.css_token') }} <code>{{ $def['css_var'] }}</code></span>
                                 @endif
                             </div>
                         @endforeach
@@ -130,7 +130,7 @@
                         <select id="heading_font" name="heading_font" class="form-select">
                             @foreach($fontLibrary as $fontKey => $fontDef)
                                 <option value="{{ $fontKey }}" {{ $headingFont === $fontKey ? 'selected' : '' }}>
-                                    {{ $fontDef['label'] }}
+                                    {{ $fontKey === 'default' ? __('cms.design.font_theme_default') : $fontDef['label'] }}
                                 </option>
                             @endforeach
                         </select>
@@ -143,7 +143,7 @@
                             name="heading_font_custom"
                             value="{{ $headingCustom }}"
                             class="form-control"
-                            placeholder="e.g. Syne or https://fonts.googleapis.com/css2?family=Syne"
+                            placeholder="{{ __('cms.common.eg', ['example' => __('cms.design.font_custom_example', ['font' => 'Syne'])]) }}"
                         >
                         <span class="form-help">{{ __('cms.design.custom_google_font_help') }}</span>
                     </div>
@@ -153,7 +153,7 @@
                         <select id="body_font" name="body_font" class="form-select">
                             @foreach($fontLibrary as $fontKey => $fontDef)
                                 <option value="{{ $fontKey }}" {{ $bodyFont === $fontKey ? 'selected' : '' }}>
-                                    {{ $fontDef['label'] }}
+                                    {{ $fontKey === 'default' ? __('cms.design.font_theme_default') : $fontDef['label'] }}
                                 </option>
                             @endforeach
                         </select>
@@ -166,7 +166,7 @@
                             name="body_font_custom"
                             value="{{ $bodyCustom }}"
                             class="form-control"
-                            placeholder="e.g. Lexend or https://fonts.googleapis.com/css2?family=Lexend"
+                            placeholder="{{ __('cms.common.eg', ['example' => __('cms.design.font_custom_example', ['font' => 'Lexend'])]) }}"
                         >
                         <span class="form-help">{{ __('cms.design.custom_google_font_help') }}</span>
                     </div>
@@ -277,7 +277,7 @@
                     <div class="form-group">
                         <label class="form-label" for="footer_logo_height">{{ __('cms.footer.logo_height') }}</label>
                         <select id="footer_logo_height" name="footer_logo_height" class="form-select">
-                            @foreach([24 => '24px (Mini)', 32 => '32px (Small)', 40 => '40px (Medium)', 52 => '52px (Large)', 64 => '64px (XL)'] as $hPx => $hLabel)
+                            @foreach([24 => '24px ('.__('cms.footer.height_mini').')', 32 => '32px ('.__('cms.footer.height_small').')', 40 => '40px ('.__('cms.footer.height_medium').')', 52 => '52px ('.__('cms.footer.height_large').')', 64 => '64px (XL)'] as $hPx => $hLabel)
                                 <option value="{{ $hPx }}" {{ $fLogoHeight === $hPx ? 'selected' : '' }}>{{ $hLabel }}</option>
                             @endforeach
                         </select>
@@ -288,7 +288,7 @@
                     <label class="form-label">{{ __('cms.footer.custom_logo_label') }}</label>
                     <input type="hidden" name="footer_logo_url" value="{{ $fLogoUrl }}">
                     <div class="image-field-preview" data-image-preview style="max-width:220px;" {{ $fLogoUrl ? '' : 'hidden' }}>
-                        <img src="{{ $fLogoUrl ? \App\Support\Cms::resolvePublicUrl($fLogoUrl) : '' }}" alt="Footer mini logo preview">
+                        <img src="{{ $fLogoUrl ? \App\Support\Cms::resolvePublicUrl($fLogoUrl) : '' }}" alt="{{ __('cms.footer.logo_preview_alt') }}">
                     </div>
                     <div class="btn-group">
                         <button type="button" class="btn btn-secondary btn-sm" data-choose-image>
@@ -350,7 +350,7 @@
 
                     <div class="form-group">
                         <label class="form-label" for="footer_copyright">{{ __('cms.footer.copyright') }}</label>
-                        <input id="footer_copyright" type="text" name="footer_copyright" value="{{ $fCopyright }}" class="form-control" placeholder="My Business Sdn Bhd. All rights reserved.">
+                        <input id="footer_copyright" type="text" name="footer_copyright" value="{{ $fCopyright }}" class="form-control" placeholder="{{ __('cms.footer.copyright_placeholder') }}">
                         <span class="form-help">{{ __('cms.footer.copyright_help') }}</span>
                     </div>
                 </div>
@@ -387,7 +387,7 @@
                         @foreach($fLinks as $lIdx => $fLink)
                             <div class="footer-link-row" data-footer-link-row style="display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:8px;align-items:center;">
                                 <input type="text" name="footer_link_labels[{{ $lIdx }}]" value="{{ $fLink['label'] }}" class="form-control" placeholder="{{ __('cms.footer.link_label_placeholder') }}">
-                                <input type="text" name="footer_link_urls[{{ $lIdx }}]" value="{{ $fLink['url'] }}" class="form-control" placeholder="/privacy-policy or https://...">
+                                <input type="text" name="footer_link_urls[{{ $lIdx }}]" value="{{ $fLink['url'] }}" class="form-control" placeholder="{{ __('cms.footer.link_url_placeholder') }}">
                                 <label class="form-check" style="margin:0;white-space:nowrap;font-size:13px;">
                                     <input type="checkbox" name="footer_link_new_tabs[{{ $lIdx }}]" value="1" {{ !empty($fLink['new_tab']) ? 'checked' : '' }}>
                                     <span>{{ __('cms.footer.new_tab') }}</span>
@@ -451,7 +451,7 @@
                 row.style.cssText = 'display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:8px;align-items:center;';
                 row.innerHTML = `
                     <input type="text" name="footer_link_labels[${idx}]" class="form-control" placeholder="{{ __('cms.footer.link_label_placeholder') }}">
-                    <input type="text" name="footer_link_urls[${idx}]" class="form-control" placeholder="/privacy-policy or https://...">
+                    <input type="text" name="footer_link_urls[${idx}]" class="form-control" placeholder="{{ __('cms.footer.link_url_placeholder') }}">
                     <label class="form-check" style="margin:0;white-space:nowrap;font-size:13px;">
                         <input type="checkbox" name="footer_link_new_tabs[${idx}]" value="1">
                         <span>{{ __('cms.footer.new_tab') }}</span>
@@ -473,7 +473,7 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Snapshot</th>
+                            <th>{{ __('cms.design.col_snapshot') }}</th>
                             <th>{{ __('cms.common.created_at') }}</th>
                             <th>{{ __('cms.common.actions') }}</th>
                         </tr>
@@ -482,7 +482,7 @@
                         @foreach($revisions as $rev)
                             <tr>
                                 <td><strong>{{ $rev->label }}</strong></td>
-                                <td>{{ $rev->created_at->format('d M Y, H:i') }}</td>
+                                <td>{{ \App\Support\Cms::localTime($rev->created_at)->format('d M Y, H:i') }}</td>
                                 <td>
                                     <form method="POST" action="{{ route('admin.revisions.restore', $rev) }}" data-confirm="{{ __('cms.revisions.confirm_restore') }}">
                                         @csrf

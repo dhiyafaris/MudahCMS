@@ -70,7 +70,7 @@ class BioLinkController extends Controller
             'title' => ['required', 'string', 'max:140'],
             'url' => ['required', 'string', 'max:500', function (string $attr, mixed $value, \Closure $fail) {
                 if (HtmlSanitizer::sanitizeLinkUrl((string) $value) === '' || str_starts_with(trim((string) $value), '#')) {
-                    $fail('URL must start with https://, http://, mailto:, tel:, or /.');
+                    $fail(__('cms.bio_links.url_invalid'));
                 }
             }],
             'subtitle' => ['nullable', 'string', 'max:180'],

@@ -120,6 +120,7 @@ class UpdateController extends Controller
             'ready' => 10,
             'staging' => 10 + (int) (70 * min(1, ((int) ($state['staged'] ?? 0)) / $total)),
             'staged' => 80,
+            'swapping' => 85,
             'swapped' => 90,
             default => 100,
         };
@@ -129,7 +130,7 @@ class UpdateController extends Controller
             'percent' => $percent,
             'message' => match ($status) {
                 'ready', 'staging' => __('cms.update.progress_unpacking'),
-                'staged' => __('cms.update.progress_installing'),
+                'staged', 'swapping' => __('cms.update.progress_installing'),
                 'swapped' => __('cms.update.progress_database'),
                 'done' => __('cms.update.done', ['version' => $state['to'] ?? '']),
                 'failed' => __('cms.update.failed', ['version' => $state['to'] ?? '']).' '.($state['error'] ?? ''),

@@ -13,12 +13,12 @@
                 <form method="POST" action="{{ route('admin.analytics.toggle') }}">
                     @csrf
                     <button type="submit" class="btn btn-secondary">
-                        {{ $stats['enabled'] ? 'Pause Tracking' : 'Resume Tracking' }}
+                        {{ $stats['enabled'] ? __('cms.analytics.pause_btn') : __('cms.analytics.resume_btn') }}
                     </button>
                 </form>
-                <form method="POST" action="{{ route('admin.analytics.reset') }}" data-confirm="Clear all stored visitor page view counts?">
+                <form method="POST" action="{{ route('admin.analytics.reset') }}" data-confirm="{{ __('cms.analytics.confirm_reset') }}">
                     @csrf
-                    <button type="submit" class="btn btn-danger-outline">Reset Stats</button>
+                    <button type="submit" class="btn btn-danger-outline">{{ __('cms.analytics.reset_btn') }}</button>
                 </form>
             </div>
         @endif
@@ -47,7 +47,7 @@
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.analytics.chart_title') }}</h2>
             <span class="badge {{ $stats['enabled'] ? 'badge-success' : 'badge-warning' }}">
-                {{ $stats['enabled'] ? 'Tracking Active (Zero Cookies)' : 'Tracking Paused' }}
+                {{ $stats['enabled'] ? __('cms.analytics.tracking_active') : __('cms.analytics.tracking_paused') }}
             </span>
         </div>
         <div class="card-body">
@@ -57,7 +57,7 @@
                         $pct = $stats['max_daily'] > 0 ? round(($day['views'] / $stats['max_daily']) * 100) : 0;
                         $height = max(6, $pct);
                     @endphp
-                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;" title="{{ $day['label'] }}: {{ $day['views'] }} views">
+                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;" title="{{ __('cms.analytics.day_views', ['day' => $day['label'], 'count' => $day['views']]) }}">
                         <span style="font-size:12px;font-weight:700;color:var(--text-muted);">{{ $day['views'] }}</span>
                         <div style="width:100%;max-width:34px;height:{{ $height }}%;background:{{ $day['views'] > 0 ? '#1d4ed8' : '#e2e8f0' }};border-radius:6px 6px 2px 2px;"></div>
                         <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">{{ substr($day['label'], 0, 2) }}</span>
@@ -80,9 +80,9 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Page Path</th>
-                            <th>Title</th>
-                            <th>Views (30d)</th>
+                            <th>{{ __('cms.analytics.col_path') }}</th>
+                            <th>{{ __('cms.analytics.col_title') }}</th>
+                            <th>{{ __('cms.analytics.col_views') }}</th>
                         </tr>
                     </thead>
                     <tbody>

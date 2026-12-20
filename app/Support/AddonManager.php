@@ -12,6 +12,21 @@ use Throwable;
 
 class AddonManager
 {
+    /** Add-ons that ship with Mudah CMS: every update replaces their files with the new version's. */
+    public const BUILT_IN = ['announcement-bar', 'contact-form', 'whatsapp-float'];
+
+    /** How a new site starts: the contact form and WhatsApp button on, the announcement bar off. */
+    public const DEFAULT_STATES = ['contact-form' => true, 'whatsapp-float' => true, 'announcement-bar' => false];
+
+    /** Gives each built-in add-on its starting state, leaving any the owner has already set alone. */
+    public static function applyDefaultStates(): void
+    {
+        foreach (self::DEFAULT_STATES as $slug => $enabled) {
+            AddonState::firstOrCreate(['slug' => $slug], ['is_enabled' => $enabled]);
+        }
+        self::flushCache();
+    }
+
     /** @var array<string, AddonState>|null */
     private static ?array $statesCache = null;
 
@@ -109,7 +124,7 @@ class AddonManager
 
             $safeCss = ExtensionSecurityScanner::sanitizeCss((string) File::get($cssPath));
             if ($safeCss !== '') {
-                $chunks[] = "<style data-cms-addon=\"".e($addon['slug'])."\">\n{$safeCss}\n</style>";
+                $chunks[] = '<style data-cms-addon="'.e($addon['slug'])."\">\n{$safeCss}\n</style>";
             }
         }
 
@@ -170,6 +185,10 @@ class AddonManager
                 if (($fieldDef['type'] ?? '') === 'repeater') {
                     $parsedLists[$fieldKey] = self::parseRepeaterLines((string) ($config[$fieldKey] ?? ''));
                 }
+                // "/contact" must point inside the site's folder on sites installed in one (/web).
+                if (($fieldDef['type'] ?? '') === 'url' && is_string($config[$fieldKey] ?? null)) {
+                    $config[$fieldKey] = Cms::siteHref($config[$fieldKey]);
+                }
             }
 
             $context = [
@@ -189,7 +208,7 @@ class AddonManager
                 'form' => self::buildFormContext($addon),
             ];
 
-            $engine = new SafeTemplateEngine();
+            $engine = new SafeTemplateEngine;
             $html = $engine->render($template, $context);
 
             // Final pass: only allowlisted tags/attributes survive (Zero-JS sandbox), whatever the
@@ -454,11 +473,13 @@ class AddonManager
         foreach ($files as $rawPath => $content) {
             if (! is_string($rawPath) || ! is_string($content)) {
                 $errors[] = 'Every bundle entry must map a file path to text content.';
+
                 continue;
             }
             $relPath = ltrim(str_replace('\\', '/', trim($rawPath)), '/');
             if (! in_array($relPath, $allowedFiles, true)) {
                 $errors[] = "Disallowed file in add-on bundle (only addon.json, template.html, style.css allowed): {$relPath}";
+
                 continue;
             }
             $cleanFiles[$relPath] = $content;
@@ -507,7 +528,7 @@ class AddonManager
                     Revision::record(
                         Revision::TYPE_ADDON_FILE,
                         $slug.':'.$relPath,
-                        "AI Snapshot ({$slug}/{$relPath})",
+                        __('cms.revisions.label_ai_snapshot', ['path' => $slug.'/'.$relPath]),
                         ['slug' => $slug, 'file' => $relPath, 'content' => (string) File::get($targetDir.'/'.$relPath)],
                         $userId,
                         (int) config('cms.max_revisions', 20)
@@ -662,6 +683,7 @@ CSS;
             if ($type === 'checkbox') {
                 $checked = ! empty($oldInput[$fieldName]) ? ' checked' : '';
                 $fieldsHtml .= "<div class=\"{$fieldClass}\"><label for=\"{$id}\" style=\"display:inline-flex;align-items:center;gap:8px;cursor:pointer;\"><input id=\"{$id}\" type=\"checkbox\" name=\"".e($fieldName)."\" value=\"1\" style=\"width:18px;height:18px;\"{$checked}{$reqAttr}><span>{$label}{$reqMark}</span></label>{$errHtml}</div>\n";
+
                 continue;
             }
 
