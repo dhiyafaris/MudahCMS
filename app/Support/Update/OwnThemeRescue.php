@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * A site may already have its own theme in a folder that a later version uses for a built-in theme
- * (this version adds "editorial" and "storefront"). The one-click update moves the old files aside
+ * (this version adds "editorial", "storefront" and "showcase"). The one-click update moves the old files aside
  * before putting the new ones in, so right after the update the owner's theme is rebuilt from that
  * copy under a new name ("<slug>-custom"), and everything that pointed at it follows: the active
  * theme, its design settings and their history, AI token limits and file history.
@@ -30,6 +30,7 @@ final class OwnThemeRescue
     public const SHIPPED = [
         'editorial' => self::EDITORIAL_FILES,
         'storefront' => self::STOREFRONT_FILES,
+        'showcase' => self::SHOWCASE_FILES,
     ];
 
     public const EDITORIAL_FILES = [
@@ -60,6 +61,20 @@ final class OwnThemeRescue
         'assets/fonts/OFL.txt',
         'assets/fonts/gabarito-latin.woff2',
         'assets/fonts/gabarito-latin-ext.woff2',
+    ];
+
+    public const SHOWCASE_FILES = [
+        'theme.json',
+        'templates/layout.html',
+        'templates/home.html',
+        'templates/posts-index.html',
+        'templates/post-show.html',
+        'templates/page-show.html',
+        'assets/css/style.css',
+        'assets/js/main.js',
+        'assets/fonts/OFL.txt',
+        'assets/fonts/schibsted-grotesk-latin.woff2',
+        'assets/fonts/schibsted-grotesk-latin-ext.woff2',
     ];
 
     /**
@@ -161,7 +176,7 @@ final class OwnThemeRescue
             $manifest['slug'] = $newSlug;
         }
         // Two themes with the same name in the list would be confusing. Every new built-in theme is
-        // named like its folder (Editorial, Storefront), so a name equal to the slug is the clash.
+        // named like its folder (Editorial, Storefront, Showcase), so a name equal to the slug is the clash.
         $name = trim((string) ($manifest['name'] ?? ''));
         if (strcasecmp($name, $oldSlug) === 0) {
             $manifest['name'] = $name.' (your copy)';

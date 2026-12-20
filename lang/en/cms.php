@@ -1385,7 +1385,7 @@ return [
         'key_configured' => 'Connected: :provider',
         'key_missing' => 'No API Key Saved Yet',
         'field_slug' => 'Theme Folder Slug',
-        'field_slug_help' => 'Lowercase letters, numbers, and hyphens (e.g. kopi-minimal). Themes that come with Mudah CMS (starter, editorial, storefront) cannot be overwritten.',
+        'field_slug_help' => 'Lowercase letters, numbers, and hyphens (e.g. kopi-minimal). Themes that come with Mudah CMS (starter, editorial, storefront, showcase) cannot be overwritten.',
         'field_author' => 'Theme Author',
         'field_mode' => 'Target Website Concept',
         'field_refine' => 'Refine Existing Theme (Optional)',

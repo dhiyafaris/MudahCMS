@@ -4,9 +4,9 @@ use App\Support\Update\OwnThemeRescue;
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * This version adds the built-in Editorial and Storefront themes in themes/editorial and
- * themes/storefront. A site that already had its own theme in one of those folders gets it back,
- * under a new name, from the update's copy of the old files.
+ * This version adds the built-in Editorial, Storefront and Showcase themes in themes/editorial,
+ * themes/storefront and themes/showcase. A site that already had its own theme in one of those
+ * folders gets it back under a new name, from the update's copy of the old files.
  */
 return new class extends Migration
 {

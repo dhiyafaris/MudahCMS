@@ -1,0 +1,52 @@
+<article class="article">
+    {{#if post.featured_image}}
+        <figure class="article-figure">
+            <img src="{{ post.featured_image }}" alt="">
+        </figure>
+    {{/if}}
+
+    <div class="article-body">
+        {{#if routes.news}}
+            <a href="{{ routes.news }}" class="back-link">{{ lang('cms.front.back_to_news') }}</a>
+        {{/if}}
+
+        {{#unless post.is_published}}
+            <p class="draft-note">{{ lang('cms.front.draft_post_banner') }}</p>
+        {{/unless}}
+
+        <h1 class="article-title">{{ post.title }}</h1>
+        <p class="label-meta"><time>{{ post.published_date }}</time>{{#if post.category}}<span>{{ post.category }}</span>{{/if}}{{#if post.author_name}}<span>{{ post.author_name }}</span>{{/if}}</p>
+        {{#if post.excerpt}}
+            <p class="article-lead">{{ post.excerpt }}</p>
+        {{/if}}
+
+        <div class="prose">
+            {{{ post.body }}}
+        </div>
+
+        {{#if can_edit}}
+            <p class="edit-link"><a href="{{ post.edit_url }}">{{ lang('cms.front.edit_post_admin') }}</a></p>
+        {{/if}}
+    </div>
+</article>
+
+{{#if related_posts}}
+    <section class="wall-block related">
+        <h2 class="block-title">{{ lang('cms.front.related_news') }}</h2>
+        <div class="wall">
+            {{#each related_posts}}
+                <article class="piece">
+                    {{#if featured_image}}
+                        <a href="{{ url }}" class="piece-image" tabindex="-1" aria-hidden="true"><img src="{{ featured_image }}" alt="" loading="lazy"></a>
+                    {{else}}
+                        <a href="{{ url }}" class="piece-image piece-blank" tabindex="-1" aria-hidden="true"></a>
+                    {{/if}}
+                    <div class="label">
+                        <h3 class="label-title"><a href="{{ url }}">{{ title }}</a></h3>
+                        <p class="label-meta"><time>{{ published_date }}</time></p>
+                    </div>
+                </article>
+            {{/each}}
+        </div>
+    </section>
+{{/if}}

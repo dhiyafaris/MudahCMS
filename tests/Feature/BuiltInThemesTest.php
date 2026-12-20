@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\PageBuilder\SectionCatalog;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,7 +23,7 @@ class BuiltInThemesTest extends TestCase
     use RefreshDatabase;
 
     /** Built-in themes besides the starter fallback, which other tests already cover. */
-    private const BUILT_IN = ['editorial', 'storefront'];
+    private const BUILT_IN = ['editorial', 'storefront', 'showcase'];
 
     /** @var list<string> */
     private array $cleanupDirs = [];
@@ -127,6 +128,68 @@ class BuiltInThemesTest extends TestCase
             ->assertSee(Cms::blogLabel());
     }
 
+    public function test_the_showcase_theme_shows_the_rail_the_wall_and_an_article(): void
+    {
+        $this->seed();
+        Page::query()->update(['is_home' => false]);
+        $this->assertTrue(ThemeManager::activate('showcase', false)['ok']);
+        $post = Post::query()->whereNotNull('published_at')->firstOrFail();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('class="has-rail"', false)
+            ->assertSee('class="site-rail"', false)
+            ->assertSee('class="rail-title"', false)
+            ->assertSee('class="intro-title"', false)
+            ->assertSee('cms-addon-contact', false);
+
+        $this->get('/news')
+            ->assertOk()
+            ->assertSee('class="wall"', false)
+            ->assertSee($post->title);
+
+        $this->get('/news/'.$post->slug)
+            ->assertOk()
+            ->assertSee('class="article-title"', false)
+            ->assertSee('class="prose"', false);
+    }
+
+    public function test_showcase_leaves_out_the_rail_when_a_page_hides_its_header(): void
+    {
+        $this->seed();
+        $this->assertTrue(ThemeManager::activate('showcase', false)['ok']);
+        $page = Page::query()->create([
+            'title' => 'Links',
+            'slug' => 'links',
+            'body' => '',
+            'sections_json' => json_encode([SectionCatalog::make('heading')]),
+            'status' => 'published',
+            'hide_header' => true,
+        ]);
+
+        $this->get('/'.$page->slug)
+            ->assertOk()
+            ->assertDontSee('has-rail', false)
+            ->assertDontSee('class="site-rail"', false)
+            ->assertDontSee('<body class=""', false);
+    }
+
+    /** Captions and dates use their own colour, so they stay readable even on a mid-grey wall. */
+    public function test_showcase_text_is_readable_in_every_preset(): void
+    {
+        $manifest = json_decode((string) file_get_contents(base_path('themes/showcase/theme.json')), true);
+        foreach ($manifest['presets'] as $key => $preset) {
+            $t = $preset['tokens'];
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['text_color'], $t['bg_color']), "{$key}: text");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['text_color'], $t['tint_color']), "{$key}: text on tint");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['muted_color'], $t['bg_color']), "{$key}: captions");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['muted_color'], $t['tint_color']), "{$key}: captions on tint");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['accent_color'], $t['bg_color']), "{$key}: links");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['accent_color'], $t['on_accent']), "{$key}: buttons");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['accent_dark'], $t['on_accent']), "{$key}: button hover");
+        }
+    }
+
     public function test_colour_presets_cover_every_token(): void
     {
         foreach (self::BUILT_IN as $slug) {
@@ -170,7 +233,7 @@ class BuiltInThemesTest extends TestCase
     {
         $this->seed();
         $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
-        $this->assertSame(['starter', 'editorial', 'storefront'], ThemeManager::BUILT_IN);
+        $this->assertSame(['starter', 'editorial', 'storefront', 'showcase'], ThemeManager::BUILT_IN);
 
         foreach (ThemeManager::BUILT_IN as $slug) {
             $before = $this->fileHashes($slug);

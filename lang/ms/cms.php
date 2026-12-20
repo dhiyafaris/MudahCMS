@@ -1385,7 +1385,7 @@ return [
         'key_configured' => 'Disambung: :provider',
         'key_missing' => 'Tiada API Key Disimpan Lagi',
         'field_slug' => 'Nama Folder Tema (Slug)',
-        'field_slug_help' => 'Huruf kecil, nombor dan tanda sengkang (cth: kopi-minimal). Tema yang disertakan dengan Mudah CMS (starter, editorial, storefront) dilindungi.',
+        'field_slug_help' => 'Huruf kecil, nombor dan tanda sengkang (cth: kopi-minimal). Tema yang disertakan dengan Mudah CMS (starter, editorial, storefront, showcase) dilindungi.',
         'field_author' => 'Nama Pencipta Tema (Author)',
         'field_mode' => 'Konsep Laman Web Sasaran',
         'field_refine' => 'Ubah Suai Tema Sedia Ada (Pilihan)',

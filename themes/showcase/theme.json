@@ -1,0 +1,88 @@
+{
+  "name": "Showcase",
+  "version": "1.0.0",
+  "author": "Mudah CMS",
+  "description": "An image-first theme for photographers, artists, makers and studios. The menu sits in a slim rail on the left, photos run edge to edge on neutral greys that keep their colours true, and captions read like gallery wall labels. Set in Schibsted Grotesk.",
+  "tokens": {
+    "accent_color": {
+      "label": "Marker and button colour",
+      "type": "color",
+      "css_var": "--theme-accent",
+      "default": "#c9a66b"
+    },
+    "accent_dark": {
+      "label": "Link hover colour",
+      "type": "color",
+      "css_var": "--theme-accent-dark",
+      "default": "#dcbf8c"
+    },
+    "on_accent": {
+      "label": "Text on buttons",
+      "type": "color",
+      "css_var": "--theme-on-accent",
+      "default": "#202124"
+    },
+    "bg_color": {
+      "label": "Wall colour",
+      "type": "color",
+      "css_var": "--theme-bg",
+      "default": "#202124"
+    },
+    "tint_color": {
+      "label": "Shaded section colour",
+      "type": "color",
+      "css_var": "--theme-tint",
+      "default": "#2a2b2f"
+    },
+    "text_color": {
+      "label": "Text colour",
+      "type": "color",
+      "css_var": "--theme-text",
+      "default": "#e9e6df"
+    },
+    "muted_color": {
+      "label": "Caption and date colour",
+      "type": "color",
+      "css_var": "--theme-muted",
+      "default": "#a8a59e"
+    }
+  },
+  "presets": {
+    "darkroom": {
+      "label": "Darkroom",
+      "tokens": {
+        "accent_color": "#c9a66b",
+        "accent_dark": "#dcbf8c",
+        "on_accent": "#202124",
+        "bg_color": "#202124",
+        "tint_color": "#2a2b2f",
+        "text_color": "#e9e6df",
+        "muted_color": "#a8a59e"
+      }
+    },
+    "concrete": {
+      "label": "Concrete",
+      "tokens": {
+        "accent_color": "#151515",
+        "accent_dark": "#000000",
+        "on_accent": "#ecebe7",
+        "bg_color": "#8e8c87",
+        "tint_color": "#9a9893",
+        "text_color": "#151515",
+        "muted_color": "#1f1f1e"
+      }
+    },
+    "white_cube": {
+      "label": "White cube",
+      "tokens": {
+        "accent_color": "#141414",
+        "accent_dark": "#3a3a3a",
+        "on_accent": "#ffffff",
+        "bg_color": "#f3f3f1",
+        "tint_color": "#e8e8e5",
+        "text_color": "#141414",
+        "muted_color": "#5a5a57"
+      }
+    }
+  }
+}

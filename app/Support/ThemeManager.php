@@ -23,7 +23,7 @@ class ThemeManager
      * no file edits, no deleting, and AI, uploads and restores never write into them.
      * Owners still change colours, fonts and the footer (kept in settings), or duplicate one to edit its files.
      */
-    public const BUILT_IN = ['starter', 'editorial', 'storefront'];
+    public const BUILT_IN = ['starter', 'editorial', 'storefront', 'showcase'];
 
     public static function isBuiltIn(string $slug): bool
     {

@@ -1,0 +1,63 @@
+<section class="intro">
+    <h1 class="intro-title" {{{ cms.attr('home.hero_title', 'text', 'Front Page Headline', 'home') }}}>
+        {{ cms.text('home.hero_title', 'Portraits, weddings and quiet places, shot in natural light') }}
+    </h1>
+    <div class="intro-lede" {{{ cms.attr('home.hero_subtitle', 'richtext', 'Front Page Introduction', 'home') }}}>
+        {{{ cms.richtext('home.hero_subtitle', '<p>Photos you add in Gallery / Portfolio appear on this page as a wall, each with its title and category.</p>') }}}
+    </div>
+</section>
+
+{{#if gallery_items}}
+<section class="wall-block wall-gallery">
+    <div class="wall">
+        {{#each gallery_items}}
+            <figure class="piece">
+                <img src="{{ image_url }}" alt="{{ title }}" loading="lazy" class="piece-photo">
+                <figcaption class="label">
+                    {{#if title}}<span class="label-title">{{ title }}</span>{{/if}}
+                    <span class="label-meta">{{ category }}</span>
+                    {{#if caption}}<span class="label-text">{{ caption }}</span>{{/if}}
+                </figcaption>
+            </figure>
+        {{/each}}
+    </div>
+</section>
+{{/if}}
+
+{{#if latest_posts}}
+<section class="wall-block">
+    <div class="block-head">
+        <h2 class="block-title">{{ site.blog_label }}</h2>
+        {{#if routes.news}}
+            <a href="{{ routes.news }}" class="block-link">{{ lang('cms.dashboard.view_all_posts') }}</a>
+        {{/if}}
+    </div>
+    <div class="wall">
+        {{#each latest_posts}}
+            <article class="piece">
+                {{#if featured_image}}
+                    <a href="{{ url }}" class="piece-image" tabindex="-1" aria-hidden="true"><img src="{{ featured_image }}" alt="" loading="lazy"></a>
+                {{else}}
+                    <a href="{{ url }}" class="piece-image piece-blank" tabindex="-1" aria-hidden="true"></a>
+                {{/if}}
+                <div class="label">
+                    <h3 class="label-title"><a href="{{ url }}">{{ title }}</a></h3>
+                    <p class="label-meta"><time>{{ published_date }}</time></p>
+                </div>
+            </article>
+        {{/each}}
+    </div>
+</section>
+{{/if}}
+
+<section class="contact-block">
+    <div class="contact-intro">
+        <h2 class="block-title" {{{ cms.attr('home.about_title', 'text', 'About Heading', 'home') }}}>
+            {{ cms.text('home.about_title', 'Book a session') }}
+        </h2>
+        <div class="prose" {{{ cms.attr('home.about_body', 'richtext', 'About Text', 'home') }}}>
+            {{{ cms.richtext('home.about_body', '<p>Tell us the date, the place and what you have in mind. Sign in and choose Edit Mode to change this text right on the page.</p>') }}}
+        </div>
+    </div>
+    {{{ addon('contact-form') }}}
+</section>
