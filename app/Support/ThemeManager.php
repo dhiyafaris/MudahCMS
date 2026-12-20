@@ -870,6 +870,8 @@ class ThemeManager
                 'slug' => $slug,
                 'published' => $published,
                 'errors' => [],
+                // Parts that will come out empty: shown in AI Studio and returned to AI connectors.
+                'warnings' => ThemeTemplateCheck::forTheme($slug),
                 'preview_url' => route('home', ['preview_theme' => $slug]),
             ];
         } finally {

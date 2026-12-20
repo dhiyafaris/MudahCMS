@@ -11,6 +11,11 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### Unreleased — Theme Check
+
+- **Theme check:** Theme Studio now warns when a theme's blog list, article or page template will come out empty for visitors: a homepage-only list such as `other_blog_posts` on the blog page, `slot.content` outside `layout.html`, or a page that never shows `posts`, `post.body` or `page.body`. The warnings show for every installed theme on the Themes page, in the code editor, in AI Studio, and in the AI connector's reply. Nothing is blocked.
+- **AI Studio guide:** the instructions given to the AI now list the names each page template receives, so AI-made themes use `{{#each posts}}` on the blog page and `{{{ post.body }}}` / `{{{ page.body }}}` on article and page templates.
+
 ### v1.1.5 — Safer Theme & Add-on Re-uploads
 
 - **Confirm before replacing:** uploading a ZIP for a theme or add-on that is already installed no longer replaces it straight away. Theme Studio / Add-ons shows the installed and uploaded versions side by side, with a clear warning when the upload is older, and waits for **Replace** or **Cancel**.
@@ -134,6 +139,11 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### Belum Dikeluarkan — Semakan Tema
+
+- **Semakan tema:** Theme Studio kini memberi amaran apabila templat senarai blog, artikel atau halaman sesuatu tema akan kosong bagi pelawat: senarai khas halaman utama seperti `other_blog_posts` di halaman blog, `slot.content` di luar `layout.html`, atau halaman yang tidak pernah memaparkan `posts`, `post.body` atau `page.body`. Amaran dipaparkan untuk setiap tema yang dipasang di halaman Tema, dalam penyunting kod, dalam AI Studio, dan dalam jawapan penyambung AI. Tiada apa yang disekat.
+- **Panduan AI Studio:** arahan kepada AI kini menyenaraikan nama yang diterima oleh setiap templat halaman, supaya tema buatan AI menggunakan `{{#each posts}}` di halaman blog dan `{{{ post.body }}}` / `{{{ page.body }}}` pada templat artikel dan halaman.
 
 ### v1.1.5 — Muat Naik Semula Tema & Add-on Lebih Selamat
 

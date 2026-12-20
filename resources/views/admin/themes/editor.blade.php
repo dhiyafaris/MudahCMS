@@ -21,6 +21,17 @@
                 <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
             </div>
             <div class="card-body">
+                @if($templateWarnings)
+                    <div class="alert alert-warning" role="status">
+                        {{ __('cms.studio.check_intro') }}
+                        <ul>
+                            @foreach($templateWarnings as $warning)
+                                <li>{{ $warning }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('admin.themes.editor.save', $theme['slug']) }}">
                     @csrf
                     @method('PUT')

@@ -69,6 +69,14 @@ class AiThemeSpec
                 'ecommerce' => ['products[].{id,name,category,price_sen,price_formatted,compare_price_formatted,image_url,short_description,is_available,is_low_stock,is_out_of_stock}', 'product_categories[].{name}', 'shop.{currency,checkout_url,csrf_token,payment_methods}'],
                 'blog' => ['featured_post', 'other_blog_posts', 'post_categories[].{name,url,is_active}', 'selected_category', 'search_query'],
             ],
+            // The site-mode lists above are for templates/home.html only. Every other template gets
+            // the common variables plus only its own page's variables below.
+            'page_variables' => [
+                'templates/home.html' => 'common + the active site mode\'s list in context_variables (home only)',
+                'templates/posts-index.html' => ['posts[].{title,url,excerpt,featured_image,published_date,author_name,category,initial}', 'pagination (HTML, output with {{{ pagination }}})', 'post_categories[].{name,url,is_active}', 'selected_category', 'search_query'],
+                'templates/post-show.html' => ['post.{title,body,excerpt,featured_image,published_date,author_name,category,is_published,edit_url} (output the article with {{{ post.body }}})', 'related_posts[].{title,url,excerpt,featured_image,published_date,initial}'],
+                'templates/page-show.html' => ['page.{title,body,featured_image,is_published,edit_url} (output the page with {{{ page.body }}})'],
+            ],
             'bundle_json_schema' => [
                 'slug' => 'lowercase-kebab-slug',
                 'name' => 'Human Readable Theme Name',
@@ -77,6 +85,9 @@ class AiThemeSpec
                     'theme.json' => 'JSON object (or string) with name, version, author, description, tokens (key => {label, type, css_var, default}), and presets (key => {label, tokens})',
                     'templates/layout.html' => 'Full HTML5 document containing all 5 {{{ slot.* }}} tags and optional {{#if show_header}} / {{#if show_footer}} wrappers',
                     'templates/home.html' => 'Main homepage template using Zero-PHP tags',
+                    'templates/posts-index.html' => 'Blog list page: loop {{#each posts}}, never the homepage-only lists (see page_variables)',
+                    'templates/post-show.html' => 'Single article page: {{{ post.body }}} (see page_variables)',
+                    'templates/page-show.html' => 'Single page: {{{ page.body }}} (see page_variables)',
                     'assets/css/style.css' => 'Complete responsive CSS using CSS variables declared in theme.json tokens',
                 ],
             ],
@@ -111,6 +122,7 @@ STRICT RULES:
 6. theme.json MUST declare "name", "version", "author" ("{$cleanAuthor}"), "description", "tokens" (including --theme-accent, --theme-bg, --theme-tint, --theme-text), and "presets" (at least 2 presets).
 7. HIGH-CONTRAST READABILITY (WCAG AA >= 4.5:1): Ensure every heading, body paragraph, link, button, and card is crisp and easily readable against both --theme-bg and --theme-tint. Never pair light text on a light background or dark text on a dark background. Use clean minimal inline SVGs instead of emojis.
 8. Every {{#if}}, {{#unless}}, and {{#each}} tag MUST have an exact matching {{/if}}, {{/unless}}, or {{/each}} closing tag.
+9. Each template only receives the variables listed for it in "page_variables". The site-mode lists (latest_posts, other_blog_posts, products, ...) exist on templates/home.html only: the blog list page must loop {{#each posts}}, the article page must output {{{ post.body }}}, and a page must output {{{ page.body }}}.
 
 OFFICIAL SPEC:
 {$specJson}

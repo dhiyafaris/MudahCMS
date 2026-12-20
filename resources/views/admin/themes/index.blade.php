@@ -95,6 +95,14 @@
                                 @endif
                                 @if($theme['is_valid'])
                                     <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
+                                    @if($templateWarnings[$slug] ?? [])
+                                        <span class="badge badge-warning">{{ __('cms.studio.check_badge') }}</span>
+                                        <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:#78350f;">
+                                            @foreach($templateWarnings[$slug] as $warning)
+                                                <li>{{ $warning }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 @else
                                     <span class="badge badge-warning">{{ __('cms.studio.invalid_badge') }}</span>
                                     <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--danger);">

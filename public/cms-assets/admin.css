@@ -1470,3 +1470,9 @@ code {
     100% { transform: translateX(260%); }
 }
 
+
+.alert-warning {
+    background: var(--warning-bg);
+    color: #78350f;
+    border-color: #fcd34d;
+}

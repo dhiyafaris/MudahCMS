@@ -7,6 +7,7 @@ use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ThemeTemplateCheck;
 use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
 use Illuminate\Http\RedirectResponse;
@@ -172,8 +173,11 @@ class ThemeStudioController extends Controller
      */
     public function index(): View
     {
+        $themes = ThemeManager::all();
+
         return view('admin.themes.index', [
-            'themes' => ThemeManager::all(),
+            'themes' => $themes,
+            'templateWarnings' => array_map(fn (string $slug) => ThemeTemplateCheck::forTheme($slug), array_combine(array_keys($themes), array_keys($themes))),
         ]);
     }
 
@@ -270,6 +274,7 @@ class ThemeStudioController extends Controller
             'files' => $files,
             'selectedFile' => $selectedFile,
             'content' => $content,
+            'templateWarnings' => ThemeTemplateCheck::forFile($selectedFile, $content),
             'revisions' => $revisions,
         ]);
     }

@@ -119,6 +119,7 @@ class AiThemeApiController extends Controller
             'slug' => $result['slug'],
             'published' => $result['published'],
             'preview_url' => $result['preview_url'],
+            'warnings' => $result['warnings'] ?? [],
             'live_url' => route('home'),
             'message' => $result['published']
                 ? "Theme [{$result['slug']}] validated and published live."
