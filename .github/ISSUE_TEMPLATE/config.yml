@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem / Laporkan masalah keselamatan
+    url: https://github.com/dhiyafaris/MudahCMS/security/advisories/new
+    about: Please report security problems privately, never in a public issue. / Sila laporkan secara peribadi, bukan dalam issue awam.
+  - name: Ask a question / Tanya soalan
+    url: https://github.com/dhiyafaris/MudahCMS/discussions
+    about: Questions, help and ideas go to Discussions. / Soalan, bantuan dan idea di Discussions.
+  - name: Install and upgrade guide / Panduan pasang dan naik taraf
+    url: https://github.com/dhiyafaris/MudahCMS/blob/main/docs/CPANEL-INSTALL.md
+    about: Step-by-step cPanel install, upgrade and troubleshooting. / Langkah demi langkah pemasangan cPanel, naik taraf dan penyelesaian masalah.
