@@ -215,9 +215,15 @@ class OneClickUpdateTest extends TestCase
 
         // Content added after the update is lost on undo, as the page warns.
         DB::table('settings')->insert(['key' => 'after_update', 'value' => '1', 'group' => 'general']);
+        // A page template compiled by the new version must not outlive the undo.
+        File::ensureDirectoryExists($this->dir.'/site/storage/framework/views');
+        File::put($this->dir.'/site/storage/framework/views/compiled.php', '<?php // new version');
+        File::put($this->dir.'/site/storage/framework/views/.gitignore', '*');
 
         $state = $updater->undo();
         $this->assertSame('undone', $state['status']);
+        $this->assertFileDoesNotExist($this->dir.'/site/storage/framework/views/compiled.php');
+        $this->assertFileExists($this->dir.'/site/storage/framework/views/.gitignore');
         $this->assertStringContainsString('old autoload', File::get($this->dir.'/site/vendor/autoload.php'));
         $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
         $this->assertFalse(DB::table('settings')->where('key', 'after_update')->exists());

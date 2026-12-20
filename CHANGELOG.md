@@ -18,6 +18,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Replacements and restores are recorded in the security log.
 - **Full backup any time:** System & Backup now always offers **Download full backup**, and says whether this hosting is ready for one-click updates (or why not), even when no update is out yet.
 - **Fix: `/public` in addresses on sites in a subfolder.** An address ending in `/` (like `example.com/web/admin/`) could redirect to `.../web/public/admin` on some hosts, and the logo then failed to load there. The redirect now happens before the site is routed into `/public`, and images saved at either address load at both.
+- **Fix: Undo after a one-click update** now also clears the cached page templates, so the admin never shows text codes from the version that was undone.
 - **Fix: image previews in the admin** (pages, posts, products, gallery, logo, DuitNow QR) now load on sites in a subfolder.
 
 ### v1.1.4 — One-Click Updates
@@ -141,6 +142,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Penggantian dan pemulihan direkodkan dalam log keselamatan.
 - **Sandaran penuh pada bila-bila masa:** Sistem & Sandaran kini sentiasa menawarkan **Muat turun sandaran penuh**, dan memberitahu sama ada hosting ini sedia untuk kemas kini satu klik (atau sebabnya), walaupun belum ada kemas kini.
 - **Pembaikan: `/public` dalam alamat bagi laman dalam subfolder.** Alamat yang berakhir dengan `/` (seperti `contoh.com/web/admin/`) boleh dialihkan ke `.../web/public/admin` pada sesetengah hos, dan logo gagal dimuatkan di situ. Pengalihan kini berlaku sebelum laman dihalakan ke `/public`, dan imej yang disimpan di mana-mana alamat dimuatkan di kedua-duanya.
+- **Pembaikan: Batal selepas kemas kini satu klik** kini turut mengosongkan templat halaman yang disimpan, supaya admin tidak memaparkan kod teks daripada versi yang dibatalkan.
 - **Pembaikan: pratonton imej dalam admin** (halaman, artikel, produk, galeri, logo, QR DuitNow) kini dimuatkan pada laman dalam subfolder.
 
 ### v1.1.4 — Kemas Kini Satu Klik
