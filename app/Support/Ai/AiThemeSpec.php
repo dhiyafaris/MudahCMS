@@ -73,6 +73,8 @@ class AiThemeSpec
             // routes.news is empty while the blog is switched off, and shop is empty while the
             // shop is off: wrap their links in {{#if routes.news}} / {{#if shop.checkout_url}}.
             'link_rules' => 'Never hard-code site paths such as "/contact": use routes.home, routes.news, nav_pages[].url and the url fields. routes.news is empty when the blog is off and shop is empty when the shop is off, so wrap those links in {{#if routes.news}} or {{#if shop.checkout_url}}.',
+            // Add-ons (like the contact form) draw their own boxes inside the theme.
+            'color_rules' => 'Set background and text color together on every rule that changes either one, so text stays readable. Dark themes must still keep add-on boxes readable: never force all text light with a broad selector such as "* { color: #fff }".',
             // The site-mode lists above are for templates/home.html only. Every other template gets
             // the common variables plus only its own page's variables below.
             'page_variables' => [

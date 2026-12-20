@@ -149,14 +149,23 @@ class ThemeStudioController extends Controller
         ]);
     }
 
-    public function activate(string $slug): RedirectResponse
+    public function activate(Request $request, string $slug): RedirectResponse
     {
+        // Parts that would come out empty: the Themes page lists them, and Activate there asks first.
+        $warnings = ThemeTemplateCheck::forTheme($slug);
+        if ($warnings !== [] && ! $request->boolean('confirm_warnings')) {
+            return redirect()
+                ->route('admin.themes.index')
+                ->withErrors(['theme' => __('cms.studio.activate_needs_confirm', ['theme' => $slug, 'count' => count($warnings)])]);
+        }
+
         $res = ThemeManager::activate($slug);
         if (! $res['ok']) {
             return back()->withErrors(['theme' => implode(' ', $res['errors'])]);
         }
 
-        SecurityLog::record('theme_activated', 'info', request()->user(), request()->user()?->email, "Activated theme '{$slug}'.");
+        $note = $warnings === [] ? '' : ' (confirmed with '.count($warnings).' theme check warnings)';
+        SecurityLog::record('theme_activated', 'info', $request->user(), $request->user()?->email, "Activated theme '{$slug}'{$note}.");
 
         return redirect()
             ->route('admin.themes.index')

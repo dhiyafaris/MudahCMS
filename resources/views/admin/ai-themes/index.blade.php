@@ -118,8 +118,11 @@
                     <a href="{{ route('home', ['preview_theme' => $previewSlug]) }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
                         {!! cms_icon('eye', 14) !!} {{ __('cms.ai.preview_live') }} {!! cms_icon('arrow-up-right', 13) !!}
                     </a>
-                    <form method="POST" action="{{ route('admin.themes.activate', $previewSlug) }}">
+                    <form method="POST" action="{{ route('admin.themes.activate', $previewSlug) }}" @if($previewWarnings) data-confirm="{{ __('cms.studio.activate_confirm', ['count' => count($previewWarnings)]) }}" @endif>
                         @csrf
+                        @if($previewWarnings)
+                            <input type="hidden" name="confirm_warnings" value="1">
+                        @endif
                         <button type="submit" class="btn btn-success btn-sm">{{ __('cms.ai.publish_live') }}</button>
                     </form>
                 </div>

@@ -115,8 +115,11 @@
                             <td>
                                 <div class="btn-group">
                                     @if(! $theme['is_active'] && $theme['is_valid'])
-                                        <form method="POST" action="{{ route('admin.themes.activate', $slug) }}">
+                                        <form method="POST" action="{{ route('admin.themes.activate', $slug) }}" @if($templateWarnings[$slug] ?? []) data-confirm="{{ __('cms.studio.activate_confirm', ['count' => count($templateWarnings[$slug])]) }}" @endif>
                                             @csrf
+                                            @if($templateWarnings[$slug] ?? [])
+                                                <input type="hidden" name="confirm_warnings" value="1">
+                                            @endif
                                             <button type="submit" class="btn btn-primary btn-sm">{{ __('cms.studio.activate_theme') }}</button>
                                         </form>
                                     @endif

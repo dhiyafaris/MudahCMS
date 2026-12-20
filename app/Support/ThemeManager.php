@@ -884,6 +884,20 @@ class ThemeManager
                 ];
             }
 
+            // Parts that would come out empty (in English: AI Studio and AI connectors send them
+            // to the AI). A change to the live theme is refused if it adds a part that would come out
+            // empty; problems the owner already accepted when activating it don't block other edits.
+            $warnings = ThemeTemplateCheck::forBundle($slug, $cleanFiles, 'en');
+            if ($slug === Cms::activeTheme() && array_diff($warnings, ThemeTemplateCheck::forTheme($slug, 'en')) !== []) {
+                return [
+                    'ok' => false,
+                    'slug' => $slug,
+                    'published' => false,
+                    'errors' => ['This theme is live, so it was not changed: these parts would come out empty for visitors.', ...$warnings],
+                    'preview_url' => '',
+                ];
+            }
+
             // Record automatic Revision snapshots for every existing file being overwritten (1-Click Rollback!)
             if (File::isDirectory($targetDir)) {
                 foreach ($cleanFiles as $relPath => $_) {
@@ -909,8 +923,9 @@ class ThemeManager
             File::copyDirectory($stagingDir, $targetDir);
             self::syncAssetsToPublic($slug);
 
+            // A theme with empty parts is never made live from a bundle: the owner confirms it in Themes.
             $published = false;
-            if ($publish) {
+            if ($publish && $warnings === []) {
                 $act = self::activate($slug);
                 $published = $act['ok'];
             }
@@ -919,9 +934,9 @@ class ThemeManager
                 'ok' => true,
                 'slug' => $slug,
                 'published' => $published,
+                'held_back' => $publish && $warnings !== [],
                 'errors' => [],
-                // Parts that will come out empty: shown in AI Studio and returned to AI connectors.
-                'warnings' => ThemeTemplateCheck::forTheme($slug),
+                'warnings' => $warnings,
                 'preview_url' => route('home', ['preview_theme' => $slug]),
             ];
         } finally {

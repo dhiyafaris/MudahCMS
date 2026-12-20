@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\File;
 
 /**
  * Finds parts of a theme that will come out empty: a page template that uses a name the page
- * never receives, or never shows the page's own content. Warnings only, nothing is blocked.
+ * never receives, or never shows the page's own content. Nothing is blocked from saving, but a theme
+ * with warnings is only made live after the owner confirms it, and AI Studio asks the AI to fix them.
  */
 final class ThemeTemplateCheck
 {
@@ -38,17 +39,40 @@ final class ThemeTemplateCheck
     ];
 
     /**
-     * Warnings for every page template of an installed theme.
+     * Warnings for every page template of an installed theme. $locale picks the language
+     * (AI Studio and AI connectors pass 'en': the AI reads them best in English).
      *
      * @return list<string>
      */
-    public static function forTheme(string $slug): array
+    public static function forTheme(string $slug, ?string $locale = null): array
+    {
+        return self::forBundle($slug, [], $locale);
+    }
+
+    /**
+     * Warnings for a theme as it would be after saving $files over it: each template comes from
+     * $files, else the theme's own file, else starter's (a theme without the page uses starter's).
+     *
+     * @param  array<string, string>  $files
+     * @return list<string>
+     */
+    public static function forBundle(string $slug, array $files, ?string $locale = null): array
     {
         $warnings = [];
         foreach (['layout', 'home', ...array_keys(self::PAGES)] as $page) {
-            $path = ThemeManager::themesPath().'/'.$slug.'/templates/'.$page.'.html';
-            if (File::isFile($path)) {
-                array_push($warnings, ...self::forFile('templates/'.$page.'.html', (string) File::get($path)));
+            $file = 'templates/'.$page.'.html';
+            $content = $files[$file] ?? null;
+            foreach ([$slug, 'starter'] as $theme) {
+                $path = ThemeManager::themesPath().'/'.$theme.'/'.$file;
+                if ($content !== null) {
+                    break;
+                }
+                if ($theme !== '' && File::isFile($path)) {
+                    $content = (string) File::get($path);
+                }
+            }
+            if ($content !== null) {
+                array_push($warnings, ...self::forFile($file, $content, $locale));
             }
         }
 
@@ -60,13 +84,13 @@ final class ThemeTemplateCheck
      *
      * @return list<string>
      */
-    public static function forFile(string $file, string $content): array
+    public static function forFile(string $file, string $content, ?string $locale = null): array
     {
         if (! preg_match('#^templates/([a-z-]+)\.html$#', $file, $m)) {
             return [];
         }
         if ($m[1] === 'layout') {
-            return self::forLayout($file, $content);
+            return self::forLayout($file, $content, $locale);
         }
         $page = $m[1];
         $warnings = [];
@@ -77,9 +101,9 @@ final class ThemeTemplateCheck
 
         foreach ($names as $name) {
             if ($name === 'slot') {
-                $warnings[] = __('cms.studio.check_slot', ['file' => $file]);
+                $warnings[] = __('cms.studio.check_slot', ['file' => $file], $locale);
             } elseif ($page !== 'home' && in_array($name, self::HOME_ONLY, true)) {
-                $warnings[] = __('cms.studio.check_home_only', ['file' => $file, 'name' => $name]);
+                $warnings[] = __('cms.studio.check_home_only', ['file' => $file, 'name' => $name], $locale);
             }
         }
 
@@ -89,7 +113,7 @@ final class ThemeTemplateCheck
         }
 
         if (! preg_match($rules['must'], $content)) {
-            $warnings[] = __('cms.studio.check_missing', ['file' => $file, 'shows' => $rules['shows']]);
+            $warnings[] = __('cms.studio.check_missing', ['file' => $file, 'shows' => $rules['shows']], $locale);
         }
 
         // Fields of the page's own item used without "post." / "page." (outside loops, where they
@@ -104,7 +128,7 @@ final class ThemeTemplateCheck
             preg_match_all('/\{\{\{?\s*(?:#(?:if|unless)\s+)?([a-z_]+)\s*\}?\}\}/', $outsideLoops, $bare);
             foreach (array_unique($bare[1]) as $name) {
                 if (in_array($name, $rules['fields'], true)) {
-                    $warnings[] = __('cms.studio.check_bare', ['file' => $file, 'name' => $name, 'object' => $rules['object']]);
+                    $warnings[] = __('cms.studio.check_bare', ['file' => $file, 'name' => $name, 'object' => $rules['object']], $locale);
                 }
             }
         }
@@ -120,13 +144,13 @@ final class ThemeTemplateCheck
     ];
 
     /** @return list<string> */
-    private static function forLayout(string $file, string $content): array
+    private static function forLayout(string $file, string $content, ?string $locale): array
     {
         $warnings = [];
         foreach (self::LAYOUT_SLOTS as $slot => $key) {
             // Triple braces: with two, the HTML would be shown as text.
             if (! preg_match('/\{\{\{\s*slot\.'.$slot.'\s*\}\}\}/', $content)) {
-                $warnings[] = __('cms.studio.'.$key, ['file' => $file, 'shows' => '{{{ slot.'.$slot.' }}}']);
+                $warnings[] = __('cms.studio.'.$key, ['file' => $file, 'shows' => '{{{ slot.'.$slot.' }}}'], $locale);
             }
         }
 

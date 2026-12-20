@@ -9,10 +9,13 @@ use App\Models\Page;
 use App\Models\Product;
 use App\Models\SecurityLog;
 use App\Support\Cms;
+use App\Support\ExtensionSecurityScanner;
+use App\Support\ExtensionSlug;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
 use App\Support\Security\SecurityService;
 use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -123,6 +126,16 @@ class SettingController extends Controller
         }
 
         $validated = $request->validate($rules);
+
+        // Switching theme here gets the same checks as Activate in Themes: a theme that fails the
+        // security scan or would show empty pages is sent there, where its problems are listed.
+        $newTheme = (string) ($validated['active_theme'] ?? '');
+        if ($isSuperAdmin && $newTheme !== '' && $newTheme !== Cms::activeTheme()) {
+            $dir = ExtensionSlug::directory(ThemeManager::themesPath(), $newTheme);
+            if ($dir === null || ! ExtensionSecurityScanner::validateThemeDirectory($dir)['valid'] || ThemeTemplateCheck::forTheme($newTheme) !== []) {
+                return back()->withInput()->withErrors(['active_theme' => __('cms.settings.active_theme_use_themes')]);
+            }
+        }
 
         $newAdminPath = null;
         if ($isSuperAdmin && $request->has('security_settings_present') && trim((string) env('MUDAH_ADMIN_PATH', '')) === '') {

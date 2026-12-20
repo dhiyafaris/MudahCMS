@@ -172,6 +172,9 @@ class SiteWideConsistencyTest extends TestCase
         // The card is always white; without its own text colour a dark theme makes it unreadable.
         $css = (string) file_get_contents(base_path('addons/contact-form/style.css'));
         $this->assertMatchesRegularExpression('/\.cms-addon-contact \{[^}]*background: #ffffff;[^}]*color: #0f172a;/s', $css);
+        // Heading and labels have their own colour, strong enough to beat a theme's ".prose h2".
+        $this->assertMatchesRegularExpression('/\.cms-addon-contact \.cms-addon-contact-heading \{[^}]*color: #0f172a;/s', $css);
+        $this->assertMatchesRegularExpression('/\.cms-addon-contact \.cms-form-field label \{[^}]*color: #0f172a;/s', $css);
     }
 
     public function test_visitors_see_the_site_language(): void

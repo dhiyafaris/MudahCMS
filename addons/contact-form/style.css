@@ -14,9 +14,11 @@
     /* The card is always white, so its text stays dark on dark themes too. */
     color: #0f172a;
 }
-.cms-addon-contact-heading {
+.cms-addon-contact .cms-addon-contact-heading {
     margin: 0 0 8px;
     font-size: 26px;
+    /* Two classes, so a theme's own heading colour (e.g. ".prose h2") can't turn it white. */
+    color: #0f172a;
 }
 .cms-addon-contact-sub {
     margin: 0 0 22px;
@@ -35,8 +37,9 @@
     display: grid;
     gap: 16px;
 }
-.cms-form-field label {
+.cms-addon-contact .cms-form-field label {
     display: block;
+    color: #0f172a;
     font-weight: 700;
     font-size: 15px;
     margin-bottom: 6px;

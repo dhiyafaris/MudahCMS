@@ -12,6 +12,7 @@ use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -148,7 +149,34 @@ class AiThemeStudioController extends Controller
             ]);
         }
 
-        $msgKey = $attemptResult['published'] ? 'cms.ai.generated_published' : 'cms.ai.generated_draft';
+        // The theme is valid but some pages would come out empty: one round for the AI to fix them,
+        // editing its own bundle. The answer is saved only if it has fewer problems; otherwise the
+        // first version stays, and AI Studio lists what is left.
+        if ($attemptResult['warnings'] !== []) {
+            $fixPrompt = "Your theme passed validation, but these parts will come out empty for visitors:\n- "
+                .implode("\n- ", $attemptResult['warnings'])
+                ."\n\nYOUR PREVIOUS BUNDLE:\n".json_encode($attemptResult['files'], JSON_UNESCAPED_SLASHES)
+                ."\n\nKeep the design. Change only what is needed to fix ALL of them, using the variables each template receives (see page_variables in the spec), and return ONLY the full corrected JSON bundle for slug '{$slug}'.";
+
+            try {
+                $fixed = AiThemeSpec::parseBundleFromText(AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$fixPrompt));
+                $fixedFiles = $fixed['ok'] ? $this->applyAuthorOverride($fixed['files'], $author) : [];
+                if ($fixedFiles !== [] && count(ThemeTemplateCheck::forBundle($slug, $fixedFiles)) < count($attemptResult['warnings'])) {
+                    $applied = ThemeManager::applyBundle($slug, $fixedFiles, $request->user()?->id, $publishNow);
+                    if ($applied['ok']) {
+                        $attemptResult = $applied + ['files' => $fixedFiles];
+                    }
+                }
+            } catch (Throwable) {
+                // Keep the first version: it is saved and valid, and its warnings are shown.
+            }
+        }
+
+        $msgKey = match (true) {
+            $attemptResult['published'] => 'cms.ai.generated_published',
+            $attemptResult['held_back'] => 'cms.ai.generated_held_back',
+            default => 'cms.ai.generated_draft',
+        };
 
         return redirect()
             ->route('admin.ai-themes.index')
@@ -193,7 +221,11 @@ class AiThemeStudioController extends Controller
             ]);
         }
 
-        $msgKey = $applied['published'] ? 'cms.ai.generated_published' : 'cms.ai.generated_draft';
+        $msgKey = match (true) {
+            $applied['published'] => 'cms.ai.generated_published',
+            $applied['held_back'] => 'cms.ai.generated_held_back',
+            default => 'cms.ai.generated_draft',
+        };
 
         return redirect()
             ->route('admin.ai-themes.index')
@@ -244,7 +276,7 @@ class AiThemeStudioController extends Controller
     }
 
     /**
-     * @return array{ok: bool, slug: string, published: bool, errors: list<string>}
+     * @return array{ok: bool, slug: string, published: bool, errors: list<string>, files: array<string, string>, held_back?: bool, warnings?: list<string>}
      */
     private function parseAndApply(string $slug, string $rawResponse, ?int $userId, bool $publish, string $author = ''): array
     {
@@ -255,18 +287,13 @@ class AiThemeStudioController extends Controller
                 'slug' => $slug,
                 'published' => false,
                 'errors' => [$parsed['error'] ?? 'Invalid JSON bundle.'],
+                'files' => [],
             ];
         }
 
         $files = $this->applyAuthorOverride($parsed['files'], $author);
-        $applied = ThemeManager::applyBundle($slug, $files, $userId, $publish);
 
-        return [
-            'ok' => $applied['ok'],
-            'slug' => $applied['slug'],
-            'published' => $applied['published'],
-            'errors' => $applied['errors'],
-        ];
+        return ThemeManager::applyBundle($slug, $files, $userId, $publish) + ['files' => $files];
     }
 
     /**
