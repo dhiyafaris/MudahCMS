@@ -309,8 +309,10 @@ class OneClickUpdateTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.system.update.full-backup'), ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
         $this->assertFalse(app(Updater::class)->backupFresh($this->admin->id));
 
-        $download = $this->actingAs($this->admin)->post(route('admin.system.update.full-backup'), ['current_password' => 'password']);
+        $download = $this->actingAs($this->admin)->post(route('admin.system.update.full-backup'), ['current_password' => 'password', 'download_token' => 'abc12345xyz']);
         $download->assertOk();
+        // The page watches for this cookie to know the download started, then refreshes itself.
+        $download->assertPlainCookie('mc_backup_ready', 'abc12345xyz');
         $zip = new ZipArchive;
         $this->assertTrue($zip->open($download->baseResponse->getFile()->getPathname()) === true);
         $this->assertNotFalse($zip->locateName('database/database.sqlite'));

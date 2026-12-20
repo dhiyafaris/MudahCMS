@@ -226,6 +226,7 @@ return [
     ],
 
     'pages' => [
+        'structure_locked' => 'The Super Admin has locked the site\'s pages and menu. You can still edit each page\'s text and images.',
         'home_cannot_delete' => 'The Homepage cannot be deleted.',
         'title' => 'Pages',
         'subtitle' => 'Create and manage standalone website pages (such as About Us, Services, or Privacy Policy).',
@@ -795,6 +796,14 @@ return [
     ],
 
     'front' => [
+        'draft_page_banner' => 'Preview Mode — This page is currently a Draft.',
+        'draft_post_banner' => 'Preview Mode — This article is currently a Draft.',
+        'edit_page_admin' => 'Edit This Page in Admin Panel',
+        'edit_post_admin' => 'Edit in Admin Panel',
+        'main_nav' => 'Main Navigation',
+        'pagination' => 'Pagination',
+        'select_placeholder' => 'Select',
+        'social_link' => 'Social Link',
         'home' => 'Home',
         'news' => 'News & Blog',
         'read_more' => 'Read More',
@@ -1024,6 +1033,9 @@ return [
     ],
 
     'sections' => [
+        'lb_viewer' => 'Image viewer',
+        'lb_prev' => 'Previous image',
+        'lb_next' => 'Next image',
         'no_image' => 'No image selected',
         'note_pick_image' => 'Select an image in the Section tab.',
         'note_no_gallery' => 'No gallery photos yet: add items in Admin > Gallery / Portfolio.',
@@ -1273,6 +1285,15 @@ return [
     ],
 
     'shop' => [
+        'wa_hello' => 'Hello :name!',
+        'wa_new_order' => 'New Order',
+        'wa_name' => 'Name',
+        'wa_phone' => 'Phone',
+        'wa_address' => 'Address',
+        'wa_items' => 'Items',
+        'wa_total' => 'Total',
+        'wa_notes' => 'Notes',
+        'invalid_submission' => 'Invalid submission.',
         'closed_admin' => 'Visitors cannot order yet: add a WhatsApp number, or switch on DuitNow / bank transfer with your payment details, in Site Settings.',
         'section_title' => 'Basic E-Commerce & Checkout Settings',
         'currency' => 'Currency Symbol',
@@ -1761,6 +1782,7 @@ return [
         'step1_desc' => 'The Update button unlocks after you download a full backup: the database, uploaded files, your themes and add-ons, and the .env settings file. Save it somewhere safe, away from this server.',
         'backup_private' => 'Keep this file private: it contains your site\'s secret key.',
         'full_backup_btn' => 'Download full backup',
+        'backup_preparing' => 'Preparing your backup. This page refreshes by itself once the download starts.',
         'backup_done' => 'Full backup downloaded at :time. The Update button stays unlocked for 30 minutes.',
         'step2_title' => 'Step 2: Update',
         'step2_desc' => 'The site checks the download is genuine, saves its own copy of the old files and database, shows visitors an "Updating" page for a minute, then checks the new version works. If anything goes wrong, it puts the old version back by itself.',
@@ -1805,5 +1827,85 @@ return [
         'progress_database' => 'Updating the database...',
         'done' => 'Updated to Mudah CMS :version.',
         'failed' => 'The update to :version did not finish. The previous version was put back.',
+    ],
+
+    // Text of the add-ons that ship with Mudah CMS, shown in the site's language while unchanged.
+    'addon_text' => [
+        'contact_form' => [
+            'name' => 'Contact & Lead Form',
+            'description' => 'Zero-PHP declarative contact form with CSRF, honeypot anti-spam, and SQLite Form Inbox. Embed anywhere with [addon:contact-form].',
+            'settings' => [
+                'heading' => [
+                    'label' => 'Form Heading',
+                    'default' => 'Send Us a Message',
+                ],
+                'subtitle' => [
+                    'label' => 'Form Subtitle',
+                    'default' => 'Fill in the form below and our team will reply shortly.',
+                ],
+                'button_label' => [
+                    'label' => 'Submit Button Text',
+                    'default' => 'Send Message',
+                ],
+                'success_message' => [
+                    'label' => 'Thank You Message After Submit',
+                    'default' => 'Thank you! Your message has been received and our team will get back to you soon.',
+                ],
+            ],
+            'form' => [
+                'fields' => [
+                    'name' => [
+                        'label' => 'Full Name',
+                        'placeholder' => 'Your name',
+                    ],
+                    'email' => [
+                        'label' => 'Email Address',
+                    ],
+                    'phone' => [
+                        'label' => 'Phone / WhatsApp (Optional)',
+                    ],
+                    'message' => [
+                        'label' => 'Your Message',
+                        'placeholder' => 'How can we help you?',
+                    ],
+                ],
+            ],
+        ],
+        'whatsapp_float' => [
+            'name' => 'Floating WhatsApp Button',
+            'description' => 'Adds a clean floating WhatsApp quick-chat button in the bottom corner using your Site Settings WhatsApp number.',
+            'settings' => [
+                'button_label' => [
+                    'label' => 'Button Label',
+                    'default' => 'WhatsApp Us',
+                ],
+                'bg_color' => [
+                    'label' => 'Button Color',
+                ],
+            ],
+        ],
+        'announcement_bar' => [
+            'name' => 'Announcement Bar',
+            'description' => 'Displays a clean promotional or notice banner at the very top of every page. Zero PHP & Zero JS.',
+            'settings' => [
+                'message' => [
+                    'label' => 'Announcement Message',
+                    'default' => 'Open Monday to Saturday, 9:00 AM – 6:00 PM. Reach us anytime on WhatsApp!',
+                ],
+                'link_label' => [
+                    'label' => 'Optional Button / Link Text',
+                    'default' => 'Learn More',
+                ],
+                'link_url' => [
+                    'label' => 'Optional Link URL (e.g. /contact or https://...)',
+                ],
+                'bg_color' => [
+                    'label' => 'Background Color',
+                ],
+                'text_color' => [
+                    'label' => 'Text Color',
+                ],
+            ],
+        ],
     ],
 ];

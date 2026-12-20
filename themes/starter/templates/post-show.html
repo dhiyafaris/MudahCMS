@@ -3,7 +3,7 @@
         <a href="{{ routes.news }}" class="back-link">&larr; {{ lang('cms.front.back_to_news') }}</a>
 
         {{#unless post.is_published}}
-            <div class="draft-banner">Preview Mode — This article is currently a Draft.</div>
+            <div class="draft-banner">{{ lang('cms.front.draft_post_banner') }}</div>
         {{/unless}}
 
         <header class="article-header">
@@ -35,7 +35,7 @@
             </a>
             {{#if can_edit}}
                 <a href="{{ post.edit_url }}" class="btn-theme btn-theme-primary btn-theme-sm">
-                    Edit in Admin Panel
+                    {{ lang('cms.front.edit_post_admin') }}
                 </a>
             {{/if}}
         </div>

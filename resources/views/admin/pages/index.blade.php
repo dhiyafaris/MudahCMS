@@ -8,9 +8,12 @@
             <h1 class="page-title">{{ __('cms.pages.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.pages.subtitle') }}</p>
         </div>
-        <a href="{{ route('admin.pages.create') }}" class="btn btn-primary">
-            + {{ __('cms.pages.new_page') }}
-        </a>
+        @php($structureLocked = \App\Support\PageBuilder\BuilderPolicy::isStructureLockedFor(auth()->user()))
+        @unless($structureLocked)
+            <a href="{{ route('admin.pages.create') }}" class="btn btn-primary">
+                + {{ __('cms.pages.new_page') }}
+            </a>
+        @endunless
     </div>
 
     <div class="card">
@@ -21,6 +24,9 @@
             <p style="margin-top:0;margin-bottom:14px;color:var(--text-muted);font-size:0.93rem;">
                 {{ __('cms.pages.menu_controls_desc') }}
             </p>
+            @if($structureLocked)
+                <p class="form-help" style="margin:0;">{{ __('cms.pages.structure_locked') }}</p>
+            @else
             <form method="POST" action="{{ route('admin.pages.menu-settings') }}">
                 @csrf
                 @method('PUT')
@@ -48,6 +54,7 @@
                     <button type="submit" class="btn btn-primary btn-sm">{{ __('cms.pages.menu_controls_save') }}</button>
                 </div>
             </form>
+            @endif
         </div>
     </div>
 
@@ -98,6 +105,8 @@
                                     <td>
                                         @if($page->is_home)
                                             <span class="badge badge-primary">{{ __('cms.front.home') }}</span>
+                                        @elseif($structureLocked)
+                                            <span class="badge">{{ $page->show_in_nav ? __('cms.pages.in_menu').' (#'.$page->nav_order.')' : __('cms.pages.hidden_menu') }}</span>
                                         @else
                                             <form method="POST" action="{{ route('admin.pages.toggle-nav', $page) }}" style="display:inline-flex;align-items:center;gap:6px;">
                                                 @csrf
@@ -124,7 +133,7 @@
                                             <a href="{{ $page->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.view') }}
                                             </a>
-                                            @if(!$page->is_home)
+                                            @if(!$page->is_home && !$structureLocked)
                                                 <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')

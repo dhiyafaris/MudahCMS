@@ -13,9 +13,11 @@
             <a href="{{ route('admin.posts.create') }}" class="btn btn-primary">
                 + {{ __('cms.dashboard.new_post_cta') }}
             </a>
-            <a href="{{ route('admin.pages.create') }}" class="btn btn-secondary">
-                + {{ __('cms.dashboard.new_page_cta') }}
-            </a>
+            @unless(\App\Support\PageBuilder\BuilderPolicy::isStructureLockedFor(auth()->user()))
+                <a href="{{ route('admin.pages.create') }}" class="btn btn-secondary">
+                    + {{ __('cms.dashboard.new_page_cta') }}
+                </a>
+            @endunless
         </div>
     </div>
 

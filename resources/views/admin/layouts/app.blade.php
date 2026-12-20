@@ -169,7 +169,7 @@
 
             @if(auth()->user()->isSuperAdmin())
                 <footer class="admin-brand-footer" data-cms-admin-footer>
-                    <span>&copy; {{ date('Y') }} <a href="{{ config('cms.github_url', 'https://github.com/dhiyafaris/MudahCMS') }}" target="_blank" rel="noopener noreferrer">{{ __('cms.app_name') }}</a></span>
+                    <span>&copy; {{ \App\Support\Cms::localNow()->format('Y') }} <a href="{{ config('cms.github_url', 'https://github.com/dhiyafaris/MudahCMS') }}" target="_blank" rel="noopener noreferrer">{{ __('cms.app_name') }}</a></span>
                     <span>&middot;</span>
                     <span>v{{ config('cms.version') }}</span>
                 </footer>
@@ -274,7 +274,7 @@
         'Copied!' => __('cms.common.copied'),
     ];
 @endphp
-<script id="admin-error-fields" type="application/json">{!! json_encode(array_keys($errors->getMessages()), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+<script id="admin-error-fields" type="application/json">{!! json_encode(array_map(fn ($m) => $m[0] ?? '', $errors->getMessages()) ?: new stdClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script id="admin-i18n-json" type="application/json">{!! json_encode($adminUiText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
 </body>

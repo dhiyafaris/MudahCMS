@@ -57,7 +57,8 @@ class InstallController extends Controller
             'modes' => SiteMode::all(),
             'locales' => config('cms.locales', ['en' => 'English', 'ms' => 'Bahasa Melayu']),
             'selectedLocale' => app()->getLocale(),
-            'suggestedUrl' => rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/'),
+            // Opened as /web/public/install, the site's address is still /web.
+            'suggestedUrl' => rtrim($request->getSchemeAndHttpHost().preg_replace('#/public$#', '', rtrim($request->getBasePath(), '/')), '/'),
         ]);
     }
 

@@ -16,22 +16,51 @@
     const T = (text) => (Object.prototype.hasOwnProperty.call(uiText, text) ? uiText[text] : text);
     const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    // Fields the server rejected: mark them for screen readers and move focus to the first one.
+    // Remember which form was sent last, so an error coming back is shown next to that form
+    // (a page can have several password boxes: backup, restore, update, undo).
+    const formKey = (form) => {
+        const action = form.getAttribute('action') || '';
+        const same = Array.from(document.querySelectorAll('form')).filter((f) => (f.getAttribute('action') || '') === action);
+        return location.pathname + '|' + action + '|' + same.indexOf(form);
+    };
+    document.addEventListener('submit', (e) => {
+        if (e.target instanceof HTMLFormElement) {
+            try { sessionStorage.setItem('mc-last-form', formKey(e.target)); } catch (err) { /* storage off */ }
+        }
+    }, true);
+
+    // Fields the server rejected: mark them for screen readers, show the message under the form
+    // that was sent, and move focus to the first one.
     (() => {
         const el = document.getElementById('admin-error-fields');
-        let names = [];
-        try { names = el ? JSON.parse(el.textContent || '[]') : []; } catch (e) { names = []; }
+        let errors = {};
+        try { errors = el ? JSON.parse(el.textContent || '{}') : {}; } catch (e) { errors = {}; }
+        if (Array.isArray(errors)) errors = Object.fromEntries(errors.map((n) => [n, '']));
+        const names = Object.keys(errors);
+        let lastKey = null;
+        try { lastKey = sessionStorage.getItem('mc-last-form'); sessionStorage.removeItem('mc-last-form'); } catch (e) { lastKey = null; }
+        if (names.length === 0) return;
+        const sent = lastKey ? Array.from(document.querySelectorAll('form')).find((f) => formKey(f) === lastKey) : null;
+        const scope = sent || document;
         let first = null;
         names.forEach((name) => {
             // "items.0.qty" arrives as a dotted name; form fields use items[0][qty].
             const parts = String(name).split('.');
             const field = parts[0] + parts.slice(1).map((p) => '[' + p + ']').join('');
-            document.querySelectorAll('[name="' + CSS.escape(field) + '"], [name="' + CSS.escape(field + '[]') + '"]').forEach((input) => {
+            scope.querySelectorAll('[name="' + CSS.escape(field) + '"], [name="' + CSS.escape(field + '[]') + '"]').forEach((input) => {
                 if (input.type === 'hidden') return;
                 input.setAttribute('aria-invalid', 'true');
                 if (!first) first = input;
             });
         });
+        if (sent) {
+            const note = document.createElement('p');
+            note.className = 'admin-form-error';
+            note.setAttribute('role', 'alert');
+            note.textContent = names.map((n) => errors[n]).filter(Boolean).join(' ');
+            if (note.textContent !== '') sent.appendChild(note);
+            sent.scrollIntoView({ block: 'center' });
+        }
         if (first && typeof first.focus === 'function') first.focus({ preventScroll: true });
     })();
 

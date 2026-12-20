@@ -44,7 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The one-click updater hands the admin's browser Laravel's maintenance bypass cookie,
         // which Laravel checks before cookies are decrypted.
-        $middleware->encryptCookies(except: ['laravel_maintenance']);
+        $middleware->encryptCookies(except: ['laravel_maintenance', 'mc_backup_ready']);
 
         // Ends a session when the account's password changes elsewhere ("log out other devices" relies on it).
         $middleware->authenticateSessions();

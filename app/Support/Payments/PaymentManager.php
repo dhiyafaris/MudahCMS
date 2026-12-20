@@ -25,6 +25,10 @@ class PaymentManager
     public static function availableMethods(): array
     {
         $methods = [];
+        // A switched-off shop offers no way to pay anywhere (checkout, themes, cart).
+        if (! Cms::moduleEnabled('shop')) {
+            return $methods;
+        }
 
         // WhatsApp checkout needs a number to send the order to.
         $hasWhatsappNumber = Cms::whatsappUrl() !== null;
@@ -84,24 +88,24 @@ class PaymentManager
 
         $currency = $order->currencySymbol();
         $lines = [
-            'Hello '.Cms::setting('site_title', 'Shop').'!',
-            'New Order: *'.$order->order_number.'*',
-            'Name: '.$order->customer_name,
-            'Phone: '.$order->customer_phone,
+            __('cms.shop.wa_hello', ['name' => Cms::setting('site_title', 'Shop')]),
+            __('cms.shop.wa_new_order').': *'.$order->order_number.'*',
+            __('cms.shop.wa_name').': '.$order->customer_name,
+            __('cms.shop.wa_phone').': '.$order->customer_phone,
         ];
         if ($order->customer_address) {
-            $lines[] = 'Address: '.$order->customer_address;
+            $lines[] = __('cms.shop.wa_address').': '.$order->customer_address;
         }
         $lines[] = '';
-        $lines[] = '*Items:*';
+        $lines[] = '*'.__('cms.shop.wa_items').':*';
         foreach ((array) $order->items_json as $item) {
             $sub = $currency.' '.number_format(((int) ($item['subtotal_sen'] ?? 0)) / 100, 2);
             $lines[] = '- '.$item['name'].' x'.$item['qty'].' ('.$sub.')';
         }
         $lines[] = '';
-        $lines[] = '*Total: '.$order->formattedTotal().'*';
+        $lines[] = '*'.__('cms.shop.wa_total').': '.$order->formattedTotal().'*';
         if ($order->notes) {
-            $lines[] = 'Notes: '.$order->notes;
+            $lines[] = __('cms.shop.wa_notes').': '.$order->notes;
         }
 
         $whatsappMessage = implode("\n", $lines);

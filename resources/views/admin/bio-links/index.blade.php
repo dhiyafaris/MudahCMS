@@ -88,7 +88,7 @@
                                     @endif
                                 </td>
                                 <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                    <a href="{{ $link->url }}" target="_blank" rel="noopener">{{ $link->url }}</a>
+                                    <a href="{{ \App\Support\Cms::siteHref($link->url) }}" target="_blank" rel="noopener">{{ $link->url }}</a>
                                 </td>
                                 <td><span class="badge badge-neutral">{{ number_format($link->click_count) }}</span></td>
                                 <td>

@@ -69,6 +69,10 @@ class AiThemeSpec
                 'ecommerce' => ['products[].{id,name,category,price_sen,price_formatted,compare_price_formatted,image_url,short_description,is_available,is_low_stock,is_out_of_stock}', 'product_categories[].{name}', 'shop.{currency,checkout_url,csrf_token,payment_methods}'],
                 'blog' => ['featured_post', 'other_blog_posts', 'post_categories[].{name,url,is_active}', 'selected_category', 'search_query'],
             ],
+            // Links: use routes.*, nav_pages[].url and the url fields above; never hard-code "/paths".
+            // routes.news is empty while the blog is switched off, and shop is empty while the
+            // shop is off: wrap their links in {{#if routes.news}} / {{#if shop.checkout_url}}.
+            'link_rules' => 'Never hard-code site paths such as "/contact": use routes.home, routes.news, nav_pages[].url and the url fields. routes.news is empty when the blog is off and shop is empty when the shop is off, so wrap those links in {{#if routes.news}} or {{#if shop.checkout_url}}.',
             // The site-mode lists above are for templates/home.html only. Every other template gets
             // the common variables plus only its own page's variables below.
             'page_variables' => [

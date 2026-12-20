@@ -491,7 +491,7 @@ class NotificationService
 
     private static function localNow(): string
     {
-        return now()->setTimezone(Cms::siteTimezone())->format('d M Y, H:i').' ('.Cms::siteTimezone().')';
+        return Cms::localNow()->format('d M Y, H:i').' ('.Cms::siteTimezone().')';
     }
 
     private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null): void

@@ -10,7 +10,7 @@
     try {
         $homeUrl = url('/');
     } catch (\Throwable) {
-        $homeUrl = '/';
+        $homeUrl = rtrim(request()->getBasePath(), '/').'/';
     }
 @endphp
 <!DOCTYPE html>

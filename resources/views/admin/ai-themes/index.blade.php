@@ -399,7 +399,7 @@
                                         <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">{{ __('cms.ai.token_slugs_col') }}: {{ $tok->theme_slugs ? implode(', ', (array) $tok->theme_slugs) : __('cms.ai.token_slugs_any') }}</div>
                                     </td>
                                     <td>{{ $tok->last_used_at ? $tok->last_used_at->diffForHumans() : __('cms.ai.never_used') }}</td>
-                                    <td>{{ $tok->expires_at ? $tok->expires_at->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
+                                    <td>{{ $tok->expires_at ? \App\Support\Cms::localTime($tok->expires_at)->format('Y-m-d') : __('cms.ai.token_expiry_never') }}</td>
                                     <td>
                                         @if($tok->revoked_at)
                                             <span class="badge badge-danger">{{ __('cms.ai.token_revoked_badge') }}</span>

@@ -62,15 +62,17 @@
                 <h3 style="font-size:15px;margin:16px 0 6px;">{{ __($canUpdate ? 'cms.update.step1_title' : 'cms.update.backup_title') }}</h3>
                 <p style="margin:0 0 8px;color:var(--text-muted);">{{ __($canUpdate ? 'cms.update.step1_desc' : 'cms.update.backup_desc') }} <strong>{{ __('cms.update.backup_private') }}</strong></p>
                 @if($update['backupFresh'])
-                    <p style="color:var(--success);font-weight:600;">{!! cms_icon('shield', 14) !!} {{ __($canUpdate ? 'cms.update.backup_done' : 'cms.update.backup_done_plain', ['time' => \Illuminate\Support\Carbon::createFromTimestamp($state['backup_at'])->format('H:i')]) }}</p>
+                    <p style="color:var(--success);font-weight:600;">{!! cms_icon('shield', 14) !!} {{ __($canUpdate ? 'cms.update.backup_done' : 'cms.update.backup_done_plain', ['time' => \App\Support\Cms::localTimestamp((int) $state['backup_at'])->format('H:i')]) }}</p>
                 @else
-                    <form method="POST" action="{{ route('admin.system.update.full-backup') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                    <form id="full-backup-form" method="POST" action="{{ route('admin.system.update.full-backup') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                         @csrf
+                        <input type="hidden" name="download_token" value="">
                         <div style="flex:1;min-width:200px;max-width:320px;">
                             <label class="form-label" for="full_backup_pw">{{ __('cms.security.confirm_password_label') }}</label>
                             <input id="full_backup_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
                         </div>
                         <button type="submit" class="btn btn-primary" id="full-backup-btn">{!! cms_icon('download', 15) !!} {{ __('cms.update.full_backup_btn') }}</button>
+                        <p id="full-backup-wait" class="form-help" style="flex-basis:100%;margin:6px 0 0;" aria-live="polite" hidden>{{ __('cms.update.backup_preparing') }}</p>
                     </form>
                 @endif
 
@@ -117,6 +119,27 @@
 
 <script nonce="{{ cms_csp_nonce() }}">
 (function () {
+    // A file download doesn't reload the page, so the Update step would stay locked until a manual
+    // reload. The server sets a short cookie carrying this token when the backup starts downloading;
+    // seeing it, the page reloads itself and shows the unlocked step.
+    const backupForm = document.getElementById('full-backup-form');
+    if (backupForm) {
+        backupForm.addEventListener('submit', () => {
+            const ticket = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            backupForm.querySelector('[name="download_token"]').value = ticket;
+            document.getElementById('full-backup-wait').hidden = false;
+            const started = Date.now();
+            const timer = setInterval(() => {
+                if (document.cookie.split('; ').includes('mc_backup_ready=' + ticket)) {
+                    clearInterval(timer);
+                    setTimeout(() => window.location.reload(), 1500);
+                } else if (Date.now() - started > 15 * 60 * 1000) {
+                    clearInterval(timer);
+                }
+            }, 1000);
+        });
+    }
+
     const box = document.getElementById('update-progress');
     const bar = document.getElementById('update-bar');
     const msg = document.getElementById('update-message');

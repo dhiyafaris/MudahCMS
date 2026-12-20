@@ -1479,3 +1479,4 @@ code {
 
 /* Fields the server rejected (set by admin.js) */
 [aria-invalid="true"] { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+.admin-form-error { flex-basis: 100%; width: 100%; margin: 8px 0 0; color: #dc2626; font-weight: 600; font-size: 0.9rem; }

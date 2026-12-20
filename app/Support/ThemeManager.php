@@ -1004,12 +1004,10 @@ class ThemeManager
         if (! str_starts_with($url, '/')) {
             return '';
         }
-        // Site URLs from resolvePublicUrl() already carry a subfolder; only add the scheme and host.
-        $base = rtrim((string) request()->getBaseUrl(), '/');
+        // resolvePublicUrl() gives the site's own path (folder included, /themes/ mapped); add scheme and host.
+        $path = Cms::resolvePublicUrl($url);
 
-        return $base !== '' && str_starts_with($url, $base.'/')
-            ? request()->getSchemeAndHttpHost().$url
-            : url($url);
+        return $path === '' ? '' : request()->getSchemeAndHttpHost().$path;
     }
 
     /**
@@ -1025,12 +1023,12 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return self::renderWithTheme($active, $templateName, $pageContext, $isPreview);
+            return Cms::rebaseHtml(self::renderWithTheme($active, $templateName, $pageContext, $isPreview));
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering [{$templateName}]: ".$e->getMessage());
 
             if ($active !== 'starter') {
-                return self::renderWithTheme('starter', $templateName, $pageContext, false);
+                return Cms::rebaseHtml(self::renderWithTheme('starter', $templateName, $pageContext, false));
             }
 
             throw $e;
@@ -1050,12 +1048,12 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview);
+            return Cms::rebaseHtml(self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview));
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering built page: ".$e->getMessage());
 
             if ($active !== 'starter') {
-                return self::renderBuiltWithTheme('starter', $sectionsHtml, $pageContext, $builderPreview, false);
+                return Cms::rebaseHtml(self::renderBuiltWithTheme('starter', $sectionsHtml, $pageContext, $builderPreview, false));
             }
 
             throw $e;
@@ -1352,28 +1350,7 @@ HTML;
             AddonManager::renderSlot('head_end'),
         ]));
 
-        $previewBanner = '';
-        if ($isPreview) {
-            $csrf = csrf_token();
-            $activateUrl = route('admin.themes.activate', $slug);
-            $exitUrl = route('home');
-            $studioUrl = route('admin.ai-themes.index');
-            $safeSlug = e($slug);
-            $eyeSvg = Icons::svg('eye', 15);
-            $previewBanner = <<<HTML
-<div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
-    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
-    <span style="display:inline-flex;align-items:center;gap:8px;">
-        <form method="POST" action="{$activateUrl}" style="margin:0;">
-            <input type="hidden" name="_token" value="{$csrf}">
-            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">Publish Theme Live</button>
-        </form>
-        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">AI Studio</a>
-        <a href="{$exitUrl}" style="color:#fca5a5;text-decoration:none;padding:6px 10px;">Exit Preview &times;</a>
-    </span>
-</div>
-HTML;
-        }
+        $previewBanner = $isPreview ? self::buildPreviewBanner($slug) : '';
 
         $bodyStartSlot = implode("\n", array_filter([
             $previewBanner,
@@ -1442,7 +1419,7 @@ HTML;
 
         return [
             'locale' => app()->getLocale(),
-            'year' => date('Y'),
+            'year' => Cms::localNow()->format('Y'),
             'can_edit' => Cms::canInlineEdit(),
             'active_theme' => $themeSlug,
             'site_mode' => Cms::siteMode(),
@@ -1488,7 +1465,7 @@ HTML;
             'nav_pages' => $navPages,
             'routes' => [
                 'home' => route('home'),
-                'news' => Cms::blogUrl(),
+                'news' => Cms::moduleEnabled('blog') ? Cms::blogUrl() : '',
                 'admin' => route('admin.dashboard'),
             ],
         ];

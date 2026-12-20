@@ -101,7 +101,7 @@
                             <tbody>
                                 @foreach($savedBackups as $backup)
                                     <tr>
-                                        <td>{{ \Illuminate\Support\Carbon::createFromTimestamp($backup['time'])->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</td>
+                                        <td>{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }}</td>
                                         <td><span class="badge badge-neutral">{{ __('cms.system.kind_'.$backup['kind']) }}</span></td>
                                         <td>{{ number_format($backup['size'] / 1048576, 2) }} MB</td>
                                         <td>
@@ -129,7 +129,7 @@
                         <select id="saved_backup" name="saved_backup" class="form-select">
                             <option value="">-</option>
                             @foreach($savedBackups as $backup)
-                                <option value="{{ $backup['name'] }}">{{ \Illuminate\Support\Carbon::createFromTimestamp($backup['time'])->timezone(config('app.timezone'))->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
+                                <option value="{{ $backup['name'] }}">{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
                             @endforeach
                         </select>
                     </div>

@@ -132,8 +132,13 @@ class Cms
             $value = 'theme-assets/'.substr($value, strlen('themes/'));
         }
 
+        // "//host/..." points to another site: never treat it as one of ours.
+        if (Str::startsWith($value, '//') || str_contains($value, '\\')) {
+            return '';
+        }
+
         if (Str::startsWith($value, '/')) {
-            return rtrim((string) request()->getBaseUrl(), '/').self::withoutSiteBase($value);
+            return self::sitePath().self::withoutSiteBase($value);
         }
 
         return asset($value);
@@ -144,15 +149,26 @@ class Cms
      * both "/web/..." and "/web/public/...", so a path saved while the admin was open at one of
      * them ("/web/uploads/logo.png") must still work when the page is opened at the other.
      */
+    /**
+     * The folder the site lives in ("" at the root, "/web" in a subfolder), without "/index.php"
+     * when a visitor typed it into the address.
+     */
+    public static function sitePath(): string
+    {
+        return rtrim((string) request()->getBasePath(), '/');
+    }
+
     public static function withoutSiteBase(string $path): string
     {
-        $base = rtrim((string) request()->getBaseUrl(), '/');
+        $base = self::sitePath();
         $bases = array_unique([$base.'/public', $base, Str::endsWith($base, '/public') ? substr($base, 0, -7) : $base]);
         usort($bases, fn ($a, $b) => strlen($b) <=> strlen($a));
 
         foreach ($bases as $candidate) {
-            if ($candidate !== '' && Str::startsWith($path, $candidate.'/')) {
-                return substr($path, strlen($candidate));
+            if ($candidate !== '' && preg_match('#^'.preg_quote($candidate, '#').'(?=[/?\#]|$)#', $path) === 1) {
+                $rest = substr($path, strlen($candidate));
+
+                return $rest === '' || $rest[0] !== '/' ? '/'.$rest : $rest;
             }
         }
 
@@ -634,7 +650,7 @@ class Cms
             return Str::headline($part);
         }
 
-        return 'Social Link';
+        return __('cms.front.social_link');
     }
 
     /**
@@ -708,6 +724,18 @@ class Cms
         return $time === null ? null : Carbon::instance($time)->setTimezone(self::siteTimezone());
     }
 
+    /** The current time in the site's time zone, for anything people read: dates in file names, order numbers, labels. */
+    public static function localNow(): Carbon
+    {
+        return now()->setTimezone(self::siteTimezone());
+    }
+
+    /** A Unix timestamp (as saved for backups and updates) as a time in the site's time zone. */
+    public static function localTimestamp(int $timestamp): Carbon
+    {
+        return Carbon::createFromTimestamp($timestamp)->setTimezone(self::siteTimezone());
+    }
+
     /** @return list<string> Addresses the blog had before, newest first. */
     public static function previousBlogSlugs(): array
     {
@@ -723,5 +751,34 @@ class Cms
     public static function siteHref(string $url): string
     {
         return str_starts_with($url, '/') && ! str_starts_with($url, '//') ? self::resolvePublicUrl($url) : $url;
+    }
+
+    /**
+     * Puts the site's folder in front of every root link and image in a finished page, so "/contact"
+     * typed in an article, a theme or an add-on still works on a site installed at /web. Addresses
+     * that already carry the folder, full addresses and "//host" are left as they are.
+     */
+    public static function rebaseHtml(string $html): string
+    {
+        $base = self::sitePath();
+        if ($base === '' || (! str_contains($html, '="/') && ! str_contains($html, "='/"))) {
+            return $html;
+        }
+        // Opened at /web/public, a link to /web already carries the folder too.
+        $folders = array_unique([$base, preg_replace('#/public$#', '', $base)]);
+        $hasBase = '#^(?:'.implode('|', array_map(fn ($f) => preg_quote($f, '#'), $folders)).')(?:[/?\#]|$)#';
+
+        return (string) preg_replace_callback(
+            // Only real attributes (after a space), so data-href and the like are left as written.
+            '/(?<=\s)(href|src|action|poster)=(["\'])(\/(?![\/\\\\])[^"\']*)\2/i',
+            function (array $m) use ($hasBase): string {
+                $resolved = preg_match($hasBase, $m[3]) === 1
+                    ? ''
+                    : self::resolvePublicUrl(html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5));
+
+                return $resolved === '' ? $m[0] : $m[1].'='.$m[2].e($resolved).$m[2];
+            },
+            $html
+        );
     }
 }

@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Models\AddonState;
 use App\Models\Revision;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -33,6 +35,30 @@ class AddonManager
     public static function flushCache(): void
     {
         self::$statesCache = null;
+    }
+
+    /**
+     * The add-ons that ship with Mudah CMS carry English text in addon.json. Each piece that is still
+     * exactly the shipped English is shown in the site's language; anything the owner changed stays.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed>
+     */
+    private static function localizeShippedText(string $slug, array $manifest): array
+    {
+        $key = 'cms.addon_text.'.str_replace('-', '_', $slug);
+        $english = Lang::get($key, [], 'en');
+        if (! is_array($english)) {
+            return $manifest;
+        }
+
+        foreach (Arr::dot($english) as $path => $text) {
+            if (Arr::get($manifest, $path) === $text) {
+                Arr::set($manifest, $path, (string) __($key.'.'.$path));
+            }
+        }
+
+        return $manifest;
     }
 
     public static function addonsPath(): string
@@ -67,6 +93,7 @@ class AddonManager
                 'settings' => [],
             ];
 
+            $manifest = self::localizeShippedText($slug, $manifest);
             $state = $states[$slug] ?? null;
             $defaults = self::extractDefaultConfig($manifest);
             $mergedConfig = array_merge($defaults, is_array($state?->config) ? $state->config : []);
@@ -320,7 +347,8 @@ class AddonManager
             $clean[$key] = match ($type) {
                 'toggle' => ! empty($raw),
                 'color' => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) $raw) ? (string) $raw : (string) ($def['default'] ?? '#1d4ed8'),
-                'url' => HtmlSanitizer::sanitizeImageUrl((string) $raw),
+                // A link setting may be "#contact", mailto: or tel:, not only a picture address.
+                'url' => HtmlSanitizer::sanitizeLinkUrl((string) $raw),
                 'textarea', 'repeater' => trim(strip_tags((string) $raw)),
                 default => HtmlSanitizer::sanitizePlainText((string) $raw),
             };
@@ -690,7 +718,7 @@ CSS;
             if ($type === 'textarea') {
                 $inputHtml = "<textarea id=\"{$id}\" name=\"".e($fieldName)."\" rows=\"4\" placeholder=\"{$placeholder}\"{$reqAttr}>{$val}</textarea>";
             } elseif ($type === 'select' && is_array($def['options'] ?? null)) {
-                $opts = '<option value="">-- '.e($placeholder !== '' ? html_entity_decode($placeholder, ENT_QUOTES, 'UTF-8') : 'Select').' --</option>';
+                $opts = '<option value="">-- '.e($placeholder !== '' ? html_entity_decode($placeholder, ENT_QUOTES, 'UTF-8') : __('cms.front.select_placeholder')).' --</option>';
                 foreach ($def['options'] as $optVal => $optLabel) {
                     $selected = ((string) $optVal === (string) ($oldInput[$fieldName] ?? '')) ? ' selected' : '';
                     $opts .= '<option value="'.e((string) $optVal).'"'.$selected.'>'.e((string) $optLabel).'</option>';

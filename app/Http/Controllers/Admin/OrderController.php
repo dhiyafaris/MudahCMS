@@ -43,7 +43,7 @@ class OrderController extends Controller
         SecurityLog::record('orders_exported', 'info', $user, $user?->email, 'Exported orders as CSV'.($status !== '' ? " (status: {$status})" : '').'.');
 
         return CsvExport::download(
-            'orders-'.now()->format('Y-m-d').'.csv',
+            'orders-'.Cms::localNow()->format('Y-m-d').'.csv',
             ['Order #', 'Date', 'Customer', 'Phone', 'Email', 'Address', 'Items', 'Currency', 'Total', 'Payment method', 'Payment status', 'Order status', 'Payment reference', 'Notes'],
             Order::query()->when($status !== '', fn ($q) => $q->where('order_status', $status)),
             fn (Order $o) => [

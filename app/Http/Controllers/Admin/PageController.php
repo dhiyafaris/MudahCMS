@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\PageBuilder\BuilderPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -41,8 +42,18 @@ class PageController extends Controller
         ]);
     }
 
-    public function toggleNav(Page $page): RedirectResponse
+    /**
+     * With the Client Structure Lock on, a client edits each page's words and pictures but not the
+     * site's shape: no new or deleted pages, addresses or menu changes (the builder works the same).
+     */
+    private function abortIfStructureLocked(Request $request): void
     {
+        abort_if(BuilderPolicy::isStructureLockedFor($request->user()), 403, __('cms.pages.structure_locked'));
+    }
+
+    public function toggleNav(Request $request, Page $page): RedirectResponse
+    {
+        $this->abortIfStructureLocked($request);
         if ($page->is_home) {
             return back()->with('success', __('cms.pages.home_always_in_menu'));
         }
@@ -56,6 +67,7 @@ class PageController extends Controller
 
     public function updateMenuSettings(Request $request): RedirectResponse
     {
+        $this->abortIfStructureLocked($request);
         Cms::setSetting('menu_show_blog', $request->boolean('menu_show_blog') ? '1' : '0', 'general');
         Cms::setSetting('menu_show_whatsapp', $request->boolean('menu_show_whatsapp') ? '1' : '0', 'general');
         Cms::flushMemoryCache();
@@ -63,8 +75,10 @@ class PageController extends Controller
         return back()->with('success', __('cms.pages.menu_settings_saved'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->abortIfStructureLocked($request);
+
         return view('admin.pages.form', [
             'page' => new Page([
                 'status' => Page::STATUS_PUBLISHED,
@@ -77,6 +91,7 @@ class PageController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->abortIfStructureLocked($request);
         $data = $this->validatePage($request);
 
         $data['slug'] = $data['slug'] !== ''
@@ -106,6 +121,10 @@ class PageController extends Controller
 
     public function update(Request $request, Page $page): RedirectResponse
     {
+        $locked = BuilderPolicy::isStructureLockedFor($request->user());
+        if ($locked) {
+            $request->merge(['slug' => $page->slug]);
+        }
         $data = $this->validatePage($request, $page);
 
         $data['slug'] = $data['slug'] !== ''
@@ -116,6 +135,12 @@ class PageController extends Controller
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
         $data['show_in_nav'] = $request->boolean('show_in_nav');
         $data['nav_order'] = (int) ($data['nav_order'] ?? 0);
+        if ($locked) {
+            // The address and menu place are part of the site's structure: they stay as they are.
+            $data['slug'] = $page->slug;
+            $data['show_in_nav'] = $page->show_in_nav;
+            $data['nav_order'] = $page->nav_order;
+        }
 
         Revision::record(
             Revision::TYPE_PAGE,
@@ -133,8 +158,9 @@ class PageController extends Controller
             ->with('success', __('cms.pages.updated'));
     }
 
-    public function destroy(Page $page): RedirectResponse
+    public function destroy(Request $request, Page $page): RedirectResponse
     {
+        $this->abortIfStructureLocked($request);
         if ($page->is_home) {
             return redirect()
                 ->route('admin.pages.index')
