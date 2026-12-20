@@ -11,6 +11,32 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### Unreleased — Three New Built-in Themes
+
+The version number is set when this is released.
+
+**New built-in themes**
+Every theme works with every module (blog, shop, gallery, link-in-bio pages) and with the Page Builder. Colours, fonts and the footer change in **Design & Colors**, and each theme has its own colour sets.
+- **Editorial**, for community newsletters, associations and news sites: a red margin line, Literata type, and Paper, White and Night colour sets.
+- **Storefront**, for small shops, cafes and home sellers: prices on a hang tag, an **Order on WhatsApp** button always in the header, Gabarito type, and Market, Pandan and Night market colour sets. Its front page shows how to order, the latest news and the Contact Form.
+- **Showcase**, for photographers, designers and portfolios: a slim side rail with the site name, photos edge to edge with captions like gallery wall labels, Schibsted Grotesk type, and Darkroom, Concrete and White cube colour sets. Its front page shows your Gallery / Portfolio photos.
+- The fonts are stored on your own site (SIL Open Font License), so no font is loaded from another site.
+- **Built-in themes are read-only**, Starter included. The code editor shows them with a **Duplicate to edit** button, and saving, deleting, ZIP uploads, AI Studio, AI connectors and file-history restores never write into them.
+
+**Upgrading**
+- **One-click update:** if your site already had its own theme in a folder named `editorial`, `storefront` or `showcase`, the update keeps it as `editorial-custom` (or `storefront-custom`, `showcase-custom`) with its colours, design, file history and AI token limits, and it stays your active theme. **Undo update** puts everything back.
+- **Manual ZIP upgrade:** if you made your own theme in a folder named `editorial`, `storefront` or `showcase`, rename that folder **before** you extract the ZIP, then choose it again in **Theme Studio**. See the [cPanel guide](docs/CPANEL-INSTALL.md).
+
+**Theme check**
+- Activating a theme whose blog list, article or page would come out empty for visitors now asks you to confirm first, on the Themes page and in AI Studio. The theme list in Settings won't switch to such a theme and points you to the Themes page.
+- AI Studio and AI connectors save such a theme as a draft instead of publishing it, and can't change the live theme in a way that empties one of its pages.
+- **AI Studio** asks the AI once more to fix any theme-check problems, and keeps the new answer only if it has fewer problems.
+- The AI guides for themes and add-ons now say to set a text colour wherever they set a background, so add-ons stay readable on light and dark themes.
+
+**Fixes**
+- The Contact Form keeps dark text on its white card when the theme is dark.
+- Gallery cards use the theme's font.
+
 ### v1.1.6 — Full Audit: Security, Updates & Fixes
 
 A release from a full review of the CMS, from install to update. **Every site should upgrade.**
@@ -180,6 +206,32 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### Belum dikeluarkan — Tiga Tema Terbina Baharu
+
+Nombor versi ditetapkan semasa keluaran.
+
+**Tema terbina baharu**
+Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-bio) dan dengan Pembina Halaman. Warna, fon dan footer ditukar dalam **Reka Bentuk & Warna**, dan setiap tema mempunyai set warnanya sendiri.
+- **Editorial**, untuk buletin komuniti, persatuan dan laman berita: garis margin merah, huruf Literata, dan set warna Paper, White dan Night.
+- **Storefront**, untuk kedai kecil, kafe dan penjual dari rumah: harga pada tag gantung, butang **Tempah di WhatsApp** sentiasa di header, huruf Gabarito, dan set warna Market, Pandan dan Night market. Halaman utamanya menunjukkan cara menempah, berita terkini dan Borang Hubungi.
+- **Showcase**, untuk jurugambar, pereka dan portfolio: rel sisi nipis dengan nama laman, gambar dari tepi ke tepi dengan kapsyen seperti label dinding galeri, huruf Schibsted Grotesk, dan set warna Darkroom, Concrete dan White cube. Halaman utamanya menunjukkan gambar Galeri / Portfolio anda.
+- Fon disimpan dalam laman anda sendiri (SIL Open Font License), jadi tiada fon dimuatkan dari laman lain.
+- **Tema terbina hanya boleh dibaca**, termasuk Starter. Editor kod menunjukkannya dengan butang **Salin untuk disunting**, dan simpan, padam, muat naik ZIP, Studio AI, penyambung AI dan pemulihan sejarah fail tidak pernah menulis ke dalamnya.
+
+**Naik taraf**
+- **Kemas kini satu klik:** jika laman anda sudah mempunyai tema sendiri dalam folder bernama `editorial`, `storefront` atau `showcase`, kemas kini menyimpannya sebagai `editorial-custom` (atau `storefront-custom`, `showcase-custom`) bersama warna, reka bentuk, sejarah fail dan had token AI, dan ia kekal sebagai tema aktif anda. **Batalkan kemas kini** memulihkan semuanya.
+- **Naik taraf ZIP manual:** jika anda membuat tema sendiri dalam folder bernama `editorial`, `storefront` atau `showcase`, namakan semula folder itu **sebelum** anda mengekstrak ZIP, kemudian pilihnya semula dalam **Studio Tema**. Lihat [panduan cPanel](docs/CPANEL-INSTALL.md).
+
+**Semakan tema**
+- Mengaktifkan tema yang senarai blog, artikel atau halamannya akan kosong kepada pelawat kini meminta pengesahan dahulu, di halaman Tema dan dalam Studio AI. Senarai tema dalam Tetapan tidak akan bertukar kepada tema sebegitu dan menunjukkan anda ke halaman Tema.
+- Studio AI dan penyambung AI menyimpan tema sebegitu sebagai draf dan tidak menerbitkannya, dan tidak boleh mengubah tema aktif sehingga salah satu halamannya kosong.
+- **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
+- Panduan AI untuk tema dan add-on kini meminta warna teks ditetapkan di mana-mana latar belakang ditetapkan, supaya add-on kekal mudah dibaca pada tema cerah dan gelap.
+
+**Pembaikan**
+- Borang Hubungi mengekalkan teks gelap pada kad putihnya apabila tema gelap.
+- Kad galeri menggunakan fon tema.
 
 ### v1.1.6 — Audit Penuh: Keselamatan, Kemas Kini & Pembaikan
 

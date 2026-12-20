@@ -89,7 +89,7 @@ themes/<slug>/
   - `{{{ slot.body_end }}}` right before `</body>` (injects Floating WhatsApp & Visual Inline Toolbar)
 - **Visual Inline Editing:** Add `{{{ cms.attr('section.key', 'text', 'Readable Label', 'section') }}}` and `{{ cms.text('section.key', 'Default Text') }}` so non-technical clients can click-to-edit live.
 - **Design Tokens & Vibe Presets:** Declare `"tokens"` (colors, fonts, card radius) and at least 2–4 `"presets"` in `theme.json` so clients can switch color moods in 1 click under **Admin → Design & Colors**.
-- **Never overwrite `themes/starter`:** It is the protected crash-proof fallback theme.
+- **Don't edit the built-in themes** (`starter`, `editorial`, `storefront`, `showcase`): they are read-only and replaced by updates. `starter` is also the crash-proof fallback. To build on one, duplicate it in **Theme Studio** under a new slug.
 
 #### Step 4: Validate Your Theme Before Submitting
 ```bash
@@ -206,7 +206,7 @@ Semua tema dalam Mudah CMS adalah **100% Sifar-PHP** dan menyokong kesemua 6 Kon
    - `templates/home.html`, `templates/posts-index.html`, `templates/post-show.html`, `templates/page-show.html`.
    - `assets/css/style.css` (+ pilihan `assets/js/main.js` Vanilla JS tulen).
 3. **Sokong Suntingan Visual Inline:** Gunakan `{{{ cms.attr(...) }}}` dan `{{ cms.text(...) }}` supaya pengguna boleh klik terus pada teks/gambar untuk sunting.
-4. **Jangan ubah/timpa `themes/starter`:** Ia ialah tema sandaran (*auto-fallback*) perlindungan kerosakan.
+4. **Jangan sunting tema terbina** (`starter`, `editorial`, `storefront`, `showcase`): ia hanya boleh dibaca dan diganti oleh kemas kini. `starter` juga tema sandaran (*auto-fallback*) perlindungan kerosakan. Untuk membina daripada salah satunya, salin dalam **Studio Tema** dengan slug baharu.
 5. **Sahkan dengan Pengimbas Keselamatan:**
    ```bash
    php artisan tinker --execute="var_export(\App\Support\ExtensionSecurityScanner::validateThemeDirectory(base_path('themes/nama-tema')));"

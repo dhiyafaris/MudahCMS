@@ -16,7 +16,8 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 
 ## Ciri Utama
 
-- **Pembina Halaman Visual All-in-One (`/admin/builder`):** 1 Tema Universal (`themes/starter`), 23 seksyen modular, 6 Blueprint Pemula 1-Klik (*Bisnes, Landing Page, Link-in-Bio, Galeri/Portfolio, Kedai Online, Blog*), suis Sembunyi Header/Footer per-halaman, dan Editor WYSIWYG Vanilla lengkap untuk Halaman & Artikel.
+- **Pembina Halaman Visual All-in-One (`/admin/builder`):** 4 tema terbina, 23 seksyen modular, 6 Blueprint Pemula 1-Klik (*Bisnes, Landing Page, Link-in-Bio, Galeri/Portfolio, Kedai Online, Blog*), suis Sembunyi Header/Footer per-halaman, dan Editor WYSIWYG Vanilla lengkap untuk Halaman & Artikel.
+- **4 Tema Terbina:** **Starter** (serba guna), **Editorial** (buletin, persatuan, berita), **Storefront** (kedai kecil, dengan butang Tempah di WhatsApp) dan **Showcase** (jurugambar dan portfolio). Setiap satu ada set warna sendiri, berfungsi dengan semua modul, dan hanya boleh dibaca: salin satu untuk membuat tema anda sendiri.
 - **Reka Bentuk, Footer, Galeri & Borang Tersuai:** 6 Preset Suasana, Auto-Import Dwi Google Fonts, Penyesuai Footer Lengkap, Tetapan Paparan Galeri & Lightbox Prev/Next papan kekunci, Nama & Slug URL Blog Tersuai, Kawalan Menu Header, serta Pembina Medan Borang Tersuai.
 - **Tema Sifar-PHP & Add-on Sifar-JS:** Pengimbas Keselamatan & Sintaks menyekat `.php`, `<?php`, `<script>` (dalam add-on), dan tag rosak sebelum diaktifkan — lengkap dengan sandaran automatik ke `starter` dan Sejarah Versi 20 salinan.
 - **Studio AI (`/admin/ai-studio`):** 2 tab (**Studio Tema AI** & **Studio Add-on AI**) dengan kunci API BYOK berkongsi tersulit (Gemini, OpenAI, Claude, OpenRouter, endpoint tersuai), Mod Salin-Tampal AI Percuma, serta penyambung REST / MCP JSON-RPC 2.0.
