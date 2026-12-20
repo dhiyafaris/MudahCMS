@@ -167,6 +167,13 @@ class SiteWideConsistencyTest extends TestCase
         $this->assertSame('<a href="/web">h</a> <a data-href="/x">d</a>', Cms::rebaseHtml('<a href="/web">h</a> <a data-href="/x">d</a>'));
     }
 
+    public function test_the_contact_form_card_keeps_dark_text_on_dark_themes(): void
+    {
+        // The card is always white; without its own text colour a dark theme makes it unreadable.
+        $css = (string) file_get_contents(base_path('addons/contact-form/style.css'));
+        $this->assertMatchesRegularExpression('/\.cms-addon-contact \{[^}]*background: #ffffff;[^}]*color: #0f172a;/s', $css);
+    }
+
     public function test_visitors_see_the_site_language(): void
     {
         app()->setLocale('ms');
