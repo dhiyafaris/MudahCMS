@@ -7,6 +7,7 @@ use App\Models\Revision;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
+use App\Support\ThemeManager;
 use App\Support\Update\OwnThemeRescue;
 use App\Support\Update\Updater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,7 @@ class OwnThemeRescueTest extends TestCase
         $this->themes = $this->dir.'/site/themes';
         File::copyDirectory(base_path('themes/starter'), $this->themes.'/starter');
         File::copyDirectory(base_path('themes/editorial'), $this->themes.'/editorial');
+        File::copyDirectory(base_path('themes/storefront'), $this->themes.'/storefront');
         config(['cms.themes_path' => $this->themes]);
     }
 
@@ -53,9 +55,9 @@ class OwnThemeRescueTest extends TestCase
     }
 
     /** The owner's theme as the update moved it aside. */
-    private function ownersOldTheme(array $manifest = ['name' => 'Editorial', 'slug' => 'editorial', 'version' => '1.0.0']): string
+    private function ownersOldTheme(array $manifest = ['name' => 'Editorial', 'slug' => 'editorial', 'version' => '1.0.0'], string $slug = 'editorial'): string
     {
-        $old = $this->dir.'/work/rollback/files/themes/editorial';
+        $old = $this->dir.'/work/rollback/files/themes/'.$slug;
         File::ensureDirectoryExists($old.'/templates');
         File::ensureDirectoryExists($old.'/assets/css');
         File::put($old.'/theme.json', json_encode($manifest));
@@ -69,17 +71,55 @@ class OwnThemeRescueTest extends TestCase
         return $old;
     }
 
-    public function test_the_list_of_editorial_files_matches_what_ships(): void
+    public function test_the_lists_of_shipped_files_match_what_ships(): void
     {
-        $shipped = [];
-        foreach (File::allFiles(base_path('themes/editorial'), true) as $file) {
-            $shipped[] = str_replace('\\', '/', $file->getRelativePathname());
+        $newBuiltIns = array_values(array_diff(ThemeManager::BUILT_IN, ['starter']));
+        $rescued = array_keys(OwnThemeRescue::SHIPPED);
+        sort($newBuiltIns);
+        sort($rescued);
+        $this->assertSame($newBuiltIns, $rescued);
+        foreach (OwnThemeRescue::SHIPPED as $slug => $known) {
+            $shipped = [];
+            foreach (File::allFiles(base_path('themes/'.$slug), true) as $file) {
+                $shipped[] = str_replace('\\', '/', $file->getRelativePathname());
+            }
+            sort($shipped);
+            sort($known);
+            $this->assertSame($known, $shipped, $slug);
         }
-        sort($shipped);
-        $known = OwnThemeRescue::EDITORIAL_FILES;
-        sort($known);
+    }
 
-        $this->assertSame($known, $shipped);
+    public function test_the_update_migration_keeps_both_own_themes_and_undo_removes_both_copies(): void
+    {
+        $this->seed();
+        $updater = $this->finishingUpdater();
+        $this->app->instance(Updater::class, $updater);
+        $this->ownersOldTheme();
+        $this->ownersOldTheme(['name' => 'My shop'], 'storefront');
+
+        (require database_path('migrations/2026_12_21_000001_keep_own_themes_named_like_new_built_ins.php'))->up();
+
+        $this->assertFileExists($this->themes.'/editorial-custom/theme.json');
+        $this->assertFileExists($this->themes.'/storefront-custom/theme.json');
+        $this->assertSame('My shop', json_decode(File::get($this->themes.'/storefront-custom/theme.json'), true)['name']);
+
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'done']));
+        $updater->undo();
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
+        $this->assertDirectoryDoesNotExist($this->themes.'/storefront-custom');
+    }
+
+    public function test_an_owners_own_storefront_theme_is_kept_too(): void
+    {
+        $this->seed();
+        Cms::setSetting('active_theme', 'storefront', 'design');
+        $this->ownersOldTheme(['name' => 'storefront', 'version' => '1.0.0'], 'storefront');
+
+        $this->assertSame('storefront-custom', OwnThemeRescue::keep('storefront', $this->finishingUpdater()));
+        $this->assertSame('storefront (your copy)', json_decode(File::get($this->themes.'/storefront-custom/theme.json'), true)['name']);
+        $this->assertSame('<h1>Owner home</h1>', File::get($this->themes.'/storefront-custom/templates/home.html'));
+        Cms::flushMemoryCache();
+        $this->assertSame('storefront-custom', Cms::setting('active_theme'));
     }
 
     public function test_an_owners_own_editorial_theme_is_kept_and_undo_puts_everything_back(): void
@@ -105,7 +145,7 @@ class OwnThemeRescueTest extends TestCase
         ], $admin->id, 20);
         Revision::record(Revision::TYPE_THEME_TOKENS, 'editorial', 'old design', ['slug' => 'editorial', 'tokens' => []], $admin->id, 20);
 
-        $this->assertSame('editorial-custom', OwnThemeRescue::editorial($updater));
+        $this->assertSame('editorial-custom', OwnThemeRescue::keep('editorial', $updater));
 
         $new = $this->themes.'/editorial-custom';
         $this->assertSame('<h1>Owner home</h1>', File::get($new.'/templates/home.html'));
@@ -144,7 +184,7 @@ class OwnThemeRescueTest extends TestCase
         $updater = $this->finishingUpdater();
         $this->ownersOldTheme(['name' => 'Mine']);
 
-        $this->assertSame('editorial-custom-3', OwnThemeRescue::editorial($updater));
+        $this->assertSame('editorial-custom-3', OwnThemeRescue::keep('editorial', $updater));
         $this->assertSame('Mine', json_decode(File::get($this->themes.'/editorial-custom-3/theme.json'), true)['name']);
     }
 
@@ -152,11 +192,11 @@ class OwnThemeRescueTest extends TestCase
     {
         $this->seed();
         $this->ownersOldTheme();
-        $this->assertNull(OwnThemeRescue::editorial($this->finishingUpdater('done')));
+        $this->assertNull(OwnThemeRescue::keep('editorial', $this->finishingUpdater('done')));
 
         $updater = $this->finishingUpdater();
         File::deleteDirectory($this->dir.'/work/rollback/files/themes');
-        $this->assertNull(OwnThemeRescue::editorial($updater));
+        $this->assertNull(OwnThemeRescue::keep('editorial', $updater));
         $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
         $this->assertSame('[]', File::get($this->dir.'/work/rollback/created.json'));
     }

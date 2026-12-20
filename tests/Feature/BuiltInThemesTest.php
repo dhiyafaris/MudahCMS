@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\Revision;
 use App\Models\User;
+use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ThemeManager;
@@ -20,7 +22,7 @@ class BuiltInThemesTest extends TestCase
     use RefreshDatabase;
 
     /** Built-in themes besides the starter fallback, which other tests already cover. */
-    private const BUILT_IN = ['editorial'];
+    private const BUILT_IN = ['editorial', 'storefront'];
 
     /** @var list<string> */
     private array $cleanupDirs = [];
@@ -84,24 +86,91 @@ class BuiltInThemesTest extends TestCase
             ->assertSee('class="prose"', false);
     }
 
-    public function test_editorial_colour_presets_cover_every_token(): void
+    public function test_the_storefront_theme_renders_the_shop_frame_the_blog_and_an_article(): void
     {
-        $manifest = json_decode((string) file_get_contents(base_path('themes/editorial/theme.json')), true);
-        $tokenKeys = array_keys($manifest['tokens']);
-        sort($tokenKeys);
+        $this->seed();
+        $this->assertTrue(ThemeManager::activate('storefront', false)['ok']);
+        Cms::setSetting('whatsapp', '60123456789', 'contact');
+        Cms::flushMemoryCache();
+        $post = Post::query()->whereNotNull('published_at')->firstOrFail();
 
-        foreach ($manifest['presets'] as $key => $preset) {
-            $presetKeys = array_keys($preset['tokens']);
-            sort($presetKeys);
-            $this->assertSame($tokenKeys, $presetKeys, "preset {$key} misses a colour");
+        $this->get('/news')
+            ->assertOk()
+            ->assertSee('theme-assets/storefront/css/style.css', false)
+            ->assertSee('class="card-grid"', false)
+            ->assertSee('class="order-btn"', false)
+            ->assertSee(__('cms.front.order_whatsapp'))
+            ->assertSee($post->title);
+
+        $this->get('/news/'.$post->slug)
+            ->assertOk()
+            ->assertSee('class="article-title"', false)
+            ->assertSee($post->title)
+            ->assertSee('class="prose"', false);
+    }
+
+    public function test_the_storefront_front_page_shows_the_hero_the_steps_and_the_contact_form(): void
+    {
+        $this->seed();
+        Page::query()->update(['is_home' => false]);
+        $this->assertTrue(ThemeManager::activate('storefront', false)['ok']);
+        Cms::setSetting('whatsapp', '60123456789', 'contact');
+        Cms::setSetting('blog_label', 'Promotions', 'general');
+        Cms::flushMemoryCache();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('class="hero-title"', false)
+            ->assertSee('class="steps"', false)
+            ->assertSee('order-btn order-btn-lg', false)
+            ->assertSee('cms-addon-contact', false)
+            ->assertSee(Cms::blogLabel());
+    }
+
+    public function test_colour_presets_cover_every_token(): void
+    {
+        foreach (self::BUILT_IN as $slug) {
+            $manifest = json_decode((string) file_get_contents(base_path("themes/{$slug}/theme.json")), true);
+            $tokenKeys = array_keys($manifest['tokens']);
+            sort($tokenKeys);
+
+            foreach ($manifest['presets'] as $key => $preset) {
+                $presetKeys = array_keys($preset['tokens']);
+                sort($presetKeys);
+                $this->assertSame($tokenKeys, $presetKeys, "{$slug} preset {$key} misses a colour");
+            }
         }
+    }
+
+    /** Prices and buttons sit on the accent colour, so every Storefront preset keeps them readable. */
+    public function test_storefront_price_tags_are_readable_in_every_preset(): void
+    {
+        $manifest = json_decode((string) file_get_contents(base_path('themes/storefront/theme.json')), true);
+        foreach ($manifest['presets'] as $key => $preset) {
+            $t = $preset['tokens'];
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['accent_color'], $t['on_accent']), "{$key}: tag text");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['text_color'], $t['bg_color']), "{$key}: body text");
+        }
+    }
+
+    private function contrast(string $a, string $b): float
+    {
+        $lum = function (string $hex): float {
+            $c = array_map(fn ($h) => hexdec($h) / 255, str_split(ltrim($hex, '#'), 2));
+            $c = array_map(fn ($v) => $v <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4, $c);
+
+            return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
+        };
+        [$hi, $lo] = [max($lum($a), $lum($b)), min($lum($a), $lum($b))];
+
+        return ($hi + 0.05) / ($lo + 0.05);
     }
 
     public function test_built_in_themes_are_read_only_everywhere(): void
     {
         $this->seed();
         $admin = User::query()->where('role', User::ROLE_SUPER_ADMIN)->firstOrFail();
-        $this->assertSame(['starter', 'editorial'], ThemeManager::BUILT_IN);
+        $this->assertSame(['starter', 'editorial', 'storefront'], ThemeManager::BUILT_IN);
 
         foreach (ThemeManager::BUILT_IN as $slug) {
             $before = $this->fileHashes($slug);

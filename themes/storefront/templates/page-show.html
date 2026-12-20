@@ -1,0 +1,21 @@
+<article class="wrap article">
+    {{#unless page.is_published}}
+        <p class="draft-note">{{ lang('cms.front.draft_page_banner') }}</p>
+    {{/unless}}
+
+    <h1 class="article-title">{{ page.title }}</h1>
+
+    {{#if page.featured_image}}
+        <figure class="article-figure">
+            <img src="{{ page.featured_image }}" alt="">
+        </figure>
+    {{/if}}
+
+    <div class="prose">
+        {{{ page.body }}}
+    </div>
+
+    {{#if can_edit}}
+        <p class="edit-link"><a href="{{ page.edit_url }}">{{ lang('cms.front.edit_page_admin') }}</a></p>
+    {{/if}}
+</article>

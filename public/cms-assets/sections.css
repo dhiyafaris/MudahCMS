@@ -469,6 +469,7 @@
     background: transparent;
     text-align: left;
     color: inherit;
+    font: inherit;
     display: block;
 }
 .mc-gal-trigger { cursor: pointer; }

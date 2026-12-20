@@ -13,10 +13,10 @@ use Throwable;
 
 /**
  * A site may already have its own theme in a folder that a later version uses for a built-in theme
- * (this version adds "editorial"). The one-click update moves the old files aside before putting the
- * new ones in, so right after the update the owner's theme is rebuilt from that copy under a new
- * name ("editorial-custom"), and everything that pointed at it follows: the active theme, its
- * design settings and their history, AI token limits and file history.
+ * (this version adds "editorial" and "storefront"). The one-click update moves the old files aside
+ * before putting the new ones in, so right after the update the owner's theme is rebuilt from that
+ * copy under a new name ("<slug>-custom"), and everything that pointed at it follows: the active
+ * theme, its design settings and their history, AI token limits and file history.
  *
  * Runs once, from the database update of the version that adds the built-in theme. At that moment
  * any older folder of that name can only be the owner's. Everything it adds or moves is handed to
@@ -26,7 +26,12 @@ use Throwable;
  */
 final class OwnThemeRescue
 {
-    /** Every file of the built-in Editorial theme as it first shipped. Anything else in the folder is the owner's. */
+    /** Every file of each new built-in theme as it first shipped. Anything else in its folder is the owner's. */
+    public const SHIPPED = [
+        'editorial' => self::EDITORIAL_FILES,
+        'storefront' => self::STOREFRONT_FILES,
+    ];
+
     public const EDITORIAL_FILES = [
         'theme.json',
         'templates/layout.html',
@@ -43,15 +48,32 @@ final class OwnThemeRescue
         'assets/fonts/literata-italic-latin-ext.woff2',
     ];
 
-    /** @return string|null The new name the owner's theme was given, or null when there was nothing to rescue. */
-    public static function editorial(?Updater $updater = null): ?string
+    public const STOREFRONT_FILES = [
+        'theme.json',
+        'templates/layout.html',
+        'templates/home.html',
+        'templates/posts-index.html',
+        'templates/post-show.html',
+        'templates/page-show.html',
+        'assets/css/style.css',
+        'assets/js/main.js',
+        'assets/fonts/OFL.txt',
+        'assets/fonts/gabarito-latin.woff2',
+        'assets/fonts/gabarito-latin-ext.woff2',
+    ];
+
+    /**
+     * @param  string  $slug  One of the keys of SHIPPED.
+     * @return string|null The new name the owner's theme was given, or null when there was nothing to rescue.
+     */
+    public static function keep(string $slug, ?Updater $updater = null): ?string
     {
-        $updater ??= new Updater;
+        $shipped = self::SHIPPED[$slug] ?? throw new RuntimeException("'{$slug}' is not a new built-in theme.");
+        $updater ??= app(Updater::class);
         if (! $updater->finishing()) {
             return null;
         }
 
-        $slug = 'editorial';
         $live = ThemeManager::themesPath().'/'.$slug;
         $oldCopy = $updater->oldCopyOf($live);
         if (! File::isFile($oldCopy.'/theme.json')) {
@@ -66,7 +88,7 @@ final class OwnThemeRescue
         if (File::isDirectory($live)) {
             foreach (File::allFiles($live, true) as $file) {
                 $rel = str_replace('\\', '/', $file->getRelativePathname());
-                if (! in_array($rel, self::EDITORIAL_FILES, true)) {
+                if (! in_array($rel, $shipped, true)) {
                     $leftovers[$rel] = $file->getPathname();
                 }
             }
@@ -74,18 +96,18 @@ final class OwnThemeRescue
 
         try {
             if (! File::copyDirectory($oldCopy, $newDir)) {
-                throw new RuntimeException("Could not copy your theme 'editorial' to '{$newSlug}'.");
+                throw new RuntimeException("Could not copy your theme '{$slug}' to '{$newSlug}'.");
             }
             foreach ($leftovers as $rel => $path) {
                 $target = $newDir.'/'.$rel;
                 if (! File::exists($target)) {
                     File::ensureDirectoryExists(dirname($target));
                     if (! File::copy($path, $target)) {
-                        throw new RuntimeException("Could not copy '{$rel}' of your theme 'editorial'.");
+                        throw new RuntimeException("Could not copy '{$rel}' of your theme '{$slug}'.");
                     }
                 }
             }
-            self::renameManifest($newDir, $newSlug);
+            self::renameManifest($newDir, $slug, $newSlug);
         } catch (Throwable $e) {
             // The update then fails and puts the old files and database back; leave no half copy.
             File::deleteDirectory($newDir);
@@ -105,7 +127,7 @@ final class OwnThemeRescue
             'warning',
             null,
             null,
-            "Your own theme 'editorial' now has a built-in theme of the same name, so it was kept as '{$newSlug}'."
+            "Your own theme '{$slug}' now has a built-in theme of the same name, so it was kept as '{$newSlug}'."
         );
 
         return $newSlug;
@@ -128,7 +150,7 @@ final class OwnThemeRescue
         return $slug;
     }
 
-    private static function renameManifest(string $dir, string $newSlug): void
+    private static function renameManifest(string $dir, string $oldSlug, string $newSlug): void
     {
         $path = $dir.'/theme.json';
         $manifest = json_decode((string) File::get($path), true);
@@ -138,9 +160,11 @@ final class OwnThemeRescue
         if (array_key_exists('slug', $manifest)) {
             $manifest['slug'] = $newSlug;
         }
-        // Two themes both called "Editorial" in the list would be confusing.
-        if (strcasecmp(trim((string) ($manifest['name'] ?? '')), 'Editorial') === 0) {
-            $manifest['name'] = 'Editorial (your copy)';
+        // Two themes with the same name in the list would be confusing. Every new built-in theme is
+        // named like its folder (Editorial, Storefront), so a name equal to the slug is the clash.
+        $name = trim((string) ($manifest['name'] ?? ''));
+        if (strcasecmp($name, $oldSlug) === 0) {
+            $manifest['name'] = $name.' (your copy)';
         }
         File::put($path, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
     }
@@ -164,7 +188,7 @@ final class OwnThemeRescue
         }
 
         if (Schema::hasTable('revisions')) {
-            // File history ("editorial:templates/home.html") and design history ("editorial").
+            // File history ("<slug>:templates/home.html") and design history ("<slug>").
             $rows = DB::table('revisions')
                 ->where(fn ($q) => $q->where('resource_type', 'theme_file')->where('resource_key', 'like', $old.':%'))
                 ->orWhere(fn ($q) => $q->where('resource_type', 'theme_tokens')->where('resource_key', $old))
