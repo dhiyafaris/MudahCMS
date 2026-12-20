@@ -19,7 +19,8 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 2. Choose **PHP 8.3** (or newer).
 3. Under **Extensions**, make sure these are enabled:
    - `pdo_sqlite` and `sqlite3`
-   - `gd`, `fileinfo`, `mbstring`, `xml`, `zip`, `openssl`
+   - `gd`, `fileinfo`, `mbstring`, `xml`, `openssl`
+   - `zip` (recommended: needed for one-click updates and theme / add-on ZIP uploads)
 4. Make sure **HTTPS / AutoSSL** is active for your domain (**SSL/TLS Status**).
 
 ---
@@ -158,7 +159,8 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 2. Pilih **PHP 8.3** (atau lebih baharu).
 3. Di bahagian **Extensions**, pastikan sambungan berikut ditandakan aktif:
    - `pdo_sqlite` dan `sqlite3`
-   - `gd`, `fileinfo`, `mbstring`, `xml`, `zip`, `openssl`
+   - `gd`, `fileinfo`, `mbstring`, `xml`, `openssl`
+   - `zip` (disyorkan: diperlukan untuk kemas kini satu klik dan muat naik ZIP tema / add-on)
 4. Pastikan **HTTPS / AutoSSL** aktif untuk domain anda (**SSL/TLS Status**).
 
 ---
