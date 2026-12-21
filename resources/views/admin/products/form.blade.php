@@ -10,7 +10,7 @@
         <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">&larr; {{ __('cms.common.back') }}</a>
     </div>
 
-    <form method="POST" action="{{ $isEdit ? route('admin.products.update', $product) : route('admin.products.store') }}">
+    <form method="POST" action="{{ $isEdit ? route('admin.products.update', $product) : route('admin.products.store') }}" data-save-bar>
         @csrf
         @if($isEdit)
             @method('PUT')

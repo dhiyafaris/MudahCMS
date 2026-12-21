@@ -49,7 +49,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.design.update') }}">
+    <form method="POST" action="{{ route('admin.design.update') }}" data-save-bar>
         @csrf
         @method('PUT')
         <input type="hidden" name="typo_layout_present" value="1">

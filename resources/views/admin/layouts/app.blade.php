@@ -272,10 +272,14 @@
         'Redo' => __('cms.common.wysiwyg_redo'),
         'Toggle HTML Source View' => __('cms.common.wysiwyg_source'),
         'Copied!' => __('cms.common.copied'),
+        'You have unsaved changes.' => __('cms.common.unsaved_changes'),
+        'Discard' => __('cms.common.discard_changes'),
+        'Discard your changes? This cannot be undone.' => __('cms.common.discard_confirm'),
+        'Save Changes' => __('cms.common.save'),
     ];
 @endphp
 <script id="admin-error-fields" type="application/json">{!! json_encode(array_map(fn ($m) => $m[0] ?? '', $errors->getMessages()) ?: new stdClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script id="admin-i18n-json" type="application/json">{!! json_encode($adminUiText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-<script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
+<script src="{{ cms_asset('cms-assets/admin.js') }}?v={{ @filemtime(public_path('cms-assets/admin.js')) ?: 1 }}" defer></script>
 </body>
 </html>

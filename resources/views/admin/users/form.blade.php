@@ -12,7 +12,7 @@
 
     <div class="card" style="max-width:680px;">
         <div class="card-body">
-            <form method="POST" action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}">
+            <form method="POST" action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}" data-save-bar>
                 @csrf
                 @if($isEdit)
                     @method('PUT')

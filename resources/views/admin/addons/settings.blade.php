@@ -11,7 +11,7 @@
         <a href="{{ route('admin.addons.index') }}" class="btn btn-secondary">&larr; {{ __('cms.common.back') }}</a>
     </div>
 
-    <form method="POST" action="{{ route('admin.addons.settings.update', $addon['slug']) }}">
+    <form method="POST" action="{{ route('admin.addons.settings.update', $addon['slug']) }}" data-save-bar>
         @csrf
         @method('PUT')
 

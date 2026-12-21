@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ $isEdit ? route('admin.posts.update', $post) : route('admin.posts.store') }}">
+    <form method="POST" action="{{ $isEdit ? route('admin.posts.update', $post) : route('admin.posts.store') }}" data-save-bar>
         @csrf
         @if($isEdit)
             @method('PUT')

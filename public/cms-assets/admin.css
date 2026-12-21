@@ -1480,3 +1480,31 @@ code {
 /* Fields the server rejected (set by admin.js) */
 [aria-invalid="true"] { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
 .admin-form-error { flex-basis: 100%; width: 100%; margin: 8px 0 0; color: #dc2626; font-weight: 600; font-size: 0.9rem; }
+
+/* Unsaved changes bar (admin.js, form[data-save-bar]) */
+.admin-save-bar {
+    position: fixed;
+    left: 270px;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 28px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.1);
+}
+.admin-save-bar[hidden] { display: none; }
+.admin-save-bar-text { margin: 0; font-weight: 700; color: var(--text); }
+.admin-save-bar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+body.has-save-bar .admin-content { padding-bottom: 110px; }
+@media (max-width: 960px) {
+    .admin-save-bar { left: 0; padding: 10px 14px; }
+}
+@media (max-width: 560px) {
+    .admin-save-bar-actions, .admin-save-bar-actions .btn { flex: 1 1 auto; }
+}
