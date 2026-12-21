@@ -11,7 +11,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
-### Unreleased — Three New Built-in Themes
+### Unreleased — Three New Built-in Themes, a Save Bar and Phone Fixes
 
 The version number is set when this is released.
 
@@ -33,7 +33,32 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - **AI Studio** asks the AI once more to fix any theme-check problems, and keeps the new answer only if it has fewer problems.
 - The AI guides for themes and add-ons now say to set a text colour wherever they set a background, so add-ons stay readable on light and dark themes.
 
+**Save bar**
+- Design & Colors, Site Settings and the forms for pages, posts, products, users, your profile and add-on settings now show a bar at the bottom of the screen as soon as you change something, with **Save Changes** and **Discard** buttons.
+- The browser asks before you leave a page with unsaved changes.
+
+**On phones**
+- Buttons and cards you tap no longer stay highlighted, and buttons react as soon as your finger lands, on the site and in the admin.
+- The page behind the open cart, photo viewer, admin menu or a dialog stays still while you scroll it.
+- Fields in the admin and the Page Builder no longer make iPhones zoom in.
+- The Page Builder and the admin menu fit the screen instead of running under the browser's address bar.
+
+**Long text and missing photos** (all four built-in themes)
+- Long web addresses, emails and names wrap instead of pushing the page sideways, the footer on phones included.
+- Wide tables in pages scroll on their own, and excerpts in lists stop at three lines.
+- Post, page and gallery photos whose file was deleted are left out instead of showing as broken. Products show their plain placeholder.
+- Long footer text and link labels in other scripts, like Chinese or Arabic, no longer break the footer or wipe its links.
+- Starter: a long menu moves to its own row on desktop, and the phone menu opens right under the header.
+- Showcase: the side rail shows a soft shadow when its menu runs past the bottom of the screen.
+
 **Fixes**
+- Opening the **Visual Page Builder** on a site without a builder home page no longer replaces the live home page. The new home page starts as a draft and goes live when you publish it.
+- **Undo update**, and restoring a backup made before an update, now bring your own theme back intact, even when the update added files to its folder.
+- Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
+- The new themes keep their own fonts unless you pick fonts for them, and a font is no longer downloaded twice.
+- Blog topics have an **All** link, featured images get alt text, and the contact text uses the full width when the Contact Form is off.
+- The save bar can't send a form twice, and other forms on the same page ask before your changes are lost.
+- AI Studio and AI connectors show edits to the live theme as published.
 - The Contact Form keeps dark text on its white card when the theme is dark.
 - Gallery cards use the theme's font.
 
@@ -207,7 +232,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
 
-### Belum dikeluarkan — Tiga Tema Terbina Baharu
+### Belum dikeluarkan — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 
 Nombor versi ditetapkan semasa keluaran.
 
@@ -229,7 +254,32 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
 - Panduan AI untuk tema dan add-on kini meminta warna teks ditetapkan di mana-mana latar belakang ditetapkan, supaya add-on kekal mudah dibaca pada tema cerah dan gelap.
 
+**Bar simpan**
+- Reka Bentuk & Warna, Tetapan Laman dan borang untuk halaman, pos, produk, pengguna, profil anda dan tetapan add-on kini memaparkan bar di bawah skrin sebaik sahaja anda mengubah sesuatu, dengan butang **Simpan Perubahan** dan **Buang**.
+- Pelayar bertanya dahulu sebelum anda meninggalkan halaman yang ada perubahan belum disimpan.
+
+**Di telefon**
+- Butang dan kad yang anda ketik tidak lagi kekal berwarna, dan butang bertindak balas sebaik sahaja jari anda menyentuhnya, di laman dan di panel admin.
+- Halaman di belakang troli, paparan gambar, menu admin atau dialog yang terbuka kekal diam semasa anda menatalnya.
+- Ruangan dalam panel admin dan Pembina Halaman tidak lagi membuat iPhone mengezum masuk.
+- Pembina Halaman dan menu admin muat dalam skrin, tidak lagi terlindung di bawah bar alamat pelayar.
+
+**Teks panjang dan gambar hilang** (keempat-empat tema terbina)
+- Alamat web, emel dan nama yang panjang turun ke baris baharu dan tidak lagi menolak halaman ke tepi, termasuk footer di telefon.
+- Jadual lebar dalam halaman boleh ditatal sendiri, dan petikan dalam senarai berhenti pada tiga baris.
+- Gambar pos, halaman dan galeri yang failnya telah dipadam tidak dipaparkan, bukan lagi gambar rosak. Produk menunjukkan gambar ganti biasa.
+- Teks footer dan label pautan yang panjang dalam tulisan lain, seperti Cina atau Arab, tidak lagi merosakkan footer atau memadam pautannya.
+- Starter: menu yang panjang turun ke barisnya sendiri di desktop, dan menu telefon dibuka tepat di bawah header.
+- Showcase: rel sisi menunjukkan bayang lembut apabila menunya melepasi bawah skrin.
+
 **Pembaikan**
+- Membuka **Pembina Halaman Visual** pada laman tanpa halaman utama pembina tidak lagi menggantikan halaman utama yang aktif. Halaman utama baharu bermula sebagai draf dan hanya aktif apabila anda menerbitkannya.
+- **Batalkan kemas kini**, dan memulihkan sandaran yang dibuat sebelum kemas kini, kini mengembalikan tema anda sendiri dengan lengkap, walaupun kemas kini menambah fail ke dalam foldernya.
+- Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.
+- Tema baharu mengekalkan fonnya sendiri melainkan anda memilih fon untuknya, dan fon tidak lagi dimuat turun dua kali.
+- Topik blog mempunyai pautan **Semua**, gambar utama mempunyai teks alt, dan teks hubungan menggunakan lebar penuh apabila Borang Hubungi dimatikan.
+- Bar simpan tidak menghantar borang dua kali, dan borang lain pada halaman yang sama bertanya dahulu sebelum perubahan anda hilang.
+- Studio AI dan penyambung AI menunjukkan suntingan pada tema aktif sebagai sudah diterbitkan.
 - Borang Hubungi mengekalkan teks gelap pada kad putihnya apabila tema gelap.
 - Kad galeri menggunakan fon tema.
 
