@@ -72,8 +72,10 @@ a {
     text-underline-offset: 0.2em;
 }
 
-a:hover {
-    color: var(--theme-accent);
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        color: var(--theme-accent);
+    }
 }
 
 :focus-visible {
@@ -143,8 +145,10 @@ p {
     min-width: 0;
 }
 
-.shop-name:hover {
-    color: inherit;
+@media (hover: hover) and (pointer: fine) {
+    .shop-name:hover {
+        color: inherit;
+    }
 }
 
 .shop-logo {
@@ -166,9 +170,11 @@ p {
     text-decoration: none;
 }
 
-.nav-link:hover {
-    color: inherit;
-    background: var(--theme-tint);
+@media (hover: hover) and (pointer: fine) {
+    .nav-link:hover {
+        color: inherit;
+        background: var(--theme-tint);
+    }
 }
 
 .nav-link.is-active {
@@ -196,9 +202,17 @@ p {
     white-space: nowrap;
 }
 
-.order-btn:hover {
-    background: var(--sf-order-dark);
-    color: #ffffff;
+/* Responds the moment a finger lands */
+.order-btn:active,
+.chip:active {
+    scale: 0.97;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .order-btn:hover {
+        background: var(--sf-order-dark);
+        color: #ffffff;
+    }
 }
 
 .order-label-short {
@@ -443,9 +457,11 @@ p {
     text-decoration: none;
 }
 
-.chip:hover {
-    border-color: var(--theme-accent);
-    color: inherit;
+@media (hover: hover) and (pointer: fine) {
+    .chip:hover {
+        border-color: var(--theme-accent);
+        color: inherit;
+    }
 }
 
 .chip.is-active {
@@ -558,8 +574,10 @@ p {
     color: var(--theme-accent);
 }
 
-.prose a:hover {
-    color: var(--theme-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    .prose a:hover {
+        color: var(--theme-accent-dark);
+    }
 }
 
 .prose ul,
@@ -731,8 +749,10 @@ main .mc-product-price strong::before {
     background: var(--theme-bg);
 }
 
-main .mc-btn:hover {
-    transform: none;
+@media (hover: hover) and (pointer: fine) {
+    main .mc-btn:hover {
+        transform: none;
+    }
 }
 
 main .mc-btn-primary,
@@ -743,9 +763,11 @@ main .mc-bg-dark .mc-btn-cta {
     color: var(--theme-on-accent);
 }
 
-main .mc-btn-primary:hover {
-    background: var(--theme-accent-dark);
-    color: var(--theme-on-accent);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-btn-primary:hover {
+        background: var(--theme-accent-dark);
+        color: var(--theme-on-accent);
+    }
 }
 
 main .mc-btn-outline {
@@ -762,10 +784,12 @@ main .mc-bg-accent .mc-btn-cta {
     color: var(--theme-accent);
 }
 
-main .mc-bg-accent .mc-btn-primary:hover,
-main .mc-bg-accent .mc-btn-cta:hover {
-    background: color-mix(in srgb, var(--theme-on-accent) 82%, var(--theme-accent));
-    color: var(--theme-accent);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-accent .mc-btn-primary:hover,
+    main .mc-bg-accent .mc-btn-cta:hover {
+        background: color-mix(in srgb, var(--theme-on-accent) 82%, var(--theme-accent));
+        color: var(--theme-accent);
+    }
 }
 
 main .mc-bg-accent .mc-btn-outline {
@@ -797,19 +821,28 @@ main .mc-filter-btn {
     font-family: inherit;
 }
 
-main .mc-filter-btn.is-active,
-main .mc-filter-btn:hover {
+main .mc-filter-btn.is-active {
     background: var(--theme-text);
     border-color: var(--theme-text);
     color: var(--theme-bg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    main .mc-filter-btn:hover {
+        background: var(--theme-text);
+        border-color: var(--theme-text);
+        color: var(--theme-bg);
+    }
 }
 
 main .mc-btn-wa {
     background: var(--sf-order);
 }
 
-main .mc-btn-wa:hover {
-    background: var(--sf-order-dark);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-btn-wa:hover {
+        background: var(--sf-order-dark);
+    }
 }
 
 /* The Contact Form card is always white, so its button and focus ring keep fixed ink colours
@@ -822,8 +855,10 @@ main .cms-addon-submit-btn {
     font-weight: 700;
 }
 
-main .cms-addon-submit-btn:hover {
-    background: #4a3528;
+@media (hover: hover) and (pointer: fine) {
+    main .cms-addon-submit-btn:hover {
+        background: #4a3528;
+    }
 }
 
 main .cms-addon-contact .cms-form-field input:focus,
@@ -842,9 +877,11 @@ main .cms-addon-contact .cms-form-field select:focus {
     color: inherit;
 }
 
-.site-footer a:hover {
-    color: inherit;
-    text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+    .site-footer a:hover {
+        color: inherit;
+        text-decoration-thickness: 2px;
+    }
 }
 
 .footer-grid {

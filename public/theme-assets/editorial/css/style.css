@@ -93,8 +93,10 @@ a {
     text-underline-offset: 0.18em;
 }
 
-a:hover {
-    color: var(--theme-accent);
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        color: var(--theme-accent);
+    }
 }
 
 :focus-visible {
@@ -166,8 +168,10 @@ p {
     overflow-wrap: anywhere;
 }
 
-.masthead-title:hover {
-    color: inherit;
+@media (hover: hover) and (pointer: fine) {
+    .masthead-title:hover {
+        color: inherit;
+    }
 }
 
 .masthead-logo {
@@ -493,8 +497,10 @@ p {
     color: var(--theme-accent);
 }
 
-.prose a:hover {
-    color: var(--theme-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    .prose a:hover {
+        color: var(--theme-accent-dark);
+    }
 }
 
 .prose ul,
@@ -634,10 +640,12 @@ main .mc-btn-primary {
     color: var(--theme-bg);
 }
 
-main .mc-btn-primary:hover {
-    background: var(--theme-accent);
-    border-color: var(--theme-accent);
-    color: var(--theme-bg);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-btn-primary:hover {
+        background: var(--theme-accent);
+        border-color: var(--theme-accent);
+        color: var(--theme-bg);
+    }
 }
 
 main .mc-btn-outline {
@@ -662,13 +670,20 @@ main .mc-bg-accent {
     color: var(--theme-on-accent);
 }
 
-main .mc-bg-dark .mc-btn-primary:hover,
 main .mc-bg-default .mc-btn-cta,
 main .mc-bg-tint .mc-btn-cta,
 main .mc-bg-dark .mc-btn-cta {
     background: var(--theme-accent);
     border-color: var(--theme-accent);
     color: var(--theme-on-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-dark .mc-btn-primary:hover {
+        background: var(--theme-accent);
+        border-color: var(--theme-accent);
+        color: var(--theme-on-accent);
+    }
 }
 
 main .mc-bg-accent .mc-btn-primary,
@@ -709,11 +724,18 @@ main .mc-filter-btn {
     font-style: italic;
 }
 
-main .mc-filter-btn.is-active,
-main .mc-filter-btn:hover {
+main .mc-filter-btn.is-active {
     background: var(--theme-text);
     border-color: var(--theme-text);
     color: var(--theme-bg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    main .mc-filter-btn:hover {
+        background: var(--theme-text);
+        border-color: var(--theme-text);
+        color: var(--theme-bg);
+    }
 }
 
 /* The Contact Form card is always white, so its button keeps fixed ink colours on every preset */
@@ -724,8 +746,10 @@ main .cms-addon-submit-btn {
     font-family: inherit;
 }
 
-main .cms-addon-submit-btn:hover {
-    background: #b3261e;
+@media (hover: hover) and (pointer: fine) {
+    main .cms-addon-submit-btn:hover {
+        background: #b3261e;
+    }
 }
 
 /* Footer: colours, column count, logo size and alignment come from the footer settings,
@@ -738,9 +762,11 @@ main .cms-addon-submit-btn:hover {
     color: inherit;
 }
 
-.site-footer a:hover {
-    color: inherit;
-    text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+    .site-footer a:hover {
+        color: inherit;
+        text-decoration-thickness: 2px;
+    }
 }
 
 .footer-grid {

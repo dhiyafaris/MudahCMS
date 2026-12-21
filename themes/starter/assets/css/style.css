@@ -22,6 +22,11 @@
     box-sizing: border-box;
 }
 
+/* iPhones don't enlarge the text when turned sideways */
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
 body {
     margin: 0;
     font-family: var(--theme-font);
@@ -42,8 +47,10 @@ a {
     text-decoration: none;
 }
 
-a:hover {
-    text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        text-decoration: underline;
+    }
 }
 
 .container {
@@ -85,8 +92,10 @@ a:hover {
     letter-spacing: -0.02em;
 }
 
-.brand:hover {
-    text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+    .brand:hover {
+        text-decoration: none;
+    }
 }
 
 .brand-logo {
@@ -145,11 +154,18 @@ a:hover {
     }
 }
 
-.nav-link:hover,
 .nav-link.is-active {
     color: var(--theme-accent);
     border-bottom-color: var(--theme-accent);
     text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .nav-link:hover {
+        color: var(--theme-accent);
+        border-bottom-color: var(--theme-accent);
+        text-decoration: none;
+    }
 }
 
 .nav-toggle {
@@ -180,8 +196,15 @@ a:hover {
     text-decoration: none;
 }
 
-.btn-theme:hover {
-    text-decoration: none;
+/* Responds the moment a finger lands */
+.btn-theme:active {
+    scale: 0.97;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .btn-theme:hover {
+        text-decoration: none;
+    }
 }
 
 .btn-theme-sm {
@@ -193,8 +216,10 @@ a:hover {
     background: var(--theme-accent);
     color: #ffffff;
 }
-.btn-theme-primary:hover {
-    background: var(--theme-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    .btn-theme-primary:hover {
+        background: var(--theme-accent-dark);
+    }
 }
 
 .btn-theme-outline {
@@ -202,16 +227,20 @@ a:hover {
     border-color: #cbd5e1;
     color: var(--theme-text);
 }
-.btn-theme-outline:hover {
-    background: var(--theme-tint);
+@media (hover: hover) and (pointer: fine) {
+    .btn-theme-outline:hover {
+        background: var(--theme-tint);
+    }
 }
 
 .btn-theme-white {
     background: #ffffff;
     color: var(--theme-accent-dark);
 }
-.btn-theme-white:hover {
-    background: #eff6ff;
+@media (hover: hover) and (pointer: fine) {
+    .btn-theme-white:hover {
+        background: #eff6ff;
+    }
 }
 
 .btn-theme-ghost-light {
@@ -219,8 +248,10 @@ a:hover {
     color: #ffffff;
     border-color: rgba(255, 255, 255, 0.5);
 }
-.btn-theme-ghost-light:hover {
-    background: rgba(255, 255, 255, 0.12);
+@media (hover: hover) and (pointer: fine) {
+    .btn-theme-ghost-light:hover {
+        background: rgba(255, 255, 255, 0.12);
+    }
 }
 
 /* Hero Section */
@@ -399,8 +430,10 @@ a:hover {
     transition: transform 0.15s ease;
 }
 
-.news-card:hover {
-    transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+    .news-card:hover {
+        transform: translateY(-3px);
+    }
 }
 
 .news-thumb {
@@ -453,9 +486,11 @@ a:hover {
     color: var(--theme-text);
 }
 
-.news-card-title a:hover {
-    color: var(--theme-accent);
-    text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+    .news-card-title a:hover {
+        color: var(--theme-accent);
+        text-decoration: none;
+    }
 }
 
 .news-excerpt {
@@ -813,10 +848,12 @@ a:hover {
     flex-shrink: 0;
 }
 
-.social-links a:hover {
-    background: var(--theme-accent);
-    color: #ffffff;
-    text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+    .social-links a:hover {
+        background: var(--theme-accent);
+        color: #ffffff;
+        text-decoration: none;
+    }
 }
 
 .footer-heading {
@@ -841,9 +878,11 @@ a:hover {
     color: #cbd5e1;
 }
 
-.footer-links a:hover,
-.footer-contact a:hover {
-    color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+    .footer-links a:hover,
+    .footer-contact a:hover {
+        color: #ffffff;
+    }
 }
 
 .footer-bottom {

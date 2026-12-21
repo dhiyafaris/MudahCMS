@@ -74,8 +74,10 @@ a {
     text-decoration-thickness: 1px;
 }
 
-a:hover {
-    color: var(--theme-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        color: var(--theme-accent-dark);
+    }
 }
 
 :focus-visible {
@@ -150,8 +152,10 @@ body.has-rail {
     text-decoration: none;
 }
 
-.rail-name:hover {
-    color: inherit;
+@media (hover: hover) and (pointer: fine) {
+    .rail-name:hover {
+        color: inherit;
+    }
 }
 
 .rail-title {
@@ -187,8 +191,10 @@ body.has-rail {
     box-shadow: inset 2px 0 0 transparent;
 }
 
-.nav-link:hover {
-    color: var(--theme-text);
+@media (hover: hover) and (pointer: fine) {
+    .nav-link:hover {
+        color: var(--theme-text);
+    }
 }
 
 .nav-link.is-active {
@@ -513,8 +519,10 @@ body:has([data-cms-builder-bar]) .site-rail {
     color: var(--theme-accent);
 }
 
-.prose a:hover {
-    color: var(--theme-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    .prose a:hover {
+        color: var(--theme-accent-dark);
+    }
 }
 
 .prose ul,
@@ -704,33 +712,51 @@ main .mc-filter-btn {
     font-family: inherit;
 }
 
-main .mc-filter-btn.is-active,
-main .mc-filter-btn:hover {
+main .mc-filter-btn.is-active {
     background: none;
     border-color: transparent;
     color: var(--theme-text);
     box-shadow: inset 0 -2px 0 var(--theme-accent);
 }
 
+@media (hover: hover) and (pointer: fine) {
+    main .mc-filter-btn:hover {
+        background: none;
+        border-color: transparent;
+        color: var(--theme-text);
+        box-shadow: inset 0 -2px 0 var(--theme-accent);
+    }
+}
+
 /* Dark and Accent sections have their own text colour: filters follow it. */
 main .mc-bg-dark .mc-filter-btn,
 main .mc-bg-accent .mc-filter-btn,
 main .mc-bg-dark .mc-filter-btn.is-active,
-main .mc-bg-accent .mc-filter-btn.is-active,
-main .mc-bg-dark .mc-filter-btn:hover,
-main .mc-bg-accent .mc-filter-btn:hover {
+main .mc-bg-accent .mc-filter-btn.is-active {
     color: inherit;
 }
 
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-dark .mc-filter-btn:hover,
+    main .mc-bg-accent .mc-filter-btn:hover {
+        color: inherit;
+    }
+}
+
 main .mc-bg-dark .mc-filter-btn.is-active,
-main .mc-bg-accent .mc-filter-btn.is-active,
-main .mc-bg-dark .mc-filter-btn:hover,
-main .mc-bg-accent .mc-filter-btn:hover {
+main .mc-bg-accent .mc-filter-btn.is-active {
     box-shadow: inset 0 -2px 0 currentColor;
 }
 
-main .mc-btn:hover {
-    transform: none;
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-dark .mc-filter-btn:hover,
+    main .mc-bg-accent .mc-filter-btn:hover {
+        box-shadow: inset 0 -2px 0 currentColor;
+    }
+
+    main .mc-btn:hover {
+        transform: none;
+    }
 }
 
 main .mc-btn-primary,
@@ -740,9 +766,11 @@ main .mc-bg-tint .mc-btn-cta {
     color: var(--theme-on-accent);
 }
 
-main .mc-btn-primary:hover {
-    background: var(--theme-accent-dark);
-    color: var(--theme-on-accent);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-btn-primary:hover {
+        background: var(--theme-accent-dark);
+        color: var(--theme-on-accent);
+    }
 }
 
 main .mc-btn-outline {
@@ -757,16 +785,22 @@ main .mc-bg-dark {
 }
 
 main .mc-bg-dark .mc-btn-primary,
-main .mc-bg-dark .mc-btn-cta,
-main .mc-bg-dark .mc-btn-primary:hover,
-main .mc-bg-dark .mc-btn-cta:hover {
+main .mc-bg-dark .mc-btn-cta {
     background: var(--mc-accent);
     color: #141414;
 }
 
-main .mc-bg-dark .mc-btn-primary:hover,
-main .mc-bg-dark .mc-btn-cta:hover {
-    background: var(--mc-accent-dark);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-dark .mc-btn-primary:hover,
+    main .mc-bg-dark .mc-btn-cta:hover {
+        background: var(--mc-accent);
+        color: #141414;
+    }
+
+    main .mc-bg-dark .mc-btn-primary:hover,
+    main .mc-bg-dark .mc-btn-cta:hover {
+        background: var(--mc-accent-dark);
+    }
 }
 
 main .mc-bg-dark .mc-btn-outline {
@@ -783,10 +817,12 @@ main .mc-bg-accent .mc-btn-cta {
     color: var(--theme-accent);
 }
 
-main .mc-bg-accent .mc-btn-primary:hover,
-main .mc-bg-accent .mc-btn-cta:hover {
-    background: color-mix(in srgb, var(--theme-on-accent) 82%, var(--theme-accent));
-    color: var(--theme-accent);
+@media (hover: hover) and (pointer: fine) {
+    main .mc-bg-accent .mc-btn-primary:hover,
+    main .mc-bg-accent .mc-btn-cta:hover {
+        background: color-mix(in srgb, var(--theme-on-accent) 82%, var(--theme-accent));
+        color: var(--theme-accent);
+    }
 }
 
 main .mc-bg-accent .mc-btn-outline {
@@ -832,8 +868,10 @@ main .cms-addon-submit-btn {
     font-weight: 600;
 }
 
-main .cms-addon-submit-btn:hover {
-    background: #3a3a3a;
+@media (hover: hover) and (pointer: fine) {
+    main .cms-addon-submit-btn:hover {
+        background: #3a3a3a;
+    }
 }
 
 main .cms-addon-contact .cms-form-field input:focus,
@@ -855,8 +893,10 @@ main .cms-addon-contact .cms-form-field select:focus {
     text-decoration: none;
 }
 
-.site-footer a:hover {
-    text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+    .site-footer a:hover {
+        text-decoration: underline;
+    }
 }
 
 .site-footer .wrap {
