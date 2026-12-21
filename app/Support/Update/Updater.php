@@ -610,6 +610,7 @@ class Updater
         $moved = json_decode((string) @file_get_contents($this->work.'/rollback/moved.json'), true) ?: [];
         $created = json_decode((string) @file_get_contents($this->work.'/rollback/created.json'), true) ?: [];
         $this->putFilesBack($moved, $created);
+        $this->forgetPublicThemeCopies($moved, $created);
         $this->forgetCompiledCode();
 
         $database = $this->work.'/rollback/database.sqlite';
@@ -665,20 +666,49 @@ class Updater
     {
         foreach ($created as $rel) {
             @unlink($this->root.'/'.$rel);
-            // Folders the update made are emptied this way; remove them too (a stray empty theme
-            // folder would show up in Themes). Stops at the first folder that still holds anything.
-            for ($dir = dirname($rel); $dir !== '.' && $dir !== '' && @rmdir($this->root.'/'.$dir); $dir = dirname($dir)) {
-            }
         }
         $failed = [];
         foreach (array_reverse($moved) as $rel) {
             $aside = $this->work.'/rollback/files/'.$rel;
-            if (is_file($aside) && ! @rename($aside, $this->root.'/'.$rel)) {
+            if (! is_file($aside)) {
+                continue;
+            }
+            $target = $this->root.'/'.$rel;
+            // Its folder may hold nothing else from before the update, so it may not exist any more.
+            File::ensureDirectoryExists(dirname($target), 0755);
+            if (! @rename($aside, $target)) {
                 $failed[] = $rel;
+            }
+        }
+        // Theme and add-on folders the update made are empty now: remove them, or a stray empty
+        // theme would show up in Themes. Only there: an empty folder elsewhere (storage/...) may
+        // have been there before the update and still be needed.
+        foreach ($created as $rel) {
+            if (preg_match('#^(themes|addons)/#', $rel)) {
+                for ($dir = dirname($rel); str_contains($dir, '/') && @rmdir($this->root.'/'.$dir); $dir = dirname($dir)) {
+                }
             }
         }
         if ($failed !== []) {
             throw new RuntimeException(__('cms.update.files_not_restored', ['files' => implode(', ', array_slice($failed, 0, 5))]));
+        }
+    }
+
+    /**
+     * The public copies of theme files are only refreshed when the theme's style.css is newer,
+     * and the files put back are older. Removing the copies of every theme this touched makes
+     * the next page view copy the restored files again.
+     */
+    private function forgetPublicThemeCopies(array $moved, array $created): void
+    {
+        $slugs = [];
+        foreach (array_merge($moved, $created) as $rel) {
+            if (preg_match('#^themes/([a-z0-9-]+)/#', $rel, $m)) {
+                $slugs[$m[1]] = true;
+            }
+        }
+        foreach (array_keys($slugs) as $slug) {
+            File::deleteDirectory($this->root.'/public/theme-assets/'.$slug);
         }
     }
 

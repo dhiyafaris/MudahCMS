@@ -86,7 +86,7 @@ final class OwnThemeRescue
         $shipped = self::SHIPPED[$slug] ?? throw new RuntimeException("'{$slug}' is not a new built-in theme.");
         $updater ??= app(Updater::class);
         if (! $updater->finishing()) {
-            return null;
+            return self::reconnect($slug);
         }
 
         $live = ThemeManager::themesPath().'/'.$slug;
@@ -109,6 +109,14 @@ final class OwnThemeRescue
             }
         }
 
+        // Listed before copying: if the host stops PHP halfway through, the failed update still
+        // removes the half-made copy.
+        $copies = array_map(fn ($f) => $newDir.'/'.str_replace('\\', '/', $f->getRelativePathname()), File::allFiles($oldCopy, true));
+        foreach (array_keys($leftovers) as $rel) {
+            $copies[] = $newDir.'/'.$rel;
+        }
+        $updater->addedDuringFinish($copies);
+
         try {
             if (! File::copyDirectory($oldCopy, $newDir)) {
                 throw new RuntimeException("Could not copy your theme '{$slug}' to '{$newSlug}'.");
@@ -129,7 +137,6 @@ final class OwnThemeRescue
             throw $e;
         }
 
-        $updater->addedDuringFinish(array_map(fn ($f) => $f->getPathname(), File::allFiles($newDir, true)));
         // The owner's extra files leave the read-only built-in folder; Undo puts them back.
         foreach ($leftovers as $path) {
             $updater->moveAsideDuringFinish($path);
@@ -146,6 +153,35 @@ final class OwnThemeRescue
         );
 
         return $newSlug;
+    }
+
+    /**
+     * A database backup from before the update still points at the old folder name, which is now
+     * the built-in theme. Restoring it runs this version's database update again, but with no update
+     * in progress: then the owner's theme is found by the note left in its theme.json, and the
+     * settings follow it again. Folders are left alone.
+     */
+    private static function reconnect(string $slug): ?string
+    {
+        if (! Schema::hasTable('settings')) {
+            return null;
+        }
+        $pointsAtOld = DB::table('settings')->where(fn ($q) => $q->where('key', 'active_theme')->where('value', $slug))
+            ->orWhere('key', 'theme_tokens_'.$slug)->exists();
+        if (! $pointsAtOld) {
+            return null;
+        }
+        foreach (File::directories(ThemeManager::themesPath()) as $dir) {
+            $manifest = json_decode((string) @file_get_contents($dir.'/theme.json'), true);
+            $newSlug = basename($dir);
+            if (is_array($manifest) && ($manifest['renamed_from'] ?? null) === $slug && ExtensionSlug::isValid($newSlug)) {
+                self::moveReferences($slug, $newSlug);
+
+                return $newSlug;
+            }
+        }
+
+        return null;
     }
 
     private static function freeSlug(string $base): string
@@ -181,6 +217,8 @@ final class OwnThemeRescue
         if (strcasecmp($name, $oldSlug) === 0) {
             $manifest['name'] = $name.' (your copy)';
         }
+        // Lets a later restore of a database backup from before the update find this theme again.
+        $manifest['renamed_from'] = $oldSlug;
         File::put($path, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
     }
 
@@ -189,7 +227,9 @@ final class OwnThemeRescue
     {
         if (Schema::hasTable('settings')) {
             DB::table('settings')->where('key', 'active_theme')->where('value', $old)->update(['value' => $new, 'updated_at' => now()]);
-            DB::table('settings')->where('key', 'theme_tokens_'.$old)->update(['key' => 'theme_tokens_'.$new, 'updated_at' => now()]);
+            if (! DB::table('settings')->where('key', 'theme_tokens_'.$new)->exists()) {
+                DB::table('settings')->where('key', 'theme_tokens_'.$old)->update(['key' => 'theme_tokens_'.$new, 'updated_at' => now()]);
+            }
         }
 
         if (Schema::hasTable('ai_api_tokens') && Schema::hasColumn('ai_api_tokens', 'theme_slugs')) {
@@ -223,6 +263,9 @@ final class OwnThemeRescue
         $backups = storage_path('app/private/extension-backups/theme');
         if (File::isDirectory($backups.'/'.$old) && ! File::exists($backups.'/'.$new)) {
             File::copyDirectory($backups.'/'.$old, $backups.'/'.$new);
+            if (File::isFile($backups.'/'.$old.'.json')) {
+                File::copy($backups.'/'.$old.'.json', $backups.'/'.$new.'.json');
+            }
         }
     }
 }
