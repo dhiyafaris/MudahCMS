@@ -134,6 +134,17 @@ body.has-rail {
     border-right: 1px solid var(--sc-line);
 }
 
+/* A menu taller than the screen shows a soft shadow at the rail's foot until it is scrolled to the end.
+   The first layer scrolls with the menu and covers the shadow once the end is reached. */
+@media (min-width: 901px) {
+    .site-rail {
+        background:
+            linear-gradient(transparent, var(--theme-bg) 70%) 0 100% / 100% 3rem no-repeat local,
+            linear-gradient(transparent, color-mix(in srgb, var(--theme-text) 14%, transparent)) 0 100% / 100% 1.5rem no-repeat scroll,
+            var(--theme-bg);
+    }
+}
+
 .rail-name {
     min-width: 0;
     text-decoration: none;
@@ -329,6 +340,7 @@ body:has([data-cms-builder-bar]) .site-rail {
 }
 
 .label-title {
+    overflow-wrap: anywhere;
     font-size: 1.0625rem;
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -348,6 +360,13 @@ body:has([data-cms-builder-bar]) .site-rail {
 }
 
 .label-text {
+    /* Long excerpts stay three lines in lists; the article shows the whole text */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     margin-top: 0.4rem;
     max-width: 34rem;
     font-size: 0.9375rem;
@@ -365,6 +384,7 @@ body:has([data-cms-builder-bar]) .site-rail {
 }
 
 .page-title {
+    overflow-wrap: anywhere;
     font-size: clamp(2.2rem, 5.5vw, 3.75rem);
     font-weight: 800;
     letter-spacing: -0.04em;
@@ -425,6 +445,7 @@ body:has([data-cms-builder-bar]) .site-rail {
 }
 
 .article-title {
+    overflow-wrap: anywhere;
     font-size: clamp(2.1rem, 5vw, 3.5rem);
     font-weight: 800;
     letter-spacing: -0.04em;
@@ -463,6 +484,7 @@ body:has([data-cms-builder-bar]) .site-rail {
 
 /* Article text */
 .prose {
+    overflow-wrap: anywhere;
     margin-top: 2rem;
     font-size: 1.125rem;
     line-height: 1.7;
@@ -557,13 +579,18 @@ body:has([data-cms-builder-bar]) .site-rail {
 }
 
 .prose table {
-    width: 100%;
+    /* A wide table scrolls on its own instead of pushing the whole page sideways */
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
     font-size: 1rem;
 }
 
 .prose th,
 .prose td {
+    /* Cells keep whole words; a wide table scrolls instead */
+    overflow-wrap: normal;
     text-align: left;
     padding: 0.55rem 0.75rem 0.55rem 0;
     border-bottom: 1px solid var(--sc-line);
@@ -838,11 +865,12 @@ main .cms-addon-contact .cms-form-field select:focus {
 
 .footer-grid {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
     gap: 3rem;
 }
 
 .footer-brand {
+    overflow-wrap: anywhere;
     font-family: var(--sc-heading-font);
     font-size: 1.125rem;
     font-weight: 700;
@@ -883,6 +911,7 @@ footer.site-footer .social-links a {
 
 .footer-links,
 .footer-contact {
+    overflow-wrap: anywhere;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -991,7 +1020,7 @@ footer.site-footer .social-links a {
     }
 
     .footer-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 1.75rem;
     }
 }

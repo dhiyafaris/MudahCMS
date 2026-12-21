@@ -89,7 +89,8 @@ class Product extends Model
 
     public function resolvedImageUrl(): string
     {
-        if (! $this->image_url) {
+        // A deleted file would show as a broken image, so the card shows its plain fallback instead
+        if (! $this->image_url || Cms::uploadIsMissing($this->image_url)) {
             return '';
         }
 

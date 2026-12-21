@@ -282,6 +282,16 @@ TXT;
     {
         $editor = $this->makeUser(User::ROLE_EDITOR);
 
+        // Photos whose file is gone are left out of the gallery, so these have to exist
+        foreach (['p1.jpg', 'p2.jpg'] as $name) {
+            $photo = public_path('uploads/'.$name);
+            if (! is_file($photo)) {
+                File::ensureDirectoryExists(dirname($photo));
+                File::put($photo, 'jpg');
+                $this->beforeApplicationDestroyed(fn () => File::delete($photo));
+            }
+        }
+
         GalleryItem::create([
             'title' => 'Photo One',
             'category' => 'Branding',

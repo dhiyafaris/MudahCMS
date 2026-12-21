@@ -531,7 +531,7 @@ class SectionRenderer
         if ($source === 'custom' && ! empty($d['items']) && is_array($d['items'])) {
             foreach ($d['items'] as $it) {
                 $img = Cms::resolvePublicUrl((string) ($it['image'] ?? ''));
-                if ($img === '') {
+                if ($img === '' || Cms::uploadIsMissing($img)) {
                     continue;
                 }
                 $items[] = [
@@ -554,7 +554,7 @@ class SectionRenderer
                 'category' => (string) ($g->category ?: 'General'),
                 'image_url' => $g->resolvedImageUrl(),
                 'caption' => (string) ($g->caption ?? ''),
-            ])->all();
+            ])->filter(fn (array $item) => $item['image_url'] !== '')->values()->all();
         }
 
         $categories = array_values(array_unique(array_filter(array_column($items, 'category'))));

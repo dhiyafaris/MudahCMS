@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\GalleryItem;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\Product;
 use App\Models\Revision;
 use App\Models\User;
 use App\Support\Cms;
@@ -396,5 +398,21 @@ class BuiltInThemesTest extends TestCase
         $this->assertNull($post->featuredImageUrl());
         $this->get($post->publicUrl())->assertOk()->assertDontSee('deleted-before-this-test.jpg');
         $this->get(route('news.index'))->assertOk()->assertDontSee('deleted-before-this-test.jpg');
+    }
+
+    public function test_shop_and_gallery_photos_whose_file_was_deleted_are_not_shown_broken(): void
+    {
+        $this->seed();
+        Cms::setSetting('active_theme', 'showcase', 'design');
+        Cms::setSetting('module_shop', '1', 'modules');
+        Cms::setSetting('module_gallery', '1', 'modules');
+        Cms::flushMemoryCache();
+
+        $product = Product::create(['name' => 'Kuih Bahulu', 'slug' => 'kuih-bahulu', 'price_sen' => 1250, 'image_url' => '/uploads/2026/12/deleted-product-photo.jpg', 'stock_status' => Product::STOCK_IN_STOCK, 'is_active' => true]);
+        $item = GalleryItem::create(['title' => 'Gotong-royong', 'image_url' => '/uploads/2026/12/deleted-gallery-photo.jpg', 'is_published' => true]);
+
+        $this->assertSame('', $product->resolvedImageUrl());
+        $this->assertSame('', $item->resolvedImageUrl());
+        $this->get('/')->assertOk()->assertDontSee('deleted-gallery-photo.jpg');
     }
 }

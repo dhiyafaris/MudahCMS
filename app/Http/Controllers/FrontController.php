@@ -116,7 +116,7 @@ class FrontController extends Controller
                 'category' => (string) ($item->category ?? 'General'),
                 'image_url' => $item->resolvedImageUrl(),
                 'caption' => (string) ($item->caption ?? ''),
-            ])->all()
+            ])->filter(fn (array $item) => $item['image_url'] !== '')->values()->all()
             : [];
 
         $galleryCategories = collect($galleryItems)
