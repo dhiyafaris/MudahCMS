@@ -304,7 +304,7 @@ class VisualPageBuilderTest extends TestCase
 
             $this->assertFileExists($zipPath);
 
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             $this->assertTrue($zip->open($zipPath) === true);
             $this->assertFalse($zip->locateName('.env'));
             $this->assertFalse($zip->locateName('database/database.sqlite'));
