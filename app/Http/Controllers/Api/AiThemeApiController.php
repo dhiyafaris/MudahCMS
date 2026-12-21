@@ -317,6 +317,10 @@ class AiThemeApiController extends Controller
         if ($denied = $this->slugError($request, $slug)) {
             return ['ok' => false, 'denied' => $denied];
         }
+        // Already the live theme (its known problems were accepted when it was activated): nothing to do.
+        if ($slug === Cms::activeTheme()) {
+            return ['ok' => true, 'slug' => $slug, 'errors' => []];
+        }
         $warnings = ThemeTemplateCheck::forTheme($slug, 'en');
         if ($warnings !== []) {
             return [

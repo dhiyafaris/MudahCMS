@@ -42,6 +42,7 @@
     /* Colours come from theme.json (Paper, White, Night); these are the Paper defaults. */
     --theme-accent: #b3261e;
     --theme-accent-dark: #8c1c16;
+    --theme-on-accent: #ffffff;
     --theme-bg: #faf8f2;
     --theme-tint: #f1eee5;
     --theme-text: #1c2333;
@@ -160,6 +161,9 @@ p {
     line-height: 1;
     letter-spacing: -0.025em;
     text-decoration: none;
+    /* A long one-word site name breaks instead of pushing the page sideways on phones */
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .masthead-title:hover {
@@ -624,6 +628,56 @@ main .mc-btn-primary:hover {
 main .mc-btn-outline {
     border-color: var(--theme-text);
     color: var(--theme-text);
+}
+
+/* Dark sections keep their navy background on every preset, so their buttons use fixed light ink */
+main .mc-bg-dark .mc-btn-primary {
+    background: #f8fafc;
+    border-color: #f8fafc;
+    color: #0f172a;
+}
+
+main .mc-bg-dark .mc-btn-outline {
+    border-color: rgba(248, 250, 252, 0.6);
+    color: #f8fafc;
+}
+
+/* Text on the margin colour: white on Paper and White, dark ink on Night */
+main .mc-bg-accent {
+    color: var(--theme-on-accent);
+}
+
+main .mc-bg-dark .mc-btn-primary:hover,
+main .mc-bg-default .mc-btn-cta,
+main .mc-bg-tint .mc-btn-cta,
+main .mc-bg-dark .mc-btn-cta {
+    background: var(--theme-accent);
+    border-color: var(--theme-accent);
+    color: var(--theme-on-accent);
+}
+
+main .mc-bg-accent .mc-btn-primary,
+main .mc-bg-accent .mc-btn-cta {
+    background: var(--theme-on-accent);
+    border-color: var(--theme-on-accent);
+    color: var(--theme-accent);
+}
+
+main .mc-bg-accent .mc-btn-outline {
+    border-color: currentColor;
+    color: inherit;
+}
+
+main .mc-bg-accent .mc-eyebrow,
+main .mc-bg-accent .mc-prose a,
+main .mc-bg-accent .mc-stat-val {
+    color: inherit;
+}
+
+main .mc-price-badge,
+main .mc-profile-initial,
+main .mc-bio-item.is-highlight {
+    color: var(--theme-on-accent);
 }
 
 main .mc-eyebrow,

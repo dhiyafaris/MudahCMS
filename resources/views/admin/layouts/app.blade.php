@@ -275,6 +275,7 @@
         'You have unsaved changes.' => __('cms.common.unsaved_changes'),
         'Discard' => __('cms.common.discard_changes'),
         'Discard your changes? This cannot be undone.' => __('cms.common.discard_confirm'),
+        'You have unsaved changes. Leave this page anyway?' => __('cms.common.leave_unsaved_confirm'),
         'Save Changes' => __('cms.common.save'),
     ];
 @endphp

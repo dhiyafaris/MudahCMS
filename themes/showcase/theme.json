@@ -1,6 +1,7 @@
 {
   "name": "Showcase",
   "version": "1.0.0",
+  "own_fonts": true,
   "author": "Mudah CMS",
   "description": "An image-first theme for photographers, artists, makers and studios. The menu sits in a slim rail on the left, photos run edge to edge on neutral greys that keep their colours true, and captions read like gallery wall labels. Set in Schibsted Grotesk.",
   "tokens": {

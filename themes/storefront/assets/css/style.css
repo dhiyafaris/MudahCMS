@@ -336,6 +336,12 @@ p {
     padding-block: 4rem;
 }
 
+/* With the Contact Form add-on switched off only the text is left: let it use the full width */
+.contact-block > .contact-intro:only-child {
+    grid-column: 1 / -1;
+    max-width: 42rem;
+}
+
 .contact-intro .prose {
     margin-top: 1rem;
 }

@@ -147,6 +147,7 @@ return [
         'unsaved_changes' => 'You have unsaved changes.',
         'discard_changes' => 'Discard',
         'discard_confirm' => 'Discard your changes? This cannot be undone.',
+        'leave_unsaved_confirm' => 'You have unsaved changes. Leave this page anyway?',
         'confirm_delete' => 'Are you sure you want to delete this item? This action cannot be undone.',
         'no_results' => 'No items found.',
         'back' => 'Back',

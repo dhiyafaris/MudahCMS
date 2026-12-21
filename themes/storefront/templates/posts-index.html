@@ -5,6 +5,7 @@
     </p>
     {{#if post_categories}}
         <nav class="chips" aria-label="{{ lang('cms.front.topics') }}">
+            <a href="{{ routes.news }}" class="chip{{#unless selected_category}} is-active{{/unless}}">{{ lang('cms.common.all') }}</a>
             {{#each post_categories}}
                 <a href="{{ url }}" class="chip{{#if is_active}} is-active{{/if}}">{{ name }}</a>
             {{/each}}

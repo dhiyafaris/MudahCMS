@@ -39,7 +39,7 @@
             <a href="{{ routes.news }}" class="nav-link{{#if is_news}} is-active{{/if}}">{{ site.blog_label }}</a>
         {{/if}}
         {{#if show_whatsapp_in_nav}}
-            <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="nav-link rail-contact">WhatsApp</a>
+            <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="nav-link rail-contact">{{ lang('cms.front.whatsapp_us') }}</a>
         {{/if}}
     </nav>
 

@@ -147,6 +147,7 @@ return [
         'unsaved_changes' => 'Ada perubahan yang belum disimpan.',
         'discard_changes' => 'Buang',
         'discard_confirm' => 'Buang perubahan anda? Ini tidak boleh dibatalkan.',
+        'leave_unsaved_confirm' => 'Ada perubahan yang belum disimpan. Tinggalkan halaman ini juga?',
         'confirm_delete' => 'Adakah anda pasti mahu memadam item ini? Tindakan ini tidak boleh dibatalkan.',
         'no_results' => 'Tiada rekod ditemui.',
         'back' => 'Kembali',

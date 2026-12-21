@@ -343,6 +343,8 @@
                 openMediaPicker((url) => {
                     input.value = url;
                     refreshPreview(url);
+                    // Setting a value from code fires no event: tell listeners (the save bar) it changed.
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
                 });
             });
         }
@@ -351,6 +353,7 @@
             removeBtn.addEventListener('click', () => {
                 input.value = '';
                 refreshPreview('');
+                input.dispatchEvent(new Event('change', { bubbles: true }));
             });
         }
     });
@@ -671,11 +674,17 @@
     const watched = document.querySelector('form[data-save-bar]');
     if (watched) {
         const mainButton = Array.from(watched.elements).find((el) => el.type === 'submit' && !el.name);
+        // Password boxes count only once typed or pasted into: the browser fills saved passwords in
+        // without telling the page until the first click, which is no change of the owner's.
+        const typedPasswords = new Set();
+        ['keydown', 'paste', 'cut'].forEach((type) => watched.addEventListener(type, (e) => {
+            if (e.target.type === 'password') typedPasswords.add(e.target);
+        }, true));
         // Everything the form would send, in page order, so edits, added or removed rows and
-        // reordering all count. The security token, buttons and password boxes are left out (the
-        // browser fills saved passwords in without telling the page until the first click).
+        // reordering all count. The security token and buttons are left out.
         const snapshot = () => Array.from(watched.elements).map((el) => {
-            if (!el.name || el.name === '_token' || el.disabled || ['submit', 'button', 'reset', 'password'].includes(el.type)) return '';
+            if (!el.name || el.name === '_token' || el.disabled || ['submit', 'button', 'reset'].includes(el.type)) return '';
+            if (el.type === 'password') return typedPasswords.has(el) && el.value !== '' ? el.name + '=' + el.value : '';
             if (el.type === 'checkbox' || el.type === 'radio') return el.name + '=' + (el.checked ? el.value : '');
             if (el.type === 'file') return el.name + '=' + Array.from(el.files || []).map((f) => f.name + ':' + f.size).join(',');
             if (el.type === 'select-multiple') return el.name + '=' + Array.from(el.selectedOptions).map((o) => o.value).join(',');
@@ -720,7 +729,9 @@
         new MutationObserver(refresh).observe(watched, { childList: true, subtree: true });
         refresh();
 
+        const barButtons = bar.querySelectorAll('button');
         bar.querySelector('[data-save-bar-save]').addEventListener('click', () => {
+            if (leaving) return;
             if (typeof watched.requestSubmit === 'function') watched.requestSubmit(mainButton || undefined);
             else if (mainButton) mainButton.click();
             else watched.submit();
@@ -733,14 +744,33 @@
         });
 
         // Saving leaves the page on purpose. A form whose own confirm box was cancelled
-        // never reaches this listener, so the warning stays on for it.
-        watched.addEventListener('submit', (e) => { if (!e.defaultPrevented) leaving = true; });
+        // never reaches this listener, so the warning stays on for it. The bar's buttons are
+        // switched off so a second click cannot send the form twice (and create two records).
+        watched.addEventListener('submit', (e) => {
+            if (e.defaultPrevented) return;
+            leaving = true;
+            barButtons.forEach((b) => { b.disabled = true; });
+        });
+        // Another form on the page (send a test email, apply a preset, restore a version) also
+        // leaves it: ask in our own words instead of the browser's general "Leave site?" box.
+        document.addEventListener('submit', (e) => {
+            const form = e.target;
+            if (form === watched || e.defaultPrevented || leaving || form.target === '_blank' || !isDirty()) return;
+            if (window.confirm(T('You have unsaved changes. Leave this page anyway?'))) {
+                leaving = true;
+            } else {
+                e.preventDefault();
+            }
+        });
         window.addEventListener('beforeunload', (e) => {
             if (leaving || !isDirty()) return;
             e.preventDefault();
             e.returnValue = '';
         });
-        // Coming back with the Back button reuses this page as it was: let the warning work again.
-        window.addEventListener('pageshow', (e) => { if (e.persisted) leaving = false; });
+        // Coming back with the Back button shows this page as it was before it was left, which may
+        // be before a save: load it fresh so the form shows what is really saved.
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) location.replace(location.href.split('#')[0]);
+        });
     }
 })();

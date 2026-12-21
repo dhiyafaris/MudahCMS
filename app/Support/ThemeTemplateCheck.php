@@ -61,13 +61,11 @@ final class ThemeTemplateCheck
         $warnings = [];
         foreach (['layout', 'home', ...array_keys(self::PAGES)] as $page) {
             $file = 'templates/'.$page.'.html';
+            // A file the bundle leaves out comes from the theme as it is, then from starter.
             $content = $files[$file] ?? null;
             foreach ([$slug, 'starter'] as $theme) {
                 $path = ThemeManager::themesPath().'/'.$theme.'/'.$file;
-                if ($content !== null) {
-                    break;
-                }
-                if ($theme !== '' && File::isFile($path)) {
+                if ($content === null && File::isFile($path)) {
                     $content = (string) File::get($path);
                 }
             }

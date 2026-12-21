@@ -7,6 +7,7 @@
     </div>
 </section>
 
+{{#if routes.news}}
 <section class="wrap margin-list">
     {{#each latest_posts}}
         <article class="entry{{#if @first}} entry-lead{{/if}}">
@@ -24,10 +25,9 @@
     {{else}}
         <p class="empty-note">{{ lang('cms.front.no_posts') }}</p>
     {{/each}}
-    {{#if routes.news}}
-        <p class="list-more"><a href="{{ routes.news }}">{{ lang('cms.dashboard.view_all_posts') }}</a></p>
-    {{/if}}
+    <p class="list-more"><a href="{{ routes.news }}">{{ lang('cms.dashboard.view_all_posts') }}</a></p>
 </section>
+{{/if}}
 
 <section class="band">
     <div class="wrap story">

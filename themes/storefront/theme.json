@@ -1,6 +1,7 @@
 {
   "name": "Storefront",
   "version": "1.0.0",
+  "own_fonts": true,
   "author": "Mudah CMS",
   "description": "A selling-first theme for small shops, cafes and market sellers. Friendly rounded cards, prices on hang tags, and an Order on WhatsApp button that is always in reach. Set in Gabarito.",
   "tokens": {

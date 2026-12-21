@@ -216,6 +216,45 @@ class BuiltInThemesTest extends TestCase
         }
     }
 
+    /** Buttons, badges and highlighted links sit on the margin colour in Page Builder sections. */
+    public function test_editorial_buttons_are_readable_in_every_preset(): void
+    {
+        $manifest = json_decode((string) file_get_contents(base_path('themes/editorial/theme.json')), true);
+        foreach ($manifest['presets'] as $key => $preset) {
+            $t = $preset['tokens'];
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['accent_color'], $t['on_accent']), "{$key}: text on the margin colour");
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($t['text_color'], $t['bg_color']), "{$key}: body text");
+        }
+    }
+
+    public function test_fonts_chosen_under_another_theme_do_not_replace_a_themes_own_fonts(): void
+    {
+        $this->seed();
+        // Chosen while Starter was the active theme.
+        ThemeManager::saveTypographyAndLayout(['heading_font' => 'Inter', 'body_font' => 'Inter']);
+        $this->get('/')->assertOk()->assertSee('fonts.googleapis.com', false);
+
+        $this->assertTrue(ThemeManager::activate('editorial', false)['ok']);
+        Cms::flushMemoryCache();
+        $this->get('/news')->assertOk()->assertDontSee('fonts.googleapis.com', false);
+        $this->assertSame('default', ThemeManager::getTypographyAndLayout()['heading_font']);
+
+        // Chosen while Editorial is active: then they apply.
+        ThemeManager::saveTypographyAndLayout(['heading_font' => 'Inter', 'body_font' => 'default']);
+        Cms::flushMemoryCache();
+        $this->get('/news')->assertOk()->assertSee('fonts.googleapis.com', false);
+    }
+
+    public function test_a_theme_font_is_preloaded_at_the_address_its_css_uses(): void
+    {
+        $this->seed();
+        $this->assertTrue(ThemeManager::activate('editorial', false)['ok']);
+
+        $this->get('/news')->assertOk()
+            ->assertSee('theme-assets/editorial/fonts/literata-latin.woff2" as="font"', false)
+            ->assertDontSee('.woff2?v=', false);
+    }
+
     private function contrast(string $a, string $b): float
     {
         $lum = function (string $hex): float {

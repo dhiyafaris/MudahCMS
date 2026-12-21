@@ -253,6 +253,10 @@ class AiThemeConnectorTest extends TestCase
         Cms::flushMemoryCache();
         $this->assertSame($slug, Cms::activeTheme());
         $this->assertTrue(ThemeManager::applyBundle($slug, ['assets/css/style.css' => 'body { margin: 0; }'], $admin->id)['ok']);
+        // An edit to the live theme is live at once, even though the theme has an accepted problem.
+        $live = ThemeManager::applyBundle($slug, ['assets/css/style.css' => 'body { margin: 1px; }'], $admin->id, true);
+        $this->assertTrue($live['published']);
+        $this->assertFalse($live['held_back']);
         $this->assertFalse(ThemeManager::applyBundle($slug, ['templates/post-show.html' => '<h1>{{ post.title }}</h1>'], $admin->id)['ok']);
 
         // Copy-paste import with "publish now" says it was held back, not "saved as a draft".

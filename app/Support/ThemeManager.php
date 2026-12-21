@@ -49,37 +49,8 @@ class ThemeManager
 
         $active = Cms::activeTheme();
         $themes = [];
-
         foreach (File::directories($root) as $dir) {
-            $slug = basename($dir);
-            $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
-            $manifest = $scan['manifest'] ?? [
-                'name' => Str::headline($slug),
-                'version' => '1.0.0',
-                'author' => 'Custom',
-                'description' => '',
-                'tokens' => [],
-            ];
-
-            $rawTokens = is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [];
-            $normalizedTokens = self::normalizeTokensSchema($rawTokens);
-            $rawPresets = is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [];
-            $normalizedPresets = self::normalizePresets($rawPresets, $normalizedTokens);
-
-            $themes[$slug] = [
-                'slug' => $slug,
-                'path' => $dir,
-                'name' => (string) ($manifest['name'] ?? Str::headline($slug)),
-                'version' => (string) ($manifest['version'] ?? '1.0.0'),
-                'author' => (string) ($manifest['author'] ?? 'Custom'),
-                'description' => (string) ($manifest['description'] ?? ''),
-                'tokens_schema' => $normalizedTokens,
-                'presets' => $normalizedPresets,
-                'is_active' => $slug === $active,
-                'is_valid' => $scan['valid'],
-                'errors' => $scan['errors'],
-                'manifest' => $manifest,
-            ];
+            $themes[basename($dir)] = self::describe($dir, $active);
         }
 
         ksort($themes);
@@ -88,13 +59,55 @@ class ThemeManager
     }
 
     /**
+     * One theme, as all() lists it. Scans only that theme's folder: every public page looks up the
+     * active theme, and scanning every installed theme for that is slow on shared hosting.
+     *
      * @return array<string, mixed>|null
      */
     public static function find(string $slug): ?array
     {
-        $all = self::all();
+        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        if ($dir === null || ! File::isDirectory($dir)) {
+            return null;
+        }
 
-        return $all[$slug] ?? null;
+        return self::describe($dir, Cms::activeTheme());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function describe(string $dir, string $active): array
+    {
+        $slug = basename($dir);
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
+        $manifest = $scan['manifest'] ?? [
+            'name' => Str::headline($slug),
+            'version' => '1.0.0',
+            'author' => 'Custom',
+            'description' => '',
+            'tokens' => [],
+        ];
+
+        $rawTokens = is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [];
+        $normalizedTokens = self::normalizeTokensSchema($rawTokens);
+        $rawPresets = is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [];
+        $normalizedPresets = self::normalizePresets($rawPresets, $normalizedTokens);
+
+        return [
+            'slug' => $slug,
+            'path' => $dir,
+            'name' => (string) ($manifest['name'] ?? Str::headline($slug)),
+            'version' => (string) ($manifest['version'] ?? '1.0.0'),
+            'author' => (string) ($manifest['author'] ?? 'Custom'),
+            'description' => (string) ($manifest['description'] ?? ''),
+            'tokens_schema' => $normalizedTokens,
+            'presets' => $normalizedPresets,
+            'is_active' => $slug === $active,
+            'is_valid' => $scan['valid'],
+            'errors' => $scan['errors'],
+            'manifest' => $manifest,
+        ];
     }
 
     /**
@@ -184,19 +197,35 @@ class ThemeManager
     /**
      * @return array{heading_font: string, heading_font_custom: string, body_font: string, body_font_custom: string, page_align: string, container_width: string, header_style: string, card_style: string, button_style: string}
      */
-    public static function getTypographyAndLayout(): array
+    public static function getTypographyAndLayout(?string $slug = null): array
     {
+        $fonts = self::fontSettingsApply($slug ?? Cms::activeTheme());
+
         return [
-            'heading_font' => (string) Cms::setting('design_heading_font', 'default'),
-            'heading_font_custom' => (string) Cms::setting('design_heading_font_custom', ''),
-            'body_font' => (string) Cms::setting('design_body_font', 'default'),
-            'body_font_custom' => (string) Cms::setting('design_body_font_custom', ''),
+            'heading_font' => $fonts ? (string) Cms::setting('design_heading_font', 'default') : 'default',
+            'heading_font_custom' => $fonts ? (string) Cms::setting('design_heading_font_custom', '') : '',
+            'body_font' => $fonts ? (string) Cms::setting('design_body_font', 'default') : 'default',
+            'body_font_custom' => $fonts ? (string) Cms::setting('design_body_font_custom', '') : '',
             'page_align' => (string) Cms::setting('design_page_align', 'left'),
             'container_width' => (string) Cms::setting('design_container_width', '1140px'),
             'header_style' => (string) Cms::setting('design_header_style', 'classic'),
             'card_style' => (string) Cms::setting('design_card_style', 'bordered'),
             'button_style' => (string) Cms::setting('design_button_style', 'rounded'),
         ];
+    }
+
+    /**
+     * A theme that brings its own fonts ("own_fonts" in its theme.json) keeps them until fonts are
+     * chosen while it is the active theme: fonts picked under another theme do not carry over.
+     */
+    private static function fontSettingsApply(string $slug): bool
+    {
+        $theme = self::find($slug);
+        if (empty($theme['manifest']['own_fonts'])) {
+            return true;
+        }
+
+        return Cms::setting('design_fonts_theme') === $slug;
     }
 
     /**
@@ -247,6 +276,7 @@ class ThemeManager
         Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
         Cms::setSetting('design_body_font', $bodyFont, 'design');
         Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
+        Cms::setSetting('design_fonts_theme', Cms::activeTheme(), 'design');
         Cms::setSetting('design_page_align', $align, 'design');
         Cms::setSetting('design_container_width', $width, 'design');
         Cms::setSetting('design_header_style', $headerStyle, 'design');
@@ -440,7 +470,7 @@ class ThemeManager
 
     /** Settings the Design page writes besides colour tokens: fonts, layout and the footer. */
     public const DESIGN_SETTING_KEYS = [
-        'design_heading_font', 'design_heading_font_custom', 'design_body_font', 'design_body_font_custom',
+        'design_heading_font', 'design_heading_font_custom', 'design_body_font', 'design_body_font_custom', 'design_fonts_theme',
         'design_page_align', 'design_container_width', 'design_header_style', 'design_card_style', 'design_button_style',
         'footer_logo_mode', 'footer_logo_url', 'footer_logo_height', 'footer_description', 'footer_text',
         'footer_links', 'footer_show_auto_nav', 'footer_show_contact', 'footer_show_socials',
@@ -603,7 +633,7 @@ class ThemeManager
         }
 
         // Apply Dual Typography (Heading Font + Body Font + Custom Google Font auto-import)
-        $typo = self::getTypographyAndLayout();
+        $typo = self::getTypographyAndLayout($slug);
         $library = self::fontLibrary();
 
         $bodyStack = '';
@@ -935,9 +965,11 @@ class ThemeManager
             File::copyDirectory($stagingDir, $targetDir);
             self::syncAssetsToPublic($slug);
 
-            // A theme with empty parts is never made live from a bundle: the owner confirms it in Themes.
-            $published = false;
-            if ($publish && $warnings === []) {
+            // Changes to the active theme are live as soon as they are written. Another theme with
+            // empty parts is never made live from a bundle: the owner confirms it in Themes.
+            $alreadyLive = $slug === Cms::activeTheme();
+            $published = $alreadyLive;
+            if (! $alreadyLive && $publish && $warnings === []) {
                 $act = self::activate($slug);
                 $published = $act['ok'];
             }
@@ -946,7 +978,7 @@ class ThemeManager
                 'ok' => true,
                 'slug' => $slug,
                 'published' => $published,
-                'held_back' => $publish && $warnings !== [],
+                'held_back' => ! $alreadyLive && $publish && $warnings !== [],
                 'errors' => [],
                 'warnings' => $warnings,
                 'preview_url' => route('home', ['preview_theme' => $slug]),

@@ -520,6 +520,12 @@ class Cms
         $url = asset($rel);
         $full = public_path($rel);
 
+        // A font is loaded by the theme's CSS without "?v=", and a preload must use the very same
+        // address, or the browser downloads the font twice.
+        if (preg_match('/\.(woff2?|ttf|otf)$/i', $cleanPath)) {
+            return $url;
+        }
+
         if (is_file($full)) {
             $mtime = @filemtime($full);
             if ($mtime) {
