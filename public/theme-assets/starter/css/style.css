@@ -95,6 +95,8 @@ a:hover {
 }
 
 .brand-mark {
+    /* Stays square next to a long site name */
+    flex-shrink: 0;
     width: 36px;
     height: 36px;
     border-radius: 10px;
@@ -118,6 +120,29 @@ a:hover {
     font-size: 15px;
     padding: 6px 2px;
     border-bottom: 2px solid transparent;
+}
+
+/* A long site name or a long menu: the menu moves to its own row instead of squeezing both */
+@media (min-width: 901px) {
+    .header-inner {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        padding-block: 10px;
+    }
+
+    .brand {
+        min-width: 0;
+    }
+
+    .site-nav {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .nav-link,
+    .site-nav .btn-theme {
+        white-space: nowrap;
+    }
 }
 
 .nav-link:hover,
@@ -418,6 +443,7 @@ a:hover {
 }
 
 .news-card-title {
+    overflow-wrap: anywhere;
     margin: 0 0 10px;
     font-size: 19px;
     line-height: 1.35;
@@ -433,6 +459,13 @@ a:hover {
 }
 
 .news-excerpt {
+    /* Long excerpts stay three lines on the cards; the article shows the whole text */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     margin: 0 0 16px;
     font-size: 15px;
     color: var(--theme-muted);
@@ -482,6 +515,7 @@ a:hover {
 }
 
 .page-banner-title {
+    overflow-wrap: anywhere;
     margin: 0 0 10px;
     font-size: clamp(28px, 3.6vw, 40px);
     font-weight: 800;
@@ -523,6 +557,7 @@ a:hover {
 }
 
 .article-title {
+    overflow-wrap: anywhere;
     margin: 0 0 14px;
     font-size: clamp(28px, 4vw, 40px);
     line-height: 1.2;
@@ -547,6 +582,7 @@ a:hover {
 
 /* Rich Content Typography */
 .prose {
+    overflow-wrap: anywhere;
     font-size: 17px;
     line-height: 1.8;
     color: #1e293b;
@@ -631,7 +667,10 @@ a:hover {
 }
 
 .prose table {
-    width: 100%;
+    /* A wide table scrolls on its own instead of pushing the whole page sideways */
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
     margin: 22px 0;
     font-size: 15px;
@@ -639,6 +678,8 @@ a:hover {
 
 .prose th,
 .prose td {
+    /* Cells keep whole words; a wide table scrolls instead */
+    overflow-wrap: normal;
     border: 1px solid var(--theme-border);
     padding: 10px 12px;
     text-align: left;
@@ -707,17 +748,17 @@ a:hover {
 
 .footer-grid {
     display: grid;
-    grid-template-columns: 1.4fr 0.8fr 1fr;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr);
     gap: 36px;
     padding-bottom: 44px;
 }
 
 .footer-grid.is-cols-2 {
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
 .footer-grid.is-cols-1 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .footer-brand-row {
@@ -736,6 +777,7 @@ a:hover {
 }
 
 .footer-brand {
+    overflow-wrap: anywhere;
     font-size: 21px;
     font-weight: 800;
     color: #ffffff;
@@ -785,6 +827,7 @@ a:hover {
 
 .footer-links,
 .footer-contact {
+    overflow-wrap: anywhere;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -868,7 +911,7 @@ a:hover {
     .news-grid,
     .footer-grid,
     .footer-grid.is-cols-2 {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .hero {
@@ -888,7 +931,8 @@ a:hover {
         position: absolute;
         left: 0;
         right: 0;
-        top: 74px;
+        /* Opens under the header however tall a long site name makes it */
+        top: 100%;
         background: #ffffff;
         border-bottom: 1px solid var(--theme-border);
         padding: 16px 20px 22px;
