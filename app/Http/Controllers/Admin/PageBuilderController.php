@@ -352,12 +352,14 @@ class PageBuilderController extends Controller
 
         $sections = SectionCatalog::blueprint(SiteMode::current());
 
+        // Starts as a draft: opening the builder must not swap the theme's home page for the starter
+        // layout on the live site. Visitors keep the theme home until the page is set to live and saved.
         return Page::create([
             'title' => 'Home',
             'slug' => 'home-'.Str::lower(Str::random(5)),
             'body' => '',
             'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            'status' => Page::STATUS_PUBLISHED,
+            'status' => Page::STATUS_DRAFT,
             'show_in_nav' => false,
             'is_home' => true,
             'nav_order' => 0,
