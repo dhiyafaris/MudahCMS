@@ -5,6 +5,7 @@ namespace App\Support\Update;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ExtensionSlug;
+use App\Support\ThemeManager;
 use Closure;
 use Illuminate\Foundation\Console\DownCommand;
 use Illuminate\Foundation\Console\UpCommand;
@@ -481,60 +482,6 @@ class Updater
         return $this->save($state);
     }
 
-    // ------------------------------------------------- for database updates run by finish()
-
-    /** True while finish() runs the new version's database updates: the old files are in the undo copy. */
-    public function finishing(): bool
-    {
-        return ($this->state()['status'] ?? '') === 'swapped';
-    }
-
-    /** Where the undo copy keeps the old version of a file, given its path inside the site. */
-    public function oldCopyOf(string $absolutePath): string
-    {
-        return $this->work.'/rollback/files/'.$this->relative($absolutePath);
-    }
-
-    /** Files a database update added: Undo or a failed update deletes them like the update's own new files. */
-    public function addedDuringFinish(array $absolutePaths): void
-    {
-        $list = $this->work.'/rollback/created.json';
-        $created = json_decode((string) @file_get_contents($list), true) ?: [];
-        foreach ($absolutePaths as $path) {
-            $created[] = $this->relative($path);
-        }
-        File::put($list, json_encode(array_values(array_unique($created))));
-    }
-
-    /** Takes a file away from the site into the undo copy, so Undo or a failed update puts it back. */
-    public function moveAsideDuringFinish(string $absolutePath): void
-    {
-        $rel = $this->relative($absolutePath);
-        $aside = $this->work.'/rollback/files/'.$rel;
-        if (File::exists($aside)) {
-            throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
-        }
-        File::ensureDirectoryExists(dirname($aside), 0755);
-        // Listed first: if the move is cut short, putting back a file that never left is harmless.
-        $list = $this->work.'/rollback/moved.json';
-        $moved = json_decode((string) @file_get_contents($list), true) ?: [];
-        $moved[] = $rel;
-        File::put($list, json_encode($moved));
-        if (! @rename($absolutePath, $aside)) {
-            throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
-        }
-    }
-
-    private function relative(string $absolutePath): string
-    {
-        $path = str_replace('\\', '/', $absolutePath);
-        if (! str_starts_with($path, $this->root.'/') || str_contains($path, '/../')) {
-            throw new RuntimeException(__('cms.update.swap_failed', ['file' => $path]));
-        }
-
-        return substr($path, strlen($this->root) + 1);
-    }
-
     /** Goes back to the version before the last update, files and database. */
     public function undo(): array
     {
@@ -696,8 +643,8 @@ class Updater
 
     /**
      * The public copies of theme files are only refreshed when the theme's style.css is newer,
-     * and the files put back are older. Removing the copies of every theme this touched makes
-     * the next page view copy the restored files again.
+     * and the files put back are older, so the copy of every theme this touched is made again
+     * from the restored files.
      */
     private function forgetPublicThemeCopies(array $moved, array $created): void
     {
@@ -708,7 +655,19 @@ class Updater
             }
         }
         foreach (array_keys($slugs) as $slug) {
-            File::deleteDirectory($this->root.'/public/theme-assets/'.$slug);
+            $public = $this->root.'/public/theme-assets/'.$slug;
+            File::deleteDirectory($public);
+            // Rebuilt straight away for a theme that is still there: pages and demo content point
+            // at its files (Starter's placeholder pictures) even while another theme is active.
+            // Best effort: a theme's public copy is also made again on its next page view, so this
+            // never stops the database from being put back.
+            $assets = $this->root.'/themes/'.$slug.'/assets';
+            try {
+                if (File::isDirectory($assets)) {
+                    ThemeManager::copyPublicAssets($assets, $public);
+                }
+            } catch (Throwable) {
+            }
         }
     }
 
@@ -718,7 +677,7 @@ class Updater
      */
     private function preload(): void
     {
-        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, MaintenanceModeBypassCookie::class,
+        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, ThemeManager::class, MaintenanceModeBypassCookie::class,
             UpCommand::class, DownCommand::class,
             JsonResponse::class, Cookie::class] as $class) {
             class_exists($class);

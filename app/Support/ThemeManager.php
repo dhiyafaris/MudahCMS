@@ -1259,10 +1259,17 @@ HTML;
             return;
         }
 
-        $target = public_path('theme-assets/'.$slug);
+        self::copyPublicAssets($source, public_path('theme-assets/'.$slug));
+    }
+
+    /**
+     * Copies a theme's assets folder to its public copy. Static assets only: a page (.html, .xml)
+     * served from the site's own address would run outside the Content Security Policy, so such
+     * files are never published.
+     */
+    public static function copyPublicAssets(string $source, string $target): void
+    {
         File::ensureDirectoryExists($target);
-        // Static assets only: a page (.html, .xml) served from the site's own address would run
-        // outside the Content Security Policy, so such files are never published.
         $isPage = fn (string $path): bool => (bool) preg_match('/\.(x?html?|xht|xml|shtml)$/i', $path);
         foreach (File::allFiles($source) as $file) {
             if ($isPage($file->getFilename())) {

@@ -20,7 +20,8 @@ use Throwable;
  *
  * Runs once, from the database update of the version that adds the built-in theme. At that moment
  * any older folder of that name can only be the owner's. Everything it adds or moves is handed to
- * the updater, so "Undo last update" and a failed update put the site back exactly as it was.
+ * the update's undo lists (UpdateJournal), so "Undo last update" and a failed update put the site back
+ * exactly as it was. It must only use code that v1.1.6 already had, or code in files that are new.
  * A manual ZIP upgrade overwrites files without keeping a copy, so there is nothing to rebuild from:
  * the upgrade notes tell those owners to rename the folder before extracting.
  */
@@ -81,16 +82,17 @@ final class OwnThemeRescue
      * @param  string  $slug  One of the keys of SHIPPED.
      * @return string|null The new name the owner's theme was given, or null when there was nothing to rescue.
      */
-    public static function keep(string $slug, ?Updater $updater = null): ?string
+    public static function keep(string $slug, ?UpdateJournal $journal = null): ?string
     {
         $shipped = self::SHIPPED[$slug] ?? throw new RuntimeException("'{$slug}' is not a new built-in theme.");
-        $updater ??= app(Updater::class);
-        if (! $updater->finishing()) {
+        // Never Updater itself: during a one-click update that is still the old version's class.
+        $journal ??= app(UpdateJournal::class);
+        if (! $journal->finishing()) {
             return self::reconnect($slug);
         }
 
         $live = ThemeManager::themesPath().'/'.$slug;
-        $oldCopy = $updater->oldCopyOf($live);
+        $oldCopy = $journal->oldCopyOf($live);
         if (! File::isFile($oldCopy.'/theme.json')) {
             return null;
         }
@@ -115,7 +117,7 @@ final class OwnThemeRescue
         foreach (array_keys($leftovers) as $rel) {
             $copies[] = $newDir.'/'.$rel;
         }
-        $updater->addedDuringFinish($copies);
+        $journal->addedDuringFinish($copies);
 
         try {
             if (! File::copyDirectory($oldCopy, $newDir)) {
@@ -139,7 +141,7 @@ final class OwnThemeRescue
 
         // The owner's extra files leave the read-only built-in folder; Undo puts them back.
         foreach ($leftovers as $path) {
-            $updater->moveAsideDuringFinish($path);
+            $journal->moveAsideDuringFinish($path);
         }
 
         self::moveReferences($slug, $newSlug);
@@ -187,7 +189,7 @@ final class OwnThemeRescue
     private static function freeSlug(string $base): string
     {
         $taken = fn (string $s): bool => File::exists(ThemeManager::themesPath().'/'.$s)
-            || ThemeManager::isBuiltIn($s)
+            || $s === 'starter' || isset(self::SHIPPED[$s])
             || (Schema::hasTable('settings') && DB::table('settings')->where('key', 'theme_tokens_'.$s)->exists());
 
         $slug = $base;

@@ -381,6 +381,23 @@ class OneClickUpdateTest extends TestCase
         $this->assertFalse($updater->busy());
     }
 
+    /**
+     * Undo puts the old version's files back and then keeps working in the same request. A class
+     * of ours that PHP first loads after that point is the old version's, which may lack what the
+     * new code calls: so every one the updater uses is loaded before any file moves.
+     */
+    public function test_the_updater_loads_every_class_of_ours_before_moving_files(): void
+    {
+        $code = File::get(app_path('Support/Update/Updater.php'));
+        preg_match('/function preload\(\): void\s*\{(.*?)\n    \}/s', $code, $preload);
+        preg_match_all('/^use App\\\\(?:[A-Za-z]+\\\\)*([A-Za-z]+);$/m', $code, $ours);
+
+        $this->assertNotEmpty($ours[1]);
+        foreach ($ours[1] as $class) {
+            $this->assertStringContainsString($class.'::class', $preload[1] ?? '', $class.' is used by the updater but not preloaded');
+        }
+    }
+
     public function test_host_blocks_in_htaccess_survive_an_update(): void
     {
         $old = "# php -- BEGIN cPanel-generated handler, do not edit\nAddHandler application/x-httpd-ea-php83 .php\n# php -- END cPanel-generated handler, do not edit\n\nRewriteEngine On\nOldRule\n";
