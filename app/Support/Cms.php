@@ -189,6 +189,15 @@ class Cms
     /** True when the address points into this site's uploads folder but the file is no longer there. */
     public static function uploadIsMissing(string $url): bool
     {
+        // A full address on another site (content copied from an old domain) is not ours to check.
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            $own = array_map('strtolower', array_filter([parse_url((string) config('app.url'), PHP_URL_HOST), request()?->getHost()]));
+            if (! in_array(strtolower($host), $own, true)) {
+                return false;
+            }
+        }
+
         $path = self::uploadPath($url);
 
         return $path !== null && ! is_file(public_path($path));

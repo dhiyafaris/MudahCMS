@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', $panelBrand) }}</title>
     <link rel="icon" href="{{ \App\Support\Cms::faviconHref(\App\Support\Cms::clientBrandName()) }}">
-    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}?v={{ @filemtime(public_path('cms-assets/admin.css')) ?: 1 }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
 </head>
 <body>
 <div class="admin-shell">
@@ -281,6 +281,6 @@
 @endphp
 <script id="admin-error-fields" type="application/json">{!! json_encode(array_map(fn ($m) => $m[0] ?? '', $errors->getMessages()) ?: new stdClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script id="admin-i18n-json" type="application/json">{!! json_encode($adminUiText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-<script src="{{ cms_asset('cms-assets/admin.js') }}?v={{ @filemtime(public_path('cms-assets/admin.js')) ?: 1 }}" defer></script>
+<script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
 </body>
 </html>

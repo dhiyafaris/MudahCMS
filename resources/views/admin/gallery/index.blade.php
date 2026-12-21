@@ -180,7 +180,11 @@
                 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;">
                     @foreach($items as $item)
                         <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;">
-                            <img src="{{ $item->resolvedImageUrl() }}" alt="{{ $item->title }}" style="width:100%;height:155px;object-fit:cover;background:#f8fafc;">
+                            @if($item->resolvedImageUrl() !== '')
+                                <img src="{{ $item->resolvedImageUrl() }}" alt="{{ $item->title }}" style="width:100%;height:155px;object-fit:cover;background:#f8fafc;">
+                            @else
+                                <div style="height:155px;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;background:#f8fafc;color:var(--text-muted);font-size:0.86rem;">{{ __('cms.gallery.file_missing') }}</div>
+                            @endif
                             <div style="padding:12px;flex:1;display:flex;flex-direction:column;gap:6px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                                     <strong>{{ $item->title }}</strong>

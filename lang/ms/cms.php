@@ -1211,6 +1211,7 @@ return [
     ],
 
     'gallery' => [
+        'file_missing' => 'Fail gambar tidak dijumpai. Muat naik semula atau pilih gambar lain.',
         'image_invalid' => 'Alamat imej itu tidak boleh digunakan. Pilih imej dari Pustaka Media atau tampal pautan penuh https://.',
         'category_example' => 'Penjenamaan',
         'image_url_placeholder' => '/uploads/... atau pilih dari Pustaka Media',

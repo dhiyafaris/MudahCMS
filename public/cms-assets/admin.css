@@ -1585,10 +1585,16 @@ button:active:not(:disabled),
     scale: 0.97;
 }
 
-/* While the phone menu or a dialog is open, the page behind it stays still */
-html:has(.admin-sidebar.is-open),
+/* While the phone menu or a dialog is open, the page behind it stays still. The menu lock only
+   applies where the menu slides in: turn a tablet past 960px with the menu open and the page scrolls. */
 html:has(.admin-modal-backdrop:not([hidden])) {
     overflow: hidden;
+}
+
+@media (max-width: 960px) {
+    html:has(.admin-sidebar.is-open) {
+        overflow: hidden;
+    }
 }
 
 .admin-modal-backdrop {

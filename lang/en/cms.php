@@ -1211,6 +1211,7 @@ return [
     ],
 
     'gallery' => [
+        'file_missing' => 'Photo file not found. Upload it again or choose another image.',
         'image_invalid' => 'That image address can\'t be used. Pick an image from the Media Library or paste a full https:// link.',
         'category_example' => 'Branding',
         'image_url_placeholder' => '/uploads/... or pick from Media Library',

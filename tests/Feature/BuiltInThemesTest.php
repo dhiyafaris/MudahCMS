@@ -400,6 +400,17 @@ class BuiltInThemesTest extends TestCase
         $this->get(route('news.index'))->assertOk()->assertDontSee('deleted-before-this-test.jpg');
     }
 
+    public function test_an_upload_on_another_domain_is_never_treated_as_missing(): void
+    {
+        // Content copied from an old domain: its files are not on this disk, but may still load.
+        $this->assertFalse(Cms::uploadIsMissing('https://old-domain.example/uploads/2026/12/photo.jpg'));
+        $this->assertFalse(Cms::uploadIsMissing('//old-domain.example/uploads/2026/12/photo.jpg'));
+        // The same file on this site's own address is checked.
+        $own = rtrim((string) config('app.url'), '/').'/uploads/2026/12/not-on-this-disk.jpg';
+        $this->assertTrue(Cms::uploadIsMissing($own));
+        $this->assertTrue(Cms::uploadIsMissing('/uploads/2026/12/not-on-this-disk.jpg'));
+    }
+
     public function test_shop_and_gallery_photos_whose_file_was_deleted_are_not_shown_broken(): void
     {
         $this->seed();
