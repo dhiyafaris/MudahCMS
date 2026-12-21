@@ -270,7 +270,7 @@ class SectionRenderer
         $name = trim((string) ($d['name'] ?? Cms::setting('site_title', 'Website')));
         $badge = trim((string) ($d['badge'] ?? ''));
         $bio = (string) ($d['bio'] ?? '');
-        $initial = strtoupper(substr($name, 0, 1) ?: 'M');
+        $initial = mb_strtoupper(mb_substr($name, 0, 1)) ?: 'M';
 
         $avatarHtml = $avatar !== ''
             ? '<img src="'.e($avatar).'" alt="'.e(self::altText($avatar, $name)).'" class="mc-profile-avatar">'

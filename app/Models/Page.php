@@ -102,7 +102,8 @@ class Page extends Model
 
     public function featuredImageUrl(): ?string
     {
-        if (! $this->featured_image) {
+        // A deleted file shows as a broken image, so the page goes without one instead
+        if (! $this->featured_image || Cms::uploadIsMissing($this->featured_image)) {
             return null;
         }
 

@@ -186,6 +186,14 @@ class Cms
         return Str::startsWith($path, 'uploads/') && ! str_contains($path, '..') ? $path : null;
     }
 
+    /** True when the address points into this site's uploads folder but the file is no longer there. */
+    public static function uploadIsMissing(string $url): bool
+    {
+        $path = self::uploadPath($url);
+
+        return $path !== null && ! is_file(public_path($path));
+    }
+
     public static function image(string $key, string $default = ''): string
     {
         $blocks = self::allBlocks();

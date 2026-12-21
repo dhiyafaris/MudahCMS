@@ -366,4 +366,35 @@ class BuiltInThemesTest extends TestCase
         }
         $this->fail('Expected the built-in theme to be refused.');
     }
+
+    public function test_footer_text_in_other_scripts_is_cut_whole_and_links_are_kept(): void
+    {
+        $label = str_repeat('会员登记表格与年度会费缴付说明', 7);
+        ThemeManager::saveFooterConfig(array_merge(ThemeManager::getFooterConfig(), [
+            'links' => [['label' => $label, 'url' => 'https://example.org/form']],
+            'description' => str_repeat('本会为非营利团体，所有捐款均可扣税。', 30),
+        ]));
+        Cms::flushMemoryCache();
+
+        $description = (string) Cms::setting('footer_description');
+        $this->assertTrue(mb_check_encoding($description, 'UTF-8'));
+        $this->assertSame(400, mb_strlen($description));
+
+        $links = json_decode((string) Cms::setting('footer_links'), true);
+        $this->assertCount(1, $links);
+        $this->assertSame(mb_substr($label, 0, 80), $links[0]['label']);
+    }
+
+    public function test_a_post_whose_image_file_was_deleted_shows_no_broken_image(): void
+    {
+        $this->seed();
+        Cms::setSetting('active_theme', 'editorial', 'design');
+        Cms::flushMemoryCache();
+        $post = Post::query()->published()->firstOrFail();
+        $post->forceFill(['featured_image' => '/uploads/2026/12/deleted-before-this-test.jpg'])->save();
+
+        $this->assertNull($post->featuredImageUrl());
+        $this->get($post->publicUrl())->assertOk()->assertDontSee('deleted-before-this-test.jpg');
+        $this->get(route('news.index'))->assertOk()->assertDontSee('deleted-before-this-test.jpg');
+    }
 }

@@ -28,6 +28,13 @@ class SeoAndAccessibilityTest extends TestCase
 
     public function test_posts_carry_share_tags_and_article_json_ld(): void
     {
+        // A missing upload is left out of the page, so the cover has to exist
+        $cover = public_path('uploads/2026/12/cover.jpg');
+        if (! is_file($cover)) {
+            File::ensureDirectoryExists(dirname($cover));
+            File::put($cover, 'jpg');
+            $this->beforeApplicationDestroyed(fn () => File::delete($cover));
+        }
         $post = Post::query()->published()->firstOrFail();
         $post->forceFill(['featured_image' => '/uploads/2026/12/cover.jpg', 'title' => 'Kopi </script><script>alert(1)</script>'])->save();
 

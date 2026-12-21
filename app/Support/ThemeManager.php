@@ -427,8 +427,8 @@ class ThemeManager
                     continue;
                 }
                 $cleanLinks[] = [
-                    'label' => substr($label, 0, 80),
-                    'url' => substr($url, 0, 500),
+                    'label' => mb_substr($label, 0, 80),
+                    'url' => mb_substr($url, 0, 500),
                     'new_tab' => ! empty($row['new_tab']),
                 ];
             }
@@ -441,8 +441,8 @@ class ThemeManager
                     continue;
                 }
                 $cleanLinks[] = [
-                    'label' => substr($label, 0, 80),
-                    'url' => substr($url, 0, 500),
+                    'label' => mb_substr($label, 0, 80),
+                    'url' => mb_substr($url, 0, 500),
                     'new_tab' => ! empty($rawNewTabs[$i]),
                 ];
                 if (count($cleanLinks) >= 20) {
@@ -454,9 +454,9 @@ class ThemeManager
         Cms::setSetting('footer_logo_mode', $logoMode, 'design');
         Cms::setSetting('footer_logo_url', $logoUrl, 'design');
         Cms::setSetting('footer_logo_height', (string) $logoHeight, 'design');
-        Cms::setSetting('footer_description', substr($description, 0, 400), 'design');
+        Cms::setSetting('footer_description', mb_substr($description, 0, 400), 'design');
         if ($copyright !== '') {
-            Cms::setSetting('footer_text', substr($copyright, 0, 255), 'general');
+            Cms::setSetting('footer_text', mb_substr($copyright, 0, 255), 'general');
         }
         Cms::setSetting('footer_links', json_encode($cleanLinks, JSON_UNESCAPED_SLASHES), 'design');
         Cms::setSetting('footer_show_auto_nav', ! empty($input['show_auto_nav']) ? '1' : '0', 'design');
@@ -1490,7 +1490,7 @@ HTML;
             'show_whatsapp_in_nav' => Cms::menuShowsWhatsapp() && $whatsappUrl !== '',
             'site' => [
                 'title' => $siteTitle,
-                'initial' => strtoupper(substr($siteTitle, 0, 1)),
+                'initial' => mb_strtoupper(mb_substr($siteTitle, 0, 1)),
                 'favicon' => Cms::faviconHref($siteTitle),
                 'tagline' => (string) Cms::setting('site_tagline', ''),
                 'logo' => $siteLogoUrl,
