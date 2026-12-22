@@ -86,6 +86,7 @@ class DatabaseSeeder extends Seeder
             [
                 'slug' => 'welcome-to-our-new-website',
                 'title' => 'Welcome to Our New Website',
+                'category' => 'Updates',
                 'excerpt' => 'We have launched a faster, cleaner, mobile-friendly website so clients can reach us and read updates effortlessly.',
                 'body' => '<p>We are excited to share our redesigned website with all our customers and partners. Every page has been crafted for speed, readability, and ease of use on both desktop and mobile devices.</p><h2>What Is New?</h2><ul><li><strong>Faster loading times</strong> with clean HTML and zero unnecessary scripts.</li><li><strong>Direct WhatsApp contact</strong> right from the navigation bar and footer.</li><li><strong>Regular news &amp; announcements</strong> so you never miss an update.</li></ul><p>Thank you for your continued support. Feel free to reach out to our team if you have any questions!</p>',
                 'featured_image' => '/theme-assets/starter/images/sample-news-1.svg',
@@ -98,6 +99,7 @@ class DatabaseSeeder extends Seeder
             [
                 'slug' => 'how-to-keep-your-business-online-reliable',
                 'title' => 'How to Keep Your Business Website Fast and Reliable',
+                'category' => 'Guides',
                 'excerpt' => 'Simple habits that keep your company website secure, easy to update, and stress-free all year round.',
                 'body' => '<p>A dependable business website does not need dozens of heavy plugins. Keeping your content clear, images optimized, and backups regular ensures your site stays online when customers look for you.</p><h3>Three Practical Tips</h3><ol><li>Keep headlines clear and direct so visitors know what you offer in seconds.</li><li>Update your news and announcements regularly to show an active business.</li><li>Keep your phone number and WhatsApp link easy to find on every page.</li></ol><blockquote><p>Simplicity is the ultimate sophistication — especially for websites your whole team needs to manage.</p></blockquote>',
                 'featured_image' => '/theme-assets/starter/images/sample-news-2.svg',
@@ -110,6 +112,7 @@ class DatabaseSeeder extends Seeder
             [
                 'slug' => 'upcoming-promotion-announcement-draft',
                 'title' => 'Upcoming Year-End Announcement (Draft Sample)',
+                'category' => 'Updates',
                 'excerpt' => 'This is a draft article visible only inside the Admin Panel until you click Publish.',
                 'body' => '<p>This draft demonstrates how editors can prepare announcements ahead of time before publishing them to the public website.</p>',
                 'featured_image' => null,

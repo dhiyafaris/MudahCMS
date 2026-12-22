@@ -52,10 +52,9 @@ class AiThemeSpec
                 'loops' => '{{#each items}} ... {{else}} ... {{/each}} (supports @index, @number, @first, @last)',
                 'helpers' => [
                     "theme_asset('css/style.css')" => 'Resolves URL to public/theme-assets/<slug>/...',
-                    "cms.text('key', 'Default text')" => 'Inline-editable plain text (quoted string args only)',
-                    "{{{ cms.richtext('key', '<p>Default</p>') }}}" => 'Inline-editable sanitized HTML',
-                    "cms.image('key', '/theme-assets/starter/images/hero-placeholder.svg')" => 'Inline-swappable image URL',
-                    "{{{ cms.attr('key', 'text', 'Label', 'group') }}}" => 'Outputs data-cms attributes when admin is logged in',
+                    "cms.text('key', 'Default text')" => 'Plain text (quoted string args only)',
+                    "{{{ cms.richtext('key', '<p>Default</p>') }}}" => 'Sanitized HTML',
+                    "cms.image('key', '/theme-assets/starter/images/hero-placeholder.svg')" => 'Image URL',
                     "{{{ addon('contact-form') }}}" => 'Renders an enabled Zero-PHP Add-on',
                     "lang('cms.front.home')" => 'Localized UI label',
                 ],

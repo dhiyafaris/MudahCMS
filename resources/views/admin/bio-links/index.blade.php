@@ -23,19 +23,19 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label" for="title">{{ __('cms.bio_links.field_title') }}</label>
-                        <input id="title" type="text" name="title" value="{{ old('title') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => __('cms.bio_links.title_example')]) }}" required>
+                        <input id="title" type="text" name="title" value="{{ $editingId ? '' : old('title') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => __('cms.bio_links.title_example')]) }}" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="url">{{ __('cms.bio_links.field_url') }}</label>
-                        <input id="url" type="text" name="url" value="{{ old('url') }}" class="form-control" placeholder="https://wa.me/60123456789" required>
+                        <input id="url" type="text" name="url" value="{{ $editingId ? '' : old('url') }}" class="form-control" placeholder="https://wa.me/60123456789" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="subtitle">{{ __('cms.bio_links.field_subtitle') }}</label>
-                        <input id="subtitle" type="text" name="subtitle" value="{{ old('subtitle') }}" class="form-control" placeholder="{{ __('cms.bio_links.subtitle_example') }}">
+                        <input id="subtitle" type="text" name="subtitle" value="{{ $editingId ? '' : old('subtitle') }}" class="form-control" placeholder="{{ __('cms.bio_links.subtitle_example') }}">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="icon">{{ __('cms.bio_links.field_icon') }}</label>
-                        <input id="icon" type="text" name="icon" value="{{ old('icon') }}" class="form-control" placeholder="message, globe, bag, link" maxlength="20">
+                        <input id="icon" type="text" name="icon" value="{{ $editingId ? '' : old('icon') }}" class="form-control" placeholder="message, globe, bag, link" maxlength="20">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="button_style">{{ __('cms.bio_links.field_style') }}</label>
@@ -47,7 +47,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="sort_order">{{ __('cms.bio_links.field_order') }}</label>
-                        <input id="sort_order" type="number" name="sort_order" value="{{ old('sort_order', $links->count() + 1) }}" class="form-control" min="0">
+                        <input id="sort_order" type="number" name="sort_order" value="{{ $editingId ? $links->count() + 1 : old('sort_order', $links->count() + 1) }}" class="form-control" min="0">
                     </div>
                 </div>
                 <input type="hidden" name="is_active" value="1">
@@ -79,6 +79,7 @@
                     </thead>
                     <tbody>
                         @foreach($links as $link)
+                            @php($isEditing = $editingId === $link->id)
                             <tr>
                                 <td>{{ $link->sort_order }}</td>
                                 <td>
@@ -86,6 +87,29 @@
                                     @if($link->subtitle)
                                         <div style="font-size:0.84rem;color:var(--text-muted);">{{ $link->subtitle }}</div>
                                     @endif
+                                    <details style="margin-top:6px;" @if($isEditing) open @endif>
+                                        <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--primary);">{{ __('cms.common.edit') }}</summary>
+                                        <form method="POST" action="{{ route('admin.bio-links.update', $link) }}" style="margin-top:10px;display:grid;gap:8px;min-width:220px;">
+                                            @csrf
+                                            @method('PUT')
+                                            <input type="hidden" name="editing" value="{{ $link->id }}">
+                                            <input type="text" name="title" value="{{ $isEditing ? old('title') : $link->title }}" class="form-control" maxlength="140" required aria-label="{{ __('cms.bio_links.field_title') }}" placeholder="{{ __('cms.bio_links.field_title') }}">
+                                            <input type="text" name="url" value="{{ $isEditing ? old('url') : $link->url }}" class="form-control" maxlength="500" required aria-label="{{ __('cms.bio_links.field_url') }}" placeholder="{{ __('cms.bio_links.field_url') }}">
+                                            <input type="text" name="subtitle" value="{{ $isEditing ? old('subtitle') : $link->subtitle }}" class="form-control" maxlength="180" aria-label="{{ __('cms.bio_links.field_subtitle') }}" placeholder="{{ __('cms.bio_links.field_subtitle') }}">
+                                            <input type="text" name="icon" value="{{ $isEditing ? old('icon') : $link->icon }}" class="form-control" maxlength="20" aria-label="{{ __('cms.bio_links.field_icon') }}" placeholder="{{ __('cms.bio_links.field_icon') }}">
+                                            <select name="button_style" class="form-select" aria-label="{{ __('cms.bio_links.field_style') }}">
+                                                @foreach(['default', 'highlight', 'outline'] as $style)
+                                                    <option value="{{ $style }}" @selected(($isEditing ? old('button_style') : $link->button_style) === $style)>{{ __('cms.bio_links.style_'.$style) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <input type="number" name="sort_order" value="{{ $isEditing ? old('sort_order') : $link->sort_order }}" class="form-control" min="0" max="9999" aria-label="{{ __('cms.bio_links.field_order') }}">
+                                            <label class="form-check" style="margin:0;font-size:13px;">
+                                                <input type="checkbox" name="is_active" value="1" @checked($isEditing ? old('is_active') : $link->is_active)>
+                                                <span>{{ __('cms.status.active') }}</span>
+                                            </label>
+                                            <button type="submit" class="btn btn-primary btn-sm">{{ __('cms.common.save') }}</button>
+                                        </form>
+                                    </details>
                                 </td>
                                 <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                     <a href="{{ \App\Support\Cms::siteHref($link->url) }}" target="_blank" rel="noopener">{{ $link->url }}</a>

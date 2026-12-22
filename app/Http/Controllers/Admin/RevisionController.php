@@ -41,6 +41,7 @@ class RevisionController extends Controller
         return view('admin.revisions.index', [
             'revisions' => $query->paginate(20)->withQueryString(),
             'selectedType' => $type,
+            'hasBlockRevisions' => Revision::query()->where('resource_type', Revision::TYPE_BLOCK)->exists(),
         ]);
     }
 

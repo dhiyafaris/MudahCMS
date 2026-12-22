@@ -65,6 +65,11 @@
                     <div class="form-group">
                         <label class="form-label" for="ai_model">{{ __('cms.ai.field_model') }}</label>
                         <input id="ai_model" type="text" name="ai_model" value="{{ old('ai_model', $aiConfig['model']) }}" class="form-control" required>
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;">
+                            <button type="button" id="ai-models-btn" class="btn btn-secondary btn-sm" data-url="{{ route('admin.ai-themes.models') }}">{{ __('cms.ai.models_btn') }}</button>
+                            <span id="ai-models-status" class="form-help" role="status" style="margin:0;overflow-wrap:anywhere;"></span>
+                        </div>
+                        <select id="ai-models-list" class="form-select" style="margin-top:8px;" aria-label="{{ __('cms.ai.models_choose') }}" hidden></select>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="ai_api_key">{{ __('cms.ai.field_api_key') }}</label>
@@ -713,6 +718,68 @@
                 if (defModel) {
                     modelInput.value = defModel;
                 }
+            });
+        }
+
+        // Ask the provider which models it offers today
+        var modelsBtn = document.getElementById('ai-models-btn');
+        var modelsList = document.getElementById('ai-models-list');
+        var modelsStatus = document.getElementById('ai-models-status');
+        if (modelsBtn && modelsList && providerSelect && modelInput) {
+            var request = 0;
+            var resetModels = function () {
+                request++;
+                modelsList.hidden = true;
+                modelsStatus.textContent = '';
+                modelsBtn.disabled = false;
+            };
+            providerSelect.addEventListener('change', resetModels);
+            modelsBtn.addEventListener('click', async function () {
+                resetModels();
+                var mine = request;
+                modelsBtn.disabled = true;
+                modelsStatus.textContent = @json(__('cms.ai.models_loading'));
+                var message = '';
+                try {
+                    var body = new FormData();
+                    ['ai_provider', 'ai_api_key', 'ai_base_url'].forEach(function (id) {
+                        body.append(id, document.getElementById(id).value);
+                    });
+                    var res = await fetch(modelsBtn.dataset.url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': modelsBtn.form.querySelector('[name=_token]').value },
+                        body: body
+                    });
+                    var data = await res.json();
+                    if (mine !== request) return;
+                    if (!res.ok) {
+                        message = data.message || @json(__('cms.ai.models_failed'));
+                    } else if (!data.models.length) {
+                        message = @json(__('cms.ai.models_none'));
+                    } else {
+                        var recommended = providerSelect.options[providerSelect.selectedIndex].getAttribute('data-default-model');
+                        modelsList.replaceChildren(new Option(@json(__('cms.ai.models_choose')), ''));
+                        data.models.forEach(function (id) {
+                            modelsList.add(new Option(id === recommended ? id + ' ' + @json(__('cms.ai.models_recommended')) : id, id));
+                        });
+                        modelsList.value = data.models.indexOf(modelInput.value) === -1 ? '' : modelInput.value;
+                        modelsList.hidden = false;
+                        if (modelsList.value === '') {
+                            message = @json(__('cms.ai.models_current_missing')).replace(':model', function () { return modelInput.value; });
+                        }
+                    }
+                } catch (_) {
+                    if (mine !== request) return;
+                    message = @json(__('cms.ai.models_failed'));
+                }
+                modelsStatus.textContent = message;
+                modelsBtn.disabled = false;
+            });
+            modelsList.addEventListener('change', function () {
+                if (modelsList.value === '') return;
+                modelInput.value = modelsList.value;
+                modelInput.dispatchEvent(new Event('input', { bubbles: true }));
+                modelsStatus.textContent = @json(__('cms.ai.models_picked'));
             });
         }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ContentBlock;
 use App\Models\Media;
 use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
@@ -45,6 +46,7 @@ class SystemController extends Controller
                 'uploads_count' => Media::count(),
                 'admin_path' => '/'.SecurityService::resolveAdminPrefix(),
             ],
+            'hasSavedBlocks' => ContentBlock::query()->exists(),
             'canBackupSqlite' => $dbPath !== null && File::isFile($dbPath),
             'savedBackups' => BackupManager::list(),
             'imageCopies' => ImageVariants::supported() ? ['missing' => ImageVariants::missingCount()] : null,

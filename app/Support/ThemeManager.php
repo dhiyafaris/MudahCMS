@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Support\Security\Csp;
+use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -1082,7 +1083,9 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return Cms::rebaseHtml(self::renderWithTheme($active, $templateName, $pageContext, $isPreview));
+            $html = Cms::rebaseHtml(self::renderWithTheme($active, $templateName, $pageContext, $isPreview));
+
+            return $isPreview ? self::keepPreviewOnLinks($html, $active) : $html;
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering [{$templateName}]: ".$e->getMessage());
 
@@ -1107,7 +1110,9 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return Cms::rebaseHtml(self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview));
+            $html = Cms::rebaseHtml(self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview));
+
+            return $isPreview ? self::keepPreviewOnLinks($html, $active) : $html;
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering built page: ".$e->getMessage());
 
@@ -1537,6 +1542,47 @@ HTML;
         ];
     }
 
+    /**
+     * Carry ?preview_theme= along on links to the site's own pages, so a preview lasts past the first click.
+     * Other sites, the admin, files and the preview bar's exit link stay as they are.
+     */
+    private static function keepPreviewOnLinks(string $html, string $slug): string
+    {
+        $skip = [SecurityService::resolveAdminPrefix(), 'admin', 'login', 'logout', 'go', 'uploads', 'storage', 'theme-assets', 'cms-assets', 'cms-forms', 'cms-shop'];
+
+        return (string) preg_replace_callback(
+            '/(<a\s(?:[^>]*?\s)?href=)(["\'])([^"\']+)\2(?![^>]*data-cms-exit-preview)/i',
+            function (array $m) use ($slug, $skip): string {
+                $url = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5);
+                $parts = parse_url($url);
+                if ($parts === false || str_starts_with($url, '#')
+                    || ! in_array($parts['scheme'] ?? 'http', ['http', 'https'], true)
+                    || (isset($parts['host']) && strcasecmp($parts['host'], request()->getHost()) !== 0)
+                    || (isset($parts['port']) && $parts['port'] !== request()->getPort())
+                    || str_contains($parts['query'] ?? '', 'preview_theme=')) {
+                    return $m[0];
+                }
+
+                $path = $parts['path'] ?? '/';
+                $base = Cms::sitePath();
+                if ($base !== '' && $path !== $base && ! str_starts_with($path, $base.'/')) {
+                    return $m[0];
+                }
+
+                $path = ltrim(substr($path, strlen($base)), '/');
+                if (in_array(Str::before($path, '/'), $skip, true) || pathinfo($path, PATHINFO_EXTENSION) !== '') {
+                    return $m[0];
+                }
+
+                [$address, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+                $address .= (str_contains($address, '?') ? '&' : '?').'preview_theme='.$slug;
+
+                return $m[1].$m[2].e($address.($fragment === null ? '' : '#'.$fragment)).$m[2];
+            },
+            $html
+        );
+    }
+
     private static function buildPreviewBanner(string $slug): string
     {
         $csrf = csrf_token();
@@ -1545,17 +1591,21 @@ HTML;
         $studioUrl = route('admin.ai-themes.index');
         $safeSlug = e($slug);
         $eyeSvg = Icons::svg('eye', 15);
+        $notice = str_replace(':theme', '<strong>'.$safeSlug.'</strong>', e(__('cms.studio.preview_bar_notice')));
+        $publishLabel = e(__('cms.studio.preview_bar_publish'));
+        $studioLabel = e(__('cms.nav.ai_studio'));
+        $exitLabel = e(__('cms.studio.preview_bar_exit'));
 
         return <<<HTML
 <div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
-    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
+    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} <span>{$notice}</span></span>
     <span style="display:inline-flex;align-items:center;gap:8px;">
         <form method="POST" action="{$activateUrl}" style="margin:0;">
             <input type="hidden" name="_token" value="{$csrf}">
-            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">Publish Theme Live</button>
+            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">{$publishLabel}</button>
         </form>
-        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">AI Studio</a>
-        <a href="{$exitUrl}" style="color:#fca5a5;text-decoration:none;padding:6px 10px;">Exit Preview &times;</a>
+        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">{$studioLabel}</a>
+        <a href="{$exitUrl}" data-cms-exit-preview style="color:#fca5a5;text-decoration:none;padding:6px 10px;">{$exitLabel} &times;</a>
     </span>
 </div>
 HTML;

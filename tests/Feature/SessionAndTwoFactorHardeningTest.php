@@ -152,14 +152,6 @@ class SessionAndTwoFactorHardeningTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_inline_editor_api_requires_mandatory_two_factor(): void
-    {
-        Cms::setSetting('security_require_2fa', '1', 'security');
-        Cms::flushMemoryCache();
-
-        $this->actingAs($this->editor)->getJson('/cms-api/media')->assertForbidden();
-    }
-
     public function test_guests_are_not_sent_to_the_login_page_from_public_urls(): void
     {
         $this->post('/logout')->assertRedirect(url('/'));

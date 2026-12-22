@@ -317,12 +317,7 @@ class SafeTemplateEngine
 
             'cms.image' => e($this->resolveCmsImage($args[0] ?? '', $args[1] ?? '')),
 
-            'cms.attr' => (string) Cms::attr(
-                $args[0] ?? '',
-                $args[1] ?? 'text',
-                $args[2] ?? null,
-                $args[3] ?? null
-            ),
+            'cms.attr' => '', // the old click-to-edit hook; kept so older themes still render
 
             'cms.setting' => e(in_array($args[0] ?? '', self::PUBLIC_SETTING_KEYS, true)
                 ? (string) Cms::setting($args[0], $args[1] ?? '')

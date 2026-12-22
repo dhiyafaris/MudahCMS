@@ -221,28 +221,6 @@ class Cms
         return $user !== null && (bool) $user->is_active;
     }
 
-    public static function attr(string $key, string $type = 'text', ?string $label = null, ?string $pageGroup = null): HtmlString
-    {
-        if (! self::canInlineEdit()) {
-            return new HtmlString('');
-        }
-
-        $safeKey = e($key);
-        $safeType = e($type);
-        $group = $pageGroup ?: Str::before($key, '.');
-        $readableLabel = $label ?: Str::headline(Str::after($key, '.'));
-
-        return new HtmlString(
-            sprintf(
-                'data-cms="%s" data-cms-type="%s" data-cms-label="%s" data-cms-group="%s"',
-                $safeKey,
-                $safeType,
-                e($readableLabel),
-                e($group ?: 'general')
-            )
-        );
-    }
-
     public static function activeTheme(): string
     {
         $configured = (string) self::setting('active_theme', config('cms.default_theme', 'starter'));

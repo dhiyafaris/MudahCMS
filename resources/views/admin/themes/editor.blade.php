@@ -88,7 +88,6 @@
                     <div><code>@{{ site.title }}</code> — {{ __('cms.studio.tag_site_title') }}</div>
                     <div><code>@{{ cms.text('key', 'Default') }}</code> — {{ __('cms.studio.tag_inline_text') }}</div>
                     <div><code>@{{{ cms.richtext('key', '&lt;p&gt;...&lt;/p&gt;') }}}</code> — {{ __('cms.studio.tag_rich_text') }}</div>
-                    <div><code>@{{{ cms.attr('key', 'text', 'Label') }}}</code> — {{ __('cms.studio.tag_edit_hook') }}</div>
                     <div><code>@{{ cms.image('key', 'images/hero.svg') }}</code> — {{ __('cms.studio.tag_image') }}</div>
                     <div><code>@{{{ addon('contact-form') }}}</code> — {{ __('cms.studio.tag_addon') }}</div>
                     <div><code>@{{#each latest_posts}} ... @{{/each}}</code> — {{ __('cms.studio.tag_loop_posts') }}</div>

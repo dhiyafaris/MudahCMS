@@ -30,6 +30,7 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 **Theme check**
 - Activating a theme whose blog list, article or page would come out empty for visitors now asks you to confirm first, on the Themes page and in AI Studio. The theme list in Settings won't switch to such a theme and points you to the Themes page.
 - AI Studio and AI connectors save such a theme as a draft instead of publishing it, and can't change the live theme in a way that empties one of its pages.
+- **AI Studio** can list the models your provider offers today. Click **Show available models** in the provider settings and choose one.
 - **AI Studio** asks the AI once more to fix any theme-check problems, and keeps the new answer only if it has fewer problems.
 - The AI guides for themes and add-ons now say to set a text colour wherever they set a background, so add-ons stay readable on light and dark themes.
 
@@ -61,6 +62,13 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - AI Studio and AI connectors show edits to the live theme as published.
 - The Contact Form keeps dark text on its white card when the theme is dark.
 - Gallery cards use the theme's font.
+- **AI Studio:** the default models for Claude, OpenAI, OpenRouter and Groq were retired or about to be, and are replaced. When a provider no longer has the model you saved, AI Studio switches to our default and tries again, as it already did for Gemini. Long answers get more time.
+- **Theme preview** stays on when you click links on your site, and its bar is translated.
+- **Bio links** can be edited.
+- Typing a new quantity for a product that ran out puts it back on sale.
+- Loading the blog layout no longer puts your own uncategorised posts into sample categories.
+- The Page Builder's phone **Preview** button no longer shows on desktop.
+- What was left of the old click-to-edit feature is gone, including its upload and save addresses. Text saved with it still shows, and **System & Backup** links to it when a site has some.
 
 ### v1.1.6 — Full Audit: Security, Updates & Fixes
 
@@ -251,6 +259,7 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 **Semakan tema**
 - Mengaktifkan tema yang senarai blog, artikel atau halamannya akan kosong kepada pelawat kini meminta pengesahan dahulu, di halaman Tema dan dalam Studio AI. Senarai tema dalam Tetapan tidak akan bertukar kepada tema sebegitu dan menunjukkan anda ke halaman Tema.
 - Studio AI dan penyambung AI menyimpan tema sebegitu sebagai draf dan tidak menerbitkannya, dan tidak boleh mengubah tema aktif sehingga salah satu halamannya kosong.
+- **Studio AI** boleh menyenaraikan model yang ditawarkan penyedia anda sekarang. Klik **Tunjuk model yang ada** dalam tetapan penyedia dan pilih satu.
 - **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
 - Panduan AI untuk tema dan add-on kini meminta warna teks ditetapkan di mana-mana latar belakang ditetapkan, supaya add-on kekal mudah dibaca pada tema cerah dan gelap.
 
@@ -282,6 +291,13 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - Studio AI dan penyambung AI menunjukkan suntingan pada tema aktif sebagai sudah diterbitkan.
 - Borang Hubungi mengekalkan teks gelap pada kad putihnya apabila tema gelap.
 - Kad galeri menggunakan fon tema.
+- **Studio AI:** model lalai untuk Claude, OpenAI, OpenRouter dan Groq sudah atau hampir ditamatkan, dan telah diganti. Apabila penyedia tidak lagi mempunyai model yang anda simpan, Studio AI bertukar kepada model lalai kami dan mencuba semula, seperti yang sudah dilakukan untuk Gemini. Jawapan panjang diberi lebih masa.
+- **Pratonton tema** kekal apabila anda klik pautan di laman anda, dan barnya sudah diterjemah.
+- **Pautan bio** boleh disunting.
+- Menaip bilangan baharu untuk produk yang sudah habis membolehkannya ditempah semula.
+- Memuatkan susunan blog tidak lagi memasukkan artikel anda yang tiada kategori ke dalam kategori contoh.
+- Butang **Pratonton** untuk telefon dalam Pembina Halaman tidak lagi muncul di desktop.
+- Baki ciri klik-untuk-sunting lama sudah dibuang, termasuk alamat muat naik dan simpannya. Teks yang disimpan dengannya masih dipaparkan, dan **Sistem & Sandaran** memberi pautan kepadanya jika laman ada teks itu.
 
 ### v1.1.6 — Audit Penuh: Keselamatan, Kemas Kini & Pembaikan
 

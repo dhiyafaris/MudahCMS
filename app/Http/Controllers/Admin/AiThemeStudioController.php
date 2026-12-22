@@ -13,11 +13,13 @@ use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -54,6 +56,26 @@ class AiThemeStudioController extends Controller
             'apiBaseUrl' => url('/api/ai/v1'),
             'mcpEndpoint' => url('/api/ai/v1/mcp'),
         ]);
+    }
+
+    /** The provider's current models, for the "Show available models" button. */
+    public function models(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ai_provider' => ['required', Rule::in(array_keys(AiThemeClient::providers()))],
+            'ai_base_url' => ['nullable', 'url', 'max:300'],
+            'ai_api_key' => ['nullable', 'string', 'max:400'],
+        ]);
+
+        try {
+            return response()->json(['models' => AiThemeClient::availableModels(
+                $validated['ai_provider'],
+                $validated['ai_api_key'] ?? null,
+                $validated['ai_base_url'] ?? null
+            )]);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function saveProvider(Request $request): RedirectResponse

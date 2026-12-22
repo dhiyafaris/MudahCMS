@@ -84,6 +84,14 @@ class ProductController extends Controller
         $data = $this->validateProduct($request, $product);
         $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
 
+        // Typing a new quantity for a product that ran out puts it back on sale. One marked "Out of Stock"
+        // by hand while it still had stock stays that way.
+        if ((int) $product->stock_qty === 0 && (int) $data['stock_qty'] > 0
+            && $product->stock_status === Product::STOCK_OUT_OF_STOCK
+            && $data['stock_status'] === Product::STOCK_OUT_OF_STOCK) {
+            $data['stock_status'] = Product::stockStatusFor((int) $data['stock_qty']);
+        }
+
         $product->update($data);
 
         return redirect()

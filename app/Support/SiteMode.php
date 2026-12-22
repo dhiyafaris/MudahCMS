@@ -446,7 +446,7 @@ class SiteMode
                     'title' => 'Welcome to Our New Website',
                     'category' => 'Updates',
                     'excerpt' => 'We launched a fast, clean, mobile-friendly website so visitors can explore our services and reach us effortlessly.',
-                    'body' => '<p>Welcome! Every section on this site can be updated directly from the Admin Panel or using <strong>Edit Website Live</strong>.</p><p>Feel free to replace or delete this sample article anytime.</p>',
+                    'body' => '<p>Welcome! Every section on this site can be updated directly in the Admin Panel.</p><p>Feel free to replace or delete this sample article anytime.</p>',
                     'featured_image' => '/theme-assets/starter/images/sample-news-1.svg',
                     'status' => Post::STATUS_PUBLISHED,
                     'published_at' => now()->subDays(2),
@@ -467,15 +467,6 @@ class SiteMode
 
             foreach ($starterPosts as $row) {
                 Post::create($row);
-            }
-        }
-
-        if ($mode === self::MODE_BLOG && Schema::hasTable('posts')) {
-            // Backfill sample categories on uncategorized seeded posts so Blog category filters shine immediately
-            $uncategorized = Post::query()->whereNull('category')->orderBy('id')->get();
-            $sampleCategories = ['Guides', 'Updates', 'Tips'];
-            foreach ($uncategorized as $idx => $post) {
-                $post->update(['category' => $sampleCategories[$idx % count($sampleCategories)]]);
             }
         }
 

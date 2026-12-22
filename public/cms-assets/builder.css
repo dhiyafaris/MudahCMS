@@ -547,11 +547,11 @@ html, body {
 .b-toast.is-error { background: var(--b-danger); }
 
 /* Mobile Studio Mode */
-.builder-mobile-toggle { display: none; }
+.b-btn.builder-mobile-toggle { display: none; }
 
 @media (max-width: 900px) {
     .builder-top-center { display: none; }
-    .builder-mobile-toggle { display: inline-flex; }
+    .b-btn.builder-mobile-toggle { display: inline-flex; }
     .builder-workspace { position: relative; }
     .builder-sidebar {
         position: absolute;

@@ -16,6 +16,8 @@ class BioLinkController extends Controller
     {
         return view('admin.bio-links.index', [
             'links' => BioLink::query()->orderBy('sort_order')->orderBy('id')->get(),
+            // Set when an edit was refused: that link's form opens again with what was typed.
+            'editingId' => (int) old('editing'),
         ]);
     }
 

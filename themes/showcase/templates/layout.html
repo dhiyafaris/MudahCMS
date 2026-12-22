@@ -68,7 +68,7 @@
             {{#if footer.has_custom_description}}
                 <p class="footer-desc">{{ footer.description }}</p>
             {{else}}
-                <p class="footer-desc" {{{ cms.attr('footer.about', 'text', 'Footer Description', 'footer') }}}>
+                <p class="footer-desc">
                     {{ cms.text('footer.about', 'Photographs, commissions and prints. Get in touch to book a session.') }}
                 </p>
             {{/if}}

@@ -168,16 +168,10 @@ class DesignAndEditorEnhancementsTest extends TestCase
         $this->assertStringNotContainsString('onerror', $clean);
         $this->assertStringNotContainsString('<script>', $clean);
 
-        // Save via inline API endpoint
-        $this->actingAs($editor)->patchJson('/cms-api/blocks', [
-            'blocks' => [
-                [
-                    'key' => 'home.hero_subtitle',
-                    'type' => ContentBlock::TYPE_RICHTEXT,
-                    'content' => '<p style="text-align: center;">Line 1</p><p>Line 2</p>',
-                ],
-            ],
-        ])->assertOk();
+        ContentBlock::create([
+            'key' => 'home.hero_subtitle', 'type' => ContentBlock::TYPE_RICHTEXT, 'page_group' => 'home',
+            'content' => ContentBlock::sanitizeContent(ContentBlock::TYPE_RICHTEXT, '<p style="text-align: center;">Line 1</p><p>Line 2</p>'),
+        ]);
 
         Cms::flushMemoryCache();
         $this->get('/')

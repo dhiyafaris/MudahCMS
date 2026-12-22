@@ -1,8 +1,8 @@
 <section class="wrap front-intro">
-    <h1 class="front-title" {{{ cms.attr('home.hero_title', 'text', 'Front Page Headline', 'home') }}}>
+    <h1 class="front-title">
         {{ cms.text('home.hero_title', 'News and notes from our community') }}
     </h1>
-    <div class="front-lede" {{{ cms.attr('home.hero_subtitle', 'richtext', 'Front Page Introduction', 'home') }}}>
+    <div class="front-lede">
         {{{ cms.richtext('home.hero_subtitle', '<p>What we are working on, what happened this month, and what is coming up next. Written by the people who run it.</p>') }}}
     </div>
 </section>
@@ -33,11 +33,11 @@
     <div class="wrap story">
         <aside class="story-margin" aria-hidden="true"></aside>
         <div class="story-main">
-            <h2 class="band-title" {{{ cms.attr('home.about_title', 'text', 'About Heading', 'home') }}}>
+            <h2 class="band-title">
                 {{ cms.text('home.about_title', 'Who we are') }}
             </h2>
-            <div class="prose" {{{ cms.attr('home.about_body', 'richtext', 'About Text', 'home') }}}>
-                {{{ cms.richtext('home.about_body', '<p>A few lines about who runs this site and why. Sign in and choose Edit Mode to change this text right on the page.</p>') }}}
+            <div class="prose">
+                {{{ cms.richtext('home.about_body', '<p>A few lines about who runs this site and why. Build your own front page in the Page Builder to replace this text.</p>') }}}
             </div>
             {{{ addon('contact-form') }}}
         </div>

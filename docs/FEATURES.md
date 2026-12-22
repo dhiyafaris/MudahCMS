@@ -41,7 +41,7 @@ Jump to language / Pilih bahasa:
 - **Fast, Accessible Images:** Uploads get **WebP copies (480 / 960 / 1600 px)** used through `srcset`; alt text written in the Media Library is used on every section; the cart and lightbox are keyboard-friendly (focus trap + Escape).
 
 ### AI Studio — Themes & Add-ons (`/admin/ai-studio`)
-- **2-Tab Workspace (`AI Theme Studio` + `AI Add-on Studio`)** with a shared encrypted **BYOK AI Provider** bar supporting **Google Gemini** (`gemini-3.5-flash-lite` default + automatic HTTP 404 model recovery), **OpenAI**, **Anthropic Claude**, **OpenRouter**, and any **OpenAI-compatible endpoint**.
+- **2-Tab Workspace (`AI Theme Studio` + `AI Add-on Studio`)** with a shared encrypted **BYOK AI Provider** bar supporting **Google Gemini**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, and any **OpenAI-compatible endpoint**. **Show available models** lists what the provider offers today, and a retired model is switched to the default automatically (not for custom endpoints).
 - **Live Loading Overlay:** Animated spinner, step-by-step progress status, elapsed timer, and double-submit protection during AI generation/scanning.
 - **Free Copy-Paste AI Mode (Zero API Key):** Customize Slug, Author (*Theme Author* / *Add-on Author*), Display Placement, and Design Brief live, copy the official `=== FILE: ... ===` prompt (with WCAG AA contrast rules), paste into ChatGPT / Gemini / Claude web, and import in 1 click.
 - **External AI Agents (REST + MCP JSON-RPC 2.0):** Issue revocable, expiring SHA-256 Bearer tokens (optionally limited to chosen theme slugs; publishing only when ticked) for `GET /api/ai/v1/theme-spec`, `POST /api/ai/v1/themes`, `POST /api/ai/v1/themes/{slug}/publish`, and `POST /api/ai/v1/mcp`.

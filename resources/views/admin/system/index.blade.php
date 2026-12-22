@@ -12,6 +12,13 @@
 
     @include('admin.system._updates')
 
+    @if($hasSavedBlocks)
+        <div class="alert alert-warning">
+            {{ __('cms.blocks.still_saved') }}
+            <a href="{{ route('admin.blocks.index') }}">{{ __('cms.blocks.title') }}</a>
+        </div>
+    @endif
+
     <div class="form-grid">
         <div class="card">
             <div class="card-header">

@@ -1,9 +1,9 @@
 <section class="hero">
     <div class="wrap hero-inner">
-        <h1 class="hero-title" {{{ cms.attr('home.hero_title', 'text', 'Front Page Headline', 'home') }}}>
+        <h1 class="hero-title">
             {{ cms.text('home.hero_title', 'Fresh, homemade and ready to order') }}
         </h1>
-        <div class="hero-lede" {{{ cms.attr('home.hero_subtitle', 'richtext', 'Front Page Introduction', 'home') }}}>
+        <div class="hero-lede">
             {{{ cms.richtext('home.hero_subtitle', '<p>Tell us what you would like and when. We reply on WhatsApp, usually within the hour.</p>') }}}
         </div>
         {{#if site.whatsapp_url}}
@@ -13,21 +13,21 @@
 </section>
 
 <section class="wrap steps-block">
-    <h2 class="block-title" {{{ cms.attr('home.steps_title', 'text', 'How to Order Heading', 'home') }}}>
+    <h2 class="block-title">
         {{ cms.text('home.steps_title', 'How to order') }}
     </h2>
     <ol class="steps">
         <li class="step">
-            <h3 {{{ cms.attr('home.step1_title', 'text', 'Step 1 Title', 'home') }}}>{{ cms.text('home.step1_title', 'Choose') }}</h3>
-            <p {{{ cms.attr('home.step1_text', 'text', 'Step 1 Text', 'home') }}}>{{ cms.text('home.step1_text', 'Look through what we have this week.') }}</p>
+            <h3>{{ cms.text('home.step1_title', 'Choose') }}</h3>
+            <p>{{ cms.text('home.step1_text', 'Look through what we have this week.') }}</p>
         </li>
         <li class="step">
-            <h3 {{{ cms.attr('home.step2_title', 'text', 'Step 2 Title', 'home') }}}>{{ cms.text('home.step2_title', 'Message us') }}</h3>
-            <p {{{ cms.attr('home.step2_text', 'text', 'Step 2 Text', 'home') }}}>{{ cms.text('home.step2_text', 'Send your order on WhatsApp with the quantity and date.') }}</p>
+            <h3>{{ cms.text('home.step2_title', 'Message us') }}</h3>
+            <p>{{ cms.text('home.step2_text', 'Send your order on WhatsApp with the quantity and date.') }}</p>
         </li>
         <li class="step">
-            <h3 {{{ cms.attr('home.step3_title', 'text', 'Step 3 Title', 'home') }}}>{{ cms.text('home.step3_title', 'Collect or get it delivered') }}</h3>
-            <p {{{ cms.attr('home.step3_text', 'text', 'Step 3 Text', 'home') }}}>{{ cms.text('home.step3_text', 'Pick it up from us or we send it to your door.') }}</p>
+            <h3>{{ cms.text('home.step3_title', 'Collect or get it delivered') }}</h3>
+            <p>{{ cms.text('home.step3_text', 'Pick it up from us or we send it to your door.') }}</p>
         </li>
     </ol>
 </section>
@@ -60,11 +60,11 @@
 <section class="tint-block">
     <div class="wrap contact-block">
         <div class="contact-intro">
-            <h2 class="block-title" {{{ cms.attr('home.about_title', 'text', 'About Heading', 'home') }}}>
+            <h2 class="block-title">
                 {{ cms.text('home.about_title', 'Questions before you order?') }}
             </h2>
-            <div class="prose" {{{ cms.attr('home.about_body', 'richtext', 'About Text', 'home') }}}>
-                {{{ cms.richtext('home.about_body', '<p>Ask about sizes, delivery areas or custom orders. Sign in and choose Edit Mode to change this text right on the page.</p>') }}}
+            <div class="prose">
+                {{{ cms.richtext('home.about_body', '<p>Ask about sizes, delivery areas or custom orders. Build your own front page in the Page Builder to replace this text.</p>') }}}
             </div>
         </div>
         {{{ addon('contact-form') }}}

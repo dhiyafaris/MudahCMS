@@ -1,8 +1,8 @@
 <section class="intro">
-    <h1 class="intro-title" {{{ cms.attr('home.hero_title', 'text', 'Front Page Headline', 'home') }}}>
+    <h1 class="intro-title">
         {{ cms.text('home.hero_title', 'Portraits, weddings and quiet places, shot in natural light') }}
     </h1>
-    <div class="intro-lede" {{{ cms.attr('home.hero_subtitle', 'richtext', 'Front Page Introduction', 'home') }}}>
+    <div class="intro-lede">
         {{{ cms.richtext('home.hero_subtitle', '<p>Photos you add in Gallery / Portfolio appear on this page as a wall, each with its title and category.</p>') }}}
     </div>
 </section>
@@ -52,11 +52,11 @@
 
 <section class="contact-block">
     <div class="contact-intro">
-        <h2 class="block-title" {{{ cms.attr('home.about_title', 'text', 'About Heading', 'home') }}}>
+        <h2 class="block-title">
             {{ cms.text('home.about_title', 'Book a session') }}
         </h2>
-        <div class="prose" {{{ cms.attr('home.about_body', 'richtext', 'About Text', 'home') }}}>
-            {{{ cms.richtext('home.about_body', '<p>Tell us the date, the place and what you have in mind. Sign in and choose Edit Mode to change this text right on the page.</p>') }}}
+        <div class="prose">
+            {{{ cms.richtext('home.about_body', '<p>Tell us the date, the place and what you have in mind. Build your own front page in the Page Builder to replace this text.</p>') }}}
         </div>
     </div>
     {{{ addon('contact-form') }}}
