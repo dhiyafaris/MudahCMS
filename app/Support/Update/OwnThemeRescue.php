@@ -34,6 +34,13 @@ final class OwnThemeRescue
         'showcase' => self::SHOWCASE_FILES,
     ];
 
+    /** The version each of them first came with. From then on, a folder of that name is the built-in theme. */
+    public const ADDED_IN = [
+        'editorial' => '1.1.7',
+        'storefront' => '1.1.7',
+        'showcase' => '1.1.7',
+    ];
+
     public const EDITORIAL_FILES = [
         'theme.json',
         'templates/layout.html',

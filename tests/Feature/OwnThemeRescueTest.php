@@ -106,6 +106,7 @@ class OwnThemeRescueTest extends TestCase
         sort($newBuiltIns);
         sort($rescued);
         $this->assertSame($newBuiltIns, $rescued);
+        $this->assertSame(array_keys(OwnThemeRescue::SHIPPED), array_keys(OwnThemeRescue::ADDED_IN));
         foreach (OwnThemeRescue::SHIPPED as $slug => $known) {
             $shipped = [];
             foreach (File::allFiles(base_path('themes/'.$slug), true) as $file) {

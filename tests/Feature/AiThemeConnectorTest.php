@@ -212,6 +212,27 @@ class AiThemeConnectorTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_every_provider_gets_the_time_limit_of_its_own_call(): void
+    {
+        $limits = [];
+        Http::fake(function ($request, array $options) use (&$limits) {
+            $limits[] = $options['timeout'];
+
+            return Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'ok']]]]],
+                'content' => [['type' => 'text', 'text' => 'ok']],
+                'choices' => [['message' => ['content' => 'ok']]],
+            ]);
+        });
+
+        foreach (['gemini', 'openai', 'anthropic', 'openrouter', 'openai_compatible'] as $provider) {
+            AiThemeClient::saveConfig($provider, 'test-model', 'test-key');
+            AiThemeClient::complete('system', 'user', timeout: 30);
+            AiThemeClient::complete('system', 'user');
+        }
+        $this->assertSame(array_merge(...array_fill(0, 5, [30, 180])), $limits);
+    }
+
     public function test_the_model_switched_notice_shows_on_both_tabs(): void
     {
         $admin = User::where('email', 'admin@example.com')->firstOrFail();

@@ -523,12 +523,12 @@ class Updater
      */
     private function rescueOwnThemes(string $from): void
     {
-        if ($from === '' || version_compare($from, '1.1.7', '>=')) {
+        if ($from === '') {
             return;
         }
         $journal = new UpdateJournal($this->root, $this->work);
-        foreach (array_keys(OwnThemeRescue::SHIPPED) as $slug) {
-            if (is_file($this->work.'/rollback/files/themes/'.$slug.'/theme.json') && empty($journal->rescues()[$slug]['done'])) {
+        foreach (OwnThemeRescue::ADDED_IN as $slug => $addedIn) {
+            if (version_compare($from, $addedIn, '<') && is_file($this->work.'/rollback/files/themes/'.$slug.'/theme.json') && empty($journal->rescues()[$slug]['done'])) {
                 OwnThemeRescue::keep($slug, $journal, true);
             }
         }

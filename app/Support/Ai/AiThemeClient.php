@@ -28,9 +28,6 @@ class AiThemeClient
 
     private const TIMEOUT_SECONDS = 180;
 
-    /** Seconds the current call may take: complete() sets it every time. */
-    private static int $timeout = self::TIMEOUT_SECONDS;
-
     /** Ollama on the same computer, used when no custom endpoint is filled in. */
     private const LOCAL_ENDPOINT = 'http://localhost:11434/v1/chat/completions';
 
@@ -161,7 +158,6 @@ class AiThemeClient
      */
     public static function complete(string $systemPrompt, string $userPrompt, bool $expectJson = true, int $timeout = self::TIMEOUT_SECONDS): string
     {
-        self::$timeout = $timeout;
         $cfg = self::configSummary();
         $apiKey = self::decryptedApiKey();
 
@@ -171,7 +167,7 @@ class AiThemeClient
 
         try {
             try {
-                return self::callProvider($cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson);
+                return self::callProvider($cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson, $timeout);
             } catch (AiModelUnavailableException $e) {
                 $replacement = self::replacementModel($cfg, $e->getMessage());
                 if ($replacement === null) {
@@ -179,7 +175,7 @@ class AiThemeClient
                 }
 
                 try {
-                    $text = self::callProvider(['model' => $replacement] + $cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson);
+                    $text = self::callProvider(['model' => $replacement] + $cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson, $timeout);
                 } catch (Throwable $second) {
                     throw new AiModelUnavailableException($e->getMessage().' '.__('cms.ai.model_retry_failed', ['model' => $replacement, 'error' => $second->getMessage()]));
                 }
@@ -290,11 +286,11 @@ class AiThemeClient
     }
 
     /** @param  array<string, mixed>  $cfg */
-    private static function callProvider(array $cfg, string $apiKey, string $systemPrompt, string $userPrompt, bool $expectJson): string
+    private static function callProvider(array $cfg, string $apiKey, string $systemPrompt, string $userPrompt, bool $expectJson, int $timeout): string
     {
         return match ($cfg['provider']) {
-            self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $expectJson),
-            self::PROVIDER_ANTHROPIC => self::callAnthropic($cfg['model'], $apiKey, $systemPrompt, $userPrompt),
+            self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $expectJson, $timeout),
+            self::PROVIDER_ANTHROPIC => self::callAnthropic($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $timeout),
             self::PROVIDER_OPENROUTER => self::callOpenAiCompatible(
                 self::PROVIDER_OPENROUTER,
                 'https://openrouter.ai/api/v1/chat/completions',
@@ -302,6 +298,7 @@ class AiThemeClient
                 $apiKey,
                 $systemPrompt,
                 $userPrompt,
+                $timeout,
                 ['HTTP-Referer' => url('/'), 'X-Title' => 'Mudah CMS']
             ),
             self::PROVIDER_OPENAI_COMPATIBLE => self::callOpenAiCompatible(
@@ -310,7 +307,8 @@ class AiThemeClient
                 $cfg['model'],
                 $apiKey,
                 $systemPrompt,
-                $userPrompt
+                $userPrompt,
+                $timeout
             ),
             default => self::callOpenAiCompatible(
                 self::PROVIDER_OPENAI,
@@ -318,7 +316,8 @@ class AiThemeClient
                 $cfg['model'],
                 $apiKey,
                 $systemPrompt,
-                $userPrompt
+                $userPrompt,
+                $timeout
             ),
         };
     }
@@ -328,7 +327,8 @@ class AiThemeClient
         string $apiKey,
         string $systemPrompt,
         string $userPrompt,
-        bool $expectJson = true
+        bool $expectJson,
+        int $timeout
     ): string {
         $cleanModel = ltrim((string) preg_replace('#^models/#i', '', trim($model)), '/');
         if ($cleanModel === '') {
@@ -343,7 +343,7 @@ class AiThemeClient
         }
 
         // Key goes in a header, never in the URL (URLs end up in error messages and server logs).
-        $response = Http::timeout(self::$timeout)->acceptJson()->withHeaders(['x-goog-api-key' => $apiKey])->post($url, [
+        $response = Http::timeout($timeout)->acceptJson()->withHeaders(['x-goog-api-key' => $apiKey])->post($url, [
             'systemInstruction' => [
                 'parts' => [['text' => $systemPrompt]],
             ],
@@ -365,9 +365,9 @@ class AiThemeClient
         return $text;
     }
 
-    private static function callAnthropic(string $model, string $apiKey, string $systemPrompt, string $userPrompt): string
+    private static function callAnthropic(string $model, string $apiKey, string $systemPrompt, string $userPrompt, int $timeout): string
     {
-        $response = Http::timeout(self::$timeout)
+        $response = Http::timeout($timeout)
             ->acceptJson()
             ->withHeaders([
                 'x-api-key' => $apiKey,
@@ -413,9 +413,10 @@ class AiThemeClient
         string $apiKey,
         string $systemPrompt,
         string $userPrompt,
+        int $timeout,
         array $extraHeaders = []
     ): string {
-        $req = Http::timeout(self::$timeout)->acceptJson()->withHeaders($extraHeaders);
+        $req = Http::timeout($timeout)->acceptJson()->withHeaders($extraHeaders);
         if ($apiKey !== '') {
             $req = $req->withToken($apiKey);
         }
