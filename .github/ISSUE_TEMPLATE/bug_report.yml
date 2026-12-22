@@ -13,7 +13,7 @@ body:
     attributes:
       label: Mudah CMS version / Versi Mudah CMS
       description: Shown in Admin > System. / Dipaparkan di Admin > Sistem.
-      placeholder: "1.1.6"
+      placeholder: "1.1.7"
     validations:
       required: true
   - type: dropdown

@@ -36,8 +36,8 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 ### Shared cPanel Hosting (Zero Terminal)
 Download from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.6.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
-- **`mudah-cms-1.1.6-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
+- **`mudah-cms-1.1.7.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
+- **`mudah-cms-1.1.7-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
 
 ### Local Development (PHP 8.3+)
 ```bash

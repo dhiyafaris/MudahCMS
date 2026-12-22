@@ -11,9 +11,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
-### Unreleased — Three New Built-in Themes, a Save Bar and Phone Fixes
-
-The version number is set when this is released.
+### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
 **New built-in themes**
 Every theme works with every module (blog, shop, gallery, link-in-bio pages) and with the Page Builder. Colours, fonts and the footer change in **Design & Colors**, and each theme has its own colour sets.
@@ -263,9 +261,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
 
-### Belum dikeluarkan — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
-
-Nombor versi ditetapkan semasa keluaran.
+### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 
 **Tema terbina baharu**
 Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-bio) dan dengan Pembina Halaman. Warna, fon dan footer ditukar dalam **Reka Bentuk & Warna**, dan setiap tema mempunyai set warnanya sendiri.
