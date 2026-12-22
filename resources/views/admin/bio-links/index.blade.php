@@ -40,9 +40,9 @@
                     <div class="form-group">
                         <label class="form-label" for="button_style">{{ __('cms.bio_links.field_style') }}</label>
                         <select id="button_style" name="button_style" class="form-select">
-                            <option value="default">{{ __('cms.bio_links.style_default') }}</option>
-                            <option value="highlight">{{ __('cms.bio_links.style_highlight') }}</option>
-                            <option value="outline">{{ __('cms.bio_links.style_outline') }}</option>
+                            @foreach(['default', 'highlight', 'outline'] as $style)
+                                <option value="{{ $style }}" @selected(! $editingId && old('button_style') === $style)>{{ __('cms.bio_links.style_'.$style) }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="form-group">

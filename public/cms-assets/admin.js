@@ -695,6 +695,20 @@
         // A save the server turned back still holds unsaved changes (its fields were marked above).
         const cameBackWithErrors = Array.from(watched.elements).some((el) => el.getAttribute('aria-invalid') === 'true');
         let leaving = false;
+        // Tells a save that worked from one that didn't: the page after a save that worked shows a
+        // success message, and marks this visit to the form as saved (see below).
+        const visit = String(Date.now()) + Math.random();
+        const stored = (key, value) => {
+            try {
+                if (value !== undefined) sessionStorage.setItem(key, value);
+                return sessionStorage.getItem(key);
+            } catch (err) { return null; }
+        };
+        const sent = stored('mc-form-sent');
+        if (sent) {
+            if (document.querySelector('.alert-success')) stored('mc-form-saved', sent);
+            stored('mc-form-sent', '');
+        }
 
         const bar = document.createElement('div');
         bar.className = 'admin-save-bar';
@@ -749,6 +763,7 @@
         watched.addEventListener('submit', (e) => {
             if (e.defaultPrevented) return;
             leaving = true;
+            stored('mc-form-sent', visit);
             barButtons.forEach((b) => { b.disabled = true; });
         });
         // Another form on the page (send a test email, apply a preset, restore a version) also
@@ -768,9 +783,17 @@
             e.returnValue = '';
         });
         // Coming back with the Back button shows this page as it was before it was left, which may
-        // be before a save: load it fresh so the form shows what is really saved.
+        // be before a save: load it fresh so the form shows what is really saved. Text that was
+        // never saved (the session ran out, the server gave an error) stays.
         window.addEventListener('pageshow', (e) => {
-            if (e.persisted) location.replace(location.href.split('#')[0]);
+            if (!e.persisted) return;
+            if (isDirty() && stored('mc-form-saved') !== visit) {
+                leaving = false;
+                barButtons.forEach((b) => { b.disabled = false; });
+                refresh();
+                return;
+            }
+            location.replace(location.href.split('#')[0]);
         });
     }
 })();

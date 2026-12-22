@@ -12,10 +12,12 @@ use App\Support\ImageVariants;
 use App\Support\Security\SecurityService;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -64,6 +66,11 @@ class SystemController extends Controller
         $latest = UpdateChecker::latest();
         $available = UpdateChecker::available();
         $userId = (int) request()->user()?->id;
+        $canUndo = $updater->canUndo();
+        if ($canUndo) {
+            // Lets this browser past the "Updating" page if the host stops Undo part-way.
+            Cookie::queue(MaintenanceModeBypassCookie::create($updater->undoSecret()));
+        }
 
         return [
             'current' => UpdateChecker::currentVersion(),
@@ -72,7 +79,8 @@ class SystemController extends Controller
             'state' => $updater->state(),
             'busy' => $updater->busy(),
             'backupFresh' => $updater->backupFresh($userId),
-            'canUndo' => $updater->canUndo(),
+            'canUndo' => $canUndo,
+            'restorePending' => $updater->restorePending(),
             // Shown even with no update out, so owners know in advance whether one-click will work here
             // (about 10 MB when the real size is not known yet).
             'problems' => $updater->preflight((int) ($available['zip_size'] ?? 10 * 1024 * 1024), checkLoopback: false),

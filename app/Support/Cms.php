@@ -199,8 +199,13 @@ class Cms
         }
 
         $path = self::uploadPath($url);
+        if ($path === null || is_file(public_path($path))) {
+            return false;
+        }
+        // "my%20photo.jpg" in an address is "my photo.jpg" on disk.
+        $decoded = rawurldecode($path);
 
-        return $path !== null && ! is_file(public_path($path));
+        return str_contains($decoded, '..') || str_contains($decoded, "\0") || ! is_file(public_path($decoded));
     }
 
     public static function image(string $key, string $default = ''): string

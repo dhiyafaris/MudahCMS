@@ -191,6 +191,37 @@ class AiThemeConnectorTest extends TestCase
         $this->assertSame('starter', Cms::activeTheme());
     }
 
+    public function test_a_slow_ai_answer_is_saved_without_another_round(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-slow-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        $bundle = $this->validBundle($slug);
+        $bundle['files']['templates/post-show.html'] = '<h1>{{ meta_title }}</h1>{{{ slot.content }}}';
+        Http::fake(function () use ($bundle) {
+            $this->travel(70)->seconds();
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($bundle)]]]]]]);
+        });
+
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
+            'slug' => $slug, 'target_mode' => 'business', 'prompt' => 'A clean blog theme.',
+        ])->assertRedirect('/admin/ai-studio')->assertSessionHas('ai_preview_slug', $slug);
+        Http::assertSentCount(1);
+    }
+
+    public function test_the_model_switched_notice_shows_on_both_tabs(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        foreach (['themes', 'addons'] as $tab) {
+            $html = $this->actingAs($admin)->withSession(['ai_model_switched' => 'Switched model'])
+                ->get('/admin/ai-studio?tab='.$tab)->assertOk()->getContent();
+            $this->assertLessThan(strpos($html, 'data-ai-tab-panel='), strpos($html, 'Switched model'));
+        }
+    }
+
     public function test_a_worse_ai_fix_is_not_saved_and_the_ai_gets_english_on_a_malay_site(): void
     {
         $admin = User::where('email', 'admin@example.com')->firstOrFail();

@@ -247,6 +247,76 @@ class BuiltInThemesTest extends TestCase
         $this->get('/news')->assertOk()->assertSee('fonts.googleapis.com', false);
     }
 
+    public function test_saving_colours_under_a_theme_with_its_own_fonts_keeps_the_fonts_of_the_other_theme(): void
+    {
+        $this->seed();
+        ThemeManager::saveTypographyAndLayout(['heading_font' => 'Inter', 'body_font_custom' => 'Lexend']);
+        $this->assertTrue(ThemeManager::activate('editorial', false)['ok']);
+        Cms::flushMemoryCache();
+
+        // The form as the Design page shows it, with nothing changed about the fonts.
+        ThemeManager::saveTypographyAndLayout(ThemeManager::getTypographyAndLayout());
+        $this->assertTrue(ThemeManager::activate('starter', false)['ok']);
+        Cms::flushMemoryCache();
+        $this->assertSame('Inter', ThemeManager::getTypographyAndLayout()['heading_font']);
+        $this->assertSame('Lexend', ThemeManager::getTypographyAndLayout()['body_font_custom']);
+    }
+
+    public function test_width_and_header_choices_reach_the_themes_and_the_rest_is_explained(): void
+    {
+        $this->seed();
+        foreach (['editorial', 'storefront'] as $slug) {
+            $this->assertStringNotContainsString('--theme-content-width', ThemeManager::renderTokenStyles($slug));
+            $css = File::get(base_path("themes/{$slug}/assets/css/style.css"));
+            foreach (['--theme-content-width', '--theme-header-direction', '--theme-text-align'] as $var) {
+                $this->assertStringContainsString("var({$var}", $css, "{$slug} ignores {$var}");
+            }
+        }
+        ThemeManager::saveTypographyAndLayout(['container_width' => '1320px', 'header_style' => 'centered']);
+        Cms::flushMemoryCache();
+        $styles = ThemeManager::renderTokenStyles('editorial');
+        $this->assertStringContainsString('--theme-content-width: 1320px', $styles);
+        $this->assertStringContainsString('--theme-header-direction: column', $styles);
+
+        // Showcase has a side rail and photos from edge to edge.
+        $this->assertTrue(ThemeManager::activate('showcase', false)['ok']);
+        Cms::flushMemoryCache();
+        $this->actingAs(User::where('role', 'super_admin')->firstOrFail())->get(route('admin.design.customize'))->assertOk()
+            ->assertDontSee('id="header_style"', false)
+            ->assertSee('<input type="hidden" name="header_style" value="centered">', false)
+            ->assertSee(__('cms.design.width_builder_only'));
+    }
+
+    public function test_a_theme_folder_with_capitals_keeps_its_colours(): void
+    {
+        $this->seed();
+        $dir = base_path('themes/ClientTheme');
+        try {
+            File::copyDirectory(base_path('themes/starter'), $dir);
+            $this->assertSame('ClientTheme', ThemeManager::find('ClientTheme')['slug'] ?? null);
+            $this->assertStringContainsString('--theme-accent:', ThemeManager::renderTokenStyles('ClientTheme'));
+            $this->assertNull(ThemeManager::find('../themes/ClientTheme'));
+        } finally {
+            File::deleteDirectory($dir);
+            File::deleteDirectory(public_path('theme-assets/ClientTheme'));
+        }
+    }
+
+    public function test_an_upload_with_a_space_in_its_name_is_found(): void
+    {
+        $file = public_path('uploads/test my photo.jpg');
+        File::ensureDirectoryExists(dirname($file));
+        File::put($file, 'x');
+        try {
+            $this->assertFalse(Cms::uploadIsMissing('/uploads/test%20my%20photo.jpg'));
+            $this->assertFalse(Cms::uploadIsMissing('/uploads/test my photo.jpg'));
+            $this->assertTrue(Cms::uploadIsMissing('/uploads/test%20other.jpg'));
+            $this->assertTrue(Cms::uploadIsMissing('/uploads/%2e%2e/index.php'));
+        } finally {
+            File::delete($file);
+        }
+    }
+
     public function test_a_theme_font_is_preloaded_at_the_address_its_css_uses(): void
     {
         $this->seed();

@@ -28,8 +28,12 @@
             <p style="color:var(--text-muted);font-size:13px;">{{ __('cms.update.checked_at', ['time' => \Illuminate\Support\Carbon::createFromTimestamp($update['latest']['checked_at'])->diffForHumans()]) }}</p>
         @endif
 
-        @if($status === 'done' && $recentlyFinished)
+        @if($update['restorePending'] && $status === 'done')
+            <div class="alert alert-danger" role="alert">{{ __('cms.update.undo_unfinished', ['version' => $state['from'] ?? '']) }} {{ $state['error'] ?? '' }}</div>
+        @elseif($status === 'done' && $recentlyFinished)
             <div class="alert alert-success" role="status">{{ __('cms.update.done', ['version' => $state['to'] ?? '']) }}</div>
+        @elseif($update['restorePending'])
+            <div class="alert alert-danger" role="alert">{{ __('cms.update.retry_needed', ['version' => $state['to'] ?? '', 'error' => $state['error'] ?? '']) }}</div>
         @elseif($status === 'failed' && $recentlyFinished)
             <div class="alert alert-danger" role="alert">{{ __('cms.update.last_failed', ['version' => $state['to'] ?? '', 'error' => $state['error'] ?? '']) }}</div>
         @endif
@@ -101,16 +105,17 @@
         @endunless
 
         @if($update['canUndo'] && ! $update['busy'])
+            @php($undoText = $update['restorePending'] ? 'retry' : 'undo')
             <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
-                <strong>{{ __('cms.update.undo_title') }}</strong>
-                <p style="margin:4px 0 10px;color:var(--text-muted);">{{ __('cms.update.undo_desc', ['from' => $state['from'] ?? '', 'to' => $state['to'] ?? '']) }}</p>
-                <form method="POST" action="{{ route('admin.system.update.undo') }}" data-confirm="{{ __('cms.update.undo_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                <strong>{{ __("cms.update.{$undoText}_title") }}</strong>
+                <p style="margin:4px 0 10px;color:var(--text-muted);">{{ __("cms.update.{$undoText}_desc", ['from' => $state['from'] ?? '', 'to' => $state['to'] ?? '']) }}</p>
+                <form method="POST" action="{{ route('admin.system.update.undo') }}" data-confirm="{{ __("cms.update.{$undoText}_confirm") }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                     @csrf
                     <div style="flex:1;min-width:200px;max-width:320px;">
                         <label class="form-label" for="undo_pw">{{ __('cms.security.confirm_password_label') }}</label>
                         <input id="undo_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
                     </div>
-                    <button type="submit" class="btn btn-secondary">{!! cms_icon('history', 15) !!} {{ __('cms.update.undo_btn') }}</button>
+                    <button type="submit" class="btn btn-secondary">{!! cms_icon('history', 15) !!} {{ __("cms.update.{$undoText}_btn") }}</button>
                 </form>
             </div>
         @endif

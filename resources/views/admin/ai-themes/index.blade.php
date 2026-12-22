@@ -96,6 +96,10 @@
         </div>
     </details>
 
+    @if(session('ai_model_switched'))
+        <div class="alert alert-warning" role="status">{{ session('ai_model_switched') }}</div>
+    @endif
+
     <div data-ai-tab-panel="themes" {{ $currentTab === 'themes' ? '' : 'hidden' }}>
     @if(session('ai_preview_slug'))
         @php

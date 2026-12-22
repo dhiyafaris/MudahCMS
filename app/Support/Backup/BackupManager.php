@@ -275,7 +275,11 @@ final class BackupManager
 
         // Copy next to the live file first, so the swap itself is one rename on the same disk.
         $staging = dirname($target).'/.restore-'.Str::random(12).'.sqlite';
-        File::copy($source, $staging);
+        if (! @copy($source, $staging) || filesize($staging) !== filesize($source)) {
+            // A full disk leaves half a copy, which must never become the live database.
+            File::delete($staging);
+            throw new RuntimeException('The database could not be copied. Check the free disk space. Nothing was changed.');
+        }
 
         DB::disconnect();
         // The live database's side files belong to it: set them aside (not deleted) so a failed

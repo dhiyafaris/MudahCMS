@@ -80,12 +80,13 @@ final class OwnThemeRescue
 
     /**
      * @param  string  $slug  One of the keys of SHIPPED.
+     * @param  bool  $again  The database already knows the new name, from an earlier update that was undone.
      * @return string|null The new name the owner's theme was given, or null when there was nothing to rescue.
      */
-    public static function keep(string $slug, ?UpdateJournal $journal = null): ?string
+    public static function keep(string $slug, ?UpdateJournal $journal = null, bool $again = false): ?string
     {
         $shipped = self::SHIPPED[$slug] ?? throw new RuntimeException("'{$slug}' is not a new built-in theme.");
-        // Never Updater itself: during a one-click update that is still the old version's class.
+        // Never Updater itself: a database update must not depend on which version's is loaded.
         $journal ??= app(UpdateJournal::class);
         if (! $journal->finishing()) {
             return self::reconnect($slug);
@@ -97,8 +98,16 @@ final class OwnThemeRescue
             return null;
         }
 
-        $newSlug = self::freeSlug($slug.'-custom');
+        // A try that the host stopped half-way: start its copy again under the same name.
+        $earlier = $journal->rescues()[$slug] ?? null;
+        $newSlug = $earlier['slug'] ?? ($again && ! File::exists($live.'-custom') ? $slug.'-custom' : self::freeSlug($slug.'-custom'));
         $newDir = ThemeManager::themesPath().'/'.$newSlug;
+        // Whether the "restore previous version" copy under the new name is this update's own.
+        $backup = $earlier['backup'] ?? ! File::exists(storage_path('app/private/extension-backups/theme/'.$newSlug));
+        $journal->recordRescue($slug, $newSlug, $backup, false);
+        if ($earlier !== null) {
+            File::deleteDirectory($newDir);
+        }
 
         // Files the owner had that this version does not ship were never moved aside.
         $leftovers = [];
@@ -145,6 +154,7 @@ final class OwnThemeRescue
         }
 
         self::moveReferences($slug, $newSlug);
+        $journal->recordRescue($slug, $newSlug, $backup, true);
 
         SecurityLog::record(
             'theme_renamed',
@@ -165,15 +175,9 @@ final class OwnThemeRescue
      */
     private static function reconnect(string $slug): ?string
     {
-        if (! Schema::hasTable('settings')) {
-            return null;
-        }
-        $pointsAtOld = DB::table('settings')->where(fn ($q) => $q->where('key', 'active_theme')->where('value', $slug))
-            ->orWhere('key', 'theme_tokens_'.$slug)->exists();
-        if (! $pointsAtOld) {
-            return null;
-        }
-        foreach (File::directories(ThemeManager::themesPath()) as $dir) {
+        $themes = ThemeManager::themesPath();
+        // The usual name first: a copy the owner made of the kept theme may carry the same note.
+        foreach (array_unique([$themes.'/'.$slug.'-custom', ...File::directories($themes)]) as $dir) {
             $manifest = json_decode((string) @file_get_contents($dir.'/theme.json'), true);
             $newSlug = basename($dir);
             if (is_array($manifest) && ($manifest['renamed_from'] ?? null) === $slug && ExtensionSlug::isValid($newSlug)) {

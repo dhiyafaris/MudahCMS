@@ -67,7 +67,12 @@ class ThemeManager
      */
     public static function find(string $slug): ?array
     {
-        $dir = ExtensionSlug::directory(self::themesPath(), $slug);
+        $root = self::themesPath();
+        $dir = ExtensionSlug::directory($root, $slug);
+        if ($dir === null && ! ExtensionSlug::isValid($slug) && File::isDirectory($root)) {
+            // Put there by FTP under a name our own forms would not give it, such as "ClientTheme".
+            $dir = collect(File::directories($root))->first(fn (string $path) => basename($path) === $slug);
+        }
         if ($dir === null || ! File::isDirectory($dir)) {
             return null;
         }
@@ -273,11 +278,16 @@ class ThemeManager
             $buttonStyle = 'rounded';
         }
 
-        Cms::setSetting('design_heading_font', $headingFont, 'design');
-        Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
-        Cms::setSetting('design_body_font', $bodyFont, 'design');
-        Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
-        Cms::setSetting('design_fonts_theme', Cms::activeTheme(), 'design');
+        // Under a theme with its own fonts the form shows "default" for fonts chosen under another
+        // theme. Saving it untouched keeps those for when the owner switches back.
+        $noFontChosen = $headingFont === 'default' && $bodyFont === 'default' && $headingCustom === '' && $bodyCustom === '';
+        if (! $noFontChosen || self::fontSettingsApply(Cms::activeTheme())) {
+            Cms::setSetting('design_heading_font', $headingFont, 'design');
+            Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
+            Cms::setSetting('design_body_font', $bodyFont, 'design');
+            Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
+            Cms::setSetting('design_fonts_theme', Cms::activeTheme(), 'design');
+        }
         Cms::setSetting('design_page_align', $align, 'design');
         Cms::setSetting('design_container_width', $width, 'design');
         Cms::setSetting('design_header_style', $headerStyle, 'design');
@@ -702,7 +712,10 @@ class ThemeManager
 
         $extraCss[] = '.btn-theme, .lp-btn, .mc-btn { border-radius: var(--theme-btn-radius); }';
 
+        // Set only when changed from the standard, so a theme can keep its own width and header:
+        // max-width: var(--theme-content-width, 64rem).
         if ($width !== '1140px') {
+            $rules['--theme-content-width'] = "    --theme-content-width: {$width};";
             $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container, .mc-container { max-width: {$width}; }";
         }
         if ($align !== 'left') {
@@ -711,6 +724,9 @@ class ThemeManager
             $extraCss[] = "main .hero-actions, main .lp-cta-row, main .lp-trust-row { justify-content: {$flexAlign}; }";
         }
         if ($headerStyle === 'centered') {
+            $rules['--theme-header-direction'] = '    --theme-header-direction: column;';
+            $rules['--theme-header-align'] = '    --theme-header-align: center;';
+            $rules['--theme-header-nav-margin'] = '    --theme-header-nav-margin: 0;';
             $extraCss[] = '@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }';
         }
 
@@ -1223,8 +1239,10 @@ HTML);
             $editLabel = e(__('cms.builder.open_builder_btn'));
             $adminLabel = e(__('cms.inline.admin_panel'));
             $editSvg = Icons::svg('edit', 14);
+            $draftNote = empty($pageContext['builder_page_draft']) ? '' : '<span role="status" style="display:inline-flex;align-items:center;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;">'.e(__('cms.builder.draft_bar_note')).'</span>';
             $extraBodyEnd = <<<HTML
 <div data-cms-builder-bar style="position:fixed;left:18px;bottom:18px;z-index:9990;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;">
+    {$draftNote}
     <a href="{$editBuilderUrl}" style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 10px 25px rgba(15,23,42,0.3);">{$editSvg} {$editLabel}</a>
     <a href="{$adminUrl}" style="display:inline-flex;align-items:center;background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 18px rgba(15,23,42,0.12);">{$adminLabel}</a>
 </div>
@@ -1348,6 +1366,7 @@ HTML;
                 $manifest['name'] = $newName ?: Str::headline($newSlug);
                 $manifest['version'] = '1.0.0';
                 $manifest['description'] = 'Custom client theme scaffolded from '.$sourceSlug.'.';
+                unset($manifest['renamed_from']); // belongs to the theme an update renamed, not its copies
                 File::put($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
             }
         }

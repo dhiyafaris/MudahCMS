@@ -30,6 +30,9 @@ use Throwable;
  */
 class AiThemeStudioController extends Controller
 {
+    /** Seconds after which generate() no longer asks the AI for an extra round of fixes. */
+    private const FIX_ROUND_DEADLINE = 90;
+
     public function index(Request $request): View
     {
         $themes = ThemeManager::all();
@@ -88,7 +91,7 @@ class AiThemeStudioController extends Controller
             'clear_key' => ['nullable', 'boolean'],
         ]);
 
-        AiThemeClient::saveConfig(
+        $keyRemoved = AiThemeClient::saveConfig(
             $validated['ai_provider'],
             $validated['ai_model'],
             $validated['ai_api_key'] ?? null,
@@ -102,7 +105,7 @@ class AiThemeStudioController extends Controller
         return redirect()
             ->route('admin.ai-themes.index', $params)
             ->with('ai_active_tab', $returnTab === 'addons' ? 'addons' : 'themes')
-            ->with('success', __('cms.ai.provider_saved'));
+            ->with('success', __($keyRemoved ? 'cms.ai.provider_saved_key_removed' : 'cms.ai.provider_saved'));
     }
 
     /**
@@ -141,6 +144,7 @@ class AiThemeStudioController extends Controller
             }
         }
 
+        $startedAt = now();
         try {
             $rawResponse = AiThemeClient::complete($systemPrompt, $userPrompt);
         } catch (Throwable $e) {
@@ -171,15 +175,18 @@ class AiThemeStudioController extends Controller
 
         // The theme is valid but some pages would come out empty: one round for the AI to fix them,
         // editing its own bundle. The answer is saved only if it has fewer problems; otherwise the
-        // first version stays, and AI Studio lists what is left.
-        if ($attemptResult['warnings'] !== []) {
+        // first version stays, and AI Studio lists what is left. Many hosts and proxies cut a request
+        // off after about 100 seconds, so this round only runs, and only for as long, as time allows.
+        $spent = (int) ceil($startedAt->diffInSeconds(now(), true));
+        $left = self::FIX_ROUND_DEADLINE - $spent;
+        if ($attemptResult['warnings'] !== [] && $left >= $spent) {
             $fixPrompt = "Your theme passed validation, but these parts will come out empty for visitors:\n- "
                 .implode("\n- ", $attemptResult['warnings'])
                 ."\n\nYOUR PREVIOUS BUNDLE:\n".json_encode($attemptResult['files'], JSON_UNESCAPED_SLASHES)
                 ."\n\nKeep the design. Change only what is needed to fix ALL of them, using the variables each template receives (see page_variables in the spec), and return ONLY the full corrected JSON bundle for slug '{$slug}'.";
 
             try {
-                $fixed = AiThemeSpec::parseBundleFromText(AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$fixPrompt));
+                $fixed = AiThemeSpec::parseBundleFromText(AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$fixPrompt, timeout: $left));
                 $fixedFiles = $fixed['ok'] ? $this->applyAuthorOverride($fixed['files'], $author) : [];
                 if ($fixedFiles !== [] && count(ThemeTemplateCheck::forBundle($slug, $fixedFiles)) < count($attemptResult['warnings'])) {
                     $applied = ThemeManager::applyBundle($slug, $fixedFiles, $request->user()?->id, $publishNow);

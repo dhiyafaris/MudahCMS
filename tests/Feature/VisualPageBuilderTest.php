@@ -123,6 +123,8 @@ class VisualPageBuilderTest extends TestCase
         $this->actingAs($admin)->get('/admin/builder')->assertRedirect();
         $homePage = Page::where('is_home', true)->firstOrFail();
         $this->assertSame(Page::STATUS_DRAFT, $homePage->status);
+        // Signed-in users see it, marked as a draft.
+        $this->get('/')->assertOk()->assertSee('data-section-id=', false)->assertSee(__('cms.builder.draft_bar_note'));
 
         // Visitors still get the theme home page.
         auth()->logout();
@@ -136,6 +138,7 @@ class VisualPageBuilderTest extends TestCase
                 'sections' => $homePage->sections(),
             ])
             ->assertOk();
+        $this->get('/')->assertOk()->assertDontSee(__('cms.builder.draft_bar_note'));
         auth()->logout();
         $this->get('/')->assertOk()->assertSee('data-section-id=', false);
     }

@@ -31,13 +31,6 @@ if (! function_exists('cms_image')) {
     }
 }
 
-if (! function_exists('cms_attr')) {
-    function cms_attr(string $key, string $type = 'text', ?string $label = null, ?string $pageGroup = null): HtmlString
-    {
-        return Cms::attr($key, $type, $label, $pageGroup);
-    }
-}
-
 if (! function_exists('cms_theme_asset')) {
     function cms_theme_asset(string $path): string
     {

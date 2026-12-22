@@ -79,7 +79,7 @@ class CmsBoilerplateTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_visual_inline_editing_api_saves_and_sanitizes_blocks(): void
+    public function test_text_saved_with_the_old_click_to_edit_still_shows_cleaned(): void
     {
         $editor = User::where('email', 'client@example.com')->firstOrFail();
 

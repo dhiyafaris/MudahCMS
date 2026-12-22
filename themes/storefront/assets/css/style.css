@@ -116,7 +116,7 @@ p {
 
 .wrap {
     width: 100%;
-    max-width: 72rem;
+    max-width: var(--theme-content-width, 72rem);
     margin-inline: auto;
     padding-inline: 1.5rem;
 }
@@ -128,7 +128,9 @@ p {
 }
 
 .shopbar {
+    /* Header Navigation Style in Design & Colors stacks and centres the name and the menu. */
     display: flex;
+    flex-direction: var(--theme-header-direction, row);
     align-items: center;
     gap: 1rem 2rem;
     padding-block: 1rem;
@@ -159,8 +161,9 @@ p {
 .site-nav {
     display: flex;
     flex-wrap: wrap;
+    justify-content: var(--theme-header-align, flex-start);
     gap: 0.25rem;
-    margin-left: auto;
+    margin-left: var(--theme-header-nav-margin, auto);
 }
 
 .nav-link {
@@ -971,6 +974,7 @@ main .cms-addon-contact .cms-form-field select:focus {
 /* Small screens: the menu folds away, the order button stays */
 @media (max-width: 760px) {
     .shopbar {
+        flex-direction: row;
         gap: 0.75rem;
         padding-block: 0.8rem;
     }

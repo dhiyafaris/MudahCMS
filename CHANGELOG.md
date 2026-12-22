@@ -31,7 +31,7 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - Activating a theme whose blog list, article or page would come out empty for visitors now asks you to confirm first, on the Themes page and in AI Studio. The theme list in Settings won't switch to such a theme and points you to the Themes page.
 - AI Studio and AI connectors save such a theme as a draft instead of publishing it, and can't change the live theme in a way that empties one of its pages.
 - **AI Studio** can list the models your provider offers today. Click **Show available models** in the provider settings and choose one.
-- **AI Studio** asks the AI once more to fix any theme-check problems, and keeps the new answer only if it has fewer problems.
+- **AI Studio** asks the AI once more to fix any theme-check problems if the first answer came quickly enough, and keeps the new answer only if it has fewer problems.
 - The AI guides for themes and add-ons now say to set a text colour wherever they set a background, so add-ons stay readable on light and dark themes.
 
 **Save bar**
@@ -55,6 +55,10 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 **Fixes**
 - Opening the **Visual Page Builder** on a site without a builder home page no longer replaces the live home page. The new home page starts as a draft and goes live when you publish it.
 - **Undo update**, and restoring a backup made before an update, now bring your own theme back intact, even when the update added files to its folder.
+- An **Undo** your host stops part-way can be finished from the same browser. If a file can't be put back, the database still is, and **System & Backup** offers to try again. A new update waits until that's done.
+- When a save fails, for example because the form was open too long, going **Back** keeps what you typed.
+- **Content Width** and **Header Navigation Style** work on Editorial and Storefront, and **Page Alignment** works on Editorial. Showcase keeps its side rail, and the Design page says what it doesn't change.
+- A draft made in the Page Builder says so in the bar signed-in users see on the site.
 - Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
 - The new themes keep their own fonts unless you pick fonts for them, and a font is no longer downloaded twice.
 - Blog topics have an **All** link, featured images get alt text, and the contact text uses the full width when the Contact Form is off.
@@ -62,13 +66,14 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - AI Studio and AI connectors show edits to the live theme as published.
 - The Contact Form keeps dark text on its white card when the theme is dark.
 - Gallery cards use the theme's font.
-- **AI Studio:** the default models for Claude, OpenAI, OpenRouter and Groq were retired or about to be, and are replaced. When a provider no longer has the model you saved, AI Studio switches to our default and tries again, as it already did for Gemini. Long answers get more time.
+- **AI Studio:** the default models for Claude, OpenAI, OpenRouter and Groq were retired or about to be, and are replaced. When a provider no longer has the model you saved, AI Studio switches to our default and tries again, as it already did for Gemini. AI Studio now tells you when it does this. Long answers get more time.
+- **AI Studio:** the saved API key is removed when you change the provider or the custom address, so it's never sent to another company. Paste the key for the new one. A custom address also works without `/chat/completions` at the end.
 - **Theme preview** stays on when you click links on your site, and its bar is translated.
 - **Bio links** can be edited.
 - Typing a new quantity for a product that ran out puts it back on sale.
 - Loading the blog layout no longer puts your own uncategorised posts into sample categories.
 - The Page Builder's phone **Preview** button no longer shows on desktop.
-- What was left of the old click-to-edit feature is gone, including its upload and save addresses. Text saved with it still shows, and **System & Backup** links to it when a site has some.
+- What was left of the old click-to-edit feature is gone, including its upload and save addresses. Text saved with it still shows, and **System & Backup** links to it when a site has some. Changes to that text are kept in **Version History**.
 
 ### v1.1.6 — Full Audit: Security, Updates & Fixes
 
@@ -260,7 +265,7 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - Mengaktifkan tema yang senarai blog, artikel atau halamannya akan kosong kepada pelawat kini meminta pengesahan dahulu, di halaman Tema dan dalam Studio AI. Senarai tema dalam Tetapan tidak akan bertukar kepada tema sebegitu dan menunjukkan anda ke halaman Tema.
 - Studio AI dan penyambung AI menyimpan tema sebegitu sebagai draf dan tidak menerbitkannya, dan tidak boleh mengubah tema aktif sehingga salah satu halamannya kosong.
 - **Studio AI** boleh menyenaraikan model yang ditawarkan penyedia anda sekarang. Klik **Tunjuk model yang ada** dalam tetapan penyedia dan pilih satu.
-- **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
+- **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi jika jawapan pertama cukup cepat, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
 - Panduan AI untuk tema dan add-on kini meminta warna teks ditetapkan di mana-mana latar belakang ditetapkan, supaya add-on kekal mudah dibaca pada tema cerah dan gelap.
 
 **Bar simpan**
@@ -284,6 +289,10 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 **Pembaikan**
 - Membuka **Pembina Halaman Visual** pada laman tanpa halaman utama pembina tidak lagi menggantikan halaman utama yang aktif. Halaman utama baharu bermula sebagai draf dan hanya aktif apabila anda menerbitkannya.
 - **Batalkan kemas kini**, dan memulihkan sandaran yang dibuat sebelum kemas kini, kini mengembalikan tema anda sendiri dengan lengkap, walaupun kemas kini menambah fail ke dalam foldernya.
+- **Batalkan kemas kini** yang dihentikan separuh jalan oleh pihak hosting boleh disambung daripada pelayar yang sama. Jika ada fail yang tidak dapat dipulihkan, pangkalan data tetap dipulihkan, dan **Sistem & Sandaran** memberi pilihan untuk cuba lagi. Kemas kini baharu perlu menunggu sehingga itu selesai.
+- Apabila simpan gagal, contohnya kerana borang dibuka terlalu lama, menekan **Kembali** mengekalkan apa yang anda taip.
+- **Lebar Kandungan** dan **Gaya Navigasi Header** berfungsi pada Editorial dan Storefront, dan **Jajaran Halaman** berfungsi pada Editorial. Showcase mengekalkan rel sisinya, dan halaman Reka Bentuk menyatakan apa yang tidak diubahnya.
+- Draf yang dibuat dalam Pembina Halaman ditandakan pada bar yang dilihat pengguna yang log masuk di laman.
 - Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.
 - Tema baharu mengekalkan fonnya sendiri melainkan anda memilih fon untuknya, dan fon tidak lagi dimuat turun dua kali.
 - Topik blog mempunyai pautan **Semua**, gambar utama mempunyai teks alt, dan teks hubungan menggunakan lebar penuh apabila Borang Hubungi dimatikan.
@@ -291,13 +300,14 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - Studio AI dan penyambung AI menunjukkan suntingan pada tema aktif sebagai sudah diterbitkan.
 - Borang Hubungi mengekalkan teks gelap pada kad putihnya apabila tema gelap.
 - Kad galeri menggunakan fon tema.
-- **Studio AI:** model lalai untuk Claude, OpenAI, OpenRouter dan Groq sudah atau hampir ditamatkan, dan telah diganti. Apabila penyedia tidak lagi mempunyai model yang anda simpan, Studio AI bertukar kepada model lalai kami dan mencuba semula, seperti yang sudah dilakukan untuk Gemini. Jawapan panjang diberi lebih masa.
+- **Studio AI:** model lalai untuk Claude, OpenAI, OpenRouter dan Groq sudah atau hampir ditamatkan, dan telah diganti. Apabila penyedia tidak lagi mempunyai model yang anda simpan, Studio AI bertukar kepada model lalai kami dan mencuba semula, seperti yang sudah dilakukan untuk Gemini. Studio AI kini memberitahu anda apabila ini berlaku. Jawapan panjang diberi lebih masa.
+- **Studio AI:** API key yang disimpan dibuang apabila anda menukar penyedia atau alamat tersuai, jadi ia tidak dihantar kepada syarikat lain. Tampal key untuk penyedia baharu. Alamat tersuai juga berfungsi tanpa `/chat/completions` di hujungnya.
 - **Pratonton tema** kekal apabila anda klik pautan di laman anda, dan barnya sudah diterjemah.
 - **Pautan bio** boleh disunting.
 - Menaip bilangan baharu untuk produk yang sudah habis membolehkannya ditempah semula.
 - Memuatkan susunan blog tidak lagi memasukkan artikel anda yang tiada kategori ke dalam kategori contoh.
 - Butang **Pratonton** untuk telefon dalam Pembina Halaman tidak lagi muncul di desktop.
-- Baki ciri klik-untuk-sunting lama sudah dibuang, termasuk alamat muat naik dan simpannya. Teks yang disimpan dengannya masih dipaparkan, dan **Sistem & Sandaran** memberi pautan kepadanya jika laman ada teks itu.
+- Baki ciri klik-untuk-sunting lama sudah dibuang, termasuk alamat muat naik dan simpannya. Teks yang disimpan dengannya masih dipaparkan, dan **Sistem & Sandaran** memberi pautan kepadanya jika laman ada teks itu. Perubahan pada teks itu disimpan dalam **Sejarah Versi**.
 
 ### v1.1.6 — Audit Penuh: Keselamatan, Kemas Kini & Pembaikan
 

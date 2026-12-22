@@ -17,12 +17,19 @@ use Throwable;
 class AiThemeClient
 {
     public const PROVIDER_GEMINI = 'gemini';
+
     public const PROVIDER_OPENAI = 'openai';
+
     public const PROVIDER_ANTHROPIC = 'anthropic';
+
     public const PROVIDER_OPENROUTER = 'openrouter';
+
     public const PROVIDER_OPENAI_COMPATIBLE = 'openai_compatible';
 
     private const TIMEOUT_SECONDS = 180;
+
+    /** Seconds the current call may take: complete() sets it every time. */
+    private static int $timeout = self::TIMEOUT_SECONDS;
 
     /** Ollama on the same computer, used when no custom endpoint is filled in. */
     private const LOCAL_ENDPOINT = 'http://localhost:11434/v1/chat/completions';
@@ -61,12 +68,21 @@ class AiThemeClient
         ];
     }
 
-    public static function saveConfig(string $provider, string $model, ?string $apiKey, ?string $baseUrl = null, bool $clearKey = false): void
+    /**
+     * Without a new key the saved one stays, but only for the provider and address it was saved for:
+     * it is removed when either changes, so one provider's key never reaches another.
+     *
+     * @return bool True when the saved key was removed for that reason.
+     */
+    public static function saveConfig(string $provider, string $model, ?string $apiKey, ?string $baseUrl = null, bool $clearKey = false): bool
     {
         $providers = self::providers();
         if (! array_key_exists($provider, $providers)) {
             $provider = self::PROVIDER_GEMINI;
         }
+
+        $newKey = trim((string) $apiKey);
+        $keyRemoved = ! $clearKey && $newKey === '' && self::configSummary()['has_key'] && ! self::savedKeyIsFor($provider, (string) $baseUrl);
 
         $cleanModel = trim($model);
         if ($provider === self::PROVIDER_GEMINI) {
@@ -77,13 +93,34 @@ class AiThemeClient
         Cms::setSetting('ai_model', $cleanModel !== '' ? $cleanModel : $providers[$provider]['default_model'], 'ai');
         Cms::setSetting('ai_base_url', trim((string) ($baseUrl ?? '')), 'ai');
 
-        if ($clearKey) {
+        if ($clearKey || $keyRemoved) {
             Cms::setSetting('ai_api_key_enc', '', 'ai');
-        } elseif ($apiKey !== null && trim($apiKey) !== '') {
-            Cms::setSetting('ai_api_key_enc', Crypt::encryptString(trim($apiKey)), 'ai');
+        } elseif ($newKey !== '') {
+            Cms::setSetting('ai_api_key_enc', Crypt::encryptString($newKey), 'ai');
         }
 
         Cms::flushMemoryCache();
+
+        return $keyRemoved;
+    }
+
+    private static function savedKeyIsFor(string $provider, string $baseUrl): bool
+    {
+        $saved = self::configSummary();
+
+        return $provider === $saved['provider']
+            && ($provider !== self::PROVIDER_OPENAI_COMPATIBLE || self::chatEndpoint($baseUrl) === self::chatEndpoint($saved['base_url']));
+    }
+
+    /** The address to send chats to. Many services only show their base address, so the rest is added. */
+    private static function chatEndpoint(string $baseUrl): string
+    {
+        $url = rtrim(trim($baseUrl), '/');
+        if ($url === '') {
+            return self::LOCAL_ENDPOINT;
+        }
+
+        return preg_match('#^/?$|/(v\d+\w*|openai)$#', (string) parse_url($url, PHP_URL_PATH)) ? $url.'/chat/completions' : $url;
     }
 
     /**
@@ -122,8 +159,9 @@ class AiThemeClient
     /**
      * Send system + user prompt to the configured BYOK AI provider and return raw text response.
      */
-    public static function complete(string $systemPrompt, string $userPrompt, bool $expectJson = true): string
+    public static function complete(string $systemPrompt, string $userPrompt, bool $expectJson = true, int $timeout = self::TIMEOUT_SECONDS): string
     {
+        self::$timeout = $timeout;
         $cfg = self::configSummary();
         $apiKey = self::decryptedApiKey();
 
@@ -140,9 +178,14 @@ class AiThemeClient
                     throw $e;
                 }
 
-                $text = self::callProvider(['model' => $replacement] + $cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson);
+                try {
+                    $text = self::callProvider(['model' => $replacement] + $cfg, $apiKey, $systemPrompt, $userPrompt, $expectJson);
+                } catch (Throwable $second) {
+                    throw new AiModelUnavailableException($e->getMessage().' '.__('cms.ai.model_retry_failed', ['model' => $replacement, 'error' => $second->getMessage()]));
+                }
                 Cms::setSetting('ai_model', $replacement, 'ai');
                 Cms::flushMemoryCache();
+                session()->flash('ai_model_switched', __('cms.ai.model_switched', ['old' => $cfg['model'], 'new' => $replacement]));
 
                 return $text;
             }
@@ -165,11 +208,10 @@ class AiThemeClient
      */
     public static function availableModels(string $provider, ?string $apiKey = null, ?string $baseUrl = null): array
     {
-        $saved = self::configSummary();
-        $baseUrl = trim((string) $baseUrl);
+        $baseUrl = (string) $baseUrl;
         $apiKey = trim((string) $apiKey);
         $custom = $provider === self::PROVIDER_OPENAI_COMPATIBLE;
-        if ($apiKey === '' && $provider === $saved['provider'] && (! $custom || $baseUrl === $saved['base_url'])) {
+        if ($apiKey === '' && self::savedKeyIsFor($provider, $baseUrl)) {
             $apiKey = self::decryptedApiKey();
         }
         if ($apiKey === '' && ! $custom && $provider !== self::PROVIDER_OPENROUTER) {
@@ -183,7 +225,7 @@ class AiThemeClient
             self::PROVIDER_OPENROUTER => ['https://openrouter.ai/api/v1/models', $request],
             self::PROVIDER_OPENAI => ['https://api.openai.com/v1/models', $request->withToken($apiKey)],
             default => [
-                preg_replace('#/chat/completions/?$#', '', $baseUrl ?: self::LOCAL_ENDPOINT).'/models',
+                preg_replace('#/chat/completions(\?.*)?$#', '', self::chatEndpoint($baseUrl)).'/models',
                 $apiKey === '' ? $request : $request->withToken($apiKey),
             ],
         };
@@ -191,7 +233,7 @@ class AiThemeClient
         try {
             $response = $request->get($url);
             if (! $response->successful()) {
-                throw self::failure(self::providers()[$provider]['label'], $response);
+                throw self::failure($provider, $response);
             }
         } catch (Throwable $e) {
             throw new RuntimeException(SecretScrubber::clean($e->getMessage(), [$apiKey]), 0, $e);
@@ -203,8 +245,10 @@ class AiThemeClient
                 && in_array('text', $m['architecture']['output_modalities'] ?? ['text'], true))
             ->sortByDesc(fn (array $m) => (int) ($m['created'] ?? 0))
             ->map(fn (array $m) => (string) preg_replace('#^models/#', '', (string) ($m['id'] ?? $m['name'] ?? '')))
-            // Speech, picture and search models, and OpenRouter's batch-only copies, can't write a theme.
-            ->reject(fn (string $id) => $id === '' || preg_match('/embed|tts|whisper|audio|realtime|transcri|image|dall-e|moderation|sora|davinci|babbage|instruct|guard|veo|imagen|:batch$/i', $id) === 1)
+            // Speech and picture models, and OpenRouter's batch-only copies, can't write a theme.
+            ->reject(fn (string $id) => $id === '' || preg_match('/embed|tts|whisper|audio|realtime|transcri|image|dall-e|moderation|sora|guard|veo|imagen|:batch$/i', $id) === 1)
+            // OpenAI's older completion models and its search models don't take a normal chat.
+            ->reject(fn (string $id) => $provider === self::PROVIDER_OPENAI && preg_match('/davinci|babbage|instruct|search|deep-research/i', $id) === 1)
             ->unique()->values()->all();
     }
 
@@ -228,14 +272,19 @@ class AiThemeClient
         return strcasecmp($model, (string) $cfg['model']) === 0 ? null : $model;
     }
 
-    private static function failure(string $label, Response $response): RuntimeException
+    private static function failure(string $provider, Response $response): RuntimeException
     {
         $error = (string) ($response->json('error.message') ?: $response->body());
-        $message = $label.' error (HTTP '.$response->status().'): '.$error;
+        $message = self::providers()[$provider]['label'].' error (HTTP '.$response->status().'): '.$error;
 
-        // OpenRouter answers 400 for a model it no longer lists, the others 404.
-        $modelGone = $response->status() === 404
-            || ($response->status() === 400 && str_contains($error, 'not a valid model'));
+        // OpenRouter also answers 404 when the account's own settings rule every provider out, and a
+        // custom address answers 404 when it is wrong, so there the message has to say it is the model.
+        $modelGone = match ($provider) {
+            self::PROVIDER_OPENROUTER => preg_match('/not a valid model|No endpoints found for /i', $error) === 1,
+            self::PROVIDER_OPENAI_COMPATIBLE => in_array($response->status(), [400, 404], true)
+                && preg_match('/\bmodel\b.*(not found|not exist|decommissioned)/is', $error) === 1,
+            default => $response->status() === 404,
+        };
 
         return $modelGone ? new AiModelUnavailableException($message) : new RuntimeException($message);
     }
@@ -247,6 +296,7 @@ class AiThemeClient
             self::PROVIDER_GEMINI => self::callGemini($cfg['model'], $apiKey, $systemPrompt, $userPrompt, $expectJson),
             self::PROVIDER_ANTHROPIC => self::callAnthropic($cfg['model'], $apiKey, $systemPrompt, $userPrompt),
             self::PROVIDER_OPENROUTER => self::callOpenAiCompatible(
+                self::PROVIDER_OPENROUTER,
                 'https://openrouter.ai/api/v1/chat/completions',
                 $cfg['model'],
                 $apiKey,
@@ -255,13 +305,15 @@ class AiThemeClient
                 ['HTTP-Referer' => url('/'), 'X-Title' => 'Mudah CMS']
             ),
             self::PROVIDER_OPENAI_COMPATIBLE => self::callOpenAiCompatible(
-                $cfg['base_url'] ?: self::LOCAL_ENDPOINT,
+                self::PROVIDER_OPENAI_COMPATIBLE,
+                self::chatEndpoint($cfg['base_url']),
                 $cfg['model'],
                 $apiKey,
                 $systemPrompt,
                 $userPrompt
             ),
             default => self::callOpenAiCompatible(
+                self::PROVIDER_OPENAI,
                 'https://api.openai.com/v1/chat/completions',
                 $cfg['model'],
                 $apiKey,
@@ -291,7 +343,7 @@ class AiThemeClient
         }
 
         // Key goes in a header, never in the URL (URLs end up in error messages and server logs).
-        $response = Http::timeout(self::TIMEOUT_SECONDS)->acceptJson()->withHeaders(['x-goog-api-key' => $apiKey])->post($url, [
+        $response = Http::timeout(self::$timeout)->acceptJson()->withHeaders(['x-goog-api-key' => $apiKey])->post($url, [
             'systemInstruction' => [
                 'parts' => [['text' => $systemPrompt]],
             ],
@@ -302,7 +354,7 @@ class AiThemeClient
         ]);
 
         if (! $response->successful()) {
-            throw self::failure('Gemini API', $response);
+            throw self::failure(self::PROVIDER_GEMINI, $response);
         }
 
         $text = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
@@ -315,7 +367,7 @@ class AiThemeClient
 
     private static function callAnthropic(string $model, string $apiKey, string $systemPrompt, string $userPrompt): string
     {
-        $response = Http::timeout(self::TIMEOUT_SECONDS)
+        $response = Http::timeout(self::$timeout)
             ->acceptJson()
             ->withHeaders([
                 'x-api-key' => $apiKey,
@@ -332,7 +384,7 @@ class AiThemeClient
             ]);
 
         if (! $response->successful()) {
-            throw self::failure('Anthropic API', $response);
+            throw self::failure(self::PROVIDER_ANTHROPIC, $response);
         }
 
         // Newer models put a "thinking" block before the answer, so pick out the text blocks.
@@ -355,6 +407,7 @@ class AiThemeClient
      * @param  array<string, string>  $extraHeaders
      */
     private static function callOpenAiCompatible(
+        string $provider,
         string $endpoint,
         string $model,
         string $apiKey,
@@ -362,7 +415,7 @@ class AiThemeClient
         string $userPrompt,
         array $extraHeaders = []
     ): string {
-        $req = Http::timeout(self::TIMEOUT_SECONDS)->acceptJson()->withHeaders($extraHeaders);
+        $req = Http::timeout(self::$timeout)->acceptJson()->withHeaders($extraHeaders);
         if ($apiKey !== '') {
             $req = $req->withToken($apiKey);
         }
@@ -376,7 +429,7 @@ class AiThemeClient
         ]);
 
         if (! $response->successful()) {
-            throw self::failure('AI Provider', $response);
+            throw self::failure($provider, $response);
         }
 
         $text = (string) ($response->json('choices.0.message.content') ?? '');

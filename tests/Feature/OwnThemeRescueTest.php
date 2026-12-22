@@ -86,9 +86,8 @@ class OwnThemeRescueTest extends TestCase
     }
 
     /**
-     * A one-click update from v1.1.6 runs this migration inside the old version's request, with
-     * v1.1.6's Updater (and maybe ThemeManager) already loaded. Calling anything new on them
-     * made every update from v1.1.6 fail and roll back.
+     * A server that still has v1.1.6's Updater or ThemeManager cached may run this migration with
+     * them. Calling anything new on them would make the update fail and roll back.
      */
     public function test_the_rescue_never_calls_code_the_old_updater_request_may_not_have(): void
     {
@@ -201,7 +200,7 @@ class OwnThemeRescueTest extends TestCase
         $updater->undo();
         $this->assertDirectoryDoesNotExist($new);
         $this->assertFileExists($leftover);
-        $this->assertSame($builtInLayout, File::get($this->themes.'/editorial/templates/layout.html'));
+        $this->assertSame('<h1>Owner home</h1>', File::get($this->themes.'/editorial/templates/home.html'));
         $this->assertDirectoryDoesNotExist($old);
     }
 
@@ -261,6 +260,100 @@ class OwnThemeRescueTest extends TestCase
         $this->assertSame('editorial-custom', Cms::setting('active_theme'));
         $this->assertSame(json_encode(['accent_color' => '#123456']), Cms::setting('theme_tokens_editorial-custom'));
         $this->assertFileExists($this->themes.'/editorial/assets/fonts/literata-latin.woff2');
+    }
+
+    public function test_undo_puts_every_file_back_even_when_its_lists_are_damaged(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        $updater = $this->finishingUpdater();
+        $extra = $this->themes.'/editorial/assets/fonts/owner.woff2';
+        File::put($extra, 'font');
+        OwnThemeRescue::keep('editorial', $this->journal());
+        File::put($this->dir.'/work/rollback/moved.json', '');
+        File::put($this->dir.'/work/rollback/created.json', '["themes/edi');
+        File::put($this->dir.'/work/rollback/rescued.json', '');
+
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'done']));
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<h1>Owner home</h1>', File::get($this->themes.'/editorial/templates/home.html'));
+        $this->assertSame('font', File::get($extra));
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
+    }
+
+    public function test_a_file_name_that_is_not_utf8_does_not_empty_the_lists(): void
+    {
+        $this->finishingUpdater();
+        $this->journal()->addedDuringFinish([$this->themes.'/x/ok.css', $this->themes."/x/caf\xe9.jpg"]);
+        $this->assertSame('themes/x/ok.css', UpdateJournal::readJson($this->dir.'/work/rollback/created.json')[0]);
+        $this->assertStringContainsString("C themes/x/caf\xe9.jpg\n", File::get($this->dir.'/work/rollback/journal.txt'));
+
+        // A line break in a name could smuggle another path into the journal.
+        $this->expectException(\RuntimeException::class);
+        $this->journal()->addedDuringFinish([$this->themes."/x/a\nC .env"]);
+    }
+
+    public function test_a_rescue_stopped_half_way_starts_again_under_the_same_name_and_undo_leaves_nothing(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        $updater = $this->finishingUpdater();
+        $this->assertSame('editorial-custom', OwnThemeRescue::keep('editorial', $this->journal()));
+        $this->assertTrue($this->journal()->rescues()['editorial']['done']);
+        $this->assertSame('editorial-custom', OwnThemeRescue::keep('editorial', $this->journal()));
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom-2');
+
+        // Something added to the theme after the update goes too, or a broken theme would stay behind.
+        File::put($this->themes.'/editorial-custom/templates/later.html', 'x');
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'done']));
+        $updater->undo();
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
+    }
+
+    public function test_an_update_after_undo_and_a_newer_backup_still_keeps_the_theme(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        // The backup was made after the first update: it already uses the new name.
+        Cms::setSetting('active_theme', 'editorial-custom', 'design');
+        Cms::setSetting('theme_tokens_editorial-custom', json_encode(['accent_color' => '#123456']), 'design');
+        $updater = $this->finishingUpdater();
+        $updater->healthCheck = fn () => true;
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'swapped', 'from' => '1.1.6', 'to' => '1.1.7']));
+
+        $this->assertSame('done', $updater->step()['status']);
+        $this->assertSame('<h1>Owner home</h1>', File::get($this->themes.'/editorial-custom/templates/home.html'));
+        Cms::flushMemoryCache();
+        $this->assertSame('editorial-custom', Cms::setting('active_theme'));
+    }
+
+    public function test_a_later_update_never_mistakes_the_built_in_theme_for_the_owners(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        $updater = $this->finishingUpdater();
+        $updater->healthCheck = fn () => true;
+        File::put($this->dir.'/work/state.json', json_encode(['status' => 'swapped', 'from' => '1.1.7', 'to' => '1.1.8']));
+
+        $this->assertSame('done', $updater->step()['status']);
+        $this->assertDirectoryDoesNotExist($this->themes.'/editorial-custom');
+    }
+
+    public function test_a_restored_backup_goes_to_the_kept_theme_not_to_a_copy_of_it(): void
+    {
+        $this->seed();
+        $this->ownersOldTheme();
+        OwnThemeRescue::keep('editorial', $this->finishingJournal());
+        // Sorted before "editorial-custom", and carrying the same note as an older copy would.
+        File::copyDirectory($this->themes.'/editorial-custom', $this->themes.'/client-a');
+        $this->assertTrue(ThemeManager::duplicate('editorial-custom', 'client-b', 'Client B')['ok']);
+        $this->assertArrayNotHasKey('renamed_from', json_decode(File::get($this->themes.'/client-b/theme.json'), true));
+        File::deleteDirectory(public_path('theme-assets/client-b'));
+
+        // Not active and never customised, but it has file history.
+        Revision::record(Revision::TYPE_THEME_FILE, 'editorial:templates/home.html', 'old file', ['slug' => 'editorial'], null, 20);
+        $this->assertSame('editorial-custom', OwnThemeRescue::keep('editorial', $this->finishingJournal('done')));
+        $this->assertTrue(Revision::query()->where('resource_key', 'editorial-custom:templates/home.html')->exists());
     }
 
     public function test_a_taken_name_gets_a_number(): void

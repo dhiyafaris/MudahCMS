@@ -85,8 +85,8 @@ class ProductController extends Controller
         $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
 
         // Typing a new quantity for a product that ran out puts it back on sale. One marked "Out of Stock"
-        // by hand while it still had stock stays that way.
-        if ((int) $product->stock_qty === 0 && (int) $data['stock_qty'] > 0
+        // by hand, with stock left or with no count at all, stays that way.
+        if ($product->stock_qty === 0 && (int) $data['stock_qty'] > 0
             && $product->stock_status === Product::STOCK_OUT_OF_STOCK
             && $data['stock_status'] === Product::STOCK_OUT_OF_STOCK) {
             $data['stock_status'] = Product::stockStatusFor((int) $data['stock_qty']);

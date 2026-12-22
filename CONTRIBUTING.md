@@ -86,8 +86,8 @@ themes/<slug>/
   - `{{{ slot.body_start }}}` right after `<body>` (injects Announcement Bar & Preview Banner)
   - `{{{ slot.content }}}` inside `<main>`
   - `{{{ slot.footer_top }}}` before `<footer>`
-  - `{{{ slot.body_end }}}` right before `</body>` (injects Floating WhatsApp & Visual Inline Toolbar)
-- **Visual Inline Editing:** Add `{{{ cms.attr('section.key', 'text', 'Readable Label', 'section') }}}` and `{{ cms.text('section.key', 'Default Text') }}` so non-technical clients can click-to-edit live.
+  - `{{{ slot.body_end }}}` right before `</body>` (injects Floating WhatsApp & the signed-in editing bar)
+- **Front page text:** Clients build their own front page in the Page Builder. `templates/home.html` is what visitors see until then, so write its text as ordinary sample text. The old `cms.attr` tag does nothing any more; leave it out of new themes.
 - **Design Tokens & Vibe Presets:** Declare `"tokens"` (colors, fonts, card radius) and at least 2–4 `"presets"` in `theme.json` so clients can switch color moods in 1 click under **Admin → Design & Colors**.
 - **Don't edit the built-in themes** (`starter`, `editorial`, `storefront`, `showcase`): they are read-only and replaced by updates. `starter` is also the crash-proof fallback. To build on one, duplicate it in **Theme Studio** under a new slug.
 
@@ -205,7 +205,7 @@ Semua tema dalam Mudah CMS adalah **100% Sifar-PHP** dan menyokong kesemua 6 Kon
    - `templates/layout.html` — wajib mengandungi semua 5 slot: `{{{ slot.head }}}`, `{{{ slot.body_start }}}`, `{{{ slot.content }}}`, `{{{ slot.footer_top }}}`, dan `{{{ slot.body_end }}}`.
    - `templates/home.html`, `templates/posts-index.html`, `templates/post-show.html`, `templates/page-show.html`.
    - `assets/css/style.css` (+ pilihan `assets/js/main.js` Vanilla JS tulen).
-3. **Sokong Suntingan Visual Inline:** Gunakan `{{{ cms.attr(...) }}}` dan `{{ cms.text(...) }}` supaya pengguna boleh klik terus pada teks/gambar untuk sunting.
+3. **Teks laman utama:** Pengguna membina laman utama sendiri dalam Pembina Halaman. `templates/home.html` dipaparkan sebelum itu, jadi tulis teksnya sebagai contoh biasa. Tag lama `cms.attr` tidak lagi berfungsi; jangan guna dalam tema baharu.
 4. **Jangan sunting tema terbina** (`starter`, `editorial`, `storefront`, `showcase`): ia hanya boleh dibaca dan diganti oleh kemas kini. `starter` juga tema sandaran (*auto-fallback*) perlindungan kerosakan. Untuk membina daripada salah satunya, salin dalam **Studio Tema** dengan slug baharu.
 5. **Sahkan dengan Pengimbas Keselamatan:**
    ```bash
