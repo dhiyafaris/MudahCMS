@@ -9,9 +9,11 @@ use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
 use App\Support\Shop\CheckoutRefused;
 use App\Support\Shop\StockKeeper;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
@@ -38,6 +40,7 @@ class ShopCheckoutController extends Controller
             'customer_address' => ['nullable', 'string', 'max:1000'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'payment_method' => ['required', 'string', Rule::in($availableMethods)],
+            'checkout_key' => ['nullable', 'string', 'regex:/^[a-f0-9]{32}$/'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['required', 'integer', 'min:1'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
@@ -50,18 +53,27 @@ class ShopCheckoutController extends Controller
             $quantities[$id] = min(99, ($quantities[$id] ?? 0) + (int) $entry['qty']);
         }
 
+        $key = Schema::hasColumn('orders', 'checkout_key') ? ($validated['checkout_key'] ?? null) : null;
+
         try {
             // Two buyers at the same moment can make SQLite report "database is locked"; retry.
             Order::releaseExpiredHolds();
-            $order = DB::transaction(fn () => $this->placeOrder($quantities, $validated), 3);
+            $order = DB::transaction(fn () => self::placedWith($key) ?? $this->placeOrder($quantities, $validated, $key), 3);
         } catch (CheckoutRefused $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (UniqueConstraintViolationException $e) {
+            // The same order arrived twice at the same moment and the other one was saved first.
+            $order = self::placedWith($key) ?? throw $e;
         }
 
-        NotificationService::notifyNewOrder($order);
-        NotificationService::notifyLowStock(StockKeeper::markLowStock((array) $order->items_json));
-        $statusUrl = $order->issueStatusLink();
-        NotificationService::sendOrderReceipt($order, $statusUrl);
+        // The order is saved from here on: a problem below is logged, never shown as a failed order.
+        $statusUrl = null;
+        if ($order->wasRecentlyCreated) {
+            rescue(fn () => NotificationService::notifyNewOrder($order));
+            rescue(fn () => NotificationService::notifyLowStock(StockKeeper::markLowStock((array) $order->items_json)));
+            $statusUrl = rescue(fn () => $order->issueStatusLink());
+            rescue(fn () => NotificationService::sendOrderReceipt($order, $statusUrl));
+        }
 
         return response()->json([
             'ok' => true,
@@ -80,7 +92,7 @@ class ShopCheckoutController extends Controller
      * @param  array<int, int>  $quantities  product id => quantity
      * @param  array<string, mixed>  $validated
      */
-    private function placeOrder(array $quantities, array $validated): Order
+    private function placeOrder(array $quantities, array $validated, ?string $key): Order
     {
         $products = Product::query()
             ->whereIn('id', array_keys($quantities))
@@ -135,6 +147,12 @@ class ShopCheckoutController extends Controller
                 ? Order::PAYMENT_PENDING
                 : Order::PAYMENT_UNPAID,
             'order_status' => Order::STATUS_NEW,
-        ]);
+        ] + ($key === null ? [] : ['checkout_key' => $key]));
+    }
+
+    /** The order this cart already placed, when the same order is sent again. */
+    private static function placedWith(?string $key): ?Order
+    {
+        return $key === null ? null : Order::query()->where('checkout_key', $key)->first();
     }
 }

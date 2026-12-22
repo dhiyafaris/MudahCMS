@@ -296,9 +296,16 @@
     }
 
     if (checkoutForm) {
+        const sendBtn = checkoutForm.querySelector('[type="submit"]');
+        // One key per order: sending the same order again (a second click, a lost connection) returns
+        // the first one. Any change to the cart or the details makes it a new order.
+        let sentOrder = '';
+        let orderKey = '';
+        let sending = false;
+
         checkoutForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (cart.length === 0) return;
+            if (cart.length === 0 || sending) return;
 
             checkoutMsg.hidden = true;
             checkoutMsg.classList.remove('is-error');
@@ -314,6 +321,16 @@
                 items: cart.map((i) => ({ product_id: i.id, qty: i.qty })),
             };
 
+            const thisOrder = JSON.stringify(payload);
+            if (thisOrder !== sentOrder) {
+                sentOrder = thisOrder;
+                orderKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+            }
+            payload.checkout_key = orderKey;
+
+            sending = true;
+            if (sendBtn) sendBtn.disabled = true;
+
             try {
                 const res = await fetch(checkoutUrl, {
                     method: 'POST',
@@ -327,6 +344,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || drawer.dataset.failedLabel || 'Checkout failed.');
 
+                sentOrder = '';
                 cart = [];
                 renderCart();
                 showPaymentSteps(data);
@@ -334,6 +352,9 @@
                 checkoutMsg.textContent = err.message || drawer.dataset.failedLabel || 'Checkout failed.';
                 checkoutMsg.classList.add('is-error');
                 checkoutMsg.hidden = false;
+            } finally {
+                sending = false;
+                if (sendBtn) sendBtn.disabled = false;
             }
         });
     }

@@ -60,6 +60,12 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - Saving a product no longer puts back stock that was sold while the form was open.
 - If a new update fails to download, you can still undo the previous one.
 - Double-clicking **Save** no longer sends the form twice.
+- **Shop:** clicking the order button twice, or trying again after a lost connection, no longer creates a second order. A buyer whose order was saved no longer sees an error when something small fails afterwards.
+- Several visitors ordering, sending forms or signing in at the same moment no longer get an error page.
+- **Backups:** a copy that didn't finish, for example on a full disk, is thrown away instead of counting as a backup. **System & Backup** says when the last daily backup failed.
+- Restoring the oldest safety copy works. It used to be deleted just before the restore, which then failed.
+- If a backup can't be brought up to date while you restore it, your site goes back to how it was, and the message says so.
+- Failed backups and failed order, form and password emails are now written to the error log on live sites.
 - **Content Width** and **Header Navigation Style** work on Editorial and Storefront, and **Page Alignment** works on Editorial. Showcase keeps its side rail, and the Design page says what it doesn't change.
 - A draft made in the Page Builder says so in the bar signed-in users see on the site.
 - Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
@@ -297,6 +303,12 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - Menyimpan produk tidak lagi mengembalikan stok yang terjual semasa borang dibuka.
 - Jika kemas kini baharu gagal dimuat turun, anda masih boleh membatalkan kemas kini sebelumnya.
 - Menekan **Simpan** dua kali tidak lagi menghantar borang dua kali.
+- **Kedai:** menekan butang pesanan dua kali, atau mencuba semula selepas sambungan terputus, tidak lagi menghasilkan pesanan kedua. Pembeli yang pesanannya sudah disimpan tidak lagi melihat ralat apabila perkara kecil selepas itu gagal.
+- Beberapa pelawat yang memesan, menghantar borang atau log masuk pada saat yang sama tidak lagi mendapat halaman ralat.
+- **Sandaran:** salinan yang tidak siap, contohnya kerana cakera penuh, dibuang dan tidak lagi dikira sebagai sandaran. **Sistem & Sandaran** memaklumkan bila sandaran harian terakhir gagal.
+- Salinan keselamatan yang paling lama kini boleh dipulihkan. Sebelum ini ia dipadam sejurus sebelum pemulihan, lalu pemulihan gagal.
+- Jika sandaran tidak dapat dikemas kini semasa anda memulihkannya, laman anda kembali seperti asal dan mesejnya menyatakan demikian.
+- Sandaran yang gagal serta e-mel pesanan, borang dan kata laluan yang gagal kini ditulis ke log ralat pada laman sebenar.
 - **Lebar Kandungan** dan **Gaya Navigasi Header** berfungsi pada Editorial dan Storefront, dan **Jajaran Halaman** berfungsi pada Editorial. Showcase mengekalkan rel sisinya, dan halaman Reka Bentuk menyatakan apa yang tidak diubahnya.
 - Draf yang dibuat dalam Pembina Halaman ditandakan pada bar yang dilihat pengguna yang log masuk di laman.
 - Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.

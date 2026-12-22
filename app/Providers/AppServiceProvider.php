@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Support\Cms;
+use App\Support\Security\SteadyRateLimiter;
+use Illuminate\Cache\RateLimiter as RateLimiterStore;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -18,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->extend(RateLimiterStore::class, fn ($limiter, $app) => new SteadyRateLimiter(
+            $app->make('cache')->driver($app['config']->get('cache.limiter'))
+        ));
         //
     }
 

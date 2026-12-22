@@ -38,6 +38,9 @@ final class BackupManager
     /** Tables a Mudah CMS database must have to be restored. */
     private const REQUIRED_TABLES = ['users', 'settings', 'pages', 'migrations'];
 
+    /** Ending of a copy still being written. */
+    private const PART = '.part';
+
     private const NAME_PATTERN = '/^cms-(auto|manual|safety)-\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?\.sqlite$/';
 
     public static function databasePath(): ?string
@@ -71,16 +74,36 @@ final class BackupManager
             throw new RuntimeException('SQLite database file not found.');
         }
 
-        File::ensureDirectoryExists(dirname($target), 0755);
+        // Written under another name and checked first: a full disk leaves half a copy, which must
+        // never pass for a backup or push a good one out.
+        $part = $target.self::PART;
         try {
-            DB::statement('VACUUM INTO '.DB::getPdo()->quote($target));
-        } catch (Throwable) {
-            File::copy($source, $target);
+            File::ensureDirectoryExists(dirname($target), 0755);
+            try {
+                DB::statement('VACUUM INTO '.DB::getPdo()->quote($part));
+            } catch (Throwable) {
+                File::delete($part);
+                File::copy($source, $part);
+            }
+            if (! self::isHealthy($part) || ! File::move($part, $target)) {
+                throw new RuntimeException('The database copy is incomplete.');
+            }
+        } catch (Throwable $e) {
+            File::delete($part);
+            report($e);
+            throw new RuntimeException(__('cms.system.backup_failed'), 0, $e);
         }
     }
 
-    /** Save a backup on the server and trim old ones. Returns the file name. */
-    public static function create(string $kind): string
+    private static function isHealthy(string $path): bool
+    {
+        $pdo = new PDO('sqlite:'.$path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+
+        return File::size($path) > 0 && $pdo->query('PRAGMA quick_check')->fetchColumn() === 'ok';
+    }
+
+    /** Save a backup on the server and trim old ones, but never $keepName. Returns the file name. */
+    public static function create(string $kind, ?string $keepName = null): string
     {
         if (! in_array($kind, ['auto', 'manual', 'safety'], true)) {
             throw new RuntimeException('Unknown backup kind.');
@@ -104,7 +127,10 @@ final class BackupManager
         }
 
         self::snapshotTo(self::directory().'/'.$name);
-        self::rotate();
+        self::rotate($keepName);
+        if (Cms::setting('backup_auto_failed_at', '') !== '') {
+            Cms::setSetting('backup_auto_failed_at', '', 'technical');
+        }
 
         return $name;
     }
@@ -170,7 +196,9 @@ final class BackupManager
                 $name = self::create('auto');
                 SecurityLog::record('backup_auto', 'info', null, null, "Automatic backup saved ({$name}).");
             } catch (Throwable $e) {
-                Log::warning('Mudah CMS automatic backup failed: '.$e->getMessage());
+                Log::error('Mudah CMS automatic backup failed: '.$e->getMessage());
+                // Shown in System & Backup until a backup works again.
+                rescue(fn () => Cms::setSetting('backup_auto_failed_at', now()->toIso8601String(), 'technical'));
             } finally {
                 Cache::forget('cms:auto-backup-running');
             }
@@ -246,18 +274,30 @@ final class BackupManager
             throw new RuntimeException('SQLite database file not found.');
         }
 
-        $safety = self::create('safety');
-        self::replaceLiveDatabase($source);
-
-        Artisan::call('migrate', ['--force' => true]);
-        // Logins saved inside the backup must not come back to life: everyone signs in again,
-        // and "remember me" cookies from the backup stop working.
-        if (DB::getSchemaBuilder()->hasTable('sessions')) {
-            DB::table('sessions')->delete();
+        // The backup being restored can be the oldest one, which this new copy would push out.
+        $safety = self::create('safety', basename($source));
+        try {
+            self::replaceLiveDatabase($source);
+        } catch (RuntimeException $e) {
+            report($e);
+            throw new RuntimeException(__('cms.system.restore_failed'), 0, $e);
         }
-        DB::table('users')->update(['remember_token' => null]);
-        Cms::flushMemoryCache();
-        Cache::flush();
+
+        try {
+            Artisan::call('migrate', ['--force' => true]);
+            // Logins saved inside the backup must not come back to life: everyone signs in again,
+            // and "remember me" cookies from the backup stop working.
+            if (DB::getSchemaBuilder()->hasTable('sessions')) {
+                DB::table('sessions')->delete();
+            }
+            DB::table('users')->update(['remember_token' => null]);
+            Cms::flushMemoryCache();
+            Cache::flush();
+        } catch (Throwable $e) {
+            report($e);
+            self::putBack($safety);
+            throw new RuntimeException(__('cms.system.restore_undone'), 0, $e);
+        }
 
         return $safety;
     }
@@ -313,12 +353,33 @@ final class BackupManager
         DB::reconnect();
     }
 
-    private static function rotate(): void
+    /** The restored database could not be brought up to date: return to the one from just before. */
+    private static function putBack(string $safety): void
     {
+        try {
+            self::replaceLiveDatabase(self::directory().'/'.$safety);
+        } catch (Throwable $e) {
+            report($e);
+            throw new RuntimeException(__('cms.system.restore_stuck', ['name' => $safety]), 0, $e);
+        } finally {
+            Cms::flushMemoryCache();
+        }
+    }
+
+    private static function rotate(?string $keepName): void
+    {
+        // Left behind when the host stopped a backup part-way.
+        foreach (glob(self::directory().'/*'.self::PART) ?: [] as $part) {
+            if (time() - (int) @filemtime($part) > 3600) {
+                File::delete($part);
+            }
+        }
         foreach (['auto' => self::KEEP_AUTO, 'manual' => self::KEEP_MANUAL, 'safety' => self::KEEP_SAFETY] as $kind => $keep) {
             $old = array_slice(array_values(array_filter(self::list(), fn ($b) => $b['kind'] === $kind)), $keep);
             foreach ($old as $backup) {
-                File::delete(self::directory().'/'.$backup['name']);
+                if ($backup['name'] !== $keepName) {
+                    File::delete(self::directory().'/'.$backup['name']);
+                }
             }
         }
     }

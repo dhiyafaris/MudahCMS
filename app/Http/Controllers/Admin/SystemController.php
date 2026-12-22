@@ -53,6 +53,7 @@ class SystemController extends Controller
             'savedBackups' => BackupManager::list(),
             'imageCopies' => ImageVariants::supported() ? ['missing' => ImageVariants::missingCount()] : null,
             'autoBackup' => BackupManager::autoEnabled(),
+            'autoBackupFailedAt' => (string) Cms::setting('backup_auto_failed_at', ''),
             'pendingMigrations' => $this->pendingMigrations(),
             'securityLogs' => $securityLogs,
             'update' => $this->updateInfo(),
@@ -163,7 +164,11 @@ class SystemController extends Controller
             }
         }
 
-        BackupManager::snapshotTo($tempFile);
+        try {
+            BackupManager::snapshotTo($tempFile);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['backup' => $e->getMessage()]);
+        }
 
         SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
@@ -253,7 +258,7 @@ class SystemController extends Controller
             $email = (string) $request->user()?->email;
             $safety = BackupManager::restore($source);
         } catch (\RuntimeException $e) {
-            return back()->withErrors(['restore' => __('cms.system.restore_failed')]);
+            return back()->withErrors(['restore' => $e->getMessage()]);
         } finally {
             if ($upload !== null) {
                 File::delete($upload);

@@ -264,7 +264,7 @@ class NotificationService
             try {
                 self::sendEmailNow(self::configSummary(), [$email], $subject, $body);
             } catch (Throwable $e) {
-                Log::warning('Mudah CMS order receipt email failed: '.self::errorText($e));
+                Log::error('Mudah CMS order receipt email failed: '.self::errorText($e));
             }
         });
     }
@@ -458,7 +458,7 @@ class NotificationService
 
             return true;
         } catch (Throwable $e) {
-            Log::warning('Mudah CMS password reset email failed: '.self::errorText($e));
+            Log::error('Mudah CMS password reset email failed: '.self::errorText($e));
 
             return false;
         }
@@ -511,7 +511,7 @@ class NotificationService
                 try {
                     self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS email notification failed: '.self::errorText($e));
+                    Log::error('Mudah CMS email notification failed: '.self::errorText($e));
                 }
             }
         }
@@ -524,7 +524,7 @@ class NotificationService
                 try {
                     self::sendTelegramNow($token, $chatId, $subject."\n\n".$body);
                 } catch (Throwable $e) {
-                    Log::warning('Mudah CMS Telegram notification failed: '.self::errorText($e));
+                    Log::error('Mudah CMS Telegram notification failed: '.self::errorText($e));
                 }
             }
         }
