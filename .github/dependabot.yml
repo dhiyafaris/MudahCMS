@@ -1,0 +1,22 @@
+# Weekly check for updates to Laravel and the other Composer packages.
+# Small updates arrive together in one pull request. Major versions are left out
+# because they need planned work. Security alerts are a separate repository setting.
+version: 2
+updates:
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kuala_Lumpur"
+    # Include packages Laravel brings in, such as Carbon and Monolog.
+    allow:
+      - dependency-type: "all"
+    groups:
+      small-updates:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
