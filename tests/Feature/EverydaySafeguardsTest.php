@@ -13,6 +13,7 @@ use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\PageBuilder\SectionRenderer;
+use App\Support\Update\Updater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -198,5 +199,22 @@ class EverydaySafeguardsTest extends TestCase
         $token = $this->get(route('cms.session.token'))->assertOk()->json('token');
         $this->assertSame(session()->token(), $token);
         $this->assertStringContainsString('no-store', (string) $this->get(route('cms.session.token'))->headers->get('Cache-Control'));
+    }
+
+    public function test_undo_keeps_the_owner_signed_in_when_the_old_database_does_not_know_the_session(): void
+    {
+        config(['session.driver' => 'database']);
+        $id = str_repeat('a', 40);
+        DB::table('sessions')->insert(['id' => $id, 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+        $this->mock(Updater::class, fn ($mock) => $mock->shouldReceive('undo')->once()->andReturnUsing(function () {
+            DB::table('sessions')->delete();
+
+            return ['status' => 'undone', 'to' => '1.1.6'];
+        }));
+
+        $this->actingAs($this->admin)->withCookie(config('session.cookie'), $id)
+            ->post(route('admin.system.update.undo'), ['current_password' => 'password'])->assertRedirect();
+
+        $this->assertStringContainsString(__('cms.update.undone', ['version' => '1.1.6']), base64_decode((string) DB::table('sessions')->value('payload')));
     }
 }

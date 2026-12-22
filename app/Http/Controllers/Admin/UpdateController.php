@@ -109,6 +109,10 @@ class UpdateController extends Controller
                 ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
         }
 
+        // The database put back may not know this sign-in. Saved as a new one, the owner stays signed in
+        // and sees that Undo worked, instead of ending up on the sign-in page without a word.
+        $request->session()->setExists(false);
+
         try {
             $state = $updater->undo();
         } catch (RuntimeException $e) {

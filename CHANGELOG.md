@@ -70,6 +70,7 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - **Long shops and galleries** in the Page Builder show 60 items at a time with a **Load more** button.
 - **Cart:** it stays filled when a buyer reloads or opens another page in the same tab, and ordering still works after the page has been open for hours.
 - **Page Builder:** if you've been signed out, it tells you to sign in again in a new tab, and keeps your changes on the page.
+- **Undo last update** keeps you signed in and tells you it worked. Before, you could land on the sign-in page with no message.
 - Site Settings are saved all together. An error half-way no longer saves only some of them.
 - Themes and add-ons made with AI or uploaded as a ZIP are only reported as installed when every file was saved. If one can't be, the old files stay.
 - Failed sign-ins no longer push other entries out of the security log.
@@ -321,6 +322,7 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - **Kedai dan galeri yang panjang** dalam Pembina Halaman memaparkan 60 item setiap kali dengan butang **Muat lagi**.
 - **Troli:** kekal berisi apabila pembeli memuat semula atau membuka halaman lain dalam tab yang sama, dan pesanan masih boleh dibuat selepas halaman dibuka berjam-jam.
 - **Pembina Halaman:** jika anda telah dilog keluar, anda diminta log masuk semula dalam tab baharu, dan perubahan anda kekal pada halaman itu.
+- **Batalkan kemas kini terakhir** mengekalkan anda dalam keadaan log masuk dan memberitahu ia berjaya. Sebelum ini, anda boleh terus ke halaman log masuk tanpa sebarang mesej.
 - Tetapan Laman disimpan sekali gus. Ralat di pertengahan tidak lagi menyimpan sebahagian sahaja.
 - Tema dan add-on yang dibuat dengan AI atau dimuat naik sebagai ZIP hanya dilaporkan sebagai dipasang apabila semua fail telah disimpan. Jika ada yang gagal, fail lama dikekalkan.
 - Log masuk yang gagal tidak lagi menolak keluar entri lain daripada log keselamatan.
