@@ -247,14 +247,6 @@ class Updater
             }
 
             $state = $this->state();
-            // A new update replaces the previous update's undo copy.
-            File::deleteDirectory($this->work.'/rollback');
-            File::deleteDirectory($this->work.'/staging');
-            if (is_dir($this->work.'/rollback') || is_dir($this->work.'/staging')) {
-                // Undo puts back every file it finds in there, so it must never hold older ones.
-                throw new RuntimeException(__('cms.update.need_write', ['folder' => 'storage/app/private/update']));
-            }
-
             $zipPath = $this->work.'/package.zip';
             $this->download((string) $release['zip_url'], $zipPath);
             $signature = Http::timeout(30)->withHeaders(['User-Agent' => 'MudahCMS-Updater'])->get((string) $release['sig_url']);
@@ -278,6 +270,16 @@ class Updater
         } catch (RuntimeException $e) {
             File::delete($zipPath);
             throw $e;
+        }
+
+        // The new version is downloaded and checked: only now does it replace the previous
+        // update's undo copy, so a failed download leaves that Undo working.
+        File::deleteDirectory($this->work.'/rollback');
+        File::deleteDirectory($this->work.'/staging');
+        if (is_dir($this->work.'/rollback') || is_dir($this->work.'/staging')) {
+            File::delete($zipPath);
+            // Undo puts back every file it finds in there, so it must never hold older ones.
+            throw new RuntimeException(__('cms.update.need_write', ['folder' => 'storage/app/private/update']));
         }
         File::put($this->work.'/files.json', json_encode($files));
 
@@ -554,11 +556,11 @@ class Updater
 
             // Saved before any file moves: until everything is back, a new update must not delete
             // the undo copy, even if the host stops this request.
-            $pending = $this->save(['restore_pending' => true] + $this->state());
+            $this->save(['restore_pending' => true] + $this->state());
             try {
                 $this->restoreEverything();
             } catch (Throwable $e) {
-                $this->save(['error' => $e->getMessage()] + $pending);
+                $this->save(['error' => $e->getMessage()] + $this->state());
                 throw $e;
             } finally {
                 $this->maintenance(false);
@@ -604,6 +606,7 @@ class Updater
             'to' => $state['to'] ?? null,
             'error' => $reason,
             'restore_pending' => ! $restored,
+            'database_restored' => ! empty($this->state()['database_restored']),
             'finished_at' => now()->getTimestamp(),
         ]);
     }
@@ -622,10 +625,13 @@ class Updater
         $this->forgetCompiledCode();
 
         $database = $this->work.'/rollback/database.sqlite';
-        if (is_file($database)) {
+        if (is_file($database) && empty($this->state()['database_restored'])) {
             BackupManager::replaceLiveDatabase($database);
-            // Another try for the files must not take away what was saved on the site since.
-            @rename($database, $database.'.restored');
+            // Another try for the files must not take away what was saved on the site since. Noted
+            // in the state too, in case the copy can't be renamed.
+            if (! @rename($database, $database.'.restored')) {
+                $this->save(['database_restored' => true] + $this->state());
+            }
         }
         Cms::flushMemoryCache();
         $this->forgetPublicThemeCopies($moved, $created);

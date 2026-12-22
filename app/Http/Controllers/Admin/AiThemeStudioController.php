@@ -13,9 +13,11 @@ use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -30,8 +32,8 @@ use Throwable;
  */
 class AiThemeStudioController extends Controller
 {
-    /** Seconds after which generate() no longer asks the AI for an extra round of fixes. */
-    private const FIX_ROUND_DEADLINE = 90;
+    /** Seconds after which no further AI round is started or waited for. */
+    private const EXTRA_ROUND_DEADLINE = 90;
 
     public function index(Request $request): View
     {
@@ -154,13 +156,13 @@ class AiThemeStudioController extends Controller
         $attemptResult = $this->parseAndApply($slug, $rawResponse, $request->user()?->id, $publishNow, $author);
 
         // Automatic 1-pass self-healing repair if AI returned invalid JSON or failed security/syntax scan
-        if (! $attemptResult['ok']) {
+        if (! $attemptResult['ok'] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
             $repairPrompt = "Your previous output failed Mudah CMS validation with these errors:\n- "
                 .implode("\n- ", $attemptResult['errors'])
                 ."\n\nFix ALL errors above (remember: ZERO PHP, valid JSON, balanced {{#if}}/{{#each}} tags, all 5 {{{ slot.* }}} tags in templates/layout.html) and return ONLY the corrected JSON bundle for slug '{$slug}'.";
 
             try {
-                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt);
+                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, timeout: $left);
                 $attemptResult = $this->parseAndApply($slug, $repairedRaw, $request->user()?->id, $publishNow, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->withErrors(['prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);
@@ -175,11 +177,8 @@ class AiThemeStudioController extends Controller
 
         // The theme is valid but some pages would come out empty: one round for the AI to fix them,
         // editing its own bundle. The answer is saved only if it has fewer problems; otherwise the
-        // first version stays, and AI Studio lists what is left. Many hosts and proxies cut a request
-        // off after about 100 seconds, so this round only runs, and only for as long, as time allows.
-        $spent = (int) ceil($startedAt->diffInSeconds(now(), true));
-        $left = self::FIX_ROUND_DEADLINE - $spent;
-        if ($attemptResult['warnings'] !== [] && $left >= $spent) {
+        // first version stays, and AI Studio lists what is left.
+        if ($attemptResult['warnings'] !== [] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
             $fixPrompt = "Your theme passed validation, but these parts will come out empty for visitors:\n- "
                 .implode("\n- ", $attemptResult['warnings'])
                 ."\n\nYOUR PREVIOUS BUNDLE:\n".json_encode($attemptResult['files'], JSON_UNESCAPED_SLASHES)
@@ -194,8 +193,9 @@ class AiThemeStudioController extends Controller
                         $attemptResult = $applied + ['files' => $fixedFiles];
                     }
                 }
-            } catch (Throwable) {
+            } catch (Throwable $e) {
                 // Keep the first version: it is saved and valid, and its warnings are shown.
+                Log::warning("AI Studio: the extra round of fixes for theme [{$slug}] failed: ".$e->getMessage());
             }
         }
 
@@ -346,6 +346,19 @@ class AiThemeStudioController extends Controller
     }
 
     /**
+     * Many hosts and proxies cut a request off after about 100 seconds. Another AI round usually
+     * takes as long as what came before, so it runs only when that still fits: the seconds it may
+     * take, or 0 when there is no time.
+     */
+    private function secondsForAnotherRound(CarbonInterface $startedAt): int
+    {
+        $spent = (int) ceil($startedAt->diffInSeconds(now(), true));
+        $left = self::EXTRA_ROUND_DEADLINE - $spent;
+
+        return $left >= $spent ? $left : 0;
+    }
+
+    /**
      * Super Admin ONLY: Generate a Zero-PHP & Zero-JS Add-on via BYOK AI (with 1-pass auto-repair).
      */
     public function generateAddon(Request $request): RedirectResponse
@@ -369,6 +382,7 @@ class AiThemeStudioController extends Controller
         $systemPrompt = AiAddonSpec::systemPrompt($slot, $author);
         $userPrompt = "Add-on slug: {$slug}\nAdd-on author: {$author}\nPlacement slot: {$slot}\nDesign brief:\n{$validated['addon_prompt']}";
 
+        $startedAt = now();
         try {
             $rawResponse = AiThemeClient::complete($systemPrompt, $userPrompt, false);
         } catch (Throwable $e) {
@@ -377,13 +391,13 @@ class AiThemeStudioController extends Controller
 
         $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $request->user()?->id, $author);
 
-        if (! $attempt['ok']) {
+        if (! $attempt['ok'] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
             $repairPrompt = "Your previous add-on output failed Mudah CMS Zero-PHP & Zero-JS validation with these errors:\n- "
                 .implode("\n- ", $attempt['errors'])
                 ."\n\nFix ALL errors above (ZERO PHP, ZERO JS, NO <script> or on*= handlers, valid addon.json, balanced {{#if}}/{{#each}} tags) and output ONLY the corrected === FILE: ... === block for slug '{$slug}'.";
 
             try {
-                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
+                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false, $left);
                 $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $request->user()?->id, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);

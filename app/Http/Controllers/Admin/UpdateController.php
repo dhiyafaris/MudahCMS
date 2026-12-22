@@ -112,6 +112,8 @@ class UpdateController extends Controller
         try {
             $state = $updater->undo();
         } catch (RuntimeException $e) {
+            SecurityLog::record('update_undo_failed', 'warning', $request->user(), $request->user()?->email, 'Undo of the last update failed: '.$e->getMessage());
+
             return redirect()->to(route('admin.system.index').'#updates')->withErrors(['update' => $e->getMessage()]);
         }
 

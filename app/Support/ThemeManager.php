@@ -1569,7 +1569,8 @@ HTML;
     {
         $skip = [SecurityService::resolveAdminPrefix(), 'admin', 'login', 'logout', 'go', 'uploads', 'storage', 'theme-assets', 'cms-assets', 'cms-forms', 'cms-shop'];
 
-        return (string) preg_replace_callback(
+        // A page too big for the search gives null: show it with its links as they were.
+        return preg_replace_callback(
             '/(<a\s(?:[^>]*?\s)?href=)(["\'])([^"\']+)\2(?![^>]*data-cms-exit-preview)/i',
             function (array $m) use ($slug, $skip): string {
                 $url = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5);
@@ -1599,7 +1600,7 @@ HTML;
                 return $m[1].$m[2].e($address.($fragment === null ? '' : '#'.$fragment)).$m[2];
             },
             $html
-        );
+        ) ?? $html;
     }
 
     private static function buildPreviewBanner(string $slug): string

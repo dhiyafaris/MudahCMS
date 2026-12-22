@@ -57,6 +57,9 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - **Undo update**, and restoring a backup made before an update, now bring your own theme back intact, even when the update added files to its folder.
 - An **Undo** your host stops part-way can be finished from the same browser. If a file can't be put back, the database still is, and **System & Backup** offers to try again. A new update waits until that's done.
 - When a save fails, for example because the form was open too long, going **Back** keeps what you typed.
+- Saving a product no longer puts back stock that was sold while the form was open.
+- If a new update fails to download, you can still undo the previous one.
+- Double-clicking **Save** no longer sends the form twice.
 - **Content Width** and **Header Navigation Style** work on Editorial and Storefront, and **Page Alignment** works on Editorial. Showcase keeps its side rail, and the Design page says what it doesn't change.
 - A draft made in the Page Builder says so in the bar signed-in users see on the site.
 - Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
@@ -291,6 +294,9 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - **Batalkan kemas kini**, dan memulihkan sandaran yang dibuat sebelum kemas kini, kini mengembalikan tema anda sendiri dengan lengkap, walaupun kemas kini menambah fail ke dalam foldernya.
 - **Batalkan kemas kini** yang dihentikan separuh jalan oleh pihak hosting boleh disambung daripada pelayar yang sama. Jika ada fail yang tidak dapat dipulihkan, pangkalan data tetap dipulihkan, dan **Sistem & Sandaran** memberi pilihan untuk cuba lagi. Kemas kini baharu perlu menunggu sehingga itu selesai.
 - Apabila simpan gagal, contohnya kerana borang dibuka terlalu lama, menekan **Kembali** mengekalkan apa yang anda taip.
+- Menyimpan produk tidak lagi mengembalikan stok yang terjual semasa borang dibuka.
+- Jika kemas kini baharu gagal dimuat turun, anda masih boleh membatalkan kemas kini sebelumnya.
+- Menekan **Simpan** dua kali tidak lagi menghantar borang dua kali.
 - **Lebar Kandungan** dan **Gaya Navigasi Header** berfungsi pada Editorial dan Storefront, dan **Jajaran Halaman** berfungsi pada Editorial. Showcase mengekalkan rel sisinya, dan halaman Reka Bentuk menyatakan apa yang tidak diubahnya.
 - Draf yang dibuat dalam Pembina Halaman ditandakan pada bar yang dilihat pengguna yang log masuk di laman.
 - Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.

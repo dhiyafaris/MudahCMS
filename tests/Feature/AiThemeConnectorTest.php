@@ -212,6 +212,35 @@ class AiThemeConnectorTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_a_repair_round_runs_only_when_time_is_left(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        $limits = [];
+        $seconds = 70;
+        Http::fake(function ($request, array $options) use (&$limits, &$seconds) {
+            $limits[] = $options['timeout'];
+            $this->travel($seconds)->seconds();
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => 'not a bundle']]]]]]);
+        });
+        $theme = ['slug' => 'ai-late-test', 'target_mode' => 'business', 'prompt' => 'A clean blog theme.'];
+        $addon = ['addon_slug' => 'ai-late-test', 'addon_slot' => 'shortcode', 'addon_prompt' => 'A clean trust badge.'];
+
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', $theme)->assertSessionHasErrors('prompt');
+        $this->post(route('admin.ai-addons.generate'), $addon)->assertSessionHasErrors('addon_prompt');
+        $this->assertSame([180, 180], $limits);
+
+        // A quick answer leaves time for one repair, with the rest of the 90 seconds as its limit.
+        [$limits, $seconds] = [[], 20];
+        $this->post('/admin/ai-studio/generate', $theme)->assertSessionHasErrors('prompt');
+        $this->post(route('admin.ai-addons.generate'), $addon)->assertSessionHasErrors('addon_prompt');
+        foreach ([1, 3] as $repair) {
+            $this->assertEqualsWithDelta(70, $limits[$repair], 3);
+        }
+        $this->assertCount(4, $limits);
+    }
+
     public function test_every_provider_gets_the_time_limit_of_its_own_call(): void
     {
         $limits = [];

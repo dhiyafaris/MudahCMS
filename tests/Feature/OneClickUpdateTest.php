@@ -525,6 +525,64 @@ class OneClickUpdateTest extends TestCase
         $this->assertFalse($updater->restorePending());
     }
 
+    public function test_a_second_undo_never_restores_the_old_database_again(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        // One old file can't go back, and the used database copy can't be renamed.
+        $blocked = $this->dir.'/site/public/index.php';
+        File::delete($blocked);
+        File::ensureDirectoryExists($blocked.'/in-the-way');
+        File::ensureDirectoryExists($this->dir.'/work/rollback/database.sqlite.restored/in-the-way');
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->post(route('admin.system.update.undo'), ['current_password' => 'password'])->assertSessionHasErrors('update');
+        $this->assertDatabaseHas('security_logs', ['event' => 'update_undo_failed']);
+        $this->assertFileExists($this->dir.'/work/rollback/database.sqlite');
+
+        DB::table('settings')->insert(['key' => 'order_since', 'value' => '1', 'group' => 'general']);
+        File::deleteDirectory($blocked);
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertTrue(DB::table('settings')->where('key', 'order_since')->exists());
+        $this->assertArrayNotHasKey('database_restored', $updater->state());
+    }
+
+    public function test_a_failed_download_keeps_the_previous_undo(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        Http::fake(['*' => Http::response('gone', 500)]);
+        $updater->recordBackup($this->admin->id);
+        try {
+            $updater->start(['version' => '9.9.10', 'zip_url' => 'https://github.com/x', 'sig_url' => 'https://github.com/x.sig'], $this->admin->id);
+            $this->fail('The update started.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(__('cms.update.download_failed'), $e->getMessage());
+        }
+        $this->assertTrue($updater->canUndo());
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
+    }
+
+    public function test_the_system_page_opens_when_the_undo_secret_cannot_be_saved(): void
+    {
+        $updater = $this->updater();
+        File::ensureDirectoryExists($this->dir.'/work/rollback');
+        File::put($this->dir.'/work/rollback/moved.json', '[]');
+        File::put($this->dir.'/work/state.json', '{"status":"done"}');
+        // A folder where the new state has to be written, as a full disk would refuse it.
+        File::ensureDirectoryExists($this->dir.'/work/state.json.tmp');
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk()->assertSee(route('admin.system.update.undo'), false);
+    }
+
     /**
      * Undo puts the old version's files back and then keeps working in the same request. A class
      * of ours that PHP first loads after that point is the old version's, which may lack what the

@@ -695,6 +695,7 @@
         // A save the server turned back still holds unsaved changes (its fields were marked above).
         const cameBackWithErrors = Array.from(watched.elements).some((el) => el.getAttribute('aria-invalid') === 'true');
         let leaving = false;
+        let sentAt = 0;
         // Tells a save that worked from one that didn't: the page after a save that worked shows a
         // success message, and marks this visit to the form as saved (see below).
         const visit = String(Date.now()) + Math.random();
@@ -759,9 +760,15 @@
 
         // Saving leaves the page on purpose. A form whose own confirm box was cancelled
         // never reaches this listener, so the warning stays on for it. The bar's buttons are
-        // switched off so a second click cannot send the form twice (and create two records).
+        // switched off, and a second click on the form's own button is ignored for a while, so the
+        // form is not sent twice (which could create two records).
         watched.addEventListener('submit', (e) => {
             if (e.defaultPrevented) return;
+            if (Date.now() - sentAt < 15000) {
+                e.preventDefault();
+                return;
+            }
+            sentAt = Date.now();
             leaving = true;
             stored('mc-form-sent', visit);
             barButtons.forEach((b) => { b.disabled = true; });
@@ -789,6 +796,7 @@
             if (!e.persisted) return;
             if (isDirty() && stored('mc-form-saved') !== visit) {
                 leaving = false;
+                sentAt = 0;
                 barButtons.forEach((b) => { b.disabled = false; });
                 refresh();
                 return;

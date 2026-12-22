@@ -66,6 +66,10 @@
                         <h2 class="card-title">{{ __('cms.products.field_stock_status') }}</h2>
                     </div>
                     <div class="card-body">
+                        @if($isEdit)
+                            <input type="hidden" name="stock_qty_was" value="{{ old('stock_qty_was', $product->stock_qty) }}">
+                            <input type="hidden" name="stock_status_was" value="{{ old('stock_status_was', $product->stock_status) }}">
+                        @endif
                         <div class="form-group">
                             <label class="form-label" for="stock_status">{{ __('cms.products.field_stock_status') }}</label>
                             <select id="stock_status" name="stock_status" class="form-select">

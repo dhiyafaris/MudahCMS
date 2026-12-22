@@ -69,7 +69,8 @@ class SystemController extends Controller
         $canUndo = $updater->canUndo();
         if ($canUndo) {
             // Lets this browser past the "Updating" page if the host stops Undo part-way.
-            Cookie::queue(MaintenanceModeBypassCookie::create($updater->undoSecret()));
+            // The page still opens without it when the secret can't be saved (a full disk).
+            rescue(fn () => Cookie::queue(MaintenanceModeBypassCookie::create($updater->undoSecret())), report: false);
         }
 
         return [

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Ai\AiThemeClient;
 use App\Support\Cms;
 use App\Support\SiteMode;
+use App\Support\ThemeManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -274,6 +275,38 @@ class WikiReviewFixesTest extends TestCase
         $this->assertSame($out, $sell(5, $out, 9, $out));
         $this->assertSame($out, $sell(null, $out, 9, $out), 'Never counted, so it did not run out.');
         $this->assertSame($out, $sell(5, Product::STOCK_IN_STOCK, 5, $out));
+    }
+
+    public function test_saving_a_product_keeps_stock_sold_while_the_form_was_open(): void
+    {
+        $p = Product::create(['name' => 'Kek', 'slug' => 'kek', 'price_sen' => 1000, 'stock_status' => Product::STOCK_IN_STOCK, 'stock_qty' => 9, 'is_active' => true]);
+        $this->actingAs($this->admin)->get(route('admin.products.edit', $p))->assertOk()
+            ->assertSee('name="stock_qty_was" value="9"', false)->assertSee('name="stock_status_was" value="in_stock"', false);
+        $save = fn (int $qty) => $this->put(route('admin.products.update', $p), [
+            'name' => 'Kek Lapis', 'price' => '10', 'is_active' => '1', 'stock_status' => 'in_stock', 'stock_status_was' => 'in_stock',
+            'stock_qty' => $qty, 'stock_qty_was' => '9',
+        ])->assertSessionHasNoErrors();
+
+        // Everything sold while someone changed the name
+        Product::whereKey($p->id)->update(['stock_qty' => 0, 'stock_status' => Product::STOCK_OUT_OF_STOCK]);
+        $save(9);
+        $p->refresh();
+        $this->assertSame(['Kek Lapis', 0, Product::STOCK_OUT_OF_STOCK], [$p->name, $p->stock_qty, $p->stock_status]);
+
+        $save(20);
+        $this->assertSame(20, $p->refresh()->stock_qty, 'A quantity the owner typed is saved.');
+    }
+
+    public function test_a_preview_page_too_big_to_search_keeps_its_content(): void
+    {
+        $keep = new \ReflectionMethod(ThemeManager::class, 'keepPreviewOnLinks');
+        $page = '<a '.str_repeat('data-x="1" ', 110000).'>big</a>';
+        $limit = ini_set('pcre.backtrack_limit', '1000');
+        try {
+            $this->assertTrue($page === $keep->invoke(null, $page, 'editorial'), 'The page came out changed or empty.');
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+        }
     }
 
     public function test_old_click_to_edit_text_is_offered_only_where_some_is_saved(): void
