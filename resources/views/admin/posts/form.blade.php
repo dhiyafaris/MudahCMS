@@ -21,7 +21,7 @@
         @csrf
         @if($isEdit)
             @method('PUT')
-            <input type="hidden" name="edit_version" value="{{ $post->editVersion() }}">
+            <input type="hidden" name="edit_version" value="{{ $post->formEditVersion($errors) }}">
         @endif
 
         <div class="form-layout-sidebar">

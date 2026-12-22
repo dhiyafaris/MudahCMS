@@ -21,7 +21,7 @@
         @csrf
         @if($isEdit)
             @method('PUT')
-            <input type="hidden" name="edit_version" value="{{ $page->editVersion() }}">
+            <input type="hidden" name="edit_version" value="{{ $page->formEditVersion($errors) }}">
         @endif
 
         <div class="form-layout-sidebar">
@@ -85,7 +85,7 @@
 
                         <div class="form-group">
                             <label class="form-check">
-                                <input type="checkbox" name="show_in_nav" value="1" {{ old('show_in_nav', $page->show_in_nav) ? 'checked' : '' }} @if($structureLocked) disabled @endif>
+                                <input type="checkbox" name="show_in_nav" value="1" {{ ($structureLocked ? $page->show_in_nav : cms_ticked('show_in_nav', $page->show_in_nav, 'status')) ? 'checked' : '' }} @if($structureLocked) disabled @endif>
                                 <span>{{ __('cms.pages.field_show_in_nav') }}</span>
                             </label>
                         </div>

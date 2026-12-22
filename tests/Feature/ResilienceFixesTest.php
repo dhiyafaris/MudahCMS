@@ -87,6 +87,20 @@ class ResilienceFixesTest extends TestCase
         $this->assertSame($before + 3, Order::count());
     }
 
+    public function test_a_cancelled_order_sent_again_is_a_new_order(): void
+    {
+        $product = $this->product();
+        $key = str_repeat('d', 32);
+        $before = Order::count();
+        $first = $this->postJson(route('cms.shop.checkout'), $this->cart($product, $key))->assertOk()->json('order_number');
+        Order::where('order_number', $first)->update(['order_status' => Order::STATUS_CANCELLED]);
+
+        $second = $this->postJson(route('cms.shop.checkout'), $this->cart($product, $key))->assertOk()->json('order_number');
+        $this->assertNotSame($first, $second);
+        $this->assertSame($second, $this->postJson(route('cms.shop.checkout'), $this->cart($product, $key))->assertOk()->json('order_number'));
+        $this->assertSame($before + 2, Order::count());
+    }
+
     public function test_a_problem_after_the_order_is_saved_is_not_shown_as_a_failed_order(): void
     {
         $product = $this->product();

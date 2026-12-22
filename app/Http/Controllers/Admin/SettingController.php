@@ -183,6 +183,7 @@ class SettingController extends Controller
         ];
 
         // Handle dynamic Social Media links array when present in form
+        $cleanSocials = null;
         if ($request->has('social_links_present') || array_key_exists('social_links', $validated)) {
             $cleanSocials = [];
             foreach ((array) ($validated['social_links'] ?? []) as $row) {
@@ -196,7 +197,6 @@ class SettingController extends Controller
                     'url' => $url,
                 ];
             }
-            Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
         }
 
         $notifyKeys = [
@@ -218,7 +218,10 @@ class SettingController extends Controller
         $oldAdminPath = SecurityService::resolveAdminPrefix();
 
         // All or nothing: an error half-way must not leave some settings saved and others not.
-        DB::transaction(function () use ($request, $validated, $groupMap, $isSuperAdmin, $newAdminPath) {
+        DB::transaction(function () use ($request, $validated, $cleanSocials, $groupMap, $isSuperAdmin, $newAdminPath) {
+            if ($cleanSocials !== null) {
+                Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
+            }
             foreach ($validated as $key => $value) {
                 if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
                     $value = HtmlSanitizer::sanitizeImageUrl($value ?? '');

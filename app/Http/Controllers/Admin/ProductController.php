@@ -91,11 +91,12 @@ class ProductController extends Controller
         $sameQty = $untouched('stock_qty');
         $sameStatus = $untouched('stock_status');
 
-        // Typing a new quantity for a product that ran out puts it back on sale. One marked "Out of Stock"
-        // by hand, with stock left or with no count at all, stays that way.
+        // Typing a new quantity for a product that ran out puts it back on sale, also when it ran out
+        // while the form was open. One marked "Out of Stock" by hand, with stock left or with no count
+        // at all, stays that way.
         if (! $sameQty && $product->stock_qty === 0 && (int) $data['stock_qty'] > 0
             && $product->stock_status === Product::STOCK_OUT_OF_STOCK
-            && $data['stock_status'] === Product::STOCK_OUT_OF_STOCK) {
+            && ($sameStatus || $data['stock_status'] === Product::STOCK_OUT_OF_STOCK)) {
             $data['stock_status'] = Product::stockStatusFor((int) $data['stock_qty']);
             $sameStatus = false;
         }

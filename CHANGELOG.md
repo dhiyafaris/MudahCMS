@@ -55,7 +55,8 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - **Undo update**, and restoring a backup made before an update, now bring your own theme back intact, even when the update added files to its folder.
 - An **Undo** your host stops part-way can be finished from the same browser. If a file can't be put back, the database still is, and **System & Backup** offers to try again. A new update waits until that's done.
 - When a save fails, for example because the form was open too long, going **Back** keeps what you typed.
-- Saving a product no longer puts back stock that was sold while the form was open.
+- Boxes you untick stay unticked when a form comes back with a mistake in it.
+- Saving a product no longer puts back stock that was sold while the form was open, and typing a new quantity puts it back on sale if it sold out in the meantime.
 - If a new update fails to download, you can still undo the previous one.
 - Double-clicking **Save** no longer sends the form twice.
 - **Shop:** clicking the order button twice, or trying again after a lost connection, no longer creates a second order. A buyer whose order was saved no longer sees an error when something small fails afterwards.
@@ -67,6 +68,7 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - **Two people editing:** if someone else saved the same page or post while you had it open, you're asked before their version is replaced. This works in the forms and in the Page Builder.
 - **Long shops and galleries** in the Page Builder show 60 items at a time with a **Load more** button.
 - **Cart:** it stays filled when a buyer reloads or opens another page in the same tab, and ordering still works after the page has been open for hours.
+- **Paying:** the cart picks up price changes, and the payment details after an order show the exact total to pay.
 - **Page Builder:** if you've been signed out, it tells you to sign in again in a new tab, and keeps your changes on the page.
 - **Undo last update** keeps you signed in and tells you it worked. Before, you could land on the sign-in page with no message.
 - Site Settings are saved all together. An error half-way no longer saves only some of them.
@@ -305,7 +307,8 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - **Batalkan kemas kini**, dan memulihkan sandaran yang dibuat sebelum kemas kini, kini mengembalikan tema anda sendiri dengan lengkap, walaupun kemas kini menambah fail ke dalam foldernya.
 - **Batalkan kemas kini** yang dihentikan separuh jalan oleh pihak hosting boleh disambung daripada pelayar yang sama. Jika ada fail yang tidak dapat dipulihkan, pangkalan data tetap dipulihkan, dan **Sistem & Sandaran** memberi pilihan untuk cuba lagi. Kemas kini baharu perlu menunggu sehingga itu selesai.
 - Apabila simpan gagal, contohnya kerana borang dibuka terlalu lama, menekan **Kembali** mengekalkan apa yang anda taip.
-- Menyimpan produk tidak lagi mengembalikan stok yang terjual semasa borang dibuka.
+- Kotak yang anda nyahtanda kekal tidak bertanda apabila borang dipaparkan semula kerana ada kesilapan.
+- Menyimpan produk tidak lagi mengembalikan stok yang terjual semasa borang dibuka, dan menaip kuantiti baharu menjadikannya boleh dibeli semula jika ia habis dijual pada masa itu.
 - Jika kemas kini baharu gagal dimuat turun, anda masih boleh membatalkan kemas kini sebelumnya.
 - Menekan **Simpan** dua kali tidak lagi menghantar borang dua kali.
 - **Kedai:** menekan butang pesanan dua kali, atau mencuba semula selepas sambungan terputus, tidak lagi menghasilkan pesanan kedua. Pembeli yang pesanannya sudah disimpan tidak lagi melihat ralat apabila perkara kecil selepas itu gagal.
@@ -317,6 +320,7 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - **Dua orang menyunting:** jika orang lain menyimpan halaman atau artikel yang sama semasa anda membukanya, anda ditanya dahulu sebelum versi mereka diganti. Ini berfungsi dalam borang dan Pembina Halaman.
 - **Kedai dan galeri yang panjang** dalam Pembina Halaman memaparkan 60 item setiap kali dengan butang **Muat lagi**.
 - **Troli:** kekal berisi apabila pembeli memuat semula atau membuka halaman lain dalam tab yang sama, dan pesanan masih boleh dibuat selepas halaman dibuka berjam-jam.
+- **Bayaran:** troli mengikut perubahan harga, dan butiran bayaran selepas pesanan menunjukkan jumlah tepat yang perlu dibayar.
 - **Pembina Halaman:** jika anda telah dilog keluar, anda diminta log masuk semula dalam tab baharu, dan perubahan anda kekal pada halaman itu.
 - **Batalkan kemas kini terakhir** mengekalkan anda dalam keadaan log masuk dan memberitahu ia berjaya. Sebelum ini, anda boleh terus ke halaman log masuk tanpa sebarang mesej.
 - Tetapan Laman disimpan sekali gus. Ralat di pertengahan tidak lagi menyimpan sebahagian sahaja.

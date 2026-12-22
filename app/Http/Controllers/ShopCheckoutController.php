@@ -150,9 +150,17 @@ class ShopCheckoutController extends Controller
         ] + ($key === null ? [] : ['checkout_key' => $key]));
     }
 
-    /** The order this cart already placed, when the same order is sent again. */
+    /**
+     * The order this cart already placed, when the same order is sent again. A cancelled one gives up
+     * its key, so sending it again places a new order.
+     */
     private static function placedWith(?string $key): ?Order
     {
-        return $key === null ? null : Order::query()->where('checkout_key', $key)->first();
+        if ($key === null) {
+            return null;
+        }
+        Order::query()->where('checkout_key', $key)->where('order_status', Order::STATUS_CANCELLED)->update(['checkout_key' => null]);
+
+        return Order::query()->where('checkout_key', $key)->first();
     }
 }

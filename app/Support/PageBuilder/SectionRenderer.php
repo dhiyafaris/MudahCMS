@@ -1006,7 +1006,7 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-token-url="{$tokenUrl}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}" data-empty-label="{$lEmpty}" data-failed-label="{$lFailed}" data-placed-label="{$lPlaced}">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-token-url="{$tokenUrl}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}" data-empty-label="{$lEmpty}" data-failed-label="{$lFailed}" data-placed-label="{$lPlaced}" data-total-label="{$lTotal}">
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="{$lCart}">
         <div class="mc-drawer-head">
             <h3>{$lCart}</h3>

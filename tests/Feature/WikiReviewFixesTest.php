@@ -294,7 +294,7 @@ class WikiReviewFixesTest extends TestCase
         $this->assertSame(['Kek Lapis', 0, Product::STOCK_OUT_OF_STOCK], [$p->name, $p->stock_qty, $p->stock_status]);
 
         $save(20);
-        $this->assertSame(20, $p->refresh()->stock_qty, 'A quantity the owner typed is saved.');
+        $this->assertSame([20, Product::STOCK_IN_STOCK], [$p->refresh()->stock_qty, $p->stock_status], 'A quantity the owner typed is saved and puts it back on sale.');
     }
 
     public function test_a_preview_page_too_big_to_search_keeps_its_content(): void

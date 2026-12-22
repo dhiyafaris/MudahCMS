@@ -69,16 +69,57 @@ class EverydaySafeguardsTest extends TestCase
             $this->actingAs($this->admin)->get(route($route.'.edit', $item))->assertSee($item->editVersion());
             DB::table($table)->where('id', $item->id)->update(['title' => 'Theirs']);
 
-            $this->from(route($route.'.edit', $item))->put(route($route.'.update', $item), $form)
-                ->assertSessionHasErrors(['edit_version' => __('cms.common.edit_clash')]);
+            $this->from(route($route.'.edit', $item))->put(route($route.'.update', $item), $form)->assertRedirect();
             $this->assertSame('Theirs', $item->fresh()->title);
 
             // The form is shown again with the typed text and the new version: saving again works.
-            $this->get(route($route.'.edit', $item))->assertSee('value="Mine"', false)->assertSee($item->fresh()->editVersion());
+            $this->get(route($route.'.edit', $item))->assertSee(__('cms.common.edit_clash'))->assertSee('value="Mine"', false)->assertSee($item->fresh()->editVersion());
             $this->put(route($route.'.update', $item), ['edit_version' => $item->fresh()->editVersion()] + $form)->assertSessionHasNoErrors();
             $this->assertSame('Mine', $item->fresh()->title);
             $this->assertStringContainsString('Theirs', (string) json_encode(Revision::latest('id')->first()->getAttributes()));
         }
+    }
+
+    public function test_a_mistake_in_the_first_save_does_not_skip_the_edit_warning(): void
+    {
+        $page = Page::create(['title' => 'About', 'slug' => 'about-y', 'body' => '<p>A</p>', 'status' => 'published'])->fresh();
+        $post = Post::create(['title' => 'News', 'slug' => 'news-y', 'body' => '<p>A</p>', 'status' => 'published', 'published_at' => now()])->fresh();
+
+        foreach ([['pages', $page, 'admin.pages'], ['posts', $post, 'admin.posts']] as [$table, $item, $route]) {
+            $opened = $item->editVersion();
+            $form = ['title' => 'Mine', 'slug' => $item->slug, 'body' => '<p>Mine</p>', 'status' => 'published', 'edit_version' => $opened];
+            DB::table($table)->where('id', $item->id)->update(['title' => 'Theirs']);
+
+            $this->actingAs($this->admin)->from(route($route.'.edit', $item))
+                ->put(route($route.'.update', $item), ['title' => ''] + $form)->assertRedirect();
+            $this->get(route($route.'.edit', $item))->assertSee('name="edit_version" value="'.$opened.'"', false);
+            $this->put(route($route.'.update', $item), $form)->assertSessionHasErrors('edit_version');
+            $this->assertSame('Theirs', $item->fresh()->title);
+        }
+    }
+
+    public function test_boxes_unticked_before_a_failed_save_stay_unticked(): void
+    {
+        $page = Page::create(['title' => 'About', 'slug' => 'about-z', 'body' => '', 'status' => 'published', 'show_in_nav' => true])->fresh();
+        $ticked = fn (string $url, string $name): bool => preg_match('/name="'.$name.'" value="1"\s+checked/', (string) $this->get($url)->assertOk()->getContent()) === 1;
+        $edit = route('admin.pages.edit', $page);
+        $this->actingAs($this->admin);
+        $this->assertTrue($ticked($edit, 'show_in_nav'));
+
+        $form = ['title' => '', 'slug' => 'about-z', 'body' => '', 'status' => 'published'];
+        $this->from($edit)->put(route('admin.pages.update', $page), $form)->assertSessionHasErrors('title');
+        $this->assertFalse($ticked($edit, 'show_in_nav'));
+        $this->from($edit)->put(route('admin.pages.update', $page), $form + ['show_in_nav' => '1'])->assertSessionHasErrors('title');
+        $this->assertTrue($ticked($edit, 'show_in_nav'));
+
+        // Site Settings: only the boxes of a group that was sent count as unticked.
+        $settings = route('admin.settings.edit');
+        $this->assertTrue($ticked($settings, 'module_blog'));
+        $this->from($settings)->put(route('admin.settings.update'), ['site_title' => '', 'modules_settings_present' => '1', 'module_shop' => '1'])->assertSessionHasErrors('site_title');
+        $html = (string) $this->get($settings)->getContent();
+        $this->assertMatchesRegularExpression('/name="module_shop" value="1"\s+checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="module_blog" value="1"\s+checked/', $html);
+        $this->assertMatchesRegularExpression('/name="shop_enable_whatsapp" value="1"\s+checked/', $html);
     }
 
     public function test_the_page_builder_warns_and_keeps_working_after_its_own_saves(): void
@@ -111,11 +152,13 @@ class EverydaySafeguardsTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('admin.settings.update'), [
             'site_title' => 'After', 'site_tagline' => 'New', 'contact_email' => 'new@example.com', 'contact_phone' => '1', 'site_locale' => 'en', 'active_theme' => 'starter',
+            'social_links_present' => '1', 'social_links' => [['label' => 'New', 'url' => 'https://example.com/new']],
         ])->assertStatus(500);
 
         Cms::flushMemoryCache();
         $this->assertSame(4, $saves);
         $this->assertSame('Before', Cms::setting('site_title'));
+        $this->assertStringNotContainsString('example.com', (string) Cms::setting('social_links'));
     }
 
     public function test_an_install_that_cannot_write_every_file_changes_nothing(): void

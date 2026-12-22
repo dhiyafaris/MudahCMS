@@ -571,6 +571,58 @@ class OneClickUpdateTest extends TestCase
         $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
     }
 
+    public function test_an_undo_that_cannot_be_noted_down_never_closes_the_site(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+        $updater->undoSecret();
+
+        // As on a full disk: the state can't be written.
+        File::ensureDirectoryExists($this->dir.'/work/state.json.tmp');
+        $updater->useMaintenanceMode = true;
+        $artisan = Artisan::spy();
+        try {
+            $updater->undo();
+            $this->fail('Undo went on.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('state.json', $e->getMessage());
+        }
+        $artisan->shouldNotHaveReceived('call');
+
+        // With room again, the same Undo works.
+        File::deleteDirectory($this->dir.'/work/state.json.tmp');
+        $updater->useMaintenanceMode = false;
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
+    }
+
+    public function test_an_undo_copy_only_partly_deleted_is_not_offered(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+        $this->assertTrue($updater->canUndo());
+
+        // The next update starts, and the host stops it while the old copy is being deleted.
+        $zip = $this->makeZip([]);
+        File::partialMock()->shouldReceive('deleteDirectory')->andThrow(new RuntimeException('stopped'));
+        try {
+            $updater->prepare($zip, '9.9.9', $this->admin->id);
+            $this->fail('The update went on.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('stopped', $e->getMessage());
+        } finally {
+            File::swap(new Filesystem);
+        }
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertFalse($updater->canUndo());
+    }
+
     public function test_the_system_page_opens_when_the_undo_secret_cannot_be_saved(): void
     {
         $updater = $this->updater();

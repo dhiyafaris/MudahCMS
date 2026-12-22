@@ -559,7 +559,7 @@
 
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                         <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
-                            <input type="checkbox" name="enable_now" value="1" {{ old('enable_now', true) ? 'checked' : '' }}>
+                            <input type="checkbox" name="enable_now" value="1" {{ cms_ticked('enable_now', true, 'addon_prompt') ? 'checked' : '' }}>
                             <span>{{ __('cms.ai.addon_enable_now') }}</span>
                         </label>
                         <button type="submit" class="btn btn-primary">{!! cms_icon('sparkles', 15) !!} {{ __('cms.ai.addon_generate_btn') }}</button>

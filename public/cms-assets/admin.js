@@ -49,8 +49,8 @@
             const parts = String(name).split('.');
             const field = parts[0] + parts.slice(1).map((p) => '[' + p + ']').join('');
             scope.querySelectorAll('[name="' + CSS.escape(field) + '"], [name="' + CSS.escape(field + '[]') + '"]').forEach((input) => {
-                if (input.type === 'hidden') return;
                 input.setAttribute('aria-invalid', 'true');
+                if (input.type === 'hidden') return;
                 if (!first) first = input;
             });
         });

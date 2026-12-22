@@ -235,7 +235,18 @@
     }
     const drawerModal = modal(drawer);
 
+    // The owner may have changed a price or name since the item was put in: use the page's own.
+    function freshenCart() {
+        cart.forEach((it) => {
+            const btn = document.querySelector('[data-mc-add-cart][data-id="' + it.id + '"]');
+            if (!btn) return;
+            it.price = parseInt(btn.dataset.price, 10) || 0;
+            it.name = btn.dataset.name || it.name;
+        });
+    }
+
     function renderCart() {
+        freshenCart();
         const totalQty = cart.reduce((acc, it) => acc + it.qty, 0);
         const totalSen = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
 
@@ -316,6 +327,9 @@
 
         checkoutMsg.replaceChildren();
         add('strong', data.message || drawer.dataset.placedLabel || 'Order placed!');
+
+        // The amount the order was saved with: a price may have changed while the page was open.
+        if (data.total_formatted) add('strong', (drawer.dataset.totalLabel || 'Total') + ': ' + data.total_formatted);
 
         if (pay.method === 'duitnow_qr') {
             let labels = {};

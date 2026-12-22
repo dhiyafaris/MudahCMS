@@ -86,11 +86,11 @@
 
                         <div class="form-group">
                             <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
-                                <input type="checkbox" name="is_active" value="1" {{ old('is_active', $product->is_active ?? true) ? 'checked' : '' }}>
+                                <input type="checkbox" name="is_active" value="1" {{ cms_ticked('is_active', $product->is_active ?? true, 'stock_status') ? 'checked' : '' }}>
                                 <span>{{ __('cms.status.active') }}</span>
                             </label>
                             <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin-top:8px;">
-                                <input type="checkbox" name="is_featured" value="1" {{ old('is_featured', $product->is_featured ?? false) ? 'checked' : '' }}>
+                                <input type="checkbox" name="is_featured" value="1" {{ cms_ticked('is_featured', $product->is_featured ?? false, 'stock_status') ? 'checked' : '' }}>
                                 <span>{{ __('cms.products.featured') }}</span>
                             </label>
                         </div>

@@ -273,9 +273,13 @@ class Updater
         }
 
         // The new version is downloaded and checked: only now does it replace the previous
-        // update's undo copy, so a failed download leaves that Undo working.
-        File::deleteDirectory($this->work.'/rollback');
-        File::deleteDirectory($this->work.'/staging');
+        // update's undo copy, so a failed download leaves that Undo working. The list goes first:
+        // without it Undo is not offered, so a copy the host stopped deleting half-way is never used.
+        $list = $this->work.'/rollback/moved.json';
+        if (! is_file($list) || @unlink($list)) {
+            File::deleteDirectory($this->work.'/rollback');
+            File::deleteDirectory($this->work.'/staging');
+        }
         if (is_dir($this->work.'/rollback') || is_dir($this->work.'/staging')) {
             File::delete($zipPath);
             // Undo puts back every file it finds in there, so it must never hold older ones.
@@ -552,15 +556,17 @@ class Updater
             ignore_user_abort(true);
             $this->preload();
             $state = $this->state();
-            $this->maintenance(true, $this->undoSecret());
+            $secret = $this->undoSecret();
 
-            // Saved before any file moves: until everything is back, a new update must not delete
-            // the undo copy, even if the host stops this request.
+            // Saved before the site closes and any file moves: until everything is back, a new update
+            // must not delete the undo copy, even if the host stops this request. When this can't be
+            // saved (a full disk), Undo stops here with the site still open.
             $this->save(['restore_pending' => true] + $this->state());
             try {
+                $this->maintenance(true, $secret);
                 $this->restoreEverything();
             } catch (Throwable $e) {
-                $this->save(['error' => $e->getMessage()] + $this->state());
+                rescue(fn () => $this->save(['error' => $e->getMessage()] + $this->state()));
                 throw $e;
             } finally {
                 $this->maintenance(false);

@@ -57,7 +57,7 @@
 
                 <div class="form-group">
                     <label class="form-check">
-                        <input type="checkbox" name="is_active" value="1" {{ old('is_active', $user->is_active) ? 'checked' : '' }}>
+                        <input type="checkbox" name="is_active" value="1" {{ cms_ticked('is_active', $user->is_active, 'role') ? 'checked' : '' }}>
                         <span>{{ __('cms.users.is_active') }}</span>
                     </label>
                 </div>

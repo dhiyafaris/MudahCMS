@@ -52,6 +52,17 @@ if (! function_exists('cms_icon')) {
     }
 }
 
+if (! function_exists('cms_ticked')) {
+    /**
+     * Whether a form's tick box is on. Browsers don't send unticked boxes, so when a form comes back
+     * after a failed save, a missing one means unticked. $sentWith is a field that form always sends.
+     */
+    function cms_ticked(string $name, mixed $saved, string $sentWith): bool
+    {
+        return (bool) (array_key_exists($sentWith, session()->getOldInput()) ? old($name) : $saved);
+    }
+}
+
 if (! function_exists('cms_csp_nonce')) {
     /** Nonce for inline <script> blocks in Blade views (see App\Support\Security\Csp). */
     function cms_csp_nonce(): string
