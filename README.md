@@ -52,6 +52,7 @@ php artisan serve
 
 ## Documentation
 
+- **User Guide & Tutorials (Wiki):** [step-by-step guide with screenshots](https://github.com/dhiyafaris/MudahCMS/wiki), from installing to building each type of site.
 - **What's New (Changelog):** [CHANGELOG.md](CHANGELOG.md#english). Upgrading from v1.1.2 or older? Read [Upgrading to v1.1.3](docs/CPANEL-INSTALL.md#upgrading-to-v113-read-first) first.
 - **Full Features, Comparison, AI Studio & Security Guide:** [docs/FEATURES.md](docs/FEATURES.md#english-guide)
 - **cPanel Installation & Upgrade Guide (EN / BM):** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#english-guide)

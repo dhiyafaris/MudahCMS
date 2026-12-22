@@ -52,6 +52,7 @@ php artisan serve
 
 ## Dokumentasi Penuh
 
+- **Panduan Pengguna & Tutorial (Wiki):** [panduan langkah demi langkah dengan tangkapan skrin](https://github.com/dhiyafaris/MudahCMS/wiki/BM-Utama), daripada pemasangan hingga membina setiap jenis laman.
 - **Apa Yang Baharu (Changelog):** [CHANGELOG.md](CHANGELOG.md#bahasa-melayu). Naik taraf daripada v1.1.2 atau lebih lama? Baca [Naik Taraf ke v1.1.3](docs/CPANEL-INSTALL.md#naik-taraf-ke-v113-baca-dahulu) dahulu.
 - **Ciri Lengkap, Perbandingan, Studio AI & Keselamatan:** [docs/FEATURES.md](docs/FEATURES.md#panduan-bahasa-melayu)
 - **Panduan Pemasangan & Naik Taraf cPanel (BM / EN):** [docs/CPANEL-INSTALL.md](docs/CPANEL-INSTALL.md#panduan-bahasa-melayu)
