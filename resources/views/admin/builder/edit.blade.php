@@ -33,6 +33,7 @@
         'routes' => [
             'preview' => route('admin.builder.preview', $page),
             'save' => route('admin.builder.save', $page),
+            'token' => route('cms.session.token'),
             'blueprint' => route('admin.builder.blueprint', $page),
             'mediaList' => route('admin.media.json'),
             'mediaUpload' => route('admin.media.upload-json'),
@@ -43,12 +44,14 @@
             'posts' => route('admin.posts.index'),
         ],
         'csrf' => csrf_token(),
+        'editVersion' => $page->editVersion(),
         'cspNonce' => cms_csp_nonce(),
         'i18n' => [
             'allSaved' => __('cms.builder.all_saved'),
             'unsaved' => __('cms.builder.unsaved'),
             'saving' => __('cms.builder.saving'),
             'savedToast' => __('cms.builder.saved_toast'),
+            'signedOut' => __('cms.builder.signed_out'),
             'errorToast' => __('cms.builder.error_toast'),
             'selectSectionHint' => __('cms.builder.select_section_hint'),
             'confirmDeleteSection' => __('cms.builder.confirm_delete_section'),

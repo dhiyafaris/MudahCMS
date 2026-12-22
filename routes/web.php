@@ -67,6 +67,11 @@ Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->middleware('throttle:10,1')
     ->name('cms.forms.submit');
 
+// A fresh form token for pages left open longer than the session (cart, Page Builder)
+Route::get('/cms-session/token', fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'))
+    ->middleware('throttle:30,1')
+    ->name('cms.session.token');
+
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
     ->middleware('throttle:shop-checkout')

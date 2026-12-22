@@ -158,7 +158,11 @@ class AddonStudioController extends Controller
             return redirect()->route('admin.addons.index');
         }
 
-        File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('addon', $result['slug']));
+        try {
+            ExtensionReplacer::install('addon', $result['slug'], $result['staging_dir']);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['addon_zip' => $e->getMessage()]);
+        }
         AddonManager::flushCache();
 
         return redirect()

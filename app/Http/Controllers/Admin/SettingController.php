@@ -18,6 +18,7 @@ use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -214,71 +215,81 @@ class SettingController extends Controller
 
         $paymentBefore = $this->paymentSnapshot();
 
-        foreach ($validated as $key => $value) {
-            if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
-                $value = HtmlSanitizer::sanitizeImageUrl($value ?? '');
+        $oldAdminPath = SecurityService::resolveAdminPrefix();
+
+        // All or nothing: an error half-way must not leave some settings saved and others not.
+        DB::transaction(function () use ($request, $validated, $groupMap, $isSuperAdmin, $newAdminPath) {
+            foreach ($validated as $key => $value) {
+                if (in_array($key, ['site_logo', 'shop_duitnow_qr'], true)) {
+                    $value = HtmlSanitizer::sanitizeImageUrl($value ?? '');
+                }
+
+                if ($key === 'shop_currency') {
+                    $value = trim((string) $value) ?: 'RM';
+                }
+
+                if ($key === 'shop_hold_hours') {
+                    $value = $value === null || $value === '' ? (string) Order::HOLD_HOURS_DEFAULT : (string) (int) $value;
+                }
+
+                if ($key === 'shop_low_stock') {
+                    $value = $value === null || $value === '' ? (string) Product::LOW_STOCK_DEFAULT : (string) (int) $value;
+                }
+
+                Cms::setSetting($key, $value ?? '', $groupMap[$key] ?? 'general');
             }
 
-            if ($key === 'shop_currency') {
-                $value = trim((string) $value) ?: 'RM';
+            if ($request->has('shop_settings_present')) {
+                Cms::setSetting('shop_enable_whatsapp', $request->boolean('shop_enable_whatsapp') ? '1' : '0', 'shop');
+                Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
             }
 
-            if ($key === 'shop_hold_hours') {
-                $value = $value === null || $value === '' ? (string) Order::HOLD_HOURS_DEFAULT : (string) (int) $value;
+            if ($isSuperAdmin && $request->has('modules_settings_present')) {
+                foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
+                    Cms::setSetting('module_'.$mod, $request->boolean('module_'.$mod) ? '1' : '0', 'modules');
+                }
             }
 
-            if ($key === 'shop_low_stock') {
-                $value = $value === null || $value === '' ? (string) Product::LOW_STOCK_DEFAULT : (string) (int) $value;
+            if ($isSuperAdmin && $request->has('notifications_settings_present')) {
+                NotificationService::saveConfig([
+                    'notify_on_contact' => $request->boolean('notify_on_contact'),
+                    'notify_on_order' => $request->boolean('notify_on_order'),
+                    'notify_email_mode' => $request->input('notify_email_mode', 'off'),
+                    'notify_email_to' => $request->input('notify_email_to', ''),
+                    'notify_email_from' => $request->input('notify_email_from', ''),
+                    'notify_email_from_name' => $request->input('notify_email_from_name', ''),
+                    'notify_smtp_host' => $request->input('notify_smtp_host', ''),
+                    'notify_smtp_port' => $request->input('notify_smtp_port', 465),
+                    'notify_smtp_encryption' => $request->input('notify_smtp_encryption', 'ssl'),
+                    'notify_smtp_username' => $request->input('notify_smtp_username', ''),
+                    'notify_smtp_password' => $request->input('notify_smtp_password', ''),
+                    'notify_clear_smtp_password' => $request->boolean('notify_clear_smtp_password'),
+                    'notify_telegram_enabled' => $request->boolean('notify_telegram_enabled'),
+                    'notify_telegram_token' => $request->input('notify_telegram_token', ''),
+                    'notify_clear_telegram_token' => $request->boolean('notify_clear_telegram_token'),
+                    'notify_telegram_chat_id' => $request->input('notify_telegram_chat_id', ''),
+                ]);
             }
 
-            Cms::setSetting($key, $value ?? '', $groupMap[$key] ?? 'general');
-        }
+            if ($isSuperAdmin && $request->has('security_settings_present')) {
+                if ($newAdminPath !== null) {
+                    Cms::setSetting('security_admin_path', $newAdminPath, 'security');
+                }
+                Cms::setSetting('security_require_2fa', $request->boolean('security_require_2fa') ? '1' : '0', 'security');
+                Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
+                Cms::setSetting('form_retention_months', (string) $request->input('form_retention_months', '0'), 'security');
+            }
 
-        if ($request->has('shop_settings_present')) {
-            Cms::setSetting('shop_enable_whatsapp', $request->boolean('shop_enable_whatsapp') ? '1' : '0', 'shop');
-            Cms::setSetting('shop_enable_duitnow', $request->boolean('shop_enable_duitnow') ? '1' : '0', 'shop');
-        }
+            if ($isSuperAdmin && $request->has('technical_settings_present')) {
+                Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
+            }
+        }, 3);
+        Cms::flushMemoryCache();
 
         $this->reportPaymentChanges($request, $paymentBefore);
 
-        if ($isSuperAdmin && $request->has('modules_settings_present')) {
-            foreach (['shop', 'gallery', 'bio_links', 'blog'] as $mod) {
-                Cms::setSetting('module_'.$mod, $request->boolean('module_'.$mod) ? '1' : '0', 'modules');
-            }
-        }
-
-        if ($isSuperAdmin && $request->has('notifications_settings_present')) {
-            NotificationService::saveConfig([
-                'notify_on_contact' => $request->boolean('notify_on_contact'),
-                'notify_on_order' => $request->boolean('notify_on_order'),
-                'notify_email_mode' => $request->input('notify_email_mode', 'off'),
-                'notify_email_to' => $request->input('notify_email_to', ''),
-                'notify_email_from' => $request->input('notify_email_from', ''),
-                'notify_email_from_name' => $request->input('notify_email_from_name', ''),
-                'notify_smtp_host' => $request->input('notify_smtp_host', ''),
-                'notify_smtp_port' => $request->input('notify_smtp_port', 465),
-                'notify_smtp_encryption' => $request->input('notify_smtp_encryption', 'ssl'),
-                'notify_smtp_username' => $request->input('notify_smtp_username', ''),
-                'notify_smtp_password' => $request->input('notify_smtp_password', ''),
-                'notify_clear_smtp_password' => $request->boolean('notify_clear_smtp_password'),
-                'notify_telegram_enabled' => $request->boolean('notify_telegram_enabled'),
-                'notify_telegram_token' => $request->input('notify_telegram_token', ''),
-                'notify_clear_telegram_token' => $request->boolean('notify_clear_telegram_token'),
-                'notify_telegram_chat_id' => $request->input('notify_telegram_chat_id', ''),
-            ]);
-        }
-
-        $oldAdminPath = SecurityService::resolveAdminPrefix();
         if ($isSuperAdmin && $request->has('security_settings_present')) {
-            if ($newAdminPath !== null) {
-                Cms::setSetting('security_admin_path', $newAdminPath, 'security');
-            }
-            Cms::setSetting('security_require_2fa', $request->boolean('security_require_2fa') ? '1' : '0', 'security');
-            Cms::setSetting('security_alert_bruteforce', $request->boolean('security_alert_bruteforce') ? '1' : '0', 'security');
-            Cms::setSetting('form_retention_months', (string) $request->input('form_retention_months', '0'), 'security');
-            Cms::flushMemoryCache();
             FormSubmission::pruneExpired(force: true);
-
             SecurityLog::record(
                 'security_settings_updated',
                 'warning',
@@ -286,10 +297,6 @@ class SettingController extends Controller
                 $request->user()?->email,
                 'Admin path: /'.($newAdminPath ?? $oldAdminPath).', Require 2FA: '.($request->boolean('security_require_2fa') ? 'ON' : 'OFF')
             );
-        }
-
-        if ($isSuperAdmin && $request->has('technical_settings_present')) {
-            Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
         }
 
         if ($isSuperAdmin && ! empty($validated['active_theme'])) {

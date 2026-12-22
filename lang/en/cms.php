@@ -75,6 +75,7 @@ return [
     ],
 
     'common' => [
+        'edit_clash' => 'Someone else saved this while you had it open. What you typed is still here, but not saved. Click Save again to replace their version (theirs stays in the version history), or reload the page to see it.',
         'eg' => 'e.g. :example',
         'name' => 'Name',
         'wysiwyg_toolbar' => 'Text formatting',
@@ -457,6 +458,8 @@ return [
     ],
 
     'builder' => [
+        'edit_clash' => 'Someone else saved this page while you had it open. Replace their version with yours? Theirs stays in the version history.',
+        'signed_out' => 'You have been signed out, so nothing was saved. Sign in again in a new tab, then come back here and try again. Your changes are still on this page.',
         'ui_title_required' => 'Give the page a title before saving.',
         'ui_eyebrow_badge' => 'Eyebrow Badge',
         'ui_headline' => 'Headline',
@@ -792,6 +795,7 @@ return [
     ],
 
     'studio' => [
+        'install_failed' => 'Not every file could be saved, so nothing was installed. Check your hosting disk space and folder permissions, then try again.',
         'file_not_editable' => 'That file can\'t be edited here.',
         'check_layout_content' => ':file never shows :shows, so every page of the site comes out empty.',
         'check_layout_slot' => ':file never shows :shows, so add-ons and parts the CMS adds (styles, scripts) are missing.',
@@ -1014,6 +1018,7 @@ return [
     ],
 
     'sections' => [
+        'load_more' => 'Load more (:shown of :total)',
         'lb_viewer' => 'Image viewer',
         'lb_prev' => 'Previous image',
         'lb_next' => 'Next image',

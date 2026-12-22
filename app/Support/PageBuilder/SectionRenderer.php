@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class SectionRenderer
 {
+    /** Products or photos on the page before 'Load more'. */
+    public const LIST_PART = 60;
+
     /**
      * @param  list<array<string, mixed>>  $sections
      */
@@ -558,15 +561,6 @@ class SectionRenderer
         }
 
         $categories = array_values(array_unique(array_filter(array_column($items, 'category'))));
-        $filterBar = '';
-        if ($showFilters && count($categories) > 1) {
-            $filterBar = '<div class="mc-filters" data-mc-gallery-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">'.e(__('cms.sections.all')).'</button>';
-            foreach ($categories as $cat) {
-                $filterBar .= '<button type="button" class="mc-filter-btn" data-filter="'.e($cat).'">'.e($cat).'</button>';
-            }
-            $filterBar .= '</div>';
-        }
-
         if ($items === []) {
             return self::emptySection('mc-container', self::renderSectionHeader($d), 'note_no_gallery');
         }
@@ -580,6 +574,8 @@ class SectionRenderer
             'mc-gal-ratio-'.$ratioSlug,
             $gs['hover_zoom'] ? 'mc-gal-zoom' : '',
         ]));
+
+        [$items, $filterBar, $more] = self::listPart($items, array_column($items, 'category'), $categories, 'gallery', $showFilters);
 
         $showMeta = $gs['show_category'] || $gs['show_title'] || $gs['show_caption'];
         $grid = '<div class="'.e($gridClasses).'" data-mc-gallery-grid>';
@@ -614,7 +610,7 @@ class SectionRenderer
         }
         $grid .= '</div>';
 
-        return '<div class="mc-container">'.self::renderSectionHeader($d).$filterBar.$grid.'</div>';
+        return '<div class="mc-container">'.self::renderSectionHeader($d).$filterBar.$grid.$more.'</div>';
     }
 
     /** @param array<string, mixed> $d */
@@ -768,6 +764,54 @@ class SectionRenderer
             .'</form></div>';
     }
 
+    /**
+     * One part of a shop or gallery list, with its category buttons and "Load more". Up to LIST_PART
+     * items everything is on the page and the buttons filter in the browser. Longer lists come in
+     * parts, so the buttons are links that ask the server.
+     *
+     * @param  list<mixed>  $items
+     * @param  list<string>  $itemCategories  category of each item, in the same order
+     * @param  list<string>  $categories  buttons to show
+     * @return array{0: list<mixed>, 1: string, 2: string} items, category buttons, "Load more"
+     */
+    private static function listPart(array $items, array $itemCategories, array $categories, string $name, bool $showFilters): array
+    {
+        $long = count($items) > self::LIST_PART;
+        $query = request()->query();
+        $active = $query[$name.'_category'] ?? '';
+        $active = $long && in_array($active, $categories, true) ? $active : '';
+        $page = is_numeric($query[$name.'_page'] ?? null) ? (int) $query[$name.'_page'] : 1;
+        unset($query[$name.'_category'], $query[$name.'_page']);
+        $link = fn (array $add) => e(url()->current().'?'.http_build_query(array_filter([...$query, ...$add], fn ($v) => $v !== '')));
+
+        $filterBar = '';
+        if ($showFilters && count($categories) > 1) {
+            $filterBar = '<div class="mc-filters"'.($long ? '' : ' data-mc-'.$name.'-filters').'>';
+            foreach (['' => __('cms.sections.all')] + array_combine($categories, $categories) as $category => $label) {
+                $class = 'mc-filter-btn'.((string) $category === $active ? ' is-active' : '');
+                $filterBar .= $long
+                    ? '<a class="'.$class.'" data-mc-list="filter" rel="nofollow" href="'.$link([$name.'_category' => $category]).'">'.e($label).'</a>'
+                    : '<button type="button" class="'.$class.'" data-filter="'.e($category === '' ? 'all' : (string) $category).'">'.e($label).'</button>';
+            }
+            $filterBar .= '</div>';
+        }
+        if (! $long) {
+            return [$items, $filterBar, ''];
+        }
+
+        if ($active !== '') {
+            $items = array_values(array_filter($items, fn ($i) => $itemCategories[$i] === $active, ARRAY_FILTER_USE_KEY));
+        }
+        $page = max(1, min($page, (int) ceil(count($items) / self::LIST_PART)));
+        $shown = $page * self::LIST_PART;
+        $more = count($items) > $shown
+            ? '<div class="mc-actions mc-load-more"><a class="mc-btn mc-btn-outline" data-mc-list="more" rel="nofollow" href="'.$link([$name.'_category' => $active, $name.'_page' => $page + 1]).'">'
+                .e(__('cms.sections.load_more', ['shown' => $shown, 'total' => count($items)])).'</a></div>'
+            : '';
+
+        return [array_slice($items, $shown - self::LIST_PART, self::LIST_PART), $filterBar, $more];
+    }
+
     /** @param array<string, mixed> $d */
     private static function renderProducts(array $d): string
     {
@@ -790,14 +834,8 @@ class SectionRenderer
         }
 
         $categories = $products->pluck('category')->filter()->unique()->values()->all();
-        $filterBar = '';
-        if ($showFilters && count($categories) > 1) {
-            $filterBar = '<div class="mc-filters" data-mc-shop-filters><button type="button" class="mc-filter-btn is-active" data-filter="all">'.e(__('cms.sections.all')).'</button>';
-            foreach ($categories as $cat) {
-                $filterBar .= '<button type="button" class="mc-filter-btn" data-filter="'.e((string) $cat).'">'.e((string) $cat).'</button>';
-            }
-            $filterBar .= '</div>';
-        }
+        $cardCategories = $products->map(fn (Product $p) => (string) ($p->category ?: 'General'))->all();
+        [$products, $filterBar, $more] = self::listPart($products->all(), $cardCategories, $categories, 'shop', $showFilters);
 
         $grid = '<div class="mc-shop-grid" data-mc-shop-grid data-currency="'.e($currency).'">';
         foreach ($products as $p) {
@@ -825,7 +863,7 @@ class SectionRenderer
         }
         $grid .= '</div>';
 
-        return '<div class="mc-container">'.self::renderSectionHeader($d).$topBar.$filterBar.$grid.'</div>';
+        return '<div class="mc-container">'.self::renderSectionHeader($d).$topBar.$filterBar.$grid.$more.'</div>';
     }
 
     /** @param array<string, mixed> $d */
@@ -928,6 +966,7 @@ HTML;
         $currency = e((string) Cms::setting('shop_currency', 'RM'));
         $checkoutUrl = e(route('cms.shop.checkout'));
         $csrf = e(csrf_token());
+        $tokenUrl = e(route('cms.session.token'));
         $methods = array_values(PaymentManager::availableMethods());
 
         $waLabel = e(__('cms.shop.send_whatsapp'));
@@ -967,7 +1006,7 @@ HTML;
         }
 
         return <<<HTML
-<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}" data-empty-label="{$lEmpty}" data-failed-label="{$lFailed}" data-placed-label="{$lPlaced}">
+<div id="mc-cart-drawer" class="mc-drawer-backdrop" hidden data-checkout-url="{$checkoutUrl}" data-csrf="{$csrf}" data-token-url="{$tokenUrl}" data-currency="{$currency}" data-wa-label="{$waLabel}" data-status-label="{$statusLabel}" data-bank-labels="{$bankLabels}" data-empty-label="{$lEmpty}" data-failed-label="{$lFailed}" data-placed-label="{$lPlaced}">
     <aside class="mc-drawer" role="dialog" aria-modal="true" aria-label="{$lCart}">
         <div class="mc-drawer-head">
             <h3>{$lCart}</h3>

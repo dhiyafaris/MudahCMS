@@ -66,6 +66,14 @@ Every theme works with every module (blog, shop, gallery, link-in-bio pages) and
 - Restoring the oldest safety copy works. It used to be deleted just before the restore, which then failed.
 - If a backup can't be brought up to date while you restore it, your site goes back to how it was, and the message says so.
 - Failed backups and failed order, form and password emails are now written to the error log on live sites.
+- **Two people editing:** if someone else saved the same page or post while you had it open, you're asked before their version is replaced. This works in the forms and in the Page Builder.
+- **Long shops and galleries** in the Page Builder show 60 items at a time with a **Load more** button.
+- **Cart:** it stays filled when a buyer reloads or opens another page in the same tab, and ordering still works after the page has been open for hours.
+- **Page Builder:** if you've been signed out, it tells you to sign in again in a new tab, and keeps your changes on the page.
+- Site Settings are saved all together. An error half-way no longer saves only some of them.
+- Themes and add-ons made with AI or uploaded as a ZIP are only reported as installed when every file was saved. If one can't be, the old files stay.
+- Failed sign-ins no longer push other entries out of the security log.
+- Old request counts are cleared from the database once a day.
 - **Content Width** and **Header Navigation Style** work on Editorial and Storefront, and **Page Alignment** works on Editorial. Showcase keeps its side rail, and the Design page says what it doesn't change.
 - A draft made in the Page Builder says so in the bar signed-in users see on the site.
 - Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
@@ -309,6 +317,14 @@ Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-b
 - Salinan keselamatan yang paling lama kini boleh dipulihkan. Sebelum ini ia dipadam sejurus sebelum pemulihan, lalu pemulihan gagal.
 - Jika sandaran tidak dapat dikemas kini semasa anda memulihkannya, laman anda kembali seperti asal dan mesejnya menyatakan demikian.
 - Sandaran yang gagal serta e-mel pesanan, borang dan kata laluan yang gagal kini ditulis ke log ralat pada laman sebenar.
+- **Dua orang menyunting:** jika orang lain menyimpan halaman atau artikel yang sama semasa anda membukanya, anda ditanya dahulu sebelum versi mereka diganti. Ini berfungsi dalam borang dan Pembina Halaman.
+- **Kedai dan galeri yang panjang** dalam Pembina Halaman memaparkan 60 item setiap kali dengan butang **Muat lagi**.
+- **Troli:** kekal berisi apabila pembeli memuat semula atau membuka halaman lain dalam tab yang sama, dan pesanan masih boleh dibuat selepas halaman dibuka berjam-jam.
+- **Pembina Halaman:** jika anda telah dilog keluar, anda diminta log masuk semula dalam tab baharu, dan perubahan anda kekal pada halaman itu.
+- Tetapan Laman disimpan sekali gus. Ralat di pertengahan tidak lagi menyimpan sebahagian sahaja.
+- Tema dan add-on yang dibuat dengan AI atau dimuat naik sebagai ZIP hanya dilaporkan sebagai dipasang apabila semua fail telah disimpan. Jika ada yang gagal, fail lama dikekalkan.
+- Log masuk yang gagal tidak lagi menolak keluar entri lain daripada log keselamatan.
+- Kiraan permintaan lama dibersihkan daripada pangkalan data sekali sehari.
 - **Lebar Kandungan** dan **Gaya Navigasi Header** berfungsi pada Editorial dan Storefront, dan **Jajaran Halaman** berfungsi pada Editorial. Showcase mengekalkan rel sisinya, dan halaman Reka Bentuk menyatakan apa yang tidak diubahnya.
 - Draf yang dibuat dalam Pembina Halaman ditandakan pada bar yang dilihat pengguna yang log masuk di laman.
 - Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.

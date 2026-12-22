@@ -215,7 +215,11 @@ class ThemeStudioController extends Controller
             return redirect()->route('admin.themes.index');
         }
 
-        File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('theme', $result['slug']));
+        try {
+            ExtensionReplacer::install('theme', $result['slug'], $result['staging_dir']);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['theme_zip' => $e->getMessage()]);
+        }
         ThemeManager::syncAssetsToPublic($result['slug']);
 
         SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");

@@ -130,6 +130,10 @@ class PostController extends Controller
     public function update(Request $request, Post $post): RedirectResponse
     {
         $data = $this->validatePost($request, $post);
+        if ($post->changedSinceOpened($request)) {
+            // The form comes back with what was typed and the new version, so saving again goes through.
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
+        }
 
         $data['slug'] = $data['slug'] !== ''
             ? Post::generateUniqueSlug($data['slug'], $post->id)

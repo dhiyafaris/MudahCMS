@@ -435,6 +435,8 @@
     font-size: 0.86rem;
     cursor: pointer;
 }
+a.mc-filter-btn { text-decoration: none; }
+.mc-load-more { margin-top: 24px; justify-content: center; }
 .mc-filter-btn.is-active { background: var(--mc-accent); border-color: var(--mc-accent); color: #fff; }
 
 @media (hover: hover) and (pointer: fine) {

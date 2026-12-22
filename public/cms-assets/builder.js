@@ -195,9 +195,9 @@
             if (structureLocked) return;
             if (!window.confirm(i18n.confirmBlueprint || 'Replace current sections with this starter blueprint?')) return;
             try {
-                const res = await fetch(routes.blueprint, {
+                const res = await send(routes.blueprint, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                     body: JSON.stringify({ blueprint: btn.dataset.applyBlueprint }),
                 });
                 const data = await res.json();
@@ -278,8 +278,26 @@
     bindPageField('bp-hide-header', 'hide_header', true, true);
     bindPageField('bp-hide-footer', 'hide_footer', true, true);
 
+    // Left open longer than the session: get a new form token and send once more. Still refused means
+    // signed out, and the work stays on this page until the user has signed in again.
+    async function send(url, options) {
+        const post = () => fetch(url, { ...options, headers: { ...options.headers, 'X-CSRF-TOKEN': cfg.csrf } });
+        let res = await post();
+        if (res.status === 419) {
+            const fresh = await fetch(routes.token, { headers: { 'Accept': 'application/json' } });
+            if (fresh.ok) {
+                cfg.csrf = (await fresh.json()).token;
+                res = await post();
+            }
+        }
+        if (res.status === 401 || res.status === 419) throw new Error(i18n.signedOut);
+        return res;
+    }
+
     // Save Page via PUT JSON
-    saveBtn.addEventListener('click', async () => {
+    saveBtn.addEventListener('click', () => savePage());
+
+    async function savePage() {
         // An emptied title used to be saved as "Page"; ask for one instead of renaming the page.
         if (!String(pageMeta.title || '').trim()) {
             showToast(T('Give the page a title before saving.'), true);
@@ -289,12 +307,11 @@
         saveStatusEl.textContent = i18n.saving || 'Saving...';
 
         try {
-            const res = await fetch(routes.save, {
+            const res = await send(routes.save, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': cfg.csrf,
                 },
                 body: JSON.stringify({
                     title: String(pageMeta.title).trim(),
@@ -307,12 +324,23 @@
                     meta_title: pageMeta.meta_title || '',
                     meta_description: pageMeta.meta_description || '',
                     sections: sections,
+                    edit_version: cfg.editVersion || '',
                 }),
             });
             const data = await res.json();
+            if (res.status === 409 && data.edit_version) {
+                setDirty(true);
+                // Someone else saved this page in the meantime: replace theirs only on a clear yes.
+                if (window.confirm(data.message)) {
+                    cfg.editVersion = data.edit_version;
+                    await savePage();
+                }
+                return;
+            }
             if (!res.ok || !data.ok) {
                 throw new Error(data.message || T('Save failed'));
             }
+            cfg.editVersion = data.edit_version;
             if (Array.isArray(data.sections)) {
                 sections = data.sections;
             }
@@ -328,7 +356,7 @@
         } finally {
             saveBtn.disabled = false;
         }
-    });
+    }
 
     // Live Preview Render
     function schedulePreview(scrollToSelected = false) {
@@ -338,12 +366,11 @@
 
     async function renderPreview(scrollToSelected = false) {
         try {
-            const res = await fetch(routes.preview, {
+            const res = await send(routes.preview, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'text/html',
-                    'X-CSRF-TOKEN': cfg.csrf,
                     // The srcdoc preview inherits this page's CSP, so it must use this page's nonce.
                     'X-Cms-Csp-Nonce': cfg.cspNonce || '',
                 },
@@ -550,9 +577,9 @@
             const fd = new FormData();
             fd.append('image', file);
             try {
-                const res = await fetch(routes.mediaUpload, {
+                const res = await send(routes.mediaUpload, {
                     method: 'POST',
-                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf },
+                    headers: { 'Accept': 'application/json' },
                     body: fd,
                 });
                 const data = await res.json();

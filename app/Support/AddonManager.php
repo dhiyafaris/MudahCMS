@@ -530,8 +530,9 @@ class AddonManager
         File::ensureDirectoryExists($stagingDir);
 
         try {
+            $staged = true;
             foreach ($cleanFiles as $relPath => $content) {
-                File::put($stagingDir.'/'.$relPath, $content);
+                $staged = File::put($stagingDir.'/'.$relPath, $content) === strlen($content) && $staged;
             }
             if (! File::isFile($stagingDir.'/style.css')) {
                 File::put($stagingDir.'/style.css', "/* {$slug} add-on styles */\n");
@@ -564,8 +565,9 @@ class AddonManager
                 }
             }
 
-            File::ensureDirectoryExists($targetDir);
-            File::copyDirectory($stagingDir, $targetDir);
+            if (! $staged || ! ExtensionReplacer::copyOver($stagingDir, $targetDir)) {
+                return ['ok' => false, 'slug' => $slug, 'enabled' => false, 'errors' => [__('cms.studio.install_failed')]];
+            }
             self::flushCache();
 
             $isEnabled = false;

@@ -75,6 +75,7 @@ return [
     ],
 
     'common' => [
+        'edit_clash' => 'Orang lain telah menyimpan kandungan ini semasa anda membukanya. Apa yang anda taip masih ada di sini, tetapi belum disimpan. Klik Simpan sekali lagi untuk menggantikan versi mereka (versi mereka kekal dalam sejarah versi), atau muat semula halaman untuk melihatnya.',
         'eg' => 'cth. :example',
         'name' => 'Nama',
         'wysiwyg_toolbar' => 'Pemformatan teks',
@@ -457,6 +458,8 @@ return [
     ],
 
     'builder' => [
+        'edit_clash' => 'Orang lain telah menyimpan halaman ini semasa anda membukanya. Gantikan versi mereka dengan versi anda? Versi mereka kekal dalam sejarah versi.',
+        'signed_out' => 'Anda telah dilog keluar, jadi tiada apa-apa yang disimpan. Log masuk semula dalam tab baharu, kemudian kembali ke sini dan cuba lagi. Perubahan anda masih ada pada halaman ini.',
         'ui_title_required' => 'Beri tajuk kepada halaman sebelum menyimpan.',
         'ui_eyebrow_badge' => 'Lencana Atas',
         'ui_headline' => 'Tajuk Utama',
@@ -792,6 +795,7 @@ return [
     ],
 
     'studio' => [
+        'install_failed' => 'Tidak semua fail dapat disimpan, jadi tiada apa-apa yang dipasang. Semak ruang cakera hosting dan kebenaran folder anda, kemudian cuba lagi.',
         'file_not_editable' => 'Fail itu tidak boleh disunting di sini.',
         'check_layout_content' => ':file tidak memaparkan :shows, jadi setiap halaman laman web kosong.',
         'check_layout_slot' => ':file tidak memaparkan :shows, jadi add-on dan bahagian yang ditambah CMS (gaya, skrip) hilang.',
@@ -1014,6 +1018,7 @@ return [
     ],
 
     'sections' => [
+        'load_more' => 'Muat lagi (:shown daripada :total)',
         'lb_viewer' => 'Paparan gambar',
         'lb_prev' => 'Gambar sebelumnya',
         'lb_next' => 'Gambar seterusnya',

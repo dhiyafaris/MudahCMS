@@ -912,14 +912,12 @@ class ThemeManager
 
         try {
             // If updating an existing custom theme, start from its existing files so partial edits work
-            if (File::isDirectory($targetDir)) {
-                File::copyDirectory($targetDir, $stagingDir);
-            }
+            $staged = ! File::isDirectory($targetDir) || File::copyDirectory($targetDir, $stagingDir);
 
             foreach ($cleanFiles as $relPath => $content) {
                 $dest = $stagingDir.'/'.$relPath;
                 File::ensureDirectoryExists(dirname($dest));
-                File::put($dest, $content);
+                $staged = File::put($dest, $content) === strlen($content) && $staged;
             }
 
             // Auto-scaffold optional fallback templates from starter if omitted on brand-new AI themes
@@ -978,8 +976,9 @@ class ThemeManager
                 }
             }
 
-            File::ensureDirectoryExists($targetDir);
-            File::copyDirectory($stagingDir, $targetDir);
+            if (! $staged || ! ExtensionReplacer::copyOver($stagingDir, $targetDir)) {
+                return ['ok' => false, 'slug' => $slug, 'published' => false, 'errors' => [__('cms.studio.install_failed')], 'preview_url' => ''];
+            }
             self::syncAssetsToPublic($slug);
 
             // Changes to the active theme are live as soon as they are written. Another theme with

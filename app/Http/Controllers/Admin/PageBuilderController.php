@@ -199,6 +199,13 @@ class PageBuilderController extends Controller
         }
 
         $validated = $request->validate($rules);
+        if ($page->changedSinceOpened($request)) {
+            return response()->json([
+                'ok' => false,
+                'message' => __('cms.builder.edit_clash'),
+                'edit_version' => $page->editVersion(),
+            ], 409);
+        }
 
         $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
         $sanitizedSections = BuilderPolicy::prepareSections($request->user(), $validated['sections'], $baseline);
@@ -245,6 +252,7 @@ class PageBuilderController extends Controller
             'ok' => true,
             'message' => __('cms.builder.saved_toast'),
             'public_url' => $page->publicUrl(),
+            'edit_version' => $page->fresh()->editVersion(),
             'sections' => $sanitizedSections,
             'page' => [
                 'id' => $page->id,

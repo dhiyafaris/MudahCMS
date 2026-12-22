@@ -126,6 +126,10 @@ class PageController extends Controller
             $request->merge(['slug' => $page->slug]);
         }
         $data = $this->validatePage($request, $page);
+        if ($page->changedSinceOpened($request)) {
+            // The form comes back with what was typed and the new version, so saving again goes through.
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
+        }
 
         $data['slug'] = $data['slug'] !== ''
             ? Page::generateUniqueSlug($data['slug'], $page->id)

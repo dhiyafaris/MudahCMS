@@ -9,6 +9,8 @@ use App\Support\Security\SecurityService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -59,6 +61,20 @@ class Cms
         }
 
         return $settings[$key];
+    }
+
+    /** Expired cache entries (mostly old request counts) are never read again, but would fill up the database. */
+    public static function clearExpiredCache(): void
+    {
+        try {
+            if (config('cache.default') === 'database' && Cache::add('cms:cache-cleaned', 1, now()->addDay())) {
+                foreach (['cache', 'cache_locks'] as $table) {
+                    DB::table($table)->where('expiration', '<=', now()->getTimestamp())->delete();
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     public static function setSetting(string $key, mixed $value, string $group = 'general'): void
