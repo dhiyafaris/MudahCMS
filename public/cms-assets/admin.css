@@ -52,14 +52,16 @@ a {
     text-decoration: none;
 }
 
-a:hover {
-    text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+    a:hover {
+        text-decoration: underline;
+    }
 }
 
 /* Layout Shell */
 .admin-shell {
     display: flex;
-    min-height: 100vh;
+    min-height: 100svh;
 }
 
 .admin-sidebar {
@@ -71,8 +73,9 @@ a:hover {
     flex-direction: column;
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     z-index: 50;
 }
 
@@ -125,9 +128,11 @@ a:hover {
     transition: background 0.15s ease;
 }
 
-.sidebar-link:hover {
-    background: #1e293b;
-    text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+    .sidebar-link:hover {
+        background: #1e293b;
+        text-decoration: none;
+    }
 }
 
 .sidebar-link.is-active {
@@ -143,8 +148,10 @@ a:hover {
     margin-bottom: 10px;
 }
 
-.sidebar-link-cta:hover {
-    background: #166534;
+@media (hover: hover) and (pointer: fine) {
+    .sidebar-link-cta:hover {
+        background: #166534;
+    }
 }
 
 .sidebar-footer {
@@ -362,8 +369,10 @@ details.card:not([open]) > summary.card-header {
     white-space: nowrap;
 }
 
-.btn:hover {
-    text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+    .btn:hover {
+        text-decoration: none;
+    }
 }
 
 .btn-sm {
@@ -376,16 +385,20 @@ details.card:not([open]) > summary.card-header {
     background: var(--primary);
     color: #ffffff;
 }
-.btn-primary:hover {
-    background: var(--primary-hover);
+@media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover {
+        background: var(--primary-hover);
+    }
 }
 
 .btn-success {
     background: var(--success);
     color: #ffffff;
 }
-.btn-success:hover {
-    background: #166534;
+@media (hover: hover) and (pointer: fine) {
+    .btn-success:hover {
+        background: #166534;
+    }
 }
 
 .btn-secondary {
@@ -393,24 +406,30 @@ details.card:not([open]) > summary.card-header {
     color: var(--text);
     border-color: var(--border);
 }
-.btn-secondary:hover {
-    background: var(--surface-subtle);
+@media (hover: hover) and (pointer: fine) {
+    .btn-secondary:hover {
+        background: var(--surface-subtle);
+    }
 }
 
 .btn-white {
     background: #ffffff;
     color: #1e3a8a;
 }
-.btn-white:hover {
-    background: #eff6ff;
+@media (hover: hover) and (pointer: fine) {
+    .btn-white:hover {
+        background: #eff6ff;
+    }
 }
 
 .btn-danger {
     background: var(--danger);
     color: #ffffff;
 }
-.btn-danger:hover {
-    background: var(--danger-hover);
+@media (hover: hover) and (pointer: fine) {
+    .btn-danger:hover {
+        background: var(--danger-hover);
+    }
 }
 
 .btn-danger-outline {
@@ -418,8 +437,10 @@ details.card:not([open]) > summary.card-header {
     color: var(--danger);
     border-color: #fca5a5;
 }
-.btn-danger-outline:hover {
-    background: var(--danger-bg);
+@media (hover: hover) and (pointer: fine) {
+    .btn-danger-outline:hover {
+        background: var(--danger-bg);
+    }
 }
 
 .btn-group {
@@ -620,11 +641,18 @@ details.card:not([open]) > summary.card-header {
     min-width: 34px;
 }
 
-.wysiwyg-btn:hover,
 .wysiwyg-btn.is-active {
     background: var(--primary-soft);
     border-color: var(--primary);
     color: var(--primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .wysiwyg-btn:hover {
+        background: var(--primary-soft);
+        border-color: var(--primary);
+        color: var(--primary);
+    }
 }
 
 .wysiwyg-color-btn {
@@ -643,8 +671,10 @@ details.card:not([open]) > summary.card-header {
     cursor: pointer;
 }
 
-.wysiwyg-color-btn:hover {
-    border-color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+    .wysiwyg-color-btn:hover {
+        border-color: var(--primary);
+    }
 }
 
 .wysiwyg-color-btn input[type="color"] {
@@ -778,8 +808,10 @@ details.card:not([open]) > summary.card-header {
     color: var(--text-muted);
 }
 
-.admin-table tbody tr:hover {
-    background: #f8fafc;
+@media (hover: hover) and (pointer: fine) {
+    .admin-table tbody tr:hover {
+        background: #f8fafc;
+    }
 }
 
 /* Filter Bar */
@@ -1003,7 +1035,7 @@ details.card:not([open]) > summary.card-header {
 
 /* Login Page */
 .login-page {
-    min-height: 100vh;
+    min-height: 100svh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1060,8 +1092,10 @@ details.card:not([open]) > summary.card-header {
     font-weight: 600;
 }
 
-.admin-brand-footer a:hover {
-    color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+    .admin-brand-footer a:hover {
+        color: var(--primary);
+    }
 }
 
 /* Concept Guide Card */
@@ -1480,3 +1514,89 @@ code {
 /* Fields the server rejected (set by admin.js) */
 [aria-invalid="true"] { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
 .admin-form-error { flex-basis: 100%; width: 100%; margin: 8px 0 0; color: #dc2626; font-weight: 600; font-size: 0.9rem; }
+
+/* Unsaved changes bar (admin.js, form[data-save-bar]) */
+.admin-save-bar {
+    position: fixed;
+    left: 270px;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 28px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.1);
+}
+.admin-save-bar[hidden] { display: none; }
+.admin-save-bar-text { margin: 0; font-weight: 700; color: var(--text); }
+.admin-save-bar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+body.has-save-bar .admin-content { padding-bottom: 110px; }
+@media (max-width: 960px) {
+    .admin-save-bar { left: 0; padding: 10px 14px; }
+}
+@media (max-width: 560px) {
+    .admin-save-bar-actions, .admin-save-bar-actions .btn { flex: 1 1 auto; }
+}
+
+/* ==========================================================================
+   Phones
+   ========================================================================== */
+
+/* iPhones zoom into any field with text under 16px and don't zoom back out.
+   !important because a few fields set a smaller size inline. Desktop keeps its sizes. */
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
+
+/* No grey flash on tap: buttons give their own feedback when pressed */
+html {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* A tap fires straight away instead of waiting to see if it's a double-tap zoom */
+a,
+button,
+[role="button"],
+label,
+summary {
+    touch-action: manipulation;
+}
+
+/* Holding a finger on a button doesn't select its label */
+button,
+[role="button"],
+.btn {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Buttons respond the moment a finger lands */
+button:active:not(:disabled),
+.btn:active {
+    scale: 0.97;
+}
+
+/* While the phone menu or a dialog is open, the page behind it stays still. The menu lock only
+   applies where the menu slides in: turn a tablet past 960px with the menu open and the page scrolls. */
+html:has(.admin-modal-backdrop:not([hidden])) {
+    overflow: hidden;
+}
+
+@media (max-width: 960px) {
+    html:has(.admin-sidebar.is-open) {
+        overflow: hidden;
+    }
+}
+
+.admin-modal-backdrop {
+    overscroll-behavior: contain;
+}

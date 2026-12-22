@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEditVersion;
 use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,8 @@ use Illuminate\Support\Str;
 
 class Post extends Model
 {
+    use HasEditVersion;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_PUBLISHED = 'published';
@@ -62,7 +65,8 @@ class Post extends Model
 
     public function featuredImageUrl(): ?string
     {
-        if (! $this->featured_image) {
+        // A deleted file shows as a broken image, so the page goes without one instead
+        if (! $this->featured_image || Cms::uploadIsMissing($this->featured_image)) {
             return null;
         }
 

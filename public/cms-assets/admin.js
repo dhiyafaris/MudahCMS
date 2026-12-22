@@ -4,6 +4,7 @@
  * - Lightweight built-in WYSIWYG editor
  * - Reusable Media Library Picker & Upload Modal
  * - Copy URL helper
+ * - Unsaved changes bar and leave-page warning (form[data-save-bar])
  */
 (function () {
     'use strict';
@@ -48,8 +49,8 @@
             const parts = String(name).split('.');
             const field = parts[0] + parts.slice(1).map((p) => '[' + p + ']').join('');
             scope.querySelectorAll('[name="' + CSS.escape(field) + '"], [name="' + CSS.escape(field + '[]') + '"]').forEach((input) => {
-                if (input.type === 'hidden') return;
                 input.setAttribute('aria-invalid', 'true');
+                if (input.type === 'hidden') return;
                 if (!first) first = input;
             });
         });
@@ -342,6 +343,8 @@
                 openMediaPicker((url) => {
                     input.value = url;
                     refreshPreview(url);
+                    // Setting a value from code fires no event: tell listeners (the save bar) it changed.
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
                 });
             });
         }
@@ -350,6 +353,7 @@
             removeBtn.addEventListener('click', () => {
                 input.value = '';
                 refreshPreview('');
+                input.dispatchEvent(new Event('change', { bubbles: true }));
             });
         }
     });
@@ -664,4 +668,140 @@
             }
         });
     });
+
+    // 6. Unsaved changes: <form data-save-bar> shows a bar at the bottom of the screen once
+    // anything in it changes, and the browser asks before leaving the page with changes unsaved.
+    const watched = document.querySelector('form[data-save-bar]');
+    if (watched) {
+        const mainButton = Array.from(watched.elements).find((el) => el.type === 'submit' && !el.name);
+        // Password boxes count only once typed or pasted into: the browser fills saved passwords in
+        // without telling the page until the first click, which is no change of the owner's.
+        const typedPasswords = new Set();
+        ['keydown', 'paste', 'cut'].forEach((type) => watched.addEventListener(type, (e) => {
+            if (e.target.type === 'password') typedPasswords.add(e.target);
+        }, true));
+        // Everything the form would send, in page order, so edits, added or removed rows and
+        // reordering all count. The security token and buttons are left out.
+        const snapshot = () => Array.from(watched.elements).map((el) => {
+            if (!el.name || el.name === '_token' || el.disabled || ['submit', 'button', 'reset'].includes(el.type)) return '';
+            if (el.type === 'password') return typedPasswords.has(el) && el.value !== '' ? el.name + '=' + el.value : '';
+            if (el.type === 'checkbox' || el.type === 'radio') return el.name + '=' + (el.checked ? el.value : '');
+            if (el.type === 'file') return el.name + '=' + Array.from(el.files || []).map((f) => f.name + ':' + f.size).join(',');
+            if (el.type === 'select-multiple') return el.name + '=' + Array.from(el.selectedOptions).map((o) => o.value).join(',');
+            return el.name + '=' + el.value;
+        }).filter(Boolean).join('\n');
+
+        const saved = snapshot();
+        // A save the server turned back still holds unsaved changes (its fields were marked above).
+        const cameBackWithErrors = Array.from(watched.elements).some((el) => el.getAttribute('aria-invalid') === 'true');
+        let leaving = false;
+        let sentAt = 0;
+        // Tells a save that worked from one that didn't: the page after a save that worked shows a
+        // success message, and marks this visit to the form as saved (see below).
+        const visit = String(Date.now()) + Math.random();
+        const stored = (key, value) => {
+            try {
+                if (value !== undefined) sessionStorage.setItem(key, value);
+                return sessionStorage.getItem(key);
+            } catch (err) { return null; }
+        };
+        const sent = stored('mc-form-sent');
+        if (sent) {
+            if (document.querySelector('.alert-success')) stored('mc-form-saved', sent);
+            stored('mc-form-sent', '');
+        }
+
+        const bar = document.createElement('div');
+        bar.className = 'admin-save-bar';
+        bar.hidden = true;
+        bar.setAttribute('role', 'region');
+        bar.setAttribute('aria-label', T('You have unsaved changes.'));
+        bar.innerHTML = '<p class="admin-save-bar-text" aria-live="polite"></p>'
+            + '<div class="admin-save-bar-actions">'
+            + '<button type="button" class="btn btn-secondary" data-save-bar-discard>' + escHtml(T('Discard')) + '</button>'
+            + '<button type="button" class="btn btn-primary" data-save-bar-save>' + escHtml(mainButton ? mainButton.textContent.trim() : T('Save Changes')) + '</button>'
+            + '</div>';
+        document.body.appendChild(bar);
+        const barText = bar.querySelector('.admin-save-bar-text');
+
+        const isDirty = () => cameBackWithErrors || snapshot() !== saved;
+        let queued = false;
+        const refresh = () => {
+            if (queued) return;
+            queued = true;
+            // Wait a moment: some widgets (image picker, add/remove row buttons) change the form
+            // right after the click or keystroke that we hear about.
+            setTimeout(() => {
+                queued = false;
+                const dirty = isDirty();
+                if (dirty === !bar.hidden) return;
+                bar.hidden = !dirty;
+                barText.textContent = dirty ? T('You have unsaved changes.') : '';
+                document.body.classList.toggle('has-save-bar', dirty);
+            }, 60);
+        };
+        ['input', 'change', 'click'].forEach((type) => document.addEventListener(type, refresh, true));
+        new MutationObserver(refresh).observe(watched, { childList: true, subtree: true });
+        refresh();
+
+        const barButtons = bar.querySelectorAll('button');
+        bar.querySelector('[data-save-bar-save]').addEventListener('click', () => {
+            if (leaving) return;
+            if (typeof watched.requestSubmit === 'function') watched.requestSubmit(mainButton || undefined);
+            else if (mainButton) mainButton.click();
+            else watched.submit();
+        });
+        bar.querySelector('[data-save-bar-discard]').addEventListener('click', () => {
+            if (!window.confirm(T('Discard your changes? This cannot be undone.'))) return;
+            leaving = true;
+            // Load the page fresh (not a reload, which some browsers fill back in with the typed values).
+            location.replace(location.href.split('#')[0]);
+        });
+
+        // Saving leaves the page on purpose. A form whose own confirm box was cancelled
+        // never reaches this listener, so the warning stays on for it. The bar's buttons are
+        // switched off, and a second click on the form's own button is ignored for a while, so the
+        // form is not sent twice (which could create two records).
+        watched.addEventListener('submit', (e) => {
+            if (e.defaultPrevented) return;
+            if (Date.now() - sentAt < 15000) {
+                e.preventDefault();
+                return;
+            }
+            sentAt = Date.now();
+            leaving = true;
+            stored('mc-form-sent', visit);
+            barButtons.forEach((b) => { b.disabled = true; });
+        });
+        // Another form on the page (send a test email, apply a preset, restore a version) also
+        // leaves it: ask in our own words instead of the browser's general "Leave site?" box.
+        document.addEventListener('submit', (e) => {
+            const form = e.target;
+            if (form === watched || e.defaultPrevented || leaving || form.target === '_blank' || !isDirty()) return;
+            if (window.confirm(T('You have unsaved changes. Leave this page anyway?'))) {
+                leaving = true;
+            } else {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('beforeunload', (e) => {
+            if (leaving || !isDirty()) return;
+            e.preventDefault();
+            e.returnValue = '';
+        });
+        // Coming back with the Back button shows this page as it was before it was left, which may
+        // be before a save: load it fresh so the form shows what is really saved. Text that was
+        // never saved (the session ran out, the server gave an error) stays.
+        window.addEventListener('pageshow', (e) => {
+            if (!e.persisted) return;
+            if (isDirty() && stored('mc-form-saved') !== visit) {
+                leaving = false;
+                sentAt = 0;
+                barButtons.forEach((b) => { b.disabled = false; });
+                refresh();
+                return;
+            }
+            location.replace(location.href.split('#')[0]);
+        });
+    }
 })();

@@ -12,7 +12,7 @@
 
     <div class="card" style="max-width:680px;">
         <div class="card-body">
-            <form method="POST" action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}">
+            <form method="POST" action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}" data-save-bar>
                 @csrf
                 @if($isEdit)
                     @method('PUT')
@@ -57,7 +57,7 @@
 
                 <div class="form-group">
                     <label class="form-check">
-                        <input type="checkbox" name="is_active" value="1" {{ old('is_active', $user->is_active) ? 'checked' : '' }}>
+                        <input type="checkbox" name="is_active" value="1" {{ cms_ticked('is_active', $user->is_active, 'role') ? 'checked' : '' }}>
                         <span>{{ __('cms.users.is_active') }}</span>
                     </label>
                 </div>

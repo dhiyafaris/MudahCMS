@@ -199,6 +199,13 @@ class PageBuilderController extends Controller
         }
 
         $validated = $request->validate($rules);
+        if ($page->changedSinceOpened($request)) {
+            return response()->json([
+                'ok' => false,
+                'message' => __('cms.builder.edit_clash'),
+                'edit_version' => $page->editVersion(),
+            ], 409);
+        }
 
         $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
         $sanitizedSections = BuilderPolicy::prepareSections($request->user(), $validated['sections'], $baseline);
@@ -245,6 +252,7 @@ class PageBuilderController extends Controller
             'ok' => true,
             'message' => __('cms.builder.saved_toast'),
             'public_url' => $page->publicUrl(),
+            'edit_version' => $page->fresh()->editVersion(),
             'sections' => $sanitizedSections,
             'page' => [
                 'id' => $page->id,
@@ -352,12 +360,14 @@ class PageBuilderController extends Controller
 
         $sections = SectionCatalog::blueprint(SiteMode::current());
 
+        // Starts as a draft: opening the builder must not swap the theme's home page for the starter
+        // layout on the live site. Visitors keep the theme home until the page is set to live and saved.
         return Page::create([
             'title' => 'Home',
             'slug' => 'home-'.Str::lower(Str::random(5)),
             'body' => '',
             'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            'status' => Page::STATUS_PUBLISHED,
+            'status' => Page::STATUS_DRAFT,
             'show_in_nav' => false,
             'is_home' => true,
             'nav_order' => 0,

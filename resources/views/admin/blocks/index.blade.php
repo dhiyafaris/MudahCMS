@@ -8,9 +8,6 @@
             <h1 class="page-title">{{ __('cms.blocks.title') }}</h1>
             <p class="page-subtitle">{{ __('cms.blocks.subtitle') }}</p>
         </div>
-        <a href="{{ route('home', ['edit' => 1]) }}" class="btn btn-success">
-            &#9998; {{ __('cms.nav.edit_website_live') }}
-        </a>
     </div>
 
     <div class="card">

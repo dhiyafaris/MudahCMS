@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\File;
 use RuntimeException;
+use Throwable;
 
 /**
  * Re-uploading a theme or add-on that is already installed: the new version waits for the
@@ -27,6 +28,58 @@ class ExtensionReplacer
     public static function exists(string $kind, string $slug): bool
     {
         return File::isDirectory(self::livePath($kind, $slug));
+    }
+
+    /** Moves a checked upload in as a new theme or add-on. Nothing is left behind if that fails. */
+    public static function install(string $kind, string $slug, string $stagingDir): void
+    {
+        $live = self::livePath($kind, $slug);
+        if (! File::moveDirectory($stagingDir, $live)) {
+            File::deleteDirectory($live);
+            File::deleteDirectory($stagingDir);
+            throw new RuntimeException(__('cms.studio.install_failed'));
+        }
+    }
+
+    /**
+     * Copies every file of $from over the ones in $to, or changes nothing: all files are written
+     * next to the old ones first, so a full disk is noticed before anything is replaced.
+     */
+    public static function copyOver(string $from, string $to): bool
+    {
+        $isNew = ! File::isDirectory($to);
+        $written = [];
+        $replaced = [];
+
+        try {
+            foreach (File::allFiles($from, true) as $file) {
+                $path = $to.'/'.str_replace('\\', '/', $file->getRelativePathname());
+                File::ensureDirectoryExists(dirname($path));
+                $written[$path] = $path.'.new';
+                if (! File::copy($file->getPathname(), $path.'.new') || File::hash($path.'.new') !== File::hash($file->getPathname())) {
+                    throw new RuntimeException("Could not write {$path}.");
+                }
+            }
+            foreach ($written as $path => $new) {
+                $replaced[$path] = File::isFile($path) ? File::get($path) : null;
+                if (! File::move($new, $path)) {
+                    throw new RuntimeException("Could not replace {$path}.");
+                }
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+            File::delete(array_values($written));
+            foreach ($replaced as $path => $old) {
+                $old === null ? File::delete($path) : rescue(fn () => File::put($path, $old));
+            }
+            if ($isNew) {
+                File::deleteDirectory($to);
+            }
+
+            return false;
+        }
     }
 
     private static function backupPath(string $kind, string $slug): string
@@ -77,6 +130,9 @@ class ExtensionReplacer
         }
 
         $slug = (string) $pending['slug'];
+        if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
+            throw new RuntimeException(__('cms.studio.built_in_read_only'));
+        }
         $live = self::livePath($kind, $slug);
         $backup = self::backupPath($kind, $slug);
 
@@ -123,6 +179,9 @@ class ExtensionReplacer
     /** Puts the previous version back. The version it replaces is removed (one step of undo). */
     public static function restore(string $kind, string $slug): void
     {
+        if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
+            throw new RuntimeException(__('cms.studio.built_in_read_only'));
+        }
         $backup = self::backupPath($kind, $slug);
         if (! File::isDirectory($backup)) {
             throw new RuntimeException(__('cms.studio.restore_none'));

@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\AiApiToken;
+use App\Models\Page;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\AddonManager;
 use App\Support\Ai\AiThemeClient;
+use App\Support\Ai\AiThemeSpec;
 use App\Support\Cms;
+use App\Support\ThemeManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -147,6 +150,248 @@ class AiThemeConnectorTest extends TestCase
             ->assertOk()
             ->assertSee('Kopi Sentral AI Hero')
             ->assertSee('data-cms-preview-banner="'.$slug.'"', false);
+    }
+
+    public function test_ai_studio_asks_the_ai_to_fix_empty_pages_and_holds_back_publishing_until_fixed(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-fixup-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        Cms::flushMemoryCache();
+
+        // The first answer's article page never shows the article; the second one does.
+        $empty = $this->validBundle($slug, 'Empty Article');
+        $empty['files']['templates/post-show.html'] = '<h1>{{ meta_title }}</h1>{{{ slot.content }}}';
+        $fixed = $this->validBundle($slug, 'Fixed Article');
+        $fixed['files']['templates/post-show.html'] = '<h1>{{ post.title }}</h1>{{{ post.body }}}';
+        $reply = fn (array $bundle) => ['candidates' => [['content' => ['parts' => [['text' => json_encode($bundle)]]]]]];
+
+        // Fakes add up, so one list holds the answers for both runs below.
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push($reply($empty))->push($reply($fixed))->push($reply($empty))->push($reply($empty))]);
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
+            'slug' => $slug, 'target_mode' => 'business', 'prompt' => 'A clean blog theme.', 'publish_now' => 1,
+        ])->assertRedirect('/admin/ai-studio');
+
+        // The fix-up request listed the problem in English, and the fixed version went live.
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'come out empty') && str_contains(json_encode($r->data()), 'post.body'));
+        $this->assertStringContainsString('{{{ post.body }}}', File::get(base_path("themes/{$slug}/templates/post-show.html")));
+        Cms::flushMemoryCache();
+        $this->assertSame($slug, Cms::activeTheme());
+
+        // If the AI fails to fix it, the theme is saved as a draft and nothing goes live.
+        Cms::setSetting('active_theme', 'starter', 'technical');
+        Cms::flushMemoryCache();
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
+            'slug' => $slug, 'target_mode' => 'business', 'prompt' => 'A clean blog theme.', 'publish_now' => 1,
+        ])->assertRedirect('/admin/ai-studio')->assertSessionHas('success', __('cms.ai.generated_held_back', ['slug' => $slug]));
+        Cms::flushMemoryCache();
+        $this->assertSame('starter', Cms::activeTheme());
+    }
+
+    public function test_a_slow_ai_answer_is_saved_without_another_round(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-slow-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        $bundle = $this->validBundle($slug);
+        $bundle['files']['templates/post-show.html'] = '<h1>{{ meta_title }}</h1>{{{ slot.content }}}';
+        Http::fake(function () use ($bundle) {
+            $this->travel(70)->seconds();
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($bundle)]]]]]]);
+        });
+
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
+            'slug' => $slug, 'target_mode' => 'business', 'prompt' => 'A clean blog theme.',
+        ])->assertRedirect('/admin/ai-studio')->assertSessionHas('ai_preview_slug', $slug);
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_repair_round_runs_only_when_time_is_left(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        $limits = [];
+        $seconds = 70;
+        Http::fake(function ($request, array $options) use (&$limits, &$seconds) {
+            $limits[] = $options['timeout'];
+            $this->travel($seconds)->seconds();
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => 'not a bundle']]]]]]);
+        });
+        $theme = ['slug' => 'ai-late-test', 'target_mode' => 'business', 'prompt' => 'A clean blog theme.'];
+        $addon = ['addon_slug' => 'ai-late-test', 'addon_slot' => 'shortcode', 'addon_prompt' => 'A clean trust badge.'];
+
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', $theme)->assertSessionHasErrors('prompt');
+        $this->post(route('admin.ai-addons.generate'), $addon)->assertSessionHasErrors('addon_prompt');
+        $this->assertSame([180, 180], $limits);
+
+        // A quick answer leaves time for one repair, with the rest of the 90 seconds as its limit.
+        [$limits, $seconds] = [[], 20];
+        $this->post('/admin/ai-studio/generate', $theme)->assertSessionHasErrors('prompt');
+        $this->post(route('admin.ai-addons.generate'), $addon)->assertSessionHasErrors('addon_prompt');
+        foreach ([1, 3] as $repair) {
+            $this->assertEqualsWithDelta(70, $limits[$repair], 3);
+        }
+        $this->assertCount(4, $limits);
+    }
+
+    public function test_every_provider_gets_the_time_limit_of_its_own_call(): void
+    {
+        $limits = [];
+        Http::fake(function ($request, array $options) use (&$limits) {
+            $limits[] = $options['timeout'];
+
+            return Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'ok']]]]],
+                'content' => [['type' => 'text', 'text' => 'ok']],
+                'choices' => [['message' => ['content' => 'ok']]],
+            ]);
+        });
+
+        foreach (['gemini', 'openai', 'anthropic', 'openrouter', 'openai_compatible'] as $provider) {
+            AiThemeClient::saveConfig($provider, 'test-model', 'test-key');
+            AiThemeClient::complete('system', 'user', timeout: 30);
+            AiThemeClient::complete('system', 'user');
+        }
+        $this->assertSame(array_merge(...array_fill(0, 5, [30, 180])), $limits);
+    }
+
+    public function test_the_model_switched_notice_shows_on_both_tabs(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        foreach (['themes', 'addons'] as $tab) {
+            $html = $this->actingAs($admin)->withSession(['ai_model_switched' => 'Switched model'])
+                ->get('/admin/ai-studio?tab='.$tab)->assertOk()->getContent();
+            $this->assertLessThan(strpos($html, 'data-ai-tab-panel='), strpos($html, 'Switched model'));
+        }
+    }
+
+    public function test_a_worse_ai_fix_is_not_saved_and_the_ai_gets_english_on_a_malay_site(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-worse-fix-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        Cms::setSetting('site_locale', 'ms', 'technical');
+        AiThemeClient::saveConfig('gemini', 'gemini-test', 'AIzaTestKey');
+        Cms::flushMemoryCache();
+
+        // First answer: one problem (the page). The "fix" makes it worse (article too).
+        $first = $this->validBundle($slug, 'First Design');
+        $first['files']['templates/page-show.html'] = '<h1>{{ page.title }}</h1>';
+        $worse = $this->validBundle($slug, 'Worse Design');
+        $worse['files']['templates/page-show.html'] = '<h1>{{ page.title }}</h1>';
+        $worse['files']['templates/post-show.html'] = '<h1>{{ title }}</h1>';
+        $reply = fn (array $bundle) => ['candidates' => [['content' => ['parts' => [['text' => json_encode($bundle)]]]]]];
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push($reply($first))->push($reply($worse))]);
+
+        $this->actingAs($admin)->post('/admin/ai-studio/generate', [
+            'slug' => $slug, 'target_mode' => 'business', 'prompt' => 'A clean blog theme.',
+        ])->assertRedirect('/admin/ai-studio');
+
+        // The AI got the problems in English plus its own bundle to edit.
+        Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'come out empty')
+            && str_contains(json_encode($r->data()), 'YOUR PREVIOUS BUNDLE')
+            && str_contains(json_encode($r->data()), 'First Design'));
+        // The worse answer was not saved: the first design stays.
+        $this->assertStringContainsString('First Design', File::get(base_path("themes/{$slug}/templates/home.html")));
+        $this->assertFileEquals(base_path('themes/starter/templates/post-show.html'), base_path("themes/{$slug}/templates/post-show.html"));
+    }
+
+    public function test_the_live_theme_is_never_changed_into_one_with_empty_pages(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-live-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        $bundle = $this->validBundle($slug);
+        $first = ThemeManager::applyBundle($slug, $bundle['files'], $admin->id, true);
+        $this->assertTrue($first['published']);
+        Cms::flushMemoryCache();
+        $before = File::get(base_path("themes/{$slug}/templates/home.html"));
+
+        $broken = $bundle;
+        $broken['files']['templates/home.html'] = '<h1>Broken</h1>';
+        $broken['files']['templates/page-show.html'] = '<h1>{{ page.title }}</h1>';
+        $res = ThemeManager::applyBundle($slug, $broken['files'], $admin->id);
+        $this->assertFalse($res['ok']);
+        $this->assertStringContainsString('page.body', implode(' ', $res['errors']));
+        $this->assertSame($before, File::get(base_path("themes/{$slug}/templates/home.html")));
+
+        // A live theme the owner activated with a known problem can still get other edits.
+        $known = $bundle['files'];
+        $known['templates/page-show.html'] = '<h1>{{ page.title }}</h1>';
+        Cms::setSetting('active_theme', 'starter', 'technical');
+        Cms::flushMemoryCache();
+        $this->assertTrue(ThemeManager::applyBundle($slug, $known, $admin->id)['ok']);
+        $this->actingAs($admin)->post(route('admin.themes.activate', $slug), ['confirm_warnings' => 1]);
+        Cms::flushMemoryCache();
+        $this->assertSame($slug, Cms::activeTheme());
+        $this->assertTrue(ThemeManager::applyBundle($slug, ['assets/css/style.css' => 'body { margin: 0; }'], $admin->id)['ok']);
+        // An edit to the live theme is live at once, even though the theme has an accepted problem.
+        $live = ThemeManager::applyBundle($slug, ['assets/css/style.css' => 'body { margin: 1px; }'], $admin->id, true);
+        $this->assertTrue($live['published']);
+        $this->assertFalse($live['held_back']);
+        $this->assertFalse(ThemeManager::applyBundle($slug, ['templates/post-show.html' => '<h1>{{ post.title }}</h1>'], $admin->id)['ok']);
+
+        // Copy-paste import with "publish now" says it was held back, not "saved as a draft".
+        Cms::setSetting('active_theme', 'starter', 'technical');
+        Cms::flushMemoryCache();
+        $this->actingAs($admin)->post('/admin/ai-studio/import-json', [
+            'import_slug' => $slug, 'bundle_json' => json_encode($broken), 'publish_now' => 1,
+        ])->assertSessionHasNoErrors()->assertSessionHas('success', __('cms.ai.generated_held_back', ['slug' => $slug]));
+        Cms::flushMemoryCache();
+        $this->assertSame('starter', Cms::activeTheme());
+
+        // Settings can't switch to it either: it points to the Themes page.
+        $this->actingAs($admin)->put('/admin/settings', ['site_title' => 'Demo', 'active_theme' => $slug, 'site_locale' => 'en'])
+            ->assertSessionHasErrors('active_theme');
+        Cms::flushMemoryCache();
+        $this->assertSame('starter', Cms::activeTheme());
+    }
+
+    public function test_a_theme_with_empty_pages_is_only_activated_after_confirming(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $slug = 'ai-confirm-test';
+        $this->cleanupDirs[] = base_path('themes/'.$slug);
+        $this->cleanupDirs[] = public_path('theme-assets/'.$slug);
+        $bundle = $this->validBundle($slug);
+        $bundle['files']['templates/page-show.html'] = '<h1>{{ meta_title }}</h1>';
+        $this->assertTrue(ThemeManager::applyBundle($slug, $bundle['files'], $admin->id)['ok']);
+
+        // The Themes page shows the warning and asks before activating.
+        $this->actingAs($admin)->get('/admin/themes')->assertOk()
+            ->assertSee('name="confirm_warnings"', false)->assertSee('data-confirm', false);
+
+        $this->actingAs($admin)->post(route('admin.themes.activate', $slug))
+            ->assertRedirect(route('admin.themes.index'))->assertSessionHasErrors('theme');
+        Cms::flushMemoryCache();
+        $this->assertSame('starter', Cms::activeTheme());
+
+        $this->actingAs($admin)->post(route('admin.themes.activate', $slug), ['confirm_warnings' => 1])
+            ->assertRedirect(route('admin.themes.index'))->assertSessionHasNoErrors();
+        Cms::flushMemoryCache();
+        $this->assertSame($slug, Cms::activeTheme());
+
+        // AI connectors can't publish it: they get the list of problems instead.
+        Cms::setSetting('active_theme', 'starter', 'technical');
+        Cms::flushMemoryCache();
+        $token = AiApiToken::issue($admin, 'Fixer');
+        $this->withToken($token['plain_text'])->postJson('/api/ai/v1/themes/'.$slug.'/publish')
+            ->assertStatus(422)->assertJsonFragment(['ok' => false])
+            ->assertJson(fn ($json) => $json->where('errors.1', fn ($e) => str_contains($e, 'page.body'))->etc());
+        $this->withToken($token['plain_text'])->postJson('/api/ai/v1/themes', array_merge($bundle, ['publish' => true]))
+            ->assertCreated()->assertJsonPath('published', false)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'not published'));
+        Cms::flushMemoryCache();
+        $this->assertSame('starter', Cms::activeTheme());
     }
 
     public function test_malicious_ai_bundle_with_php_or_reserved_slug_is_rejected_and_updates_record_revision(): void
@@ -325,7 +570,7 @@ BUNDLE;
         $this->assertDirectoryExists(base_path('themes/'.$slug));
 
         // Flat AI tokens & list presets are automatically normalized for Design & Colors
-        $themeMeta = \App\Support\ThemeManager::find($slug);
+        $themeMeta = ThemeManager::find($slug);
         $this->assertNotNull($themeMeta);
         $this->assertSame('DhiyaFaris Studio', $themeMeta['author']);
         $this->assertArrayHasKey('color_bg', $themeMeta['tokens_schema']);
@@ -335,7 +580,7 @@ BUNDLE;
         $this->assertSame('#c92a42', $themeMeta['presets']['crimson-cathedral']['tokens']['color_accent']);
 
         // 2. Draft Live Preview (?preview_theme=) also works when homepage uses Visual Page Builder
-        \App\Models\Page::query()->create([
+        Page::query()->create([
             'title' => 'Home',
             'slug' => 'home',
             'is_home' => true,
@@ -352,14 +597,14 @@ BUNDLE;
 
         // 3. Markdown-corrupted JSON returns a clear helpful error message
         $corrupted = '{"slug":"bold","files":{"theme.json":"{\n  "name": "Bold"}","templates/layout.html":"<link href=\"[https://fonts.googleapis.com](https://fonts.googleapis.com)\">"}}';
-        $parsedBad = \App\Support\Ai\AiThemeSpec::parseBundleFromText($corrupted);
+        $parsedBad = AiThemeSpec::parseBundleFromText($corrupted);
         $this->assertFalse($parsedBad['ok']);
         $this->assertStringContainsString('=== FILE:', (string) ($parsedBad['error'] ?? ''));
     }
 
     public function test_ai_guide_lists_each_page_template_variables_and_starter_matches_them(): void
     {
-        $spec = \App\Support\Ai\AiThemeSpec::toArray();
+        $spec = AiThemeSpec::toArray();
         $pages = $spec['page_variables'];
 
         // The starter theme's page templates only use lists the guide documents for that page.
@@ -374,7 +619,7 @@ BUNDLE;
         }
 
         // The homepage-only lists are called out, so an AI does not reuse them on the blog page.
-        $this->assertStringContainsString('{{#each posts}}', \App\Support\Ai\AiThemeSpec::systemPrompt());
+        $this->assertStringContainsString('{{#each posts}}', AiThemeSpec::systemPrompt());
         $this->assertStringNotContainsString('other_blog_posts', implode(' ', (array) $pages['templates/posts-index.html']));
     }
 }

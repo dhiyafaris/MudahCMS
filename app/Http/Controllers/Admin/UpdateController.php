@@ -95,7 +95,7 @@ class UpdateController extends Controller
                 $request->user()?->email,
                 $state['status'] === 'done'
                     ? 'Updated Mudah CMS from '.($state['from'] ?? '?').' to '.($state['to'] ?? '?').'.'
-                    : 'Update to '.($state['to'] ?? '?').' failed and was put back: '.($state['error'] ?? ''),
+                    : 'Update to '.($state['to'] ?? '?').' failed and was '.(empty($state['restore_pending']) ? '' : 'not fully ').'put back: '.($state['error'] ?? ''),
             );
         }
 
@@ -109,9 +109,15 @@ class UpdateController extends Controller
                 ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
         }
 
+        // The database put back may not know this sign-in. Saved as a new one, the owner stays signed in
+        // and sees that Undo worked, instead of ending up on the sign-in page without a word.
+        $request->session()->setExists(false);
+
         try {
             $state = $updater->undo();
         } catch (RuntimeException $e) {
+            SecurityLog::record('update_undo_failed', 'warning', $request->user(), $request->user()?->email, 'Undo of the last update failed: '.$e->getMessage());
+
             return redirect()->to(route('admin.system.index').'#updates')->withErrors(['update' => $e->getMessage()]);
         }
 
@@ -142,7 +148,9 @@ class UpdateController extends Controller
                 'staged', 'swapping' => __('cms.update.progress_installing'),
                 'swapped' => __('cms.update.progress_database'),
                 'done' => __('cms.update.done', ['version' => $state['to'] ?? '']),
-                'failed' => __('cms.update.failed', ['version' => $state['to'] ?? '']).' '.($state['error'] ?? ''),
+                'failed' => empty($state['restore_pending'])
+                    ? __('cms.update.failed', ['version' => $state['to'] ?? '']).' '.($state['error'] ?? '')
+                    : __('cms.update.retry_needed', ['version' => $state['to'] ?? '', 'error' => $state['error'] ?? '']),
                 default => '',
             },
         ]);

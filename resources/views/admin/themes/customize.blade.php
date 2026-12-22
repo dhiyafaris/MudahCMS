@@ -49,7 +49,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.design.update') }}">
+    <form method="POST" action="{{ route('admin.design.update') }}" data-save-bar>
         @csrf
         @method('PUT')
         <input type="hidden" name="typo_layout_present" value="1">
@@ -112,6 +112,8 @@
             $headerStyle = old('header_style', $typoLayout['header_style'] ?? 'classic');
             $cardStyle = old('card_style', $typoLayout['card_style'] ?? 'bordered');
             $buttonStyle = old('button_style', $typoLayout['button_style'] ?? 'rounded');
+            // Options the active theme sets itself ("fixed_layout" in its theme.json).
+            $fixedLayout = (array) ($theme['manifest']['fixed_layout'] ?? []);
         @endphp
 
         <div class="card">
@@ -203,8 +205,14 @@
                             <option value="1140px" {{ $containerWidth === '1140px' ? 'selected' : '' }}>{{ __('cms.design.width_standard') }} (1140px)</option>
                             <option value="1320px" {{ $containerWidth === '1320px' ? 'selected' : '' }}>{{ __('cms.design.width_wide') }} (1320px)</option>
                         </select>
+                        @if(in_array('container_width', $fixedLayout, true))
+                            <span class="form-help">{{ __('cms.design.width_builder_only') }}</span>
+                        @endif
                     </div>
 
+                    @if(in_array('header_style', $fixedLayout, true))
+                        <input type="hidden" name="header_style" value="{{ $headerStyle }}">
+                    @else
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" for="header_style">{{ __('cms.design.header_style') }}</label>
                         <select id="header_style" name="header_style" class="form-select">
@@ -212,6 +220,7 @@
                             <option value="centered" {{ $headerStyle === 'centered' ? 'selected' : '' }}>{{ __('cms.design.header_centered') }}</option>
                         </select>
                     </div>
+                    @endif
 
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" for="card_style">{{ __('cms.design.card_style') }}</label>

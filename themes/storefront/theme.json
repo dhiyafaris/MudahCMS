@@ -1,0 +1,80 @@
+{
+  "name": "Storefront",
+  "version": "1.0.0",
+  "own_fonts": true,
+  "author": "Mudah CMS",
+  "description": "A selling-first theme for small shops, cafes and market sellers. Friendly rounded cards, prices on hang tags, and an Order on WhatsApp button that is always in reach. Set in Gabarito.",
+  "tokens": {
+    "accent_color": {
+      "label": "Price tag and button colour",
+      "type": "color",
+      "css_var": "--theme-accent",
+      "default": "#c2410c"
+    },
+    "accent_dark": {
+      "label": "Button hover colour",
+      "type": "color",
+      "css_var": "--theme-accent-dark",
+      "default": "#9a3412"
+    },
+    "on_accent": {
+      "label": "Text on price tags and buttons",
+      "type": "color",
+      "css_var": "--theme-on-accent",
+      "default": "#ffffff"
+    },
+    "bg_color": {
+      "label": "Background colour",
+      "type": "color",
+      "css_var": "--theme-bg",
+      "default": "#fffdf9"
+    },
+    "tint_color": {
+      "label": "Shaded section colour",
+      "type": "color",
+      "css_var": "--theme-tint",
+      "default": "#fbf1e6"
+    },
+    "text_color": {
+      "label": "Text colour",
+      "type": "color",
+      "css_var": "--theme-text",
+      "default": "#2a1d15"
+    }
+  },
+  "presets": {
+    "market": {
+      "label": "Market",
+      "tokens": {
+        "accent_color": "#c2410c",
+        "accent_dark": "#9a3412",
+        "on_accent": "#ffffff",
+        "bg_color": "#fffdf9",
+        "tint_color": "#fbf1e6",
+        "text_color": "#2a1d15"
+      }
+    },
+    "pandan": {
+      "label": "Pandan",
+      "tokens": {
+        "accent_color": "#2f7a3d",
+        "accent_dark": "#22592c",
+        "on_accent": "#ffffff",
+        "bg_color": "#ffffff",
+        "tint_color": "#eef6ec",
+        "text_color": "#1c2a20"
+      }
+    },
+    "night_market": {
+      "label": "Night market",
+      "tokens": {
+        "accent_color": "#f0a63a",
+        "accent_dark": "#f7c06d",
+        "on_accent": "#1b1714",
+        "bg_color": "#1b1714",
+        "tint_color": "#262019",
+        "text_color": "#f3ece2"
+      }
+    }
+  }
+}

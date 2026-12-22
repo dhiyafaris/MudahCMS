@@ -52,6 +52,7 @@ class Order extends Model
         'order_status',
         'payment_reference',
         'paid_at',
+        'checkout_key',
     ];
 
     protected function casts(): array
@@ -158,7 +159,9 @@ class Order extends Model
             }
 
             return $released;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return 0;
         }
     }

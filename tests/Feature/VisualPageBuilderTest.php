@@ -113,6 +113,36 @@ class VisualPageBuilderTest extends TestCase
         $this->assertDatabaseHas('pages', ['id' => $homePage->id]);
     }
 
+    public function test_opening_the_builder_keeps_the_theme_home_page_live_until_published(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $this->assertNull(Page::where('is_home', true)->first(), 'the site starts on the theme home page');
+        $this->get('/')->assertOk()->assertDontSee('data-section-id=', false);
+
+        // Opening the builder starts a home page, but only as a draft.
+        $this->actingAs($admin)->get('/admin/builder')->assertRedirect();
+        $homePage = Page::where('is_home', true)->firstOrFail();
+        $this->assertSame(Page::STATUS_DRAFT, $homePage->status);
+        // Signed-in users see it, marked as a draft.
+        $this->get('/')->assertOk()->assertSee('data-section-id=', false)->assertSee(__('cms.builder.draft_bar_note'));
+
+        // Visitors still get the theme home page.
+        auth()->logout();
+        $this->get('/')->assertOk()->assertDontSee('data-section-id=', false);
+
+        // Once the page is set live and saved, visitors see it.
+        $this->actingAs($admin)
+            ->putJson(route('admin.builder.save', $homePage), [
+                'title' => 'Home',
+                'status' => Page::STATUS_PUBLISHED,
+                'sections' => $homePage->sections(),
+            ])
+            ->assertOk();
+        $this->get('/')->assertOk()->assertDontSee(__('cms.builder.draft_bar_note'));
+        auth()->logout();
+        $this->get('/')->assertOk()->assertSee('data-section-id=', false);
+    }
+
     public function test_super_admin_can_lock_section_structure_for_client_editor(): void
     {
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
@@ -277,7 +307,7 @@ class VisualPageBuilderTest extends TestCase
 
             $this->assertFileExists($zipPath);
 
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             $this->assertTrue($zip->open($zipPath) === true);
             $this->assertFalse($zip->locateName('.env'));
             $this->assertFalse($zip->locateName('database/database.sqlite'));

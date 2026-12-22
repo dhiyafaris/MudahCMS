@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', $theme['name'].' — '.__('cms.studio.open_editor'))
+@section('title', $theme['name'].' — '.__($readOnly ? 'cms.studio.view_files' : 'cms.studio.open_editor'))
 
 @section('content')
     <div class="page-header">
@@ -17,7 +17,7 @@
     <div class="form-layout-sidebar">
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">{{ __('cms.studio.editing') }} <code>{{ $selectedFile }}</code></h2>
+                <h2 class="card-title">@unless($readOnly){{ __('cms.studio.editing') }} @endunless<code>{{ $selectedFile }}</code></h2>
                 <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
             </div>
             <div class="card-body">
@@ -32,8 +32,11 @@
                     </div>
                 @endif
 
-                @if($theme['slug'] === 'starter')
-                    <div class="alert alert-warning" role="status">{{ __('cms.studio.built_in_warning') }}</div>
+                @if($readOnly)
+                    <div class="alert alert-info" role="status">
+                        {{ __('cms.studio.built_in_read_only') }}
+                        <a href="{{ route('admin.themes.index', ['duplicate' => $theme['slug']]) }}#duplicate" class="btn btn-primary btn-sm" style="margin-left:8px;">{{ __('cms.studio.duplicate_to_edit') }}</a>
+                    </div>
                 @endif
 
                 <form method="POST" action="{{ route('admin.themes.editor.save', $theme['slug']) }}">
@@ -46,12 +49,15 @@
                             name="content"
                             class="form-textarea"
                             rows="22"
+                            @if($readOnly) readonly @endif
                             spellcheck="false"
                             style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.55; min-height: 460px;"
                         >{{ old('content', $content) }}</textarea>
                     </div>
 
-                    <button type="submit" class="btn btn-primary">{{ __('cms.studio.validate_save') }}</button>
+                    @unless($readOnly)
+                        <button type="submit" class="btn btn-primary">{{ __('cms.studio.validate_save') }}</button>
+                    @endunless
                 </form>
             </div>
         </div>
@@ -82,14 +88,13 @@
                     <div><code>@{{ site.title }}</code> — {{ __('cms.studio.tag_site_title') }}</div>
                     <div><code>@{{ cms.text('key', 'Default') }}</code> — {{ __('cms.studio.tag_inline_text') }}</div>
                     <div><code>@{{{ cms.richtext('key', '&lt;p&gt;...&lt;/p&gt;') }}}</code> — {{ __('cms.studio.tag_rich_text') }}</div>
-                    <div><code>@{{{ cms.attr('key', 'text', 'Label') }}}</code> — {{ __('cms.studio.tag_edit_hook') }}</div>
                     <div><code>@{{ cms.image('key', 'images/hero.svg') }}</code> — {{ __('cms.studio.tag_image') }}</div>
                     <div><code>@{{{ addon('contact-form') }}}</code> — {{ __('cms.studio.tag_addon') }}</div>
                     <div><code>@{{#each latest_posts}} ... @{{/each}}</code> — {{ __('cms.studio.tag_loop_posts') }}</div>
                 </div>
             </div>
 
-            @if($revisions->isNotEmpty())
+            @if($revisions->isNotEmpty() && ! $readOnly)
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">{{ __('cms.studio.file_snapshots') }}</h2>

@@ -16,7 +16,8 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 ## Highlights
 
-- **All-in-One Visual Page Builder (`/admin/builder`):** 1 Universal Theme (`themes/starter`), 23 modular sections, 6 One-Click Starter Blueprints (*Business, Landing Page, Link-in-Bio, Gallery/Portfolio, Online Shop, Blog*), per-page Hide Header/Footer toggles, and a complete pure-Vanilla WYSIWYG Editor for Pages & Articles.
+- **All-in-One Visual Page Builder (`/admin/builder`):** 4 built-in themes, 23 modular sections, 6 One-Click Starter Blueprints (*Business, Landing Page, Link-in-Bio, Gallery/Portfolio, Online Shop, Blog*), per-page Hide Header/Footer toggles, and a complete pure-Vanilla WYSIWYG Editor for Pages & Articles.
+- **4 Built-in Themes:** **Starter** (all-round), **Editorial** (newsletters, associations, news), **Storefront** (small shops, with an Order on WhatsApp button) and **Showcase** (photographers and portfolios). Each has its own colour sets, works with every module, and is read-only: duplicate one to make your own.
 - **Design, Footer, Gallery & Custom Forms:** 6 Mood Presets, Dual Google Fonts Auto-Import, Complete Footer Customizer, Gallery Display Settings & Prev/Next Keyboard Lightbox, Custom Blog Name & URL Slug, Header Menu Controls, and visual Custom Form Fields Builder.
 - **Zero-PHP Themes & Zero-JS Add-ons:** Strict pre-activation Security & Syntax Scanner blocks `.php`, `<?php`, `<script>` (in add-ons), and broken tags — with automatic `starter` fallback and 20-snapshot Version History rollback.
 - **AI Studio (`/admin/ai-studio`):** 2-tab **AI Theme Studio** & **AI Add-on Studio** with shared encrypted BYOK API keys (Gemini, OpenAI, Claude, OpenRouter, custom endpoints), Free Copy-Paste AI Mode, and REST / MCP JSON-RPC 2.0 connector.
@@ -35,8 +36,8 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 ### Shared cPanel Hosting (Zero Terminal)
 Download from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.6.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
-- **`mudah-cms-1.1.6-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
+- **`mudah-cms-1.1.7.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
+- **`mudah-cms-1.1.7-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
 
 ### Local Development (PHP 8.3+)
 ```bash

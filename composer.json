@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "dhiyafaris/mudah-cms",
     "type": "project",
-    "description": "Mudah CMS — Lightweight, crash-proof Laravel + SQLite CMS with Zero-PHP sandboxed Themes & Add-ons, Visual Inline Editing, and one-click cPanel deployment.",
+    "description": "Mudah CMS — Lightweight, crash-proof Laravel + SQLite CMS with Zero-PHP sandboxed Themes & Add-ons, a Visual Page Builder, and one-click cPanel deployment.",
     "keywords": ["cms", "laravel", "sqlite", "mudah-cms", "zero-php-themes", "cpanel"],
     "license": "Apache-2.0",
     "require": {

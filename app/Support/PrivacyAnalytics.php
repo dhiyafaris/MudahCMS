@@ -27,6 +27,11 @@ class PrivacyAnalytics
             return;
         }
 
+        // "Load more" in a shop or gallery fetches the same page again: that is not another visit.
+        if ($request->hasHeader('X-Mc-List')) {
+            return;
+        }
+
         // Do not skew client visitor stats when logged-in admins are editing
         if (Cms::canInlineEdit()) {
             return;

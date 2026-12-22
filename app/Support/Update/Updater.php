@@ -5,7 +5,9 @@ namespace App\Support\Update;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ExtensionSlug;
+use App\Support\ThemeManager;
 use Closure;
+use FilesystemIterator;
 use Illuminate\Foundation\Console\DownCommand;
 use Illuminate\Foundation\Console\UpCommand;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
@@ -61,16 +65,13 @@ class Updater
 
     public function state(): array
     {
-        $raw = @file_get_contents($this->work.'/state.json');
-        $state = is_string($raw) ? json_decode($raw, true) : null;
-
-        return is_array($state) ? $state : ['status' => 'idle'];
+        return UpdateJournal::readJson($this->work.'/state.json') ?: ['status' => 'idle'];
     }
 
     private function save(array $state): array
     {
         File::ensureDirectoryExists($this->work, 0755);
-        File::put($this->work.'/state.json', json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        UpdateJournal::writeJson($this->work.'/state.json', $state);
 
         return $state;
     }
@@ -99,9 +100,35 @@ class Updater
 
     public function canUndo(): bool
     {
+        return (($this->state()['status'] ?? '') === 'done' && is_file($this->work.'/rollback/moved.json'))
+            || $this->restorePending();
+    }
+
+    /**
+     * A failed update, or an Undo, that could not put back every old file or the database (or that
+     * the host stopped part-way): undo() tries again. The status of an unfinished Undo stays 'done',
+     * the only one an older version allows Undo from, as its code may already be back.
+     */
+    public function restorePending(): bool
+    {
         $state = $this->state();
 
-        return ($state['status'] ?? '') === 'done' && is_file($this->work.'/rollback/moved.json');
+        return in_array($state['status'] ?? '', ['failed', 'done'], true) && ! empty($state['restore_pending']) && is_dir($this->work.'/rollback');
+    }
+
+    /**
+     * Undo closes the site while it works. If the host stops it part-way, whoever opened the page
+     * with the Undo button can still get in with this secret and press it again.
+     */
+    public function undoSecret(): string
+    {
+        $state = $this->state();
+        if (empty($state['undo_secret'])) {
+            $state['undo_secret'] = Str::random(40);
+            $this->save($state);
+        }
+
+        return (string) $state['undo_secret'];
     }
 
     // ---------------------------------------------------------------- checks
@@ -208,6 +235,10 @@ class Updater
             if ($this->busy()) {
                 throw new RuntimeException(__('cms.update.already_running'));
             }
+            // The undo copy may be the only place the old files still exist.
+            if ($this->restorePending()) {
+                throw new RuntimeException(__('cms.update.retry_first'));
+            }
             if (! $this->backupFresh($userId)) {
                 throw new RuntimeException(__('cms.update.backup_first'));
             }
@@ -216,10 +247,6 @@ class Updater
             }
 
             $state = $this->state();
-            // A new update replaces the previous update's undo copy.
-            File::deleteDirectory($this->work.'/rollback');
-            File::deleteDirectory($this->work.'/staging');
-
             $zipPath = $this->work.'/package.zip';
             $this->download((string) $release['zip_url'], $zipPath);
             $signature = Http::timeout(30)->withHeaders(['User-Agent' => 'MudahCMS-Updater'])->get((string) $release['sig_url']);
@@ -243,6 +270,20 @@ class Updater
         } catch (RuntimeException $e) {
             File::delete($zipPath);
             throw $e;
+        }
+
+        // The new version is downloaded and checked: only now does it replace the previous
+        // update's undo copy, so a failed download leaves that Undo working. The list goes first:
+        // without it Undo is not offered, so a copy the host stopped deleting half-way is never used.
+        $list = $this->work.'/rollback/moved.json';
+        if (! is_file($list) || @unlink($list)) {
+            File::deleteDirectory($this->work.'/rollback');
+            File::deleteDirectory($this->work.'/staging');
+        }
+        if (is_dir($this->work.'/rollback') || is_dir($this->work.'/staging')) {
+            File::delete($zipPath);
+            // Undo puts back every file it finds in there, so it must never hold older ones.
+            throw new RuntimeException(__('cms.update.need_write', ['folder' => 'storage/app/private/update']));
         }
         File::put($this->work.'/files.json', json_encode($files));
 
@@ -409,13 +450,13 @@ class Updater
                 if (is_file($live)) {
                     $aside = $this->work.'/rollback/files/'.$rel;
                     File::ensureDirectoryExists(dirname($aside), 0755);
-                    File::append($journal, 'M '.$rel."\n");
+                    UpdateJournal::append($journal, 'M '.$rel."\n");
                     if (! @rename($live, $aside)) {
                         throw new RuntimeException(__('cms.update.swap_failed', ['file' => $rel]));
                     }
                     $moved[] = $rel;
                 } else {
-                    File::append($journal, 'C '.$rel."\n");
+                    UpdateJournal::append($journal, 'C '.$rel."\n");
                     $created[] = $rel;
                 }
                 if (! @rename($this->work.'/staging/'.$rel, $live)) {
@@ -430,12 +471,12 @@ class Updater
             throw $e;
         }
 
-        File::put($this->work.'/rollback/moved.json', json_encode($moved));
-        File::put($this->work.'/rollback/created.json', json_encode($created));
+        UpdateJournal::writeJson($this->work.'/rollback/moved.json', $moved);
+        UpdateJournal::writeJson($this->work.'/rollback/created.json', $created);
         File::deleteDirectory($this->work.'/staging');
         $this->forgetCompiledCode();
 
-        // fail() puts the old files back: moved.json says which.
+        // fail() puts the old files back.
         if (! $this->siteAnswers('/up')) {
             throw new RuntimeException(__('cms.update.check_failed_after', ['version' => $state['to'] ?? '']));
         }
@@ -462,6 +503,7 @@ class Updater
         });
 
         Artisan::call('migrate', ['--force' => true]);
+        $this->rescueOwnThemes((string) ($state['from'] ?? ''));
         Artisan::call('optimize:clear');
         Cms::flushMemoryCache();
 
@@ -481,6 +523,23 @@ class Updater
         return $this->save($state);
     }
 
+    /**
+     * The database update normally does this. It is skipped when the database already had it: the
+     * owner undid an earlier update, then restored a backup made after that update.
+     */
+    private function rescueOwnThemes(string $from): void
+    {
+        if ($from === '') {
+            return;
+        }
+        $journal = new UpdateJournal($this->root, $this->work);
+        foreach (OwnThemeRescue::ADDED_IN as $slug => $addedIn) {
+            if (version_compare($from, $addedIn, '<') && is_file($this->work.'/rollback/files/themes/'.$slug.'/theme.json') && empty($journal->rescues()[$slug]['done'])) {
+                OwnThemeRescue::keep($slug, $journal, true);
+            }
+        }
+    }
+
     /** Goes back to the version before the last update, files and database. */
     public function undo(): array
     {
@@ -497,10 +556,18 @@ class Updater
             ignore_user_abort(true);
             $this->preload();
             $state = $this->state();
-            $this->maintenance(true, Str::random(40));
+            $secret = $this->undoSecret();
 
+            // Saved before the site closes and any file moves: until everything is back, a new update
+            // must not delete the undo copy, even if the host stops this request. When this can't be
+            // saved (a full disk), Undo stops here with the site still open.
+            $this->save(['restore_pending' => true] + $this->state());
             try {
+                $this->maintenance(true, $secret);
                 $this->restoreEverything();
+            } catch (Throwable $e) {
+                rescue(fn () => $this->save(['error' => $e->getMessage()] + $this->state()));
+                throw $e;
             } finally {
                 $this->maintenance(false);
             }
@@ -520,11 +587,8 @@ class Updater
         $state = $this->state();
         $restored = true;
         try {
-            if (! is_file($this->work.'/rollback/moved.json') && is_file($this->work.'/rollback/journal.txt')) {
-                $this->listsFromJournal();
-            }
-            if (is_file($this->work.'/rollback/moved.json')) {
-                // The files were already swapped (and database updates may have run).
+            if (is_file($this->work.'/rollback/journal.txt') || is_file($this->work.'/rollback/moved.json')) {
+                // The swap had started (and database updates may have run).
                 $this->restoreEverything();
             }
         } catch (Throwable $e) {
@@ -536,7 +600,7 @@ class Updater
 
         File::deleteDirectory($this->work.'/staging');
         if ($restored) {
-            // Kept otherwise: the old files are still in rollback/files for a manual repair.
+            // Kept otherwise, for another try (see restorePending).
             File::deleteDirectory($this->work.'/rollback');
         }
         File::delete((string) ($state['zip'] ?? ''));
@@ -547,45 +611,96 @@ class Updater
             'from' => $state['from'] ?? null,
             'to' => $state['to'] ?? null,
             'error' => $reason,
+            'restore_pending' => ! $restored,
+            'database_restored' => ! empty($this->state()['database_restored']),
             'finished_at' => now()->getTimestamp(),
         ]);
     }
 
     private function restoreEverything(): void
     {
-        $moved = json_decode((string) @file_get_contents($this->work.'/rollback/moved.json'), true) ?: [];
-        $created = json_decode((string) @file_get_contents($this->work.'/rollback/created.json'), true) ?: [];
-        $this->putFilesBack($moved, $created);
+        [$moved, $created] = $this->undoLists();
+        $this->removeRescuedThemes();
+        $failure = null;
+        try {
+            $this->putFilesBack($moved, $created);
+        } catch (Throwable $e) {
+            // The database still goes back: nearly every file is the old version's again.
+            $failure = $e;
+        }
         $this->forgetCompiledCode();
 
         $database = $this->work.'/rollback/database.sqlite';
-        if (is_file($database)) {
+        if (is_file($database) && empty($this->state()['database_restored'])) {
             BackupManager::replaceLiveDatabase($database);
+            // Another try for the files must not take away what was saved on the site since. Noted
+            // in the state too, in case the copy can't be renamed.
+            if (! @rename($database, $database.'.restored')) {
+                $this->save(['database_restored' => true] + $this->state());
+            }
         }
         Cms::flushMemoryCache();
+        $this->forgetPublicThemeCopies($moved, $created);
+
+        if ($failure !== null) {
+            throw $failure;
+        }
     }
 
     /**
-     * Rebuilds moved.json / created.json from the journal of a swap that never finished: a file
-     * counts as moved only if its old copy really is in rollback/files, and as created only if
-     * the new copy really left staging.
+     * What to put back and what to delete. Every file in rollback/files is an old file that was
+     * moved aside, whatever the lists say, so a damaged list never loses one. A file counts as
+     * created only if the new copy really left staging.
+     *
+     * @return array{0: list<string>, 1: list<string>}
      */
-    private function listsFromJournal(): void
+    private function undoLists(): array
     {
-        $moved = $created = [];
-        foreach (file($this->work.'/rollback/journal.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-            [$kind, $rel] = array_pad(explode(' ', $line, 2), 2, '');
-            if ($rel === '' || ! ExtensionSlug::isSafeRelativePath($rel)) {
-                continue;
+        $moved = UpdateJournal::readJson($this->work.'/rollback/moved.json');
+        $created = UpdateJournal::readJson($this->work.'/rollback/created.json');
+
+        $files = $this->work.'/rollback/files';
+        if (is_dir($files)) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($files, FilesystemIterator::SKIP_DOTS)) as $file) {
+                $moved[] = str_replace('\\', '/', substr($file->getPathname(), strlen($files) + 1));
             }
-            if ($kind === 'M' && is_file($this->work.'/rollback/files/'.$rel)) {
+        }
+        $journal = (string) @file_get_contents($this->work.'/rollback/journal.txt');
+        // A last line without its line break was cut short.
+        foreach (explode("\n", substr($journal, 0, (int) strrpos($journal, "\n"))) as $line) {
+            [$kind, $rel] = array_pad(explode(' ', $line, 2), 2, '');
+            if ($kind === 'M') {
                 $moved[] = $rel;
             } elseif ($kind === 'C' && ! is_file($this->work.'/staging/'.$rel) && is_file($this->root.'/'.$rel)) {
                 $created[] = $rel;
             }
         }
-        File::put($this->work.'/rollback/moved.json', json_encode($moved));
-        File::put($this->work.'/rollback/created.json', json_encode($created));
+        $safe = fn (array $list): array => array_values(array_unique(array_filter($list,
+            fn ($rel) => is_string($rel) && $rel !== '' && ! preg_match('#(^|/)\.\.(/|$)|^/|^[A-Za-z]:|\\\\#', $rel))));
+
+        return [$safe($moved), $safe($created)];
+    }
+
+    /** The renamed copies of the owner's themes, with anything added to them since the update. */
+    private function removeRescuedThemes(): void
+    {
+        foreach ((new UpdateJournal($this->root, $this->work))->rescues() as $rescue) {
+            $slug = (string) ($rescue['slug'] ?? '');
+            if (! ExtensionSlug::isValid($slug)) {
+                continue;
+            }
+            try {
+                File::deleteDirectory($this->root.'/themes/'.$slug);
+                File::deleteDirectory($this->root.'/public/theme-assets/'.$slug);
+                if (! empty($rescue['backup'])) {
+                    $backup = $this->root.'/storage/app/private/extension-backups/theme/'.$slug;
+                    File::deleteDirectory($backup);
+                    File::delete($backup.'.json');
+                }
+            } catch (Throwable) {
+                // A leftover copy does no harm; the old files and database matter more.
+            }
+        }
     }
 
     /**
@@ -606,21 +721,81 @@ class Updater
         return $keep === [] ? $new : implode("\n\n", $keep)."\n\n".$new;
     }
 
-    /** @param list<string> $moved @param list<string> $created */
+    /**
+     * The order lets an Undo the host stops part-way be finished: the site's own code goes back last,
+     * in one short burst, and only then are the new version's extra files deleted. Until its old copy
+     * is back, the new code (this class included) still needs them.
+     *
+     * @param  list<string>  $moved
+     * @param  list<string>  $created
+     */
     private function putFilesBack(array $moved, array $created): void
     {
-        foreach ($created as $rel) {
-            @unlink($this->root.'/'.$rel);
-        }
+        [$code, $rest] = collect($moved)->reverse()
+            ->partition(fn (string $rel) => preg_match('#^(app|bootstrap|config|lang|resources|routes)/#', $rel) === 1);
         $failed = [];
-        foreach (array_reverse($moved) as $rel) {
+        foreach ($rest->concat($code) as $rel) {
             $aside = $this->work.'/rollback/files/'.$rel;
-            if (is_file($aside) && ! @rename($aside, $this->root.'/'.$rel)) {
+            if (! is_file($aside)) {
+                continue;
+            }
+            $target = $this->root.'/'.$rel;
+            // Its folder may hold nothing else from before the update, so it may not exist any more.
+            try {
+                File::ensureDirectoryExists(dirname($target), 0755);
+                $back = @rename($aside, $target);
+            } catch (Throwable) {
+                // The folder can't be made: this file waits for another try, the rest still go back.
+                $back = false;
+            }
+            if (! $back) {
                 $failed[] = $rel;
             }
         }
+        // Anything also in the first list has just been put back.
+        $created = array_diff($created, $moved);
+        foreach ($created as $rel) {
+            @unlink($this->root.'/'.$rel);
+        }
+        // Theme and add-on folders the update made are empty now: remove them, or a stray empty
+        // theme would show up in Themes. Only there: an empty folder elsewhere (storage/...) may
+        // have been there before the update and still be needed.
+        foreach ($created as $rel) {
+            if (preg_match('#^(themes|addons)/#', $rel)) {
+                for ($dir = dirname($rel); str_contains($dir, '/') && @rmdir($this->root.'/'.$dir); $dir = dirname($dir)) {
+                }
+            }
+        }
         if ($failed !== []) {
-            throw new RuntimeException(__('cms.update.files_not_restored', ['files' => implode(', ', array_slice($failed, 0, 5))]));
+            throw new RuntimeException(__('cms.update.files_not_restored', ['files' => mb_scrub(implode(', ', array_slice($failed, 0, 5)))]));
+        }
+    }
+
+    /**
+     * The public copies of theme files are only refreshed when the theme's style.css is newer,
+     * and the files put back are older, so the copy of every theme this touched is made again
+     * from the restored files. Best effort: a theme's public copy is also made on its next page view.
+     */
+    private function forgetPublicThemeCopies(array $moved, array $created): void
+    {
+        $slugs = [];
+        foreach (array_merge($moved, $created) as $rel) {
+            if (preg_match('#^themes/([a-z0-9-]+)/#', $rel, $m)) {
+                $slugs[$m[1]] = true;
+            }
+        }
+        foreach (array_keys($slugs) as $slug) {
+            $public = $this->root.'/public/theme-assets/'.$slug;
+            // Rebuilt straight away for a theme that is still there: pages and demo content point
+            // at its files (Starter's placeholder pictures) even while another theme is active.
+            $assets = $this->root.'/themes/'.$slug.'/assets';
+            try {
+                File::deleteDirectory($public);
+                if (File::isDirectory($assets)) {
+                    ThemeManager::copyPublicAssets($assets, $public);
+                }
+            } catch (Throwable) {
+            }
         }
     }
 
@@ -630,7 +805,7 @@ class Updater
      */
     private function preload(): void
     {
-        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, MaintenanceModeBypassCookie::class,
+        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, ThemeManager::class, UpdateJournal::class, MaintenanceModeBypassCookie::class,
             UpCommand::class, DownCommand::class,
             JsonResponse::class, Cookie::class] as $class) {
             class_exists($class);

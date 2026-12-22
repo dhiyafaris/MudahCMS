@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContentBlock;
+use App\Models\Revision;
 use App\Support\Cms;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class ContentBlockController extends Controller
         $raw = $validated['content'] ?? '';
         $clean = ContentBlock::sanitizeContent((string) $block->type, $raw);
 
+        $this->keepVersion($block, $request->user()?->id);
         $block->update([
             'content' => $clean,
             'updated_by' => $request->user()?->id,
@@ -43,11 +45,25 @@ class ContentBlockController extends Controller
         return back()->with('success', __('cms.blocks.updated'));
     }
 
-    public function destroy(ContentBlock $block): RedirectResponse
+    public function destroy(Request $request, ContentBlock $block): RedirectResponse
     {
+        $this->keepVersion($block, $request->user()?->id);
         $block->delete();
         Cms::flushMemoryCache();
 
         return back()->with('success', __('cms.blocks.reset_done'));
+    }
+
+    /** So Version History can bring the text back. */
+    private function keepVersion(ContentBlock $block, ?int $userId): void
+    {
+        Revision::record(
+            Revision::TYPE_BLOCK,
+            $block->key,
+            $block->label ?: $block->key,
+            $block->only(['key', 'type', 'page_group', 'label', 'content']),
+            $userId,
+            (int) config('cms.max_revisions', 20)
+        );
     }
 }

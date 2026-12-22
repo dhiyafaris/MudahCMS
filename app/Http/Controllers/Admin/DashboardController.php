@@ -23,6 +23,7 @@ class DashboardController extends Controller
     {
         FormSubmission::pruneExpired();
         BackupManager::runDailyIfDue();
+        Cms::clearExpiredCache();
         $analytics = PrivacyAnalytics::summary();
         return view('admin.dashboard', [
             'stats' => [

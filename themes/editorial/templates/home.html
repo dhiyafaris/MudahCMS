@@ -1,0 +1,45 @@
+<section class="wrap front-intro">
+    <h1 class="front-title">
+        {{ cms.text('home.hero_title', 'News and notes from our community') }}
+    </h1>
+    <div class="front-lede">
+        {{{ cms.richtext('home.hero_subtitle', '<p>What we are working on, what happened this month, and what is coming up next. Written by the people who run it.</p>') }}}
+    </div>
+</section>
+
+{{#if routes.news}}
+<section class="wrap margin-list">
+    {{#each latest_posts}}
+        <article class="entry{{#if @first}} entry-lead{{/if}}">
+            <div class="entry-margin"><time>{{ published_date }}</time></div>
+            <div class="entry-body">
+                {{#if @first}}
+                    {{#if featured_image}}
+                        <a href="{{ url }}" class="entry-image" tabindex="-1" aria-hidden="true"><img src="{{ featured_image }}" alt="" loading="lazy"></a>
+                    {{/if}}
+                {{/if}}
+                <h2 class="entry-title"><a href="{{ url }}">{{ title }}</a></h2>
+                {{#if excerpt}}<p class="entry-excerpt">{{ excerpt }}</p>{{/if}}
+            </div>
+        </article>
+    {{else}}
+        <p class="empty-note">{{ lang('cms.front.no_posts') }}</p>
+    {{/each}}
+    <p class="list-more"><a href="{{ routes.news }}">{{ lang('cms.dashboard.view_all_posts') }}</a></p>
+</section>
+{{/if}}
+
+<section class="band">
+    <div class="wrap story">
+        <aside class="story-margin" aria-hidden="true"></aside>
+        <div class="story-main">
+            <h2 class="band-title">
+                {{ cms.text('home.about_title', 'Who we are') }}
+            </h2>
+            <div class="prose">
+                {{{ cms.richtext('home.about_body', '<p>A few lines about who runs this site and why. Build your own front page in the Page Builder to replace this text.</p>') }}}
+            </div>
+            {{{ addon('contact-form') }}}
+        </div>
+    </div>
+</section>

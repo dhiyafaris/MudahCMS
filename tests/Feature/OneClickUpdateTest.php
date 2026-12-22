@@ -7,6 +7,7 @@ use App\Support\Cms;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\UpdatePackage;
 use App\Support\Update\Updater;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -379,6 +380,276 @@ class OneClickUpdateTest extends TestCase
         $this->assertSame('<?php // old index', File::get($site.'/public/index.php'));
         $this->assertFileDoesNotExist($site.'/app/New.php');
         $this->assertFalse($updater->busy());
+    }
+
+    public function test_an_undo_the_host_stopped_can_be_finished_from_the_same_browser(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['app/New.php' => '<?php // brand new']), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        // Opening the page with the Undo button gives this browser the way in.
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk()
+            ->assertCookie('laravel_maintenance', null, false)->assertSee(__('cms.update.undo_btn'));
+        $this->assertSame($updater->undoSecret(), $updater->undoSecret());
+
+        // Killed after one file went back: the rest still does.
+        rename($this->dir.'/work/rollback/files/config/cms.php', $this->dir.'/site/config/cms.php');
+        $this->assertTrue($updater->canUndo());
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old config', File::get($this->dir.'/site/config/cms.php'));
+        $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
+    }
+
+    public function test_undo_deletes_the_new_files_only_after_the_old_code_is_back(): void
+    {
+        $this->seedSite();
+        File::ensureDirectoryExists($this->dir.'/site/app');
+        File::put($this->dir.'/site/app/Old.php', '<?php // old');
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['app/Old.php' => '<?php // new', 'app/New.php' => '<?php // brand new']), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        // The host may stop Undo at any of these moments: the new code must still be complete.
+        $files = new class($this->dir.'/site') extends Filesystem
+        {
+            public array $seen = [];
+
+            public function __construct(private string $site) {}
+
+            public function ensureDirectoryExists($path, $mode = 0755, $recursive = true)
+            {
+                [$path, $site] = str_replace('\\', '/', [$path, $this->site]);
+                if (str_starts_with($path, $site)) {
+                    $this->seen[] = [substr($path, strlen($site) + 1), is_file($this->site.'/app/New.php')];
+                }
+                parent::ensureDirectoryExists($path, $mode, $recursive);
+            }
+        };
+        File::swap($files);
+        $this->assertSame('undone', $updater->undo()['status']);
+
+        $this->assertNotEmpty($files->seen);
+        $this->assertNotContains(false, array_column($files->seen, 1));
+        $this->assertContains(last($files->seen)[0], ['app', 'config']);
+        $this->assertFileDoesNotExist($this->dir.'/site/app/New.php');
+        $this->assertSame('<?php // old', File::get($this->dir.'/site/app/Old.php'));
+    }
+
+    public function test_a_file_that_cannot_go_back_does_not_stop_the_database_and_can_be_tried_again(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        while ($updater->state()['status'] !== 'swapped') {
+            $updater->step();
+        }
+        // A folder in the way of one old file, and a new version that does not start.
+        $blocked = $this->dir.'/site/public/index.php';
+        File::delete($blocked);
+        File::ensureDirectoryExists($blocked.'/in-the-way');
+        DB::table('settings')->insert(['key' => 'during_update', 'value' => '1', 'group' => 'general']);
+        $updater->healthCheck = fn () => false;
+
+        $state = $updater->step();
+        $this->assertSame('failed', $state['status']);
+        $this->assertTrue($state['restore_pending']);
+        $this->assertStringContainsString('public/index.php', $state['error']);
+        $this->assertSame('<?php // old config', File::get($this->dir.'/site/config/cms.php'));
+        $this->assertFalse(DB::table('settings')->where('key', 'during_update')->exists());
+
+        // A new update would delete the only copy of that file, so it has to wait.
+        $updater->recordBackup($this->admin->id);
+        try {
+            $updater->start(['version' => '9.9.9', 'zip_url' => 'x', 'sig_url' => 'x'], $this->admin->id);
+            $this->fail('A new update started.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(__('cms.update.retry_first'), $e->getMessage());
+        }
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk()->assertSee(__('cms.update.retry_btn'));
+
+        // The second try brings the file back and leaves what was saved in between.
+        File::deleteDirectory($blocked);
+        DB::table('settings')->insert(['key' => 'order_since', 'value' => '1', 'group' => 'general']);
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($blocked));
+        $this->assertTrue(DB::table('settings')->where('key', 'order_since')->exists());
+        $this->assertFalse($updater->restorePending());
+    }
+
+    public function test_an_unfinished_undo_puts_back_what_it_can_and_blocks_a_new_update(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+        DB::table('settings')->insert(['key' => 'after_update', 'value' => '1', 'group' => 'general']);
+
+        // A file where a folder has to be: the folder can't be made again.
+        $public = $this->dir.'/site/public';
+        File::deleteDirectory($public);
+        File::put($public, 'in the way');
+        try {
+            $updater->undo();
+            $this->fail('Undo said it was finished.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('public/index.php', $e->getMessage());
+        }
+        $this->assertSame('<?php // old config', File::get($this->dir.'/site/config/cms.php'));
+        $this->assertFalse(DB::table('settings')->where('key', 'after_update')->exists());
+
+        // The undo copy holds the only old index.php, so a new update has to wait.
+        $this->assertTrue($updater->restorePending());
+        $updater->recordBackup($this->admin->id);
+        try {
+            $updater->start(['version' => '9.9.9', 'zip_url' => 'x', 'sig_url' => 'x'], $this->admin->id);
+            $this->fail('A new update started.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(__('cms.update.retry_first'), $e->getMessage());
+        }
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk()
+            ->assertSee(__('cms.update.undo_unfinished', ['version' => $updater->state()['from']]))
+            ->assertSee(__('cms.update.retry_btn'));
+
+        File::delete($public);
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($public.'/index.php'));
+        $this->assertFalse($updater->restorePending());
+    }
+
+    public function test_a_second_undo_never_restores_the_old_database_again(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        // One old file can't go back, and the used database copy can't be renamed.
+        $blocked = $this->dir.'/site/public/index.php';
+        File::delete($blocked);
+        File::ensureDirectoryExists($blocked.'/in-the-way');
+        File::ensureDirectoryExists($this->dir.'/work/rollback/database.sqlite.restored/in-the-way');
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->post(route('admin.system.update.undo'), ['current_password' => 'password'])->assertSessionHasErrors('update');
+        $this->assertDatabaseHas('security_logs', ['event' => 'update_undo_failed']);
+        $this->assertFileExists($this->dir.'/work/rollback/database.sqlite');
+
+        DB::table('settings')->insert(['key' => 'order_since', 'value' => '1', 'group' => 'general']);
+        File::deleteDirectory($blocked);
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertTrue(DB::table('settings')->where('key', 'order_since')->exists());
+        $this->assertArrayNotHasKey('database_restored', $updater->state());
+    }
+
+    public function test_a_failed_download_keeps_the_previous_undo(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+
+        Http::fake(['*' => Http::response('gone', 500)]);
+        $updater->recordBackup($this->admin->id);
+        try {
+            $updater->start(['version' => '9.9.10', 'zip_url' => 'https://github.com/x', 'sig_url' => 'https://github.com/x.sig'], $this->admin->id);
+            $this->fail('The update started.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(__('cms.update.download_failed'), $e->getMessage());
+        }
+        $this->assertTrue($updater->canUndo());
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
+    }
+
+    public function test_an_undo_that_cannot_be_noted_down_never_closes_the_site(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+        $updater->undoSecret();
+
+        // As on a full disk: the state can't be written.
+        File::ensureDirectoryExists($this->dir.'/work/state.json.tmp');
+        $updater->useMaintenanceMode = true;
+        $artisan = Artisan::spy();
+        try {
+            $updater->undo();
+            $this->fail('Undo went on.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('state.json', $e->getMessage());
+        }
+        $artisan->shouldNotHaveReceived('call');
+
+        // With room again, the same Undo works.
+        File::deleteDirectory($this->dir.'/work/state.json.tmp');
+        $updater->useMaintenanceMode = false;
+        $this->assertSame('undone', $updater->undo()['status']);
+        $this->assertSame('<?php // old index', File::get($this->dir.'/site/public/index.php'));
+    }
+
+    public function test_an_undo_copy_only_partly_deleted_is_not_offered(): void
+    {
+        $this->seedSite();
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip([]), '9.9.9', $this->admin->id);
+        $this->assertSame('done', $this->runToEnd($updater)['status']);
+        $this->assertTrue($updater->canUndo());
+
+        // The next update starts, and the host stops it while the old copy is being deleted.
+        $zip = $this->makeZip([]);
+        File::partialMock()->shouldReceive('deleteDirectory')->andThrow(new RuntimeException('stopped'));
+        try {
+            $updater->prepare($zip, '9.9.9', $this->admin->id);
+            $this->fail('The update went on.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('stopped', $e->getMessage());
+        } finally {
+            File::swap(new Filesystem);
+        }
+        $this->assertSame('done', $updater->state()['status']);
+        $this->assertFalse($updater->canUndo());
+    }
+
+    public function test_the_system_page_opens_when_the_undo_secret_cannot_be_saved(): void
+    {
+        $updater = $this->updater();
+        File::ensureDirectoryExists($this->dir.'/work/rollback');
+        File::put($this->dir.'/work/rollback/moved.json', '[]');
+        File::put($this->dir.'/work/state.json', '{"status":"done"}');
+        // A folder where the new state has to be written, as a full disk would refuse it.
+        File::ensureDirectoryExists($this->dir.'/work/state.json.tmp');
+        $this->app->instance(Updater::class, $updater);
+        $this->actingAs($this->admin)->get(route('admin.system.index'))->assertOk()->assertSee(route('admin.system.update.undo'), false);
+    }
+
+    /**
+     * Undo puts the old version's files back and then keeps working in the same request. A class
+     * of ours that PHP first loads after that point is the old version's, which may lack what the
+     * new code calls: so every one the updater uses is loaded before any file moves.
+     */
+    public function test_the_updater_loads_every_class_of_ours_before_moving_files(): void
+    {
+        $code = File::get(app_path('Support/Update/Updater.php'));
+        preg_match('/function preload\(\): void\s*\{(.*?)\n    \}/s', $code, $preload);
+        preg_match_all('/^use App\\\\(?:[A-Za-z]+\\\\)*([A-Za-z]+);$/m', $code, $ours);
+
+        $this->assertNotEmpty($ours[1]);
+        foreach ($ours[1] as $class) {
+            $this->assertStringContainsString($class.'::class', $preload[1] ?? '', $class.' is used by the updater but not preloaded');
+        }
     }
 
     public function test_host_blocks_in_htaccess_survive_an_update(): void

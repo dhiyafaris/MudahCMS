@@ -41,6 +41,7 @@ class RevisionController extends Controller
         return view('admin.revisions.index', [
             'revisions' => $query->paginate(20)->withQueryString(),
             'selectedType' => $type,
+            'hasBlockRevisions' => Revision::query()->where('resource_type', Revision::TYPE_BLOCK)->exists(),
         ]);
     }
 
@@ -137,6 +138,9 @@ class RevisionController extends Controller
                 $content = (string) ($payload['content'] ?? '');
                 if (! ExtensionSlug::isValid($slug) || ! ExtensionSlug::isSafeRelativePath($file)) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
+                }
+                if (ThemeManager::isBuiltIn($slug)) {
+                    return back()->withErrors(['revision' => __('cms.studio.built_in_read_only')]);
                 }
                 $errors = ExtensionSecurityScanner::validateSingleFile('theme', $file, $content);
                 if ($errors !== []) {

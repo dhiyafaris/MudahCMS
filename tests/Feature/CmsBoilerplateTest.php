@@ -79,7 +79,7 @@ class CmsBoilerplateTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_visual_inline_editing_api_saves_and_sanitizes_blocks(): void
+    public function test_text_saved_with_the_old_click_to_edit_still_shows_cleaned(): void
     {
         $editor = User::where('email', 'client@example.com')->firstOrFail();
 
@@ -90,40 +90,14 @@ class CmsBoilerplateTest extends TestCase
         $front->assertSee('Visual Page Builder');
         $front->assertDontSee('cms-inline-bar');
 
-        // Save text, richtext (with XSS attempt), and image swap via Fetch API
-        $res = $this->actingAs($editor)->patchJson('/cms-api/blocks', [
-            'blocks' => [
-                [
-                    'key' => 'home.hero_title',
-                    'type' => ContentBlock::TYPE_TEXT,
-                    'content' => 'Custom Headline Updated Inline',
-                    'page_group' => 'home',
-                ],
-                [
-                    'key' => 'home.about_body',
-                    'type' => ContentBlock::TYPE_RICHTEXT,
-                    'content' => '<p>Clean <strong>bold</strong> text.</p><script>alert(1)</script>',
-                    'page_group' => 'home',
-                ],
-                [
-                    'key' => 'home.hero_image',
-                    'type' => ContentBlock::TYPE_IMAGE,
-                    'content' => '/uploads/2026/12/custom-hero.jpg',
-                    'page_group' => 'home',
-                ],
-            ],
-        ]);
-
-        $res->assertOk()->assertJsonPath('ok', true);
-
-        $this->assertDatabaseHas('content_blocks', [
-            'key' => 'home.hero_title',
+        // Text saved with the old click-to-edit feature still shows, cleaned
+        ContentBlock::create([
+            'key' => 'home.hero_title', 'type' => ContentBlock::TYPE_TEXT, 'page_group' => 'home',
             'content' => 'Custom Headline Updated Inline',
         ]);
-
-        $richBlock = ContentBlock::where('key', 'home.about_body')->firstOrFail();
-        $this->assertStringNotContainsString('<script>', $richBlock->content);
-        $this->assertStringContainsString('<strong>bold</strong>', $richBlock->content);
+        $clean = ContentBlock::sanitizeContent(ContentBlock::TYPE_RICHTEXT, '<p>Clean <strong>bold</strong> text.</p><script>alert(1)</script>');
+        $this->assertStringNotContainsString('<script>', $clean);
+        $this->assertStringContainsString('<strong>bold</strong>', $clean);
 
         // Public visitor now sees updated headline cleanly
         Cms::flushMemoryCache();
@@ -177,12 +151,7 @@ class CmsBoilerplateTest extends TestCase
         $editor = User::where('email', 'client@example.com')->firstOrFail();
         $file = UploadedFile::fake()->image('banner.png', 400, 200);
 
-        $res = $this->actingAs($editor)->postJson('/cms-api/upload-image', [
-            'image' => $file,
-            'alt_text' => 'Test Banner',
-        ]);
-
-        $res->assertOk()->assertJsonPath('ok', true);
+        $this->actingAs($editor)->post(route('admin.media.store'), ['files' => [$file]])->assertRedirect();
 
         $media = Media::latest('id')->firstOrFail();
         $fullPath = public_path($media->path);

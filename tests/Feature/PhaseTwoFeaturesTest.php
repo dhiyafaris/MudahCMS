@@ -8,10 +8,12 @@ use App\Models\GalleryItem;
 use App\Models\Page;
 use App\Models\User;
 use App\Support\AddonManager;
+use App\Support\Ai\AiThemeClient;
 use App\Support\Cms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PhaseTwoFeaturesTest extends TestCase
@@ -226,11 +228,11 @@ TXT;
 .addon-trust { padding: 10px; }
 TXT;
 
-        \Illuminate\Support\Facades\Http::fake([
-            'generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash*' => \Illuminate\Support\Facades\Http::response([
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash*' => Http::response([
                 'error' => ['message' => 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features.'],
             ], 404),
-            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite*' => \Illuminate\Support\Facades\Http::response([
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite*' => Http::response([
                 'candidates' => [['content' => ['parts' => [['text' => $byokBundle]]]]],
             ], 200),
         ]);
@@ -246,7 +248,7 @@ TXT;
             ->assertRedirect(route('admin.ai-themes.index', ['tab' => 'addons']))
             ->assertSessionHas('success');
 
-        $this->assertSame('gemini-3.5-flash-lite', \App\Support\Ai\AiThemeClient::configSummary()['model']);
+        $this->assertSame('gemini-3.5-flash-lite', AiThemeClient::configSummary()['model']);
         $this->assertNotNull(AddonManager::find($byokSlug));
 
         // Super Admin can switch an add-on's placement slot directly in Settings (e.g. shortcode -> body_end)
@@ -281,6 +283,16 @@ TXT;
     public function test_gallery_display_settings_and_lightbox_prev_next_markup(): void
     {
         $editor = $this->makeUser(User::ROLE_EDITOR);
+
+        // Photos whose file is gone are left out of the gallery, so these have to exist
+        foreach (['p1.jpg', 'p2.jpg'] as $name) {
+            $photo = public_path('uploads/'.$name);
+            if (! is_file($photo)) {
+                File::ensureDirectoryExists(dirname($photo));
+                File::put($photo, 'jpg');
+                $this->beforeApplicationDestroyed(fn () => File::delete($photo));
+            }
+        }
 
         GalleryItem::create([
             'title' => 'Photo One',

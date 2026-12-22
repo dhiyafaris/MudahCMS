@@ -1,0 +1,72 @@
+<section class="hero">
+    <div class="wrap hero-inner">
+        <h1 class="hero-title">
+            {{ cms.text('home.hero_title', 'Fresh, homemade and ready to order') }}
+        </h1>
+        <div class="hero-lede">
+            {{{ cms.richtext('home.hero_subtitle', '<p>Tell us what you would like and when. We reply on WhatsApp, usually within the hour.</p>') }}}
+        </div>
+        {{#if site.whatsapp_url}}
+            <a href="{{ site.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="order-btn order-btn-lg">{{ lang('cms.front.order_whatsapp') }}</a>
+        {{/if}}
+    </div>
+</section>
+
+<section class="wrap steps-block">
+    <h2 class="block-title">
+        {{ cms.text('home.steps_title', 'How to order') }}
+    </h2>
+    <ol class="steps">
+        <li class="step">
+            <h3>{{ cms.text('home.step1_title', 'Choose') }}</h3>
+            <p>{{ cms.text('home.step1_text', 'Look through what we have this week.') }}</p>
+        </li>
+        <li class="step">
+            <h3>{{ cms.text('home.step2_title', 'Message us') }}</h3>
+            <p>{{ cms.text('home.step2_text', 'Send your order on WhatsApp with the quantity and date.') }}</p>
+        </li>
+        <li class="step">
+            <h3>{{ cms.text('home.step3_title', 'Collect or get it delivered') }}</h3>
+            <p>{{ cms.text('home.step3_text', 'Pick it up from us or we send it to your door.') }}</p>
+        </li>
+    </ol>
+</section>
+
+{{#if latest_posts}}
+<section class="wrap news-block">
+    <div class="block-head">
+        <h2 class="block-title">{{ site.blog_label }}</h2>
+        {{#if routes.news}}
+            <a href="{{ routes.news }}" class="block-link">{{ lang('cms.dashboard.view_all_posts') }}</a>
+        {{/if}}
+    </div>
+    <div class="card-grid">
+        {{#each latest_posts}}
+            <article class="card">
+                {{#if featured_image}}
+                    <a href="{{ url }}" class="card-image" tabindex="-1" aria-hidden="true"><img src="{{ featured_image }}" alt="" loading="lazy"></a>
+                {{/if}}
+                <div class="card-body">
+                    <time class="card-date">{{ published_date }}</time>
+                    <h3 class="card-title"><a href="{{ url }}">{{ title }}</a></h3>
+                    {{#if excerpt}}<p class="card-text">{{ excerpt }}</p>{{/if}}
+                </div>
+            </article>
+        {{/each}}
+    </div>
+</section>
+{{/if}}
+
+<section class="tint-block">
+    <div class="wrap contact-block">
+        <div class="contact-intro">
+            <h2 class="block-title">
+                {{ cms.text('home.about_title', 'Questions before you order?') }}
+            </h2>
+            <div class="prose">
+                {{{ cms.richtext('home.about_body', '<p>Ask about sizes, delivery areas or custom orders. Build your own front page in the Page Builder to replace this text.</p>') }}}
+            </div>
+        </div>
+        {{{ addon('contact-form') }}}
+    </div>
+</section>

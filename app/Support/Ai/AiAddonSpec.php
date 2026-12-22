@@ -28,6 +28,7 @@ STRICT SECURITY & SANDBOX RULES (violating ANY rule causes automatic rejection):
    - style.css (pure CSS — NO @import, NO expression(), NO javascript:, NO behavior:)
 4. VISUAL READABILITY & ACCESSIBILITY:
    - Guarantee WCAG AA contrast (>= 4.5:1) between text and background.
+   - The add-on appears on light AND dark themes: whenever you set a background on a box or input, set its text color on the same rule (e.g. background: #ffffff; color: #0f172a). Never rely on the page's text color.
    - Scope ALL CSS classes uniquely using the add-on slug prefix (e.g. .addon-my-slug) so you never break the host theme.
    - Mobile responsive out of the box.
    - Do NOT use Unicode emojis; use clean minimal inline stroke SVGs (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">...) if an icon is helpful.
@@ -61,7 +62,7 @@ PROMPT;
             ."- Add-on author: {$cleanAuthor}\n"
             ."- Placement slot: {$safeSlot}\n"
             ."- Brief: {$idea}\n\n"
-            ."Output ONLY the === FILE: ... === block inside ONE fenced code block now.";
+            .'Output ONLY the === FILE: ... === block inside ONE fenced code block now.';
     }
 
     /**

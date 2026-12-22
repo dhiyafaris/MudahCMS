@@ -40,6 +40,7 @@ class FrontController extends Controller
                     'meta_title' => $homeMetaTitle,
                     'meta_description' => $homeMetaDesc,
                     'builder_page_id' => $homePage->id,
+                    'builder_page_draft' => ! $homePage->isPublished(),
                     'hide_header' => (bool) ($homePage->hide_header ?? false),
                     'hide_footer' => (bool) ($homePage->hide_footer ?? false),
                 ]);
@@ -116,7 +117,7 @@ class FrontController extends Controller
                 'category' => (string) ($item->category ?? 'General'),
                 'image_url' => $item->resolvedImageUrl(),
                 'caption' => (string) ($item->caption ?? ''),
-            ])->all()
+            ])->filter(fn (array $item) => $item['image_url'] !== '')->values()->all()
             : [];
 
         $galleryCategories = collect($galleryItems)
@@ -372,6 +373,7 @@ class FrontController extends Controller
                 'meta_title' => $metaTitle,
                 'meta_description' => $metaDescription,
                 'builder_page_id' => $page->id,
+                'builder_page_draft' => ! $page->isPublished(),
                 'hide_header' => (bool) ($page->hide_header ?? false),
                 'hide_footer' => (bool) ($page->hide_footer ?? false),
             ]);

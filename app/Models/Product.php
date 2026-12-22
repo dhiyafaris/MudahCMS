@@ -56,6 +56,15 @@ class Product extends Model
         return max(0, (int) Cms::setting('shop_low_stock', (string) self::LOW_STOCK_DEFAULT));
     }
 
+    public static function stockStatusFor(int $qty): string
+    {
+        return match (true) {
+            $qty <= 0 => self::STOCK_OUT_OF_STOCK,
+            $qty <= self::lowStockThreshold() => self::STOCK_LOW_STOCK,
+            default => self::STOCK_IN_STOCK,
+        };
+    }
+
     public function isAvailable(): bool
     {
         // A counted stock of 0 is sold out whatever the status says.
@@ -89,7 +98,8 @@ class Product extends Model
 
     public function resolvedImageUrl(): string
     {
-        if (! $this->image_url) {
+        // A deleted file would show as a broken image, so the card shows its plain fallback instead
+        if (! $this->image_url || Cms::uploadIsMissing($this->image_url)) {
             return '';
         }
 

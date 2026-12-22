@@ -44,6 +44,42 @@
         return { open, close };
     }
 
+    // Long shops and galleries come in parts. "Load more" and the category buttons are ordinary links;
+    // here the next part is fetched and added in place instead of opening a new page.
+    const LIST_GRID = '[data-mc-shop-grid], [data-mc-gallery-grid]';
+    document.addEventListener('click', async (e) => {
+        const link = e.target.closest('[data-mc-list]');
+        const section = link && link.closest('[data-section-id]');
+        if (!section || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        if (section.hasAttribute('aria-busy')) return;
+        section.setAttribute('aria-busy', 'true');
+        try {
+            const res = await fetch(link.href, { headers: { 'X-Mc-List': '1' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const next = doc.querySelector('[data-section-id="' + CSS.escape(section.dataset.sectionId) + '"]');
+            const grid = section.querySelector(LIST_GRID);
+            const cards = Array.from(next.querySelector(LIST_GRID).children);
+            if (link.dataset.mcList === 'more') {
+                grid.append(...cards);
+            } else {
+                grid.replaceChildren(...cards);
+                section.querySelector('.mc-filters').replaceWith(next.querySelector('.mc-filters'));
+            }
+            const more = section.querySelector('.mc-load-more');
+            const nextMore = next.querySelector('.mc-load-more');
+            if (more) more.remove();
+            if (nextMore) grid.after(nextMore);
+            const target = link.dataset.mcList === 'more' ? cards[0] && cards[0].querySelector('button, a') : section.querySelector('.mc-filters .is-active');
+            if (target) target.focus({ preventScroll: true });
+        } catch (err) {
+            window.location.href = link.href;
+        } finally {
+            section.removeAttribute('aria-busy');
+        }
+    });
+
     // 1. Gallery Filters + Lightbox
     document.querySelectorAll('[data-mc-gallery-filters]').forEach((bar) => {
         const section = bar.closest('section');
@@ -176,12 +212,41 @@
     const checkoutMsg = document.getElementById('mc-checkout-msg');
     const currency = drawer.dataset.currency || 'RM';
     const checkoutUrl = drawer.dataset.checkoutUrl;
-    const csrf = drawer.dataset.csrf;
+    let csrf = drawer.dataset.csrf;
 
+    // The cart is kept in this tab, so a reload or going to another page doesn't empty it. Only the
+    // products are stored, never the buyer's details. Prices are always checked again on the server.
+    const cartStore = 'mc-cart:' + checkoutUrl;
     let cart = [];
+    let lastOrder = { sum: '', key: '' };
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(cartStore)) || {};
+        cart = (saved.cart || []).filter((i) => Number.isInteger(i.id) && i.qty > 0 && i.price >= 0);
+        lastOrder = saved.lastOrder || lastOrder;
+    } catch (err) {
+        cart = [];
+    }
+    function keepCart() {
+        try {
+            sessionStorage.setItem(cartStore, JSON.stringify({ cart, lastOrder }));
+        } catch (err) {
+            // Storage is off in this browser: the cart lasts until the page is left.
+        }
+    }
     const drawerModal = modal(drawer);
 
+    // The owner may have changed a price or name since the item was put in: use the page's own.
+    function freshenCart() {
+        cart.forEach((it) => {
+            const btn = document.querySelector('[data-mc-add-cart][data-id="' + it.id + '"]');
+            if (!btn) return;
+            it.price = parseInt(btn.dataset.price, 10) || 0;
+            it.name = btn.dataset.name || it.name;
+        });
+    }
+
     function renderCart() {
+        freshenCart();
         const totalQty = cart.reduce((acc, it) => acc + it.qty, 0);
         const totalSen = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
 
@@ -189,6 +254,7 @@
             el.textContent = String(totalQty);
         });
         cartTotalEl.textContent = currency + ' ' + (totalSen / 100).toFixed(2);
+        keepCart();
 
         if (cart.length === 0) {
             const empty = document.createElement('p');
@@ -220,6 +286,8 @@
             cartItemsEl.appendChild(row);
         });
     }
+
+    if (cart.length) renderCart();
 
     document.addEventListener('click', (e) => {
         const addBtn = e.target.closest('[data-mc-add-cart]');
@@ -260,6 +328,9 @@
         checkoutMsg.replaceChildren();
         add('strong', data.message || drawer.dataset.placedLabel || 'Order placed!');
 
+        // The amount the order was saved with: a price may have changed while the page was open.
+        if (data.total_formatted) add('strong', (drawer.dataset.totalLabel || 'Total') + ': ' + data.total_formatted);
+
         if (pay.method === 'duitnow_qr') {
             let labels = {};
             try { labels = JSON.parse(drawer.dataset.bankLabels || '{}'); } catch (err) { labels = {}; }
@@ -296,9 +367,24 @@
     }
 
     if (checkoutForm) {
+        const sendBtn = checkoutForm.querySelector('[type="submit"]');
+        // One key per order: sending the same order again (a second click, a lost connection) returns
+        // the first one. Any change to the cart or the details makes it a new order.
+        let sending = false;
+        // A short fingerprint, so the buyer's details themselves are not stored.
+        const fingerprint = (text) => {
+            let a = 5381;
+            let b = 52711;
+            for (let i = 0; i < text.length; i++) {
+                a = Math.imul(a, 33) ^ text.charCodeAt(i);
+                b = Math.imul(b, 31) ^ text.charCodeAt(i);
+            }
+            return (a >>> 0).toString(16) + '-' + (b >>> 0).toString(16);
+        };
+
         checkoutForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (cart.length === 0) return;
+            if (cart.length === 0 || sending) return;
 
             checkoutMsg.hidden = true;
             checkoutMsg.classList.remove('is-error');
@@ -314,8 +400,19 @@
                 items: cart.map((i) => ({ product_id: i.id, qty: i.qty })),
             };
 
+            const sum = fingerprint(JSON.stringify(payload));
+            if (sum !== lastOrder.sum) {
+                const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+                lastOrder = { sum, key };
+                keepCart();
+            }
+            payload.checkout_key = lastOrder.key;
+
+            sending = true;
+            if (sendBtn) sendBtn.disabled = true;
+
             try {
-                const res = await fetch(checkoutUrl, {
+                const post = () => fetch(checkoutUrl, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -324,9 +421,16 @@
                     },
                     body: JSON.stringify(payload),
                 });
+                let res = await post();
+                if (res.status === 419) {
+                    // The page was open longer than the session: get a new form token and send once more.
+                    csrf = (await (await fetch(drawer.dataset.tokenUrl, { headers: { 'Accept': 'application/json' } })).json()).token;
+                    res = await post();
+                }
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || drawer.dataset.failedLabel || 'Checkout failed.');
 
+                lastOrder = { sum: '', key: '' };
                 cart = [];
                 renderCart();
                 showPaymentSteps(data);
@@ -334,6 +438,9 @@
                 checkoutMsg.textContent = err.message || drawer.dataset.failedLabel || 'Checkout failed.';
                 checkoutMsg.classList.add('is-error');
                 checkoutMsg.hidden = false;
+            } finally {
+                sending = false;
+                if (sendBtn) sendBtn.disabled = false;
             }
         });
     }

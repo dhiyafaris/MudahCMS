@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class GalleryItem extends Model
 {
@@ -32,6 +32,11 @@ class GalleryItem extends Model
 
     public function resolvedImageUrl(): string
     {
-        return \App\Support\Cms::resolvePublicUrl((string) $this->image_url);
+        // A deleted file gives '', and the gallery leaves the item out
+        if (Cms::uploadIsMissing((string) $this->image_url)) {
+            return '';
+        }
+
+        return Cms::resolvePublicUrl((string) $this->image_url);
     }
 }

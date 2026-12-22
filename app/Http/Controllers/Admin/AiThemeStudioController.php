@@ -12,11 +12,16 @@ use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
+use Carbon\CarbonInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -27,10 +32,12 @@ use Throwable;
  */
 class AiThemeStudioController extends Controller
 {
+    /** Seconds after which no further AI round is started or waited for. */
+    private const EXTRA_ROUND_DEADLINE = 90;
+
     public function index(Request $request): View
     {
         $themes = ThemeManager::all();
-        $customThemes = array_filter($themes, fn (array $t) => $t['slug'] !== 'starter');
         $currentMode = SiteMode::current();
         $defaultAuthor = trim((string) ($request->user()?->name ?: 'Custom Studio'));
         $activeTab = in_array((string) $request->query('tab', session('ai_active_tab', 'themes')), ['themes', 'addons'], true)
@@ -45,7 +52,6 @@ class AiThemeStudioController extends Controller
             'currentMode' => $currentMode,
             'defaultAuthor' => $defaultAuthor,
             'themes' => $themes,
-            'customThemes' => $customThemes,
             'addons' => AddonManager::all(),
             'allowedSlots' => ExtensionSecurityScanner::ALLOWED_ADDON_SLOTS,
             'slotOptions' => AddonManager::slotOptions(),
@@ -55,6 +61,26 @@ class AiThemeStudioController extends Controller
             'apiBaseUrl' => url('/api/ai/v1'),
             'mcpEndpoint' => url('/api/ai/v1/mcp'),
         ]);
+    }
+
+    /** The provider's current models, for the "Show available models" button. */
+    public function models(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ai_provider' => ['required', Rule::in(array_keys(AiThemeClient::providers()))],
+            'ai_base_url' => ['nullable', 'url', 'max:300'],
+            'ai_api_key' => ['nullable', 'string', 'max:400'],
+        ]);
+
+        try {
+            return response()->json(['models' => AiThemeClient::availableModels(
+                $validated['ai_provider'],
+                $validated['ai_api_key'] ?? null,
+                $validated['ai_base_url'] ?? null
+            )]);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function saveProvider(Request $request): RedirectResponse
@@ -67,7 +93,7 @@ class AiThemeStudioController extends Controller
             'clear_key' => ['nullable', 'boolean'],
         ]);
 
-        AiThemeClient::saveConfig(
+        $keyRemoved = AiThemeClient::saveConfig(
             $validated['ai_provider'],
             $validated['ai_model'],
             $validated['ai_api_key'] ?? null,
@@ -81,7 +107,7 @@ class AiThemeStudioController extends Controller
         return redirect()
             ->route('admin.ai-themes.index', $params)
             ->with('ai_active_tab', $returnTab === 'addons' ? 'addons' : 'themes')
-            ->with('success', __('cms.ai.provider_saved'));
+            ->with('success', __($keyRemoved ? 'cms.ai.provider_saved_key_removed' : 'cms.ai.provider_saved'));
     }
 
     /**
@@ -100,7 +126,7 @@ class AiThemeStudioController extends Controller
         ]);
 
         $slug = ExtensionSlug::normalize($validated['slug']);
-        if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
+        if ($slug === '' || in_array($slug, ['core', 'admin'], true) || ThemeManager::isBuiltIn($slug)) {
             return back()->withInput()->withErrors(['slug' => __('cms.ai.reserved_slug')]);
         }
 
@@ -120,6 +146,7 @@ class AiThemeStudioController extends Controller
             }
         }
 
+        $startedAt = now();
         try {
             $rawResponse = AiThemeClient::complete($systemPrompt, $userPrompt);
         } catch (Throwable $e) {
@@ -129,13 +156,13 @@ class AiThemeStudioController extends Controller
         $attemptResult = $this->parseAndApply($slug, $rawResponse, $request->user()?->id, $publishNow, $author);
 
         // Automatic 1-pass self-healing repair if AI returned invalid JSON or failed security/syntax scan
-        if (! $attemptResult['ok']) {
+        if (! $attemptResult['ok'] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
             $repairPrompt = "Your previous output failed Mudah CMS validation with these errors:\n- "
                 .implode("\n- ", $attemptResult['errors'])
                 ."\n\nFix ALL errors above (remember: ZERO PHP, valid JSON, balanced {{#if}}/{{#each}} tags, all 5 {{{ slot.* }}} tags in templates/layout.html) and return ONLY the corrected JSON bundle for slug '{$slug}'.";
 
             try {
-                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt);
+                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, timeout: $left);
                 $attemptResult = $this->parseAndApply($slug, $repairedRaw, $request->user()?->id, $publishNow, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->withErrors(['prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);
@@ -148,7 +175,35 @@ class AiThemeStudioController extends Controller
             ]);
         }
 
-        $msgKey = $attemptResult['published'] ? 'cms.ai.generated_published' : 'cms.ai.generated_draft';
+        // The theme is valid but some pages would come out empty: one round for the AI to fix them,
+        // editing its own bundle. The answer is saved only if it has fewer problems; otherwise the
+        // first version stays, and AI Studio lists what is left.
+        if ($attemptResult['warnings'] !== [] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
+            $fixPrompt = "Your theme passed validation, but these parts will come out empty for visitors:\n- "
+                .implode("\n- ", $attemptResult['warnings'])
+                ."\n\nYOUR PREVIOUS BUNDLE:\n".json_encode($attemptResult['files'], JSON_UNESCAPED_SLASHES)
+                ."\n\nKeep the design. Change only what is needed to fix ALL of them, using the variables each template receives (see page_variables in the spec), and return ONLY the full corrected JSON bundle for slug '{$slug}'.";
+
+            try {
+                $fixed = AiThemeSpec::parseBundleFromText(AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$fixPrompt, timeout: $left));
+                $fixedFiles = $fixed['ok'] ? $this->applyAuthorOverride($fixed['files'], $author) : [];
+                if ($fixedFiles !== [] && count(ThemeTemplateCheck::forBundle($slug, $fixedFiles)) < count($attemptResult['warnings'])) {
+                    $applied = ThemeManager::applyBundle($slug, $fixedFiles, $request->user()?->id, $publishNow);
+                    if ($applied['ok']) {
+                        $attemptResult = $applied + ['files' => $fixedFiles];
+                    }
+                }
+            } catch (Throwable $e) {
+                // Keep the first version: it is saved and valid, and its warnings are shown.
+                Log::warning("AI Studio: the extra round of fixes for theme [{$slug}] failed: ".$e->getMessage());
+            }
+        }
+
+        $msgKey = match (true) {
+            $attemptResult['published'] => 'cms.ai.generated_published',
+            $attemptResult['held_back'] => 'cms.ai.generated_held_back',
+            default => 'cms.ai.generated_draft',
+        };
 
         return redirect()
             ->route('admin.ai-themes.index')
@@ -193,7 +248,11 @@ class AiThemeStudioController extends Controller
             ]);
         }
 
-        $msgKey = $applied['published'] ? 'cms.ai.generated_published' : 'cms.ai.generated_draft';
+        $msgKey = match (true) {
+            $applied['published'] => 'cms.ai.generated_published',
+            $applied['held_back'] => 'cms.ai.generated_held_back',
+            default => 'cms.ai.generated_draft',
+        };
 
         return redirect()
             ->route('admin.ai-themes.index')
@@ -244,7 +303,7 @@ class AiThemeStudioController extends Controller
     }
 
     /**
-     * @return array{ok: bool, slug: string, published: bool, errors: list<string>}
+     * @return array{ok: bool, slug: string, published: bool, errors: list<string>, files: array<string, string>, held_back?: bool, warnings?: list<string>}
      */
     private function parseAndApply(string $slug, string $rawResponse, ?int $userId, bool $publish, string $author = ''): array
     {
@@ -255,18 +314,13 @@ class AiThemeStudioController extends Controller
                 'slug' => $slug,
                 'published' => false,
                 'errors' => [$parsed['error'] ?? 'Invalid JSON bundle.'],
+                'files' => [],
             ];
         }
 
         $files = $this->applyAuthorOverride($parsed['files'], $author);
-        $applied = ThemeManager::applyBundle($slug, $files, $userId, $publish);
 
-        return [
-            'ok' => $applied['ok'],
-            'slug' => $applied['slug'],
-            'published' => $applied['published'],
-            'errors' => $applied['errors'],
-        ];
+        return ThemeManager::applyBundle($slug, $files, $userId, $publish) + ['files' => $files];
     }
 
     /**
@@ -289,6 +343,19 @@ class AiThemeStudioController extends Controller
         }
 
         return $files;
+    }
+
+    /**
+     * Many hosts and proxies cut a request off after about 100 seconds. Another AI round usually
+     * takes as long as what came before, so it runs only when that still fits: the seconds it may
+     * take, or 0 when there is no time.
+     */
+    private function secondsForAnotherRound(CarbonInterface $startedAt): int
+    {
+        $spent = (int) ceil($startedAt->diffInSeconds(now(), true));
+        $left = self::EXTRA_ROUND_DEADLINE - $spent;
+
+        return $left >= $spent ? $left : 0;
     }
 
     /**
@@ -315,6 +382,7 @@ class AiThemeStudioController extends Controller
         $systemPrompt = AiAddonSpec::systemPrompt($slot, $author);
         $userPrompt = "Add-on slug: {$slug}\nAdd-on author: {$author}\nPlacement slot: {$slot}\nDesign brief:\n{$validated['addon_prompt']}";
 
+        $startedAt = now();
         try {
             $rawResponse = AiThemeClient::complete($systemPrompt, $userPrompt, false);
         } catch (Throwable $e) {
@@ -323,13 +391,13 @@ class AiThemeStudioController extends Controller
 
         $attempt = $this->parseAndApplyAddon($slug, $rawResponse, $enableNow, $request->user()?->id, $author);
 
-        if (! $attempt['ok']) {
+        if (! $attempt['ok'] && ($left = $this->secondsForAnotherRound($startedAt)) > 0) {
             $repairPrompt = "Your previous add-on output failed Mudah CMS Zero-PHP & Zero-JS validation with these errors:\n- "
                 .implode("\n- ", $attempt['errors'])
                 ."\n\nFix ALL errors above (ZERO PHP, ZERO JS, NO <script> or on*= handlers, valid addon.json, balanced {{#if}}/{{#each}} tags) and output ONLY the corrected === FILE: ... === block for slug '{$slug}'.";
 
             try {
-                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false);
+                $repairedRaw = AiThemeClient::complete($systemPrompt, $userPrompt."\n\n".$repairPrompt, false, $left);
                 $attempt = $this->parseAndApplyAddon($slug, $repairedRaw, $enableNow, $request->user()?->id, $author);
             } catch (Throwable $e) {
                 return back()->withInput()->with('ai_active_tab', 'addons')->withErrors(['addon_prompt' => __('cms.ai.repair_failed', ['error' => $e->getMessage()])]);

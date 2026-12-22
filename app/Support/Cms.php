@@ -9,6 +9,8 @@ use App\Support\Security\SecurityService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -59,6 +61,20 @@ class Cms
         }
 
         return $settings[$key];
+    }
+
+    /** Expired cache entries (mostly old request counts) are never read again, but would fill up the database. */
+    public static function clearExpiredCache(): void
+    {
+        try {
+            if (config('cache.default') === 'database' && Cache::add('cms:cache-cleaned', 1, now()->addDay())) {
+                foreach (['cache', 'cache_locks'] as $table) {
+                    DB::table($table)->where('expiration', '<=', now()->getTimestamp())->delete();
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     public static function setSetting(string $key, mixed $value, string $group = 'general'): void
@@ -186,6 +202,28 @@ class Cms
         return Str::startsWith($path, 'uploads/') && ! str_contains($path, '..') ? $path : null;
     }
 
+    /** True when the address points into this site's uploads folder but the file is no longer there. */
+    public static function uploadIsMissing(string $url): bool
+    {
+        // A full address on another site (content copied from an old domain) is not ours to check.
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            $own = array_map('strtolower', array_filter([parse_url((string) config('app.url'), PHP_URL_HOST), request()?->getHost()]));
+            if (! in_array(strtolower($host), $own, true)) {
+                return false;
+            }
+        }
+
+        $path = self::uploadPath($url);
+        if ($path === null || is_file(public_path($path))) {
+            return false;
+        }
+        // "my%20photo.jpg" in an address is "my photo.jpg" on disk.
+        $decoded = rawurldecode($path);
+
+        return str_contains($decoded, '..') || str_contains($decoded, "\0") || ! is_file(public_path($decoded));
+    }
+
     public static function image(string $key, string $default = ''): string
     {
         $blocks = self::allBlocks();
@@ -202,28 +240,6 @@ class Cms
         $user = Auth::user();
 
         return $user !== null && (bool) $user->is_active;
-    }
-
-    public static function attr(string $key, string $type = 'text', ?string $label = null, ?string $pageGroup = null): HtmlString
-    {
-        if (! self::canInlineEdit()) {
-            return new HtmlString('');
-        }
-
-        $safeKey = e($key);
-        $safeType = e($type);
-        $group = $pageGroup ?: Str::before($key, '.');
-        $readableLabel = $label ?: Str::headline(Str::after($key, '.'));
-
-        return new HtmlString(
-            sprintf(
-                'data-cms="%s" data-cms-type="%s" data-cms-label="%s" data-cms-group="%s"',
-                $safeKey,
-                $safeType,
-                e($readableLabel),
-                e($group ?: 'general')
-            )
-        );
     }
 
     public static function activeTheme(): string
@@ -519,6 +535,12 @@ class Cms
         $rel = 'theme-assets/'.$theme.'/'.$cleanPath;
         $url = asset($rel);
         $full = public_path($rel);
+
+        // A font is loaded by the theme's CSS without "?v=", and a preload must use the very same
+        // address, or the browser downloads the font twice.
+        if (preg_match('/\.(woff2?|ttf|otf)$/i', $cleanPath)) {
+            return $url;
+        }
 
         if (is_file($full)) {
             $mtime = @filemtime($full);

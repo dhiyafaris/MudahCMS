@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::call(fn () => FormSubmission::pruneExpired(force: true))->daily()->name('cms-form-retention');
 Schedule::call(fn () => BackupManager::runDailyIfDue())->hourly()->name('cms-auto-backup');
 Schedule::call(fn () => Order::releaseExpiredHolds())->hourly()->name('cms-shop-holds');
+Schedule::call(fn () => Cms::clearExpiredCache())->daily()->name('cms-cache-cleanup');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

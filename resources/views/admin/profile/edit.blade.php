@@ -12,7 +12,7 @@
 
     <div class="card" style="max-width:740px;">
         <div class="card-body">
-            <form method="POST" action="{{ route('admin.profile.update') }}">
+            <form method="POST" action="{{ route('admin.profile.update') }}" data-save-bar>
                 @csrf
                 @method('PUT')
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ContentBlock;
 use App\Models\Media;
 use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
@@ -11,10 +12,12 @@ use App\Support\ImageVariants;
 use App\Support\Security\SecurityService;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -45,10 +48,12 @@ class SystemController extends Controller
                 'uploads_count' => Media::count(),
                 'admin_path' => '/'.SecurityService::resolveAdminPrefix(),
             ],
+            'hasSavedBlocks' => ContentBlock::query()->exists(),
             'canBackupSqlite' => $dbPath !== null && File::isFile($dbPath),
             'savedBackups' => BackupManager::list(),
             'imageCopies' => ImageVariants::supported() ? ['missing' => ImageVariants::missingCount()] : null,
             'autoBackup' => BackupManager::autoEnabled(),
+            'autoBackupFailedAt' => (string) Cms::setting('backup_auto_failed_at', ''),
             'pendingMigrations' => $this->pendingMigrations(),
             'securityLogs' => $securityLogs,
             'update' => $this->updateInfo(),
@@ -62,6 +67,12 @@ class SystemController extends Controller
         $latest = UpdateChecker::latest();
         $available = UpdateChecker::available();
         $userId = (int) request()->user()?->id;
+        $canUndo = $updater->canUndo();
+        if ($canUndo) {
+            // Lets this browser past the "Updating" page if the host stops Undo part-way.
+            // The page still opens without it when the secret can't be saved (a full disk).
+            rescue(fn () => Cookie::queue(MaintenanceModeBypassCookie::create($updater->undoSecret())), report: false);
+        }
 
         return [
             'current' => UpdateChecker::currentVersion(),
@@ -70,7 +81,8 @@ class SystemController extends Controller
             'state' => $updater->state(),
             'busy' => $updater->busy(),
             'backupFresh' => $updater->backupFresh($userId),
-            'canUndo' => $updater->canUndo(),
+            'canUndo' => $canUndo,
+            'restorePending' => $updater->restorePending(),
             // Shown even with no update out, so owners know in advance whether one-click will work here
             // (about 10 MB when the real size is not known yet).
             'problems' => $updater->preflight((int) ($available['zip_size'] ?? 10 * 1024 * 1024), checkLoopback: false),
@@ -152,7 +164,11 @@ class SystemController extends Controller
             }
         }
 
-        BackupManager::snapshotTo($tempFile);
+        try {
+            BackupManager::snapshotTo($tempFile);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['backup' => $e->getMessage()]);
+        }
 
         SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
@@ -242,7 +258,7 @@ class SystemController extends Controller
             $email = (string) $request->user()?->email;
             $safety = BackupManager::restore($source);
         } catch (\RuntimeException $e) {
-            return back()->withErrors(['restore' => __('cms.system.restore_failed')]);
+            return back()->withErrors(['restore' => $e->getMessage()]);
         } finally {
             if ($upload !== null) {
                 File::delete($upload);

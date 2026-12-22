@@ -10,6 +10,7 @@ use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
+use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -121,9 +122,11 @@ class AiThemeApiController extends Controller
             'preview_url' => $result['preview_url'],
             'warnings' => $result['warnings'] ?? [],
             'live_url' => route('home'),
-            'message' => $result['published']
-                ? "Theme [{$result['slug']}] validated and published live."
-                : "Theme [{$result['slug']}] validated and saved as draft.",
+            'message' => match (true) {
+                $result['published'] => "Theme [{$result['slug']}] validated and published live.",
+                (bool) ($result['held_back'] ?? false) => "Theme [{$result['slug']}] saved as draft, not published: fix the warnings, then publish again.",
+                default => "Theme [{$result['slug']}] validated and saved as draft.",
+            },
         ], 201);
     }
 
@@ -314,6 +317,22 @@ class AiThemeApiController extends Controller
         if ($denied = $this->slugError($request, $slug)) {
             return ['ok' => false, 'denied' => $denied];
         }
+        // Already the live theme (its known problems were accepted when it was activated): nothing to do.
+        if ($slug === Cms::activeTheme()) {
+            return ['ok' => true, 'slug' => $slug, 'errors' => []];
+        }
+        $warnings = ThemeTemplateCheck::forTheme($slug, 'en');
+        if ($warnings !== []) {
+            return [
+                'ok' => false,
+                'slug' => $slug,
+                'errors' => array_merge(
+                    ['Not published: these parts would come out empty for visitors. Fix them with save_theme, or ask the site owner to activate the theme in Admin > Themes.'],
+                    $warnings
+                ),
+            ];
+        }
+
         $res = ThemeManager::activate($slug);
         Cms::flushMemoryCache();
 
@@ -386,7 +405,7 @@ class AiThemeApiController extends Controller
                     'type' => 'object',
                     'required' => ['slug', 'files'],
                     'properties' => [
-                        'slug' => ['type' => 'string', 'description' => 'Lowercase kebab-case theme slug (cannot be "starter")'],
+                        'slug' => ['type' => 'string', 'description' => 'Lowercase kebab-case theme slug (cannot be a built-in theme: '.implode(', ', ThemeManager::BUILT_IN).')'],
                         'files' => ['type' => 'object', 'description' => 'Map of file paths (theme.json, templates/layout.html, templates/home.html, assets/css/style.css) to contents'],
                         'publish' => ['type' => 'boolean', 'description' => 'Set true to publish live immediately, false to save as draft for preview'],
                     ],

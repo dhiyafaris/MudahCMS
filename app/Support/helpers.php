@@ -31,13 +31,6 @@ if (! function_exists('cms_image')) {
     }
 }
 
-if (! function_exists('cms_attr')) {
-    function cms_attr(string $key, string $type = 'text', ?string $label = null, ?string $pageGroup = null): HtmlString
-    {
-        return Cms::attr($key, $type, $label, $pageGroup);
-    }
-}
-
 if (! function_exists('cms_theme_asset')) {
     function cms_theme_asset(string $path): string
     {
@@ -56,6 +49,17 @@ if (! function_exists('cms_icon')) {
     function cms_icon(string $name, int $size = 16, string $class = 'cms-ico'): string
     {
         return \App\Support\Icons::svg($name, $size, $class);
+    }
+}
+
+if (! function_exists('cms_ticked')) {
+    /**
+     * Whether a form's tick box is on. Browsers don't send unticked boxes, so when a form comes back
+     * after a failed save, a missing one means unticked. $sentWith is a field that form always sends.
+     */
+    function cms_ticked(string $name, mixed $saved, string $sentWith): bool
+    {
+        return (bool) (array_key_exists($sentWith, session()->getOldInput()) ? old($name) : $saved);
     }
 }
 

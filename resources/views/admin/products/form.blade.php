@@ -10,7 +10,7 @@
         <a href="{{ route('admin.products.index') }}" class="btn btn-secondary">&larr; {{ __('cms.common.back') }}</a>
     </div>
 
-    <form method="POST" action="{{ $isEdit ? route('admin.products.update', $product) : route('admin.products.store') }}">
+    <form method="POST" action="{{ $isEdit ? route('admin.products.update', $product) : route('admin.products.store') }}" data-save-bar>
         @csrf
         @if($isEdit)
             @method('PUT')
@@ -66,6 +66,10 @@
                         <h2 class="card-title">{{ __('cms.products.field_stock_status') }}</h2>
                     </div>
                     <div class="card-body">
+                        @if($isEdit)
+                            <input type="hidden" name="stock_qty_was" value="{{ old('stock_qty_was', $product->stock_qty) }}">
+                            <input type="hidden" name="stock_status_was" value="{{ old('stock_status_was', $product->stock_status) }}">
+                        @endif
                         <div class="form-group">
                             <label class="form-label" for="stock_status">{{ __('cms.products.field_stock_status') }}</label>
                             <select id="stock_status" name="stock_status" class="form-select">
@@ -82,11 +86,11 @@
 
                         <div class="form-group">
                             <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
-                                <input type="checkbox" name="is_active" value="1" {{ old('is_active', $product->is_active ?? true) ? 'checked' : '' }}>
+                                <input type="checkbox" name="is_active" value="1" {{ cms_ticked('is_active', $product->is_active ?? true, 'stock_status') ? 'checked' : '' }}>
                                 <span>{{ __('cms.status.active') }}</span>
                             </label>
                             <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;margin-top:8px;">
-                                <input type="checkbox" name="is_featured" value="1" {{ old('is_featured', $product->is_featured ?? false) ? 'checked' : '' }}>
+                                <input type="checkbox" name="is_featured" value="1" {{ cms_ticked('is_featured', $product->is_featured ?? false, 'stock_status') ? 'checked' : '' }}>
                                 <span>{{ __('cms.products.featured') }}</span>
                             </label>
                         </div>

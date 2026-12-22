@@ -84,6 +84,29 @@ class ProductController extends Controller
         $data = $this->validateProduct($request, $product);
         $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
 
+        // Orders may have changed the stock since the form was opened: a quantity or status the
+        // owner didn't touch is left alone, not saved back as it was.
+        $untouched = fn (string $field): bool => $request->has($field.'_was')
+            && (string) $data[$field] === (string) $request->input($field.'_was');
+        $sameQty = $untouched('stock_qty');
+        $sameStatus = $untouched('stock_status');
+
+        // Typing a new quantity for a product that ran out puts it back on sale, also when it ran out
+        // while the form was open. One marked "Out of Stock" by hand, with stock left or with no count
+        // at all, stays that way.
+        if (! $sameQty && $product->stock_qty === 0 && (int) $data['stock_qty'] > 0
+            && $product->stock_status === Product::STOCK_OUT_OF_STOCK
+            && ($sameStatus || $data['stock_status'] === Product::STOCK_OUT_OF_STOCK)) {
+            $data['stock_status'] = Product::stockStatusFor((int) $data['stock_qty']);
+            $sameStatus = false;
+        }
+        if ($sameQty) {
+            unset($data['stock_qty']);
+        }
+        if ($sameStatus) {
+            unset($data['stock_status']);
+        }
+
         $product->update($data);
 
         return redirect()
@@ -130,6 +153,9 @@ class ProductController extends Controller
                 Product::STOCK_OUT_OF_STOCK,
             ])],
             'stock_qty' => ['nullable', 'integer', 'min:0', 'max:999999'],
+            // What the form showed when it was opened (see update()).
+            'stock_qty_was' => ['nullable', 'string', 'max:20'],
+            'stock_status_was' => ['nullable', 'string', 'max:20'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ]);
 

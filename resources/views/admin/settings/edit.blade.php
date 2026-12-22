@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.settings.update') }}">
+    <form method="POST" action="{{ route('admin.settings.update') }}" data-save-bar>
         @csrf
         @method('PUT')
 
@@ -197,11 +197,11 @@
                         <label class="form-label">{{ __('cms.orders.payment') }}</label>
                         <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                                <input type="checkbox" name="shop_enable_whatsapp" value="1" {{ old('shop_enable_whatsapp', ($settings['shop_enable_whatsapp'] ?? '1') !== '0') ? 'checked' : '' }}>
+                                <input type="checkbox" name="shop_enable_whatsapp" value="1" {{ cms_ticked('shop_enable_whatsapp', ($settings['shop_enable_whatsapp'] ?? '1') !== '0', 'shop_settings_present') ? 'checked' : '' }}>
                                 <span>{{ __('cms.shop.enable_whatsapp') }}</span>
                             </label>
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                                <input type="checkbox" name="shop_enable_duitnow" value="1" {{ old('shop_enable_duitnow', \App\Support\Payments\PaymentManager::duitnowTicked()) ? 'checked' : '' }}>
+                                <input type="checkbox" name="shop_enable_duitnow" value="1" {{ cms_ticked('shop_enable_duitnow', \App\Support\Payments\PaymentManager::duitnowTicked(), 'shop_settings_present') ? 'checked' : '' }}>
                                 <span>{{ __('cms.shop.enable_duitnow') }}</span>
                             </label>
                         </div>
@@ -252,28 +252,28 @@
 
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="module_shop" value="1" {{ old('module_shop', $modules['shop']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="module_shop" value="1" {{ cms_ticked('module_shop', $modules['shop'], 'modules_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{!! cms_icon('bag', 15) !!} {{ __('cms.modules.shop_label') }}</strong><br>
                                 <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.shop_desc') }}</span>
                             </span>
                         </label>
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="module_gallery" value="1" {{ old('module_gallery', $modules['gallery']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="module_gallery" value="1" {{ cms_ticked('module_gallery', $modules['gallery'], 'modules_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{!! cms_icon('image', 15) !!} {{ __('cms.modules.gallery_label') }}</strong><br>
                                 <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.gallery_desc') }}</span>
                             </span>
                         </label>
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="module_bio_links" value="1" {{ old('module_bio_links', $modules['bio_links']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="module_bio_links" value="1" {{ cms_ticked('module_bio_links', $modules['bio_links'], 'modules_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{!! cms_icon('link', 15) !!} {{ __('cms.modules.bio_links_label') }}</strong><br>
                                 <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.bio_links_desc') }}</span>
                             </span>
                         </label>
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="module_blog" value="1" {{ old('module_blog', $modules['blog']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="module_blog" value="1" {{ cms_ticked('module_blog', $modules['blog'], 'modules_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{!! cms_icon('news', 15) !!} {{ __('cms.modules.blog_label') }}</strong><br>
                                 <span style="font-size:0.84rem;color:var(--text-muted);">{{ __('cms.modules.blog_desc') }}</span>
@@ -297,11 +297,11 @@
                         <label class="form-label">{{ __('cms.notifications.triggers_label') }}</label>
                         <div style="display:flex;flex-wrap:wrap;gap:18px;padding-top:4px;">
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                                <input type="checkbox" name="notify_on_contact" value="1" {{ old('notify_on_contact', $notifications['notify_on_contact']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                                <input type="checkbox" name="notify_on_contact" value="1" {{ cms_ticked('notify_on_contact', $notifications['notify_on_contact'], 'notifications_settings_present') ? 'checked' : '' }} style="width:18px;height:18px;">
                                 <span>{{ __('cms.notifications.on_contact') }}</span>
                             </label>
                             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                                <input type="checkbox" name="notify_on_order" value="1" {{ old('notify_on_order', $notifications['notify_on_order']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                                <input type="checkbox" name="notify_on_order" value="1" {{ cms_ticked('notify_on_order', $notifications['notify_on_order'], 'notifications_settings_present') ? 'checked' : '' }} style="width:18px;height:18px;">
                                 <span>{{ __('cms.notifications.on_order') }}</span>
                             </label>
                         </div>
@@ -396,7 +396,7 @@
                         </div>
 
                         <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;font-weight:600;">
-                            <input type="checkbox" name="notify_telegram_enabled" value="1" {{ old('notify_telegram_enabled', $notifications['telegram_enabled']) ? 'checked' : '' }} style="width:18px;height:18px;">
+                            <input type="checkbox" name="notify_telegram_enabled" value="1" {{ cms_ticked('notify_telegram_enabled', $notifications['telegram_enabled'], 'notifications_settings_present') ? 'checked' : '' }} style="width:18px;height:18px;">
                             <span>{{ __('cms.notifications.telegram_enable') }}</span>
                         </label>
 
@@ -450,7 +450,7 @@
 
                     <div style="display:grid;gap:10px;">
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="security_require_2fa" value="1" {{ old('security_require_2fa', $security['require_2fa']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="security_require_2fa" value="1" {{ cms_ticked('security_require_2fa', $security['require_2fa'], 'security_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{{ __('cms.security.require_2fa_label') }}</strong><br>
                                 <span style="font-size:0.85rem;color:var(--text-muted);">{{ __('cms.security.require_2fa_help') }}</span>
@@ -458,7 +458,7 @@
                         </label>
 
                         <label style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="security_alert_bruteforce" value="1" {{ old('security_alert_bruteforce', $security['alert_bruteforce']) ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="security_alert_bruteforce" value="1" {{ cms_ticked('security_alert_bruteforce', $security['alert_bruteforce'], 'security_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{{ __('cms.security.alert_bruteforce_label') }}</strong><br>
                                 <span style="font-size:0.85rem;color:var(--text-muted);">{{ __('cms.security.alert_bruteforce_help') }}</span>
@@ -519,7 +519,7 @@
 
                     <div style="padding:14px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface-subtle);">
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-                            <input type="checkbox" name="lock_section_structure" value="1" {{ old('lock_section_structure', ($settings['lock_section_structure'] ?? '0') === '1') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
+                            <input type="checkbox" name="lock_section_structure" value="1" {{ cms_ticked('lock_section_structure', ($settings['lock_section_structure'] ?? '0') === '1', 'technical_settings_present') ? 'checked' : '' }} style="margin-top:3px;width:18px;height:18px;">
                             <span>
                                 <strong>{!! cms_icon('lock', 15) !!} {{ __('cms.settings.lock_structure_label') }}</strong><br>
                                 <span style="font-size:0.86rem;color:var(--text-muted);">{{ __('cms.settings.lock_structure_help') }}</span>

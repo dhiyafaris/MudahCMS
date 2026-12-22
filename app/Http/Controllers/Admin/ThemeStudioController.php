@@ -149,14 +149,23 @@ class ThemeStudioController extends Controller
         ]);
     }
 
-    public function activate(string $slug): RedirectResponse
+    public function activate(Request $request, string $slug): RedirectResponse
     {
+        // Parts that would come out empty: the Themes page lists them, and Activate there asks first.
+        $warnings = ThemeTemplateCheck::forTheme($slug);
+        if ($warnings !== [] && ! $request->boolean('confirm_warnings')) {
+            return redirect()
+                ->route('admin.themes.index')
+                ->withErrors(['theme' => __('cms.studio.activate_needs_confirm', ['theme' => $slug, 'count' => count($warnings)])]);
+        }
+
         $res = ThemeManager::activate($slug);
         if (! $res['ok']) {
             return back()->withErrors(['theme' => implode(' ', $res['errors'])]);
         }
 
-        SecurityLog::record('theme_activated', 'info', request()->user(), request()->user()?->email, "Activated theme '{$slug}'.");
+        $note = $warnings === [] ? '' : ' (confirmed with '.count($warnings).' theme check warnings)';
+        SecurityLog::record('theme_activated', 'info', $request->user(), $request->user()?->email, "Activated theme '{$slug}'{$note}.");
 
         return redirect()
             ->route('admin.themes.index')
@@ -206,7 +215,11 @@ class ThemeStudioController extends Controller
             return redirect()->route('admin.themes.index');
         }
 
-        File::moveDirectory($result['staging_dir'], ExtensionReplacer::livePath('theme', $result['slug']));
+        try {
+            ExtensionReplacer::install('theme', $result['slug'], $result['staging_dir']);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['theme_zip' => $e->getMessage()]);
+        }
         ThemeManager::syncAssetsToPublic($result['slug']);
 
         SecurityLog::record('theme_uploaded', 'warning', $request->user(), $request->user()?->email, "Uploaded theme ZIP '{$result['slug']}'.");
@@ -244,6 +257,7 @@ class ThemeStudioController extends Controller
             'content' => $content,
             'templateWarnings' => ThemeTemplateCheck::forFile($selectedFile, $content),
             'revisions' => $revisions,
+            'readOnly' => ThemeManager::isBuiltIn($slug),
         ]);
     }
 
@@ -251,6 +265,10 @@ class ThemeStudioController extends Controller
     {
         $theme = ThemeManager::find($slug);
         abort_unless($theme !== null, 404);
+
+        if (ThemeManager::isBuiltIn($slug)) {
+            return back()->withErrors(['theme' => __('cms.studio.built_in_read_only')]);
+        }
 
         $validated = $request->validate([
             'file' => ['required', 'string', 'max:150'],
@@ -300,8 +318,8 @@ class ThemeStudioController extends Controller
 
     public function destroy(string $slug): RedirectResponse
     {
-        if ($slug === 'starter') {
-            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_starter')]);
+        if (ThemeManager::isBuiltIn($slug)) {
+            return back()->withErrors(['theme' => __('cms.studio.cannot_delete_built_in')]);
         }
 
         if ($slug === Cms::activeTheme()) {

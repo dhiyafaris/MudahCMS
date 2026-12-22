@@ -15,7 +15,9 @@
             <form method="GET" action="{{ route('admin.revisions.index') }}" class="filter-bar">
                 <select name="type" class="form-select">
                     <option value="">{{ __('cms.common.all') }}</option>
-                    <option value="block" {{ $selectedType === 'block' ? 'selected' : '' }}>{{ __('cms.revisions.filter_block') }}</option>
+                    @if($hasBlockRevisions)
+                        <option value="block" {{ $selectedType === 'block' ? 'selected' : '' }}>{{ __('cms.revisions.filter_block') }}</option>
+                    @endif
                     <option value="post" {{ $selectedType === 'post' ? 'selected' : '' }}>{{ __('cms.revisions.filter_post') }}</option>
                     <option value="page" {{ $selectedType === 'page' ? 'selected' : '' }}>{{ __('cms.revisions.filter_page') }}</option>
                     <option value="theme_tokens" {{ $selectedType === 'theme_tokens' ? 'selected' : '' }}>{{ __('cms.revisions.filter_theme_tokens') }}</option>

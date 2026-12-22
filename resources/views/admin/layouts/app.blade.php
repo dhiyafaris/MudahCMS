@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', $panelBrand) }}</title>
     <link rel="icon" href="{{ \App\Support\Cms::faviconHref(\App\Support\Cms::clientBrandName()) }}">
-    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}?v={{ @filemtime(public_path('cms-assets/admin.css')) ?: 1 }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
 </head>
 <body>
 <div class="admin-shell">
@@ -272,6 +272,11 @@
         'Redo' => __('cms.common.wysiwyg_redo'),
         'Toggle HTML Source View' => __('cms.common.wysiwyg_source'),
         'Copied!' => __('cms.common.copied'),
+        'You have unsaved changes.' => __('cms.common.unsaved_changes'),
+        'Discard' => __('cms.common.discard_changes'),
+        'Discard your changes? This cannot be undone.' => __('cms.common.discard_confirm'),
+        'You have unsaved changes. Leave this page anyway?' => __('cms.common.leave_unsaved_confirm'),
+        'Save Changes' => __('cms.common.save'),
     ];
 @endphp
 <script id="admin-error-fields" type="application/json">{!! json_encode(array_map(fn ($m) => $m[0] ?? '', $errors->getMessages()) ?: new stdClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>

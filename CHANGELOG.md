@@ -11,6 +11,88 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
+
+**New built-in themes**
+Every theme works with every module (blog, shop, gallery, link-in-bio pages) and with the Page Builder. Colours, fonts and the footer change in **Design & Colors**, and each theme has its own colour sets.
+- **Editorial**, for community newsletters, associations and news sites: a red margin line, Literata type, and Paper, White and Night colour sets.
+- **Storefront**, for small shops, cafes and home sellers: prices on a hang tag, an **Order on WhatsApp** button always in the header, Gabarito type, and Market, Pandan and Night market colour sets. Its front page shows how to order, the latest news and the Contact Form.
+- **Showcase**, for photographers, designers and portfolios: a slim side rail with the site name, photos edge to edge with captions like gallery wall labels, Schibsted Grotesk type, and Darkroom, Concrete and White cube colour sets. Its front page shows your Gallery / Portfolio photos.
+- The fonts are stored on your own site (SIL Open Font License), so no font is loaded from another site.
+- **Built-in themes are read-only**, Starter included. The code editor shows them with a **Duplicate to edit** button, and saving, deleting, ZIP uploads, AI Studio, AI connectors and file-history restores never write into them.
+
+**Upgrading**
+- **One-click update:** if your site already had its own theme in a folder named `editorial`, `storefront` or `showcase`, the update keeps it as `editorial-custom` (or `storefront-custom`, `showcase-custom`) with its colours, design, file history and AI token limits, and it stays your active theme. **Undo update** puts everything back.
+- **Manual ZIP upgrade:** if you made your own theme in a folder named `editorial`, `storefront` or `showcase`, rename that folder **before** you extract the ZIP, then choose it again in **Theme Studio**. See the [cPanel guide](docs/CPANEL-INSTALL.md).
+
+**Theme check**
+- Activating a theme whose blog list, article or page would come out empty for visitors now asks you to confirm first, on the Themes page and in AI Studio. The theme list in Settings won't switch to such a theme and points you to the Themes page.
+- AI Studio and AI connectors save such a theme as a draft instead of publishing it, and can't change the live theme in a way that empties one of its pages.
+- **AI Studio** can list the models your provider offers today. Click **Show available models** in the provider settings and choose one.
+- **AI Studio** asks the AI once more to fix any theme-check problems if the first answer came quickly enough, and keeps the new answer only if it has fewer problems.
+- The AI guides for themes and add-ons now say to set a text colour wherever they set a background, so add-ons stay readable on light and dark themes.
+
+**Save bar**
+- Design & Colors, Site Settings and the forms for pages, posts, products, users, your profile and add-on settings now show a bar at the bottom of the screen as soon as you change something, with **Save Changes** and **Discard** buttons.
+- The browser asks before you leave a page with unsaved changes.
+
+**On phones**
+- Buttons and cards you tap no longer stay highlighted, and buttons react as soon as your finger lands, on the site and in the admin.
+- The page behind the open cart, photo viewer, admin menu or a dialog stays still while you scroll it.
+- Fields in the admin and the Page Builder no longer make iPhones zoom in.
+- The Page Builder and the admin menu fit the screen instead of running under the browser's address bar.
+
+**Long text and missing photos** (all four built-in themes)
+- Long web addresses, emails and names wrap instead of pushing the page sideways, the footer on phones included.
+- Wide tables in pages scroll on their own, and excerpts in lists stop at three lines.
+- Post, page and gallery photos whose file was deleted are left out instead of showing as broken. Products show their plain placeholder.
+- Long footer text and link labels in other scripts, like Chinese or Arabic, no longer break the footer or wipe its links.
+- Starter: a long menu moves to its own row on desktop, and the phone menu opens right under the header.
+- Showcase: the side rail shows a soft shadow when its menu runs past the bottom of the screen.
+
+**Fixes**
+- Opening the **Visual Page Builder** on a site without a builder home page no longer replaces the live home page. The new home page starts as a draft and goes live when you publish it.
+- **Undo update**, and restoring a backup made before an update, now bring your own theme back intact, even when the update added files to its folder.
+- An **Undo** your host stops part-way can be finished from the same browser. If a file can't be put back, the database still is, and **System & Backup** offers to try again. A new update waits until that's done.
+- When a save fails, for example because the form was open too long, going **Back** keeps what you typed.
+- Boxes you untick stay unticked when a form comes back with a mistake in it.
+- Saving a product no longer puts back stock that was sold while the form was open, and typing a new quantity puts it back on sale if it sold out in the meantime.
+- If a new update fails to download, you can still undo the previous one.
+- Double-clicking **Save** no longer sends the form twice.
+- **Shop:** clicking the order button twice, or trying again after a lost connection, no longer creates a second order. A buyer whose order was saved no longer sees an error when something small fails afterwards.
+- Several visitors ordering, sending forms or signing in at the same moment no longer get an error page.
+- **Backups:** a copy that didn't finish, for example on a full disk, is thrown away instead of counting as a backup. **System & Backup** says when the last daily backup failed.
+- Restoring the oldest safety copy works. It used to be deleted just before the restore, which then failed.
+- If a backup can't be brought up to date while you restore it, your site goes back to how it was, and the message says so.
+- Failed backups and failed order, form and password emails are now written to the error log on live sites.
+- **Two people editing:** if someone else saved the same page or post while you had it open, you're asked before their version is replaced. This works in the forms and in the Page Builder.
+- **Long shops and galleries** in the Page Builder show 60 items at a time with a **Load more** button.
+- **Cart:** it stays filled when a buyer reloads or opens another page in the same tab, and ordering still works after the page has been open for hours.
+- **Paying:** the cart picks up price changes, and the payment details after an order show the exact total to pay.
+- **Page Builder:** if you've been signed out, it tells you to sign in again in a new tab, and keeps your changes on the page.
+- **Undo last update** keeps you signed in and tells you it worked. Before, you could land on the sign-in page with no message.
+- Site Settings are saved all together. An error half-way no longer saves only some of them.
+- Themes and add-ons made with AI or uploaded as a ZIP are only reported as installed when every file was saved. If one can't be, the old files stay.
+- Failed sign-ins no longer push other entries out of the security log.
+- Old request counts are cleared from the database once a day.
+- **Content Width** and **Header Navigation Style** work on Editorial and Storefront, and **Page Alignment** works on Editorial. Showcase keeps its side rail, and the Design page says what it doesn't change.
+- A draft made in the Page Builder says so in the bar signed-in users see on the site.
+- Editorial: text stays readable on the accent colour in every colour set, buttons stay light on dark sections, and long site names wrap on phones.
+- The new themes keep their own fonts unless you pick fonts for them, and a font is no longer downloaded twice.
+- Blog topics have an **All** link, featured images get alt text, and the contact text uses the full width when the Contact Form is off.
+- The save bar can't send a form twice, and other forms on the same page ask before your changes are lost.
+- AI Studio and AI connectors show edits to the live theme as published.
+- The Contact Form keeps dark text on its white card when the theme is dark.
+- Gallery cards use the theme's font.
+- **AI Studio:** the default models for Claude, OpenAI, OpenRouter and Groq were retired or about to be, and are replaced. When a provider no longer has the model you saved, AI Studio switches to our default and tries again, as it already did for Gemini. AI Studio now tells you when it does this. Long answers get more time.
+- **AI Studio:** the saved API key is removed when you change the provider or the custom address, so it's never sent to another company. Paste the key for the new one. A custom address also works without `/chat/completions` at the end.
+- **Theme preview** stays on when you click links on your site, and its bar is translated.
+- **Bio links** can be edited.
+- Typing a new quantity for a product that ran out puts it back on sale.
+- Loading the blog layout no longer puts your own uncategorised posts into sample categories.
+- The Page Builder's phone **Preview** button no longer shows on desktop.
+- What was left of the old click-to-edit feature is gone, including its upload and save addresses. Text saved with it still shows, and **System & Backup** links to it when a site has some. Changes to that text are kept in **Version History**.
+
 ### v1.1.6 — Full Audit: Security, Updates & Fixes
 
 A release from a full review of the CMS, from install to update. **Every site should upgrade.**
@@ -180,6 +262,88 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
+
+**Tema terbina baharu**
+Setiap tema berfungsi dengan semua modul (blog, kedai, galeri, halaman link-in-bio) dan dengan Pembina Halaman. Warna, fon dan footer ditukar dalam **Reka Bentuk & Warna**, dan setiap tema mempunyai set warnanya sendiri.
+- **Editorial**, untuk buletin komuniti, persatuan dan laman berita: garis margin merah, huruf Literata, dan set warna Paper, White dan Night.
+- **Storefront**, untuk kedai kecil, kafe dan penjual dari rumah: harga pada tag gantung, butang **Tempah di WhatsApp** sentiasa di header, huruf Gabarito, dan set warna Market, Pandan dan Night market. Halaman utamanya menunjukkan cara menempah, berita terkini dan Borang Hubungi.
+- **Showcase**, untuk jurugambar, pereka dan portfolio: rel sisi nipis dengan nama laman, gambar dari tepi ke tepi dengan kapsyen seperti label dinding galeri, huruf Schibsted Grotesk, dan set warna Darkroom, Concrete dan White cube. Halaman utamanya menunjukkan gambar Galeri / Portfolio anda.
+- Fon disimpan dalam laman anda sendiri (SIL Open Font License), jadi tiada fon dimuatkan dari laman lain.
+- **Tema terbina hanya boleh dibaca**, termasuk Starter. Editor kod menunjukkannya dengan butang **Salin untuk disunting**, dan simpan, padam, muat naik ZIP, Studio AI, penyambung AI dan pemulihan sejarah fail tidak pernah menulis ke dalamnya.
+
+**Naik taraf**
+- **Kemas kini satu klik:** jika laman anda sudah mempunyai tema sendiri dalam folder bernama `editorial`, `storefront` atau `showcase`, kemas kini menyimpannya sebagai `editorial-custom` (atau `storefront-custom`, `showcase-custom`) bersama warna, reka bentuk, sejarah fail dan had token AI, dan ia kekal sebagai tema aktif anda. **Batalkan kemas kini** memulihkan semuanya.
+- **Naik taraf ZIP manual:** jika anda membuat tema sendiri dalam folder bernama `editorial`, `storefront` atau `showcase`, namakan semula folder itu **sebelum** anda mengekstrak ZIP, kemudian pilihnya semula dalam **Studio Tema**. Lihat [panduan cPanel](docs/CPANEL-INSTALL.md).
+
+**Semakan tema**
+- Mengaktifkan tema yang senarai blog, artikel atau halamannya akan kosong kepada pelawat kini meminta pengesahan dahulu, di halaman Tema dan dalam Studio AI. Senarai tema dalam Tetapan tidak akan bertukar kepada tema sebegitu dan menunjukkan anda ke halaman Tema.
+- Studio AI dan penyambung AI menyimpan tema sebegitu sebagai draf dan tidak menerbitkannya, dan tidak boleh mengubah tema aktif sehingga salah satu halamannya kosong.
+- **Studio AI** boleh menyenaraikan model yang ditawarkan penyedia anda sekarang. Klik **Tunjuk model yang ada** dalam tetapan penyedia dan pilih satu.
+- **Studio AI** meminta AI membaiki masalah semakan tema sekali lagi jika jawapan pertama cukup cepat, dan hanya menyimpan jawapan baharu jika masalahnya lebih sedikit.
+- Panduan AI untuk tema dan add-on kini meminta warna teks ditetapkan di mana-mana latar belakang ditetapkan, supaya add-on kekal mudah dibaca pada tema cerah dan gelap.
+
+**Bar simpan**
+- Reka Bentuk & Warna, Tetapan Laman dan borang untuk halaman, pos, produk, pengguna, profil anda dan tetapan add-on kini memaparkan bar di bawah skrin sebaik sahaja anda mengubah sesuatu, dengan butang **Simpan Perubahan** dan **Buang**.
+- Pelayar bertanya dahulu sebelum anda meninggalkan halaman yang ada perubahan belum disimpan.
+
+**Di telefon**
+- Butang dan kad yang anda ketik tidak lagi kekal berwarna, dan butang bertindak balas sebaik sahaja jari anda menyentuhnya, di laman dan di panel admin.
+- Halaman di belakang troli, paparan gambar, menu admin atau dialog yang terbuka kekal diam semasa anda menatalnya.
+- Ruangan dalam panel admin dan Pembina Halaman tidak lagi membuat iPhone mengezum masuk.
+- Pembina Halaman dan menu admin muat dalam skrin, tidak lagi terlindung di bawah bar alamat pelayar.
+
+**Teks panjang dan gambar hilang** (keempat-empat tema terbina)
+- Alamat web, emel dan nama yang panjang turun ke baris baharu dan tidak lagi menolak halaman ke tepi, termasuk footer di telefon.
+- Jadual lebar dalam halaman boleh ditatal sendiri, dan petikan dalam senarai berhenti pada tiga baris.
+- Gambar pos, halaman dan galeri yang failnya telah dipadam tidak dipaparkan, bukan lagi gambar rosak. Produk menunjukkan gambar ganti biasa.
+- Teks footer dan label pautan yang panjang dalam tulisan lain, seperti Cina atau Arab, tidak lagi merosakkan footer atau memadam pautannya.
+- Starter: menu yang panjang turun ke barisnya sendiri di desktop, dan menu telefon dibuka tepat di bawah header.
+- Showcase: rel sisi menunjukkan bayang lembut apabila menunya melepasi bawah skrin.
+
+**Pembaikan**
+- Membuka **Pembina Halaman Visual** pada laman tanpa halaman utama pembina tidak lagi menggantikan halaman utama yang aktif. Halaman utama baharu bermula sebagai draf dan hanya aktif apabila anda menerbitkannya.
+- **Batalkan kemas kini**, dan memulihkan sandaran yang dibuat sebelum kemas kini, kini mengembalikan tema anda sendiri dengan lengkap, walaupun kemas kini menambah fail ke dalam foldernya.
+- **Batalkan kemas kini** yang dihentikan separuh jalan oleh pihak hosting boleh disambung daripada pelayar yang sama. Jika ada fail yang tidak dapat dipulihkan, pangkalan data tetap dipulihkan, dan **Sistem & Sandaran** memberi pilihan untuk cuba lagi. Kemas kini baharu perlu menunggu sehingga itu selesai.
+- Apabila simpan gagal, contohnya kerana borang dibuka terlalu lama, menekan **Kembali** mengekalkan apa yang anda taip.
+- Kotak yang anda nyahtanda kekal tidak bertanda apabila borang dipaparkan semula kerana ada kesilapan.
+- Menyimpan produk tidak lagi mengembalikan stok yang terjual semasa borang dibuka, dan menaip kuantiti baharu menjadikannya boleh dibeli semula jika ia habis dijual pada masa itu.
+- Jika kemas kini baharu gagal dimuat turun, anda masih boleh membatalkan kemas kini sebelumnya.
+- Menekan **Simpan** dua kali tidak lagi menghantar borang dua kali.
+- **Kedai:** menekan butang pesanan dua kali, atau mencuba semula selepas sambungan terputus, tidak lagi menghasilkan pesanan kedua. Pembeli yang pesanannya sudah disimpan tidak lagi melihat ralat apabila perkara kecil selepas itu gagal.
+- Beberapa pelawat yang memesan, menghantar borang atau log masuk pada saat yang sama tidak lagi mendapat halaman ralat.
+- **Sandaran:** salinan yang tidak siap, contohnya kerana cakera penuh, dibuang dan tidak lagi dikira sebagai sandaran. **Sistem & Sandaran** memaklumkan bila sandaran harian terakhir gagal.
+- Salinan keselamatan yang paling lama kini boleh dipulihkan. Sebelum ini ia dipadam sejurus sebelum pemulihan, lalu pemulihan gagal.
+- Jika sandaran tidak dapat dikemas kini semasa anda memulihkannya, laman anda kembali seperti asal dan mesejnya menyatakan demikian.
+- Sandaran yang gagal serta e-mel pesanan, borang dan kata laluan yang gagal kini ditulis ke log ralat pada laman sebenar.
+- **Dua orang menyunting:** jika orang lain menyimpan halaman atau artikel yang sama semasa anda membukanya, anda ditanya dahulu sebelum versi mereka diganti. Ini berfungsi dalam borang dan Pembina Halaman.
+- **Kedai dan galeri yang panjang** dalam Pembina Halaman memaparkan 60 item setiap kali dengan butang **Muat lagi**.
+- **Troli:** kekal berisi apabila pembeli memuat semula atau membuka halaman lain dalam tab yang sama, dan pesanan masih boleh dibuat selepas halaman dibuka berjam-jam.
+- **Bayaran:** troli mengikut perubahan harga, dan butiran bayaran selepas pesanan menunjukkan jumlah tepat yang perlu dibayar.
+- **Pembina Halaman:** jika anda telah dilog keluar, anda diminta log masuk semula dalam tab baharu, dan perubahan anda kekal pada halaman itu.
+- **Batalkan kemas kini terakhir** mengekalkan anda dalam keadaan log masuk dan memberitahu ia berjaya. Sebelum ini, anda boleh terus ke halaman log masuk tanpa sebarang mesej.
+- Tetapan Laman disimpan sekali gus. Ralat di pertengahan tidak lagi menyimpan sebahagian sahaja.
+- Tema dan add-on yang dibuat dengan AI atau dimuat naik sebagai ZIP hanya dilaporkan sebagai dipasang apabila semua fail telah disimpan. Jika ada yang gagal, fail lama dikekalkan.
+- Log masuk yang gagal tidak lagi menolak keluar entri lain daripada log keselamatan.
+- Kiraan permintaan lama dibersihkan daripada pangkalan data sekali sehari.
+- **Lebar Kandungan** dan **Gaya Navigasi Header** berfungsi pada Editorial dan Storefront, dan **Jajaran Halaman** berfungsi pada Editorial. Showcase mengekalkan rel sisinya, dan halaman Reka Bentuk menyatakan apa yang tidak diubahnya.
+- Draf yang dibuat dalam Pembina Halaman ditandakan pada bar yang dilihat pengguna yang log masuk di laman.
+- Editorial: teks kekal mudah dibaca pada warna aksen dalam setiap set warna, butang kekal cerah pada bahagian gelap, dan nama laman yang panjang turun ke baris baharu di telefon.
+- Tema baharu mengekalkan fonnya sendiri melainkan anda memilih fon untuknya, dan fon tidak lagi dimuat turun dua kali.
+- Topik blog mempunyai pautan **Semua**, gambar utama mempunyai teks alt, dan teks hubungan menggunakan lebar penuh apabila Borang Hubungi dimatikan.
+- Bar simpan tidak menghantar borang dua kali, dan borang lain pada halaman yang sama bertanya dahulu sebelum perubahan anda hilang.
+- Studio AI dan penyambung AI menunjukkan suntingan pada tema aktif sebagai sudah diterbitkan.
+- Borang Hubungi mengekalkan teks gelap pada kad putihnya apabila tema gelap.
+- Kad galeri menggunakan fon tema.
+- **Studio AI:** model lalai untuk Claude, OpenAI, OpenRouter dan Groq sudah atau hampir ditamatkan, dan telah diganti. Apabila penyedia tidak lagi mempunyai model yang anda simpan, Studio AI bertukar kepada model lalai kami dan mencuba semula, seperti yang sudah dilakukan untuk Gemini. Studio AI kini memberitahu anda apabila ini berlaku. Jawapan panjang diberi lebih masa.
+- **Studio AI:** API key yang disimpan dibuang apabila anda menukar penyedia atau alamat tersuai, jadi ia tidak dihantar kepada syarikat lain. Tampal key untuk penyedia baharu. Alamat tersuai juga berfungsi tanpa `/chat/completions` di hujungnya.
+- **Pratonton tema** kekal apabila anda klik pautan di laman anda, dan barnya sudah diterjemah.
+- **Pautan bio** boleh disunting.
+- Menaip bilangan baharu untuk produk yang sudah habis membolehkannya ditempah semula.
+- Memuatkan susunan blog tidak lagi memasukkan artikel anda yang tiada kategori ke dalam kategori contoh.
+- Butang **Pratonton** untuk telefon dalam Pembina Halaman tidak lagi muncul di desktop.
+- Baki ciri klik-untuk-sunting lama sudah dibuang, termasuk alamat muat naik dan simpannya. Teks yang disimpan dengannya masih dipaparkan, dan **Sistem & Sandaran** memberi pautan kepadanya jika laman ada teks itu. Perubahan pada teks itu disimpan dalam **Sejarah Versi**.
 
 ### v1.1.6 — Audit Penuh: Keselamatan, Kemas Kini & Pembaikan
 

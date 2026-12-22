@@ -1,0 +1,80 @@
+{
+  "name": "Editorial",
+  "version": "1.0.0",
+  "own_fonts": true,
+  "author": "Mudah CMS",
+  "description": "A reading-first theme for blogs, newsletters, organisations and writers. Set in Literata, with dates and bylines in a red exercise-book margin.",
+  "tokens": {
+    "accent_color": {
+      "label": "Margin and link colour",
+      "type": "color",
+      "css_var": "--theme-accent",
+      "default": "#b3261e"
+    },
+    "accent_dark": {
+      "label": "Link hover colour",
+      "type": "color",
+      "css_var": "--theme-accent-dark",
+      "default": "#8c1c16"
+    },
+    "on_accent": {
+      "label": "Text on margin-colour buttons",
+      "type": "color",
+      "css_var": "--theme-on-accent",
+      "default": "#ffffff"
+    },
+    "bg_color": {
+      "label": "Paper colour",
+      "type": "color",
+      "css_var": "--theme-bg",
+      "default": "#faf8f2"
+    },
+    "tint_color": {
+      "label": "Shaded section colour",
+      "type": "color",
+      "css_var": "--theme-tint",
+      "default": "#f1eee5"
+    },
+    "text_color": {
+      "label": "Ink colour",
+      "type": "color",
+      "css_var": "--theme-text",
+      "default": "#1c2333"
+    }
+  },
+  "presets": {
+    "paper": {
+      "label": "Paper",
+      "tokens": {
+        "accent_color": "#b3261e",
+        "accent_dark": "#8c1c16",
+        "on_accent": "#ffffff",
+        "bg_color": "#faf8f2",
+        "tint_color": "#f1eee5",
+        "text_color": "#1c2333"
+      }
+    },
+    "white": {
+      "label": "White",
+      "tokens": {
+        "accent_color": "#c0262d",
+        "accent_dark": "#961c22",
+        "on_accent": "#ffffff",
+        "bg_color": "#ffffff",
+        "tint_color": "#f4f4f2",
+        "text_color": "#16181d"
+      }
+    },
+    "night": {
+      "label": "Night",
+      "tokens": {
+        "accent_color": "#e8776d",
+        "accent_dark": "#f29a92",
+        "on_accent": "#151922",
+        "bg_color": "#151922",
+        "tint_color": "#1d2230",
+        "text_color": "#e8e4d9"
+      }
+    }
+  }
+}

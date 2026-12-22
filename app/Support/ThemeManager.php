@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Support\Security\Csp;
+use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +18,18 @@ use Throwable;
 class ThemeManager
 {
     public const EDITABLE_EXTENSIONS = ['html', 'css', 'json', 'js'];
+
+    /**
+     * Themes that ship with Mudah CMS. Every update replaces their files, so they are read-only:
+     * no file edits, no deleting, and AI, uploads and restores never write into them.
+     * Owners still change colours, fonts and the footer (kept in settings), or duplicate one to edit its files.
+     */
+    public const BUILT_IN = ['starter', 'editorial', 'storefront', 'showcase'];
+
+    public static function isBuiltIn(string $slug): bool
+    {
+        return in_array($slug, self::BUILT_IN, true);
+    }
 
     public static function themesPath(): string
     {
@@ -37,37 +50,8 @@ class ThemeManager
 
         $active = Cms::activeTheme();
         $themes = [];
-
         foreach (File::directories($root) as $dir) {
-            $slug = basename($dir);
-            $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
-            $manifest = $scan['manifest'] ?? [
-                'name' => Str::headline($slug),
-                'version' => '1.0.0',
-                'author' => 'Custom',
-                'description' => '',
-                'tokens' => [],
-            ];
-
-            $rawTokens = is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [];
-            $normalizedTokens = self::normalizeTokensSchema($rawTokens);
-            $rawPresets = is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [];
-            $normalizedPresets = self::normalizePresets($rawPresets, $normalizedTokens);
-
-            $themes[$slug] = [
-                'slug' => $slug,
-                'path' => $dir,
-                'name' => (string) ($manifest['name'] ?? Str::headline($slug)),
-                'version' => (string) ($manifest['version'] ?? '1.0.0'),
-                'author' => (string) ($manifest['author'] ?? 'Custom'),
-                'description' => (string) ($manifest['description'] ?? ''),
-                'tokens_schema' => $normalizedTokens,
-                'presets' => $normalizedPresets,
-                'is_active' => $slug === $active,
-                'is_valid' => $scan['valid'],
-                'errors' => $scan['errors'],
-                'manifest' => $manifest,
-            ];
+            $themes[basename($dir)] = self::describe($dir, $active);
         }
 
         ksort($themes);
@@ -76,13 +60,60 @@ class ThemeManager
     }
 
     /**
+     * One theme, as all() lists it. Scans only that theme's folder: every public page looks up the
+     * active theme, and scanning every installed theme for that is slow on shared hosting.
+     *
      * @return array<string, mixed>|null
      */
     public static function find(string $slug): ?array
     {
-        $all = self::all();
+        $root = self::themesPath();
+        $dir = ExtensionSlug::directory($root, $slug);
+        if ($dir === null && ! ExtensionSlug::isValid($slug) && File::isDirectory($root)) {
+            // Put there by FTP under a name our own forms would not give it, such as "ClientTheme".
+            $dir = collect(File::directories($root))->first(fn (string $path) => basename($path) === $slug);
+        }
+        if ($dir === null || ! File::isDirectory($dir)) {
+            return null;
+        }
 
-        return $all[$slug] ?? null;
+        return self::describe($dir, Cms::activeTheme());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function describe(string $dir, string $active): array
+    {
+        $slug = basename($dir);
+        $scan = ExtensionSecurityScanner::validateThemeDirectory($dir);
+        $manifest = $scan['manifest'] ?? [
+            'name' => Str::headline($slug),
+            'version' => '1.0.0',
+            'author' => 'Custom',
+            'description' => '',
+            'tokens' => [],
+        ];
+
+        $rawTokens = is_array($manifest['tokens'] ?? null) ? $manifest['tokens'] : [];
+        $normalizedTokens = self::normalizeTokensSchema($rawTokens);
+        $rawPresets = is_array($manifest['presets'] ?? null) ? $manifest['presets'] : [];
+        $normalizedPresets = self::normalizePresets($rawPresets, $normalizedTokens);
+
+        return [
+            'slug' => $slug,
+            'path' => $dir,
+            'name' => (string) ($manifest['name'] ?? Str::headline($slug)),
+            'version' => (string) ($manifest['version'] ?? '1.0.0'),
+            'author' => (string) ($manifest['author'] ?? 'Custom'),
+            'description' => (string) ($manifest['description'] ?? ''),
+            'tokens_schema' => $normalizedTokens,
+            'presets' => $normalizedPresets,
+            'is_active' => $slug === $active,
+            'is_valid' => $scan['valid'],
+            'errors' => $scan['errors'],
+            'manifest' => $manifest,
+        ];
     }
 
     /**
@@ -172,19 +203,35 @@ class ThemeManager
     /**
      * @return array{heading_font: string, heading_font_custom: string, body_font: string, body_font_custom: string, page_align: string, container_width: string, header_style: string, card_style: string, button_style: string}
      */
-    public static function getTypographyAndLayout(): array
+    public static function getTypographyAndLayout(?string $slug = null): array
     {
+        $fonts = self::fontSettingsApply($slug ?? Cms::activeTheme());
+
         return [
-            'heading_font' => (string) Cms::setting('design_heading_font', 'default'),
-            'heading_font_custom' => (string) Cms::setting('design_heading_font_custom', ''),
-            'body_font' => (string) Cms::setting('design_body_font', 'default'),
-            'body_font_custom' => (string) Cms::setting('design_body_font_custom', ''),
+            'heading_font' => $fonts ? (string) Cms::setting('design_heading_font', 'default') : 'default',
+            'heading_font_custom' => $fonts ? (string) Cms::setting('design_heading_font_custom', '') : '',
+            'body_font' => $fonts ? (string) Cms::setting('design_body_font', 'default') : 'default',
+            'body_font_custom' => $fonts ? (string) Cms::setting('design_body_font_custom', '') : '',
             'page_align' => (string) Cms::setting('design_page_align', 'left'),
             'container_width' => (string) Cms::setting('design_container_width', '1140px'),
             'header_style' => (string) Cms::setting('design_header_style', 'classic'),
             'card_style' => (string) Cms::setting('design_card_style', 'bordered'),
             'button_style' => (string) Cms::setting('design_button_style', 'rounded'),
         ];
+    }
+
+    /**
+     * A theme that brings its own fonts ("own_fonts" in its theme.json) keeps them until fonts are
+     * chosen while it is the active theme: fonts picked under another theme do not carry over.
+     */
+    private static function fontSettingsApply(string $slug): bool
+    {
+        $theme = self::find($slug);
+        if (empty($theme['manifest']['own_fonts'])) {
+            return true;
+        }
+
+        return Cms::setting('design_fonts_theme') === $slug;
     }
 
     /**
@@ -231,10 +278,16 @@ class ThemeManager
             $buttonStyle = 'rounded';
         }
 
-        Cms::setSetting('design_heading_font', $headingFont, 'design');
-        Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
-        Cms::setSetting('design_body_font', $bodyFont, 'design');
-        Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
+        // Under a theme with its own fonts the form shows "default" for fonts chosen under another
+        // theme. Saving it untouched keeps those for when the owner switches back.
+        $noFontChosen = $headingFont === 'default' && $bodyFont === 'default' && $headingCustom === '' && $bodyCustom === '';
+        if (! $noFontChosen || self::fontSettingsApply(Cms::activeTheme())) {
+            Cms::setSetting('design_heading_font', $headingFont, 'design');
+            Cms::setSetting('design_heading_font_custom', $headingCustom, 'design');
+            Cms::setSetting('design_body_font', $bodyFont, 'design');
+            Cms::setSetting('design_body_font_custom', $bodyCustom, 'design');
+            Cms::setSetting('design_fonts_theme', Cms::activeTheme(), 'design');
+        }
         Cms::setSetting('design_page_align', $align, 'design');
         Cms::setSetting('design_container_width', $width, 'design');
         Cms::setSetting('design_header_style', $headerStyle, 'design');
@@ -385,8 +438,8 @@ class ThemeManager
                     continue;
                 }
                 $cleanLinks[] = [
-                    'label' => substr($label, 0, 80),
-                    'url' => substr($url, 0, 500),
+                    'label' => mb_substr($label, 0, 80),
+                    'url' => mb_substr($url, 0, 500),
                     'new_tab' => ! empty($row['new_tab']),
                 ];
             }
@@ -399,8 +452,8 @@ class ThemeManager
                     continue;
                 }
                 $cleanLinks[] = [
-                    'label' => substr($label, 0, 80),
-                    'url' => substr($url, 0, 500),
+                    'label' => mb_substr($label, 0, 80),
+                    'url' => mb_substr($url, 0, 500),
                     'new_tab' => ! empty($rawNewTabs[$i]),
                 ];
                 if (count($cleanLinks) >= 20) {
@@ -412,9 +465,9 @@ class ThemeManager
         Cms::setSetting('footer_logo_mode', $logoMode, 'design');
         Cms::setSetting('footer_logo_url', $logoUrl, 'design');
         Cms::setSetting('footer_logo_height', (string) $logoHeight, 'design');
-        Cms::setSetting('footer_description', substr($description, 0, 400), 'design');
+        Cms::setSetting('footer_description', mb_substr($description, 0, 400), 'design');
         if ($copyright !== '') {
-            Cms::setSetting('footer_text', substr($copyright, 0, 255), 'general');
+            Cms::setSetting('footer_text', mb_substr($copyright, 0, 255), 'general');
         }
         Cms::setSetting('footer_links', json_encode($cleanLinks, JSON_UNESCAPED_SLASHES), 'design');
         Cms::setSetting('footer_show_auto_nav', ! empty($input['show_auto_nav']) ? '1' : '0', 'design');
@@ -428,7 +481,7 @@ class ThemeManager
 
     /** Settings the Design page writes besides colour tokens: fonts, layout and the footer. */
     public const DESIGN_SETTING_KEYS = [
-        'design_heading_font', 'design_heading_font_custom', 'design_body_font', 'design_body_font_custom',
+        'design_heading_font', 'design_heading_font_custom', 'design_body_font', 'design_body_font_custom', 'design_fonts_theme',
         'design_page_align', 'design_container_width', 'design_header_style', 'design_card_style', 'design_button_style',
         'footer_logo_mode', 'footer_logo_url', 'footer_logo_height', 'footer_description', 'footer_text',
         'footer_links', 'footer_show_auto_nav', 'footer_show_contact', 'footer_show_socials',
@@ -591,7 +644,7 @@ class ThemeManager
         }
 
         // Apply Dual Typography (Heading Font + Body Font + Custom Google Font auto-import)
-        $typo = self::getTypographyAndLayout();
+        $typo = self::getTypographyAndLayout($slug);
         $library = self::fontLibrary();
 
         $bodyStack = '';
@@ -659,7 +712,10 @@ class ThemeManager
 
         $extraCss[] = '.btn-theme, .lp-btn, .mc-btn { border-radius: var(--theme-btn-radius); }';
 
+        // Set only when changed from the standard, so a theme can keep its own width and header:
+        // max-width: var(--theme-content-width, 64rem).
         if ($width !== '1140px') {
+            $rules['--theme-content-width'] = "    --theme-content-width: {$width};";
             $extraCss[] = ".container, .lp-container, .gal-container, .shop-container, .blog-container, .mc-container { max-width: {$width}; }";
         }
         if ($align !== 'left') {
@@ -668,6 +724,9 @@ class ThemeManager
             $extraCss[] = "main .hero-actions, main .lp-cta-row, main .lp-trust-row { justify-content: {$flexAlign}; }";
         }
         if ($headerStyle === 'centered') {
+            $rules['--theme-header-direction'] = '    --theme-header-direction: column;';
+            $rules['--theme-header-align'] = '    --theme-header-align: center;';
+            $rules['--theme-header-nav-margin'] = '    --theme-header-nav-margin: 0;';
             $extraCss[] = '@media (min-width: 769px) { .site-header .header-inner { flex-direction: column; padding: 20px 20px 14px; gap: 12px; } .site-header .brand-name { font-size: 1.7rem; letter-spacing: -0.02em; } .site-header .site-nav { justify-content: center; flex-wrap: wrap; } }';
         }
 
@@ -764,12 +823,12 @@ class ThemeManager
     public static function applyBundle(string $slug, array $files, ?int $userId = null, bool $publish = false): array
     {
         $slug = ExtensionSlug::normalize($slug);
-        if ($slug === '' || in_array($slug, ['core', 'admin', 'starter'], true)) {
+        if ($slug === '' || in_array($slug, ['core', 'admin'], true) || self::isBuiltIn($slug)) {
             return [
                 'ok' => false,
                 'slug' => $slug,
                 'published' => false,
-                'errors' => ['Theme slug is invalid or reserved (built-in fallback "starter" cannot be overwritten by AI).'],
+                'errors' => ['Theme slug is invalid or reserved (built-in themes '.implode(', ', self::BUILT_IN).' cannot be overwritten).'],
                 'preview_url' => '',
             ];
         }
@@ -853,14 +912,12 @@ class ThemeManager
 
         try {
             // If updating an existing custom theme, start from its existing files so partial edits work
-            if (File::isDirectory($targetDir)) {
-                File::copyDirectory($targetDir, $stagingDir);
-            }
+            $staged = ! File::isDirectory($targetDir) || File::copyDirectory($targetDir, $stagingDir);
 
             foreach ($cleanFiles as $relPath => $content) {
                 $dest = $stagingDir.'/'.$relPath;
                 File::ensureDirectoryExists(dirname($dest));
-                File::put($dest, $content);
+                $staged = File::put($dest, $content) === strlen($content) && $staged;
             }
 
             // Auto-scaffold optional fallback templates from starter if omitted on brand-new AI themes
@@ -880,6 +937,20 @@ class ThemeManager
                     'slug' => $slug,
                     'published' => false,
                     'errors' => $scan['errors'],
+                    'preview_url' => '',
+                ];
+            }
+
+            // Parts that would come out empty (in English: AI Studio and AI connectors send them
+            // to the AI). A change to the live theme is refused if it adds a part that would come out
+            // empty; problems the owner already accepted when activating it don't block other edits.
+            $warnings = ThemeTemplateCheck::forBundle($slug, $cleanFiles, 'en');
+            if ($slug === Cms::activeTheme() && array_diff($warnings, ThemeTemplateCheck::forTheme($slug, 'en')) !== []) {
+                return [
+                    'ok' => false,
+                    'slug' => $slug,
+                    'published' => false,
+                    'errors' => ['This theme is live, so it was not changed: these parts would come out empty for visitors.', ...$warnings],
                     'preview_url' => '',
                 ];
             }
@@ -905,12 +976,16 @@ class ThemeManager
                 }
             }
 
-            File::ensureDirectoryExists($targetDir);
-            File::copyDirectory($stagingDir, $targetDir);
+            if (! $staged || ! ExtensionReplacer::copyOver($stagingDir, $targetDir)) {
+                return ['ok' => false, 'slug' => $slug, 'published' => false, 'errors' => [__('cms.studio.install_failed')], 'preview_url' => ''];
+            }
             self::syncAssetsToPublic($slug);
 
-            $published = false;
-            if ($publish) {
+            // Changes to the active theme are live as soon as they are written. Another theme with
+            // empty parts is never made live from a bundle: the owner confirms it in Themes.
+            $alreadyLive = $slug === Cms::activeTheme();
+            $published = $alreadyLive;
+            if (! $alreadyLive && $publish && $warnings === []) {
                 $act = self::activate($slug);
                 $published = $act['ok'];
             }
@@ -919,9 +994,9 @@ class ThemeManager
                 'ok' => true,
                 'slug' => $slug,
                 'published' => $published,
+                'held_back' => ! $alreadyLive && $publish && $warnings !== [],
                 'errors' => [],
-                // Parts that will come out empty: shown in AI Studio and returned to AI connectors.
-                'warnings' => ThemeTemplateCheck::forTheme($slug),
+                'warnings' => $warnings,
                 'preview_url' => route('home', ['preview_theme' => $slug]),
             ];
         } finally {
@@ -1023,7 +1098,9 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return Cms::rebaseHtml(self::renderWithTheme($active, $templateName, $pageContext, $isPreview));
+            $html = Cms::rebaseHtml(self::renderWithTheme($active, $templateName, $pageContext, $isPreview));
+
+            return $isPreview ? self::keepPreviewOnLinks($html, $active) : $html;
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering [{$templateName}]: ".$e->getMessage());
 
@@ -1048,7 +1125,9 @@ class ThemeManager
         $isPreview = $preview !== null;
 
         try {
-            return Cms::rebaseHtml(self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview));
+            $html = Cms::rebaseHtml(self::renderBuiltWithTheme($active, $sectionsHtml, $pageContext, $builderPreview, $isPreview));
+
+            return $isPreview ? self::keepPreviewOnLinks($html, $active) : $html;
         } catch (Throwable $e) {
             Log::error("Theme [{$active}] failed rendering built page: ".$e->getMessage());
 
@@ -1159,8 +1238,10 @@ HTML);
             $editLabel = e(__('cms.builder.open_builder_btn'));
             $adminLabel = e(__('cms.inline.admin_panel'));
             $editSvg = Icons::svg('edit', 14);
+            $draftNote = empty($pageContext['builder_page_draft']) ? '' : '<span role="status" style="display:inline-flex;align-items:center;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;">'.e(__('cms.builder.draft_bar_note')).'</span>';
             $extraBodyEnd = <<<HTML
 <div data-cms-builder-bar style="position:fixed;left:18px;bottom:18px;z-index:9990;display:flex;gap:8px;flex-wrap:wrap;font-family:system-ui,-apple-system,sans-serif;">
+    {$draftNote}
     <a href="{$editBuilderUrl}" style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 10px 25px rgba(15,23,42,0.3);">{$editSvg} {$editLabel}</a>
     <a href="{$adminUrl}" style="display:inline-flex;align-items:center;background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 18px rgba(15,23,42,0.12);">{$adminLabel}</a>
 </div>
@@ -1200,10 +1281,17 @@ HTML;
             return;
         }
 
-        $target = public_path('theme-assets/'.$slug);
+        self::copyPublicAssets($source, public_path('theme-assets/'.$slug));
+    }
+
+    /**
+     * Copies a theme's assets folder to its public copy. Static assets only: a page (.html, .xml)
+     * served from the site's own address would run outside the Content Security Policy, so such
+     * files are never published.
+     */
+    public static function copyPublicAssets(string $source, string $target): void
+    {
         File::ensureDirectoryExists($target);
-        // Static assets only: a page (.html, .xml) served from the site's own address would run
-        // outside the Content Security Policy, so such files are never published.
         $isPage = fn (string $path): bool => (bool) preg_match('/\.(x?html?|xht|xml|shtml)$/i', $path);
         foreach (File::allFiles($source) as $file) {
             if ($isPage($file->getFilename())) {
@@ -1248,7 +1336,7 @@ HTML;
     public static function duplicate(string $sourceSlug, string $newSlug, string $newName): array
     {
         $newSlug = ExtensionSlug::normalize($newSlug);
-        if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true)) {
+        if ($newSlug === '' || in_array($newSlug, ['core', 'admin'], true) || self::isBuiltIn($newSlug)) {
             return ['ok' => false, 'slug' => '', 'error' => 'Invalid theme slug.'];
         }
 
@@ -1277,6 +1365,7 @@ HTML;
                 $manifest['name'] = $newName ?: Str::headline($newSlug);
                 $manifest['version'] = '1.0.0';
                 $manifest['description'] = 'Custom client theme scaffolded from '.$sourceSlug.'.';
+                unset($manifest['renamed_from']); // belongs to the theme an update renamed, not its copies
                 File::put($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
             }
         }
@@ -1431,7 +1520,7 @@ HTML;
             'show_whatsapp_in_nav' => Cms::menuShowsWhatsapp() && $whatsappUrl !== '',
             'site' => [
                 'title' => $siteTitle,
-                'initial' => strtoupper(substr($siteTitle, 0, 1)),
+                'initial' => mb_strtoupper(mb_substr($siteTitle, 0, 1)),
                 'favicon' => Cms::faviconHref($siteTitle),
                 'tagline' => (string) Cms::setting('site_tagline', ''),
                 'logo' => $siteLogoUrl,
@@ -1471,6 +1560,48 @@ HTML;
         ];
     }
 
+    /**
+     * Carry ?preview_theme= along on links to the site's own pages, so a preview lasts past the first click.
+     * Other sites, the admin, files and the preview bar's exit link stay as they are.
+     */
+    private static function keepPreviewOnLinks(string $html, string $slug): string
+    {
+        $skip = [SecurityService::resolveAdminPrefix(), 'admin', 'login', 'logout', 'go', 'uploads', 'storage', 'theme-assets', 'cms-assets', 'cms-forms', 'cms-shop'];
+
+        // A page too big for the search gives null: show it with its links as they were.
+        return preg_replace_callback(
+            '/(<a\s(?:[^>]*?\s)?href=)(["\'])([^"\']+)\2(?![^>]*data-cms-exit-preview)/i',
+            function (array $m) use ($slug, $skip): string {
+                $url = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5);
+                $parts = parse_url($url);
+                if ($parts === false || str_starts_with($url, '#')
+                    || ! in_array($parts['scheme'] ?? 'http', ['http', 'https'], true)
+                    || (isset($parts['host']) && strcasecmp($parts['host'], request()->getHost()) !== 0)
+                    || (isset($parts['port']) && $parts['port'] !== request()->getPort())
+                    || str_contains($parts['query'] ?? '', 'preview_theme=')) {
+                    return $m[0];
+                }
+
+                $path = $parts['path'] ?? '/';
+                $base = Cms::sitePath();
+                if ($base !== '' && $path !== $base && ! str_starts_with($path, $base.'/')) {
+                    return $m[0];
+                }
+
+                $path = ltrim(substr($path, strlen($base)), '/');
+                if (in_array(Str::before($path, '/'), $skip, true) || pathinfo($path, PATHINFO_EXTENSION) !== '') {
+                    return $m[0];
+                }
+
+                [$address, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+                $address .= (str_contains($address, '?') ? '&' : '?').'preview_theme='.$slug;
+
+                return $m[1].$m[2].e($address.($fragment === null ? '' : '#'.$fragment)).$m[2];
+            },
+            $html
+        ) ?? $html;
+    }
+
     private static function buildPreviewBanner(string $slug): string
     {
         $csrf = csrf_token();
@@ -1479,17 +1610,21 @@ HTML;
         $studioUrl = route('admin.ai-themes.index');
         $safeSlug = e($slug);
         $eyeSvg = Icons::svg('eye', 15);
+        $notice = str_replace(':theme', '<strong>'.$safeSlug.'</strong>', e(__('cms.studio.preview_bar_notice')));
+        $publishLabel = e(__('cms.studio.preview_bar_publish'));
+        $studioLabel = e(__('cms.nav.ai_studio'));
+        $exitLabel = e(__('cms.studio.preview_bar_exit'));
 
         return <<<HTML
 <div data-cms-preview-banner="{$safeSlug}" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font:600 13px/1.4 system-ui,-apple-system,sans-serif;border-bottom:2px solid #38bdf8;">
-    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} Draft Live Preview: <strong>{$safeSlug}</strong> (public visitors still see your active theme)</span>
+    <span style="display:inline-flex;align-items:center;gap:6px;">{$eyeSvg} <span>{$notice}</span></span>
     <span style="display:inline-flex;align-items:center;gap:8px;">
         <form method="POST" action="{$activateUrl}" style="margin:0;">
             <input type="hidden" name="_token" value="{$csrf}">
-            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">Publish Theme Live</button>
+            <button type="submit" style="border:0;background:#10b981;color:#fff;padding:6px 12px;border-radius:999px;font:700 12px system-ui,sans-serif;cursor:pointer;">{$publishLabel}</button>
         </form>
-        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">AI Studio</a>
-        <a href="{$exitUrl}" style="color:#fca5a5;text-decoration:none;padding:6px 10px;">Exit Preview &times;</a>
+        <a href="{$studioUrl}" style="color:#93c5fd;text-decoration:none;padding:6px 10px;">{$studioLabel}</a>
+        <a href="{$exitUrl}" data-cms-exit-preview style="color:#fca5a5;text-decoration:none;padding:6px 10px;">{$exitLabel} &times;</a>
     </span>
 </div>
 HTML;

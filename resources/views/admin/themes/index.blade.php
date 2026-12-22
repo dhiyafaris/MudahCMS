@@ -16,7 +16,7 @@
     @include('admin.extensions._replace_pending', ['kind' => 'theme'])
 
     <div class="form-grid" style="margin-bottom:24px;">
-        <div class="card" style="margin-bottom:0;">
+        <div class="card" id="duplicate" style="margin-bottom:0;">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.studio.duplicate_heading') }}</h2>
             </div>
@@ -27,7 +27,7 @@
                         <label class="form-label" for="source_slug">{{ __('cms.studio.clone_from') }}</label>
                         <select id="source_slug" name="source_slug" class="form-select">
                             @foreach($themes as $slug => $meta)
-                                <option value="{{ $slug }}">{{ $meta['name'] }} ({{ $slug }})</option>
+                                <option value="{{ $slug }}" @selected(old('source_slug', request('duplicate', 'starter')) === $slug)>{{ $meta['name'] }} ({{ $slug }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -115,16 +115,21 @@
                             <td>
                                 <div class="btn-group">
                                     @if(! $theme['is_active'] && $theme['is_valid'])
-                                        <form method="POST" action="{{ route('admin.themes.activate', $slug) }}">
+                                        <form method="POST" action="{{ route('admin.themes.activate', $slug) }}" @if($templateWarnings[$slug] ?? []) data-confirm="{{ __('cms.studio.activate_confirm', ['count' => count($templateWarnings[$slug])]) }}" @endif>
                                             @csrf
+                                            @if($templateWarnings[$slug] ?? [])
+                                                <input type="hidden" name="confirm_warnings" value="1">
+                                            @endif
                                             <button type="submit" class="btn btn-primary btn-sm">{{ __('cms.studio.activate_theme') }}</button>
                                         </form>
                                     @endif
                                     <a href="{{ route('admin.themes.editor', $slug) }}" class="btn btn-secondary btn-sm">
-                                        {{ __('cms.studio.open_editor') }}
+                                        {{ \App\Support\ThemeManager::isBuiltIn($slug) ? __('cms.studio.view_files') : __('cms.studio.open_editor') }}
                                     </a>
-                                    @include('admin.extensions._restore_button', ['kind' => 'theme'])
-                                    @if($slug !== 'starter' && ! $theme['is_active'])
+                                    @unless(\App\Support\ThemeManager::isBuiltIn($slug))
+                                        @include('admin.extensions._restore_button', ['kind' => 'theme'])
+                                    @endunless
+                                    @if(! \App\Support\ThemeManager::isBuiltIn($slug) && ! $theme['is_active'])
                                         <form method="POST" action="{{ route('admin.themes.destroy', $slug) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                             @csrf
                                             @method('DELETE')

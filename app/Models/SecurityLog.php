@@ -11,6 +11,11 @@ class SecurityLog extends Model
 {
     public const MAX_RECORDS = 200;
 
+    /** Events anyone can cause without signing in. They have their own limit, so they never push out the rest. */
+    public const GUEST_EVENTS = ['login_failed', 'login_locked', 'login_blocked_inactive', 'password_reset_requested', '2fa_failed'];
+
+    public const MAX_GUEST_RECORDS = 100;
+
     public const UPDATED_AT = null;
 
     protected $fillable = [
@@ -37,7 +42,7 @@ class SecurityLog extends Model
     }
 
     /**
-     * Crash-proof audit logger with automatic rolling pruning (keeps latest 200 entries).
+     * Crash-proof audit logger with automatic rolling pruning (keeps the latest entries of each kind).
      */
     public static function record(
         string $event,
@@ -64,15 +69,14 @@ class SecurityLog extends Model
                 'created_at' => now(),
             ]);
 
-            $count = self::query()->count();
-            if ($count > self::MAX_RECORDS) {
-                $cutoffId = self::query()
-                    ->orderByDesc('id')
-                    ->skip(self::MAX_RECORDS)
-                    ->value('id');
-                if ($cutoffId) {
-                    self::query()->where('id', '<=', $cutoffId)->delete();
-                }
+            $fromGuest = in_array($event, self::GUEST_EVENTS, true);
+            $sameKind = self::query()->whereIn('event', self::GUEST_EVENTS, 'and', ! $fromGuest);
+            $cutoffId = (clone $sameKind)
+                ->orderByDesc('id')
+                ->skip($fromGuest ? self::MAX_GUEST_RECORDS : self::MAX_RECORDS)
+                ->value('id');
+            if ($cutoffId) {
+                $sameKind->where('id', '<=', $cutoffId)->delete();
             }
         } catch (Throwable) {
             // Never disrupt request flow if audit log write fails

@@ -12,6 +12,13 @@
 
     @include('admin.system._updates')
 
+    @if($hasSavedBlocks)
+        <div class="alert alert-warning">
+            {{ __('cms.blocks.still_saved') }}
+            <a href="{{ route('admin.blocks.index') }}">{{ __('cms.blocks.title') }}</a>
+        </div>
+    @endif
+
     <div class="form-grid">
         <div class="card">
             <div class="card-header">
@@ -76,6 +83,10 @@
             </div>
             <div class="card-body">
                 <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.saved_desc', ['auto' => \App\Support\Backup\BackupManager::KEEP_AUTO, 'manual' => \App\Support\Backup\BackupManager::KEEP_MANUAL]) }}</p>
+
+                @if($autoBackup && $autoBackupFailedAt !== '')
+                    <div class="alert alert-warning" role="status">{{ __('cms.system.auto_failed', ['time' => \App\Support\Cms::localTime(\Illuminate\Support\Carbon::parse($autoBackupFailedAt))->format('d M Y, H:i')]) }}</div>
+                @endif
 
                 <form method="POST" action="{{ route('admin.system.backups.auto') }}" style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
                     @csrf

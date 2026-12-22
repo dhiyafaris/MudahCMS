@@ -226,22 +226,14 @@ class SafeExtensionSystemTest extends TestCase
         $editor = User::where('email', 'client@example.com')->firstOrFail();
 
         // 1. Version History & 1-Click Rollback on Inline Content Block
-        $this->actingAs($editor)->patchJson('/cms-api/blocks', [
-            'blocks' => [
-                ['key' => 'home.hero_title', 'type' => ContentBlock::TYPE_TEXT, 'content' => 'Version One Title'],
-            ],
-        ])->assertOk();
-
-        $this->actingAs($editor)->patchJson('/cms-api/blocks', [
-            'blocks' => [
-                ['key' => 'home.hero_title', 'type' => ContentBlock::TYPE_TEXT, 'content' => 'Mistake Title'],
-            ],
-        ])->assertOk();
-
-        $rev = Revision::where('resource_type', Revision::TYPE_BLOCK)
-            ->where('resource_key', 'home.hero_title')
-            ->latest('id')
-            ->firstOrFail();
+        ContentBlock::create(['key' => 'home.hero_title', 'type' => ContentBlock::TYPE_TEXT, 'page_group' => 'home', 'content' => 'Mistake Title']);
+        $rev = Revision::create([
+            'resource_type' => Revision::TYPE_BLOCK,
+            'resource_key' => 'home.hero_title',
+            'label' => 'Hero title',
+            'payload' => ['key' => 'home.hero_title', 'type' => ContentBlock::TYPE_TEXT, 'page_group' => 'home', 'label' => null, 'content' => 'Version One Title'],
+            'user_id' => $editor->id,
+        ]);
 
         $this->actingAs($editor)->post(route('admin.revisions.restore', $rev))->assertRedirect();
         Cms::flushMemoryCache();

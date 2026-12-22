@@ -25,7 +25,6 @@ use App\Http\Controllers\Admin\ThemeStudioController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Api\InlineEditorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FrontController;
 use App\Http\Controllers\InstallController;
@@ -68,6 +67,11 @@ Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->middleware('throttle:10,1')
     ->name('cms.forms.submit');
 
+// A fresh form token for pages left open longer than the session (cart, Page Builder)
+Route::get('/cms-session/token', fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'))
+    ->middleware('throttle:30,1')
+    ->name('cms.session.token');
+
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
     ->middleware('throttle:shop-checkout')
@@ -100,20 +104,6 @@ Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath)
     Route::post($authLoginPath.'/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
-
-/*
-|--------------------------------------------------------------------------
-| Visual Inline Editor Fetch API (Authenticated Active Users)
-|--------------------------------------------------------------------------
-*/
-Route::prefix('cms-api')
-    ->name('cms.api.')
-    ->middleware(['auth', 'active', '2fa.setup'])
-    ->group(function () {
-        Route::patch('/blocks', [InlineEditorController::class, 'updateBlocks'])->name('blocks.update');
-        Route::post('/upload-image', [InlineEditorController::class, 'uploadImage'])->name('image.upload');
-        Route::get('/media', [InlineEditorController::class, 'mediaList'])->name('media.list');
-    });
 
 /*
 |--------------------------------------------------------------------------
@@ -225,6 +215,7 @@ Route::prefix($adminPrefix)
             // AI Studio (Tab 1: AI Theme Studio + Tab 2: AI Add-on Studio)
             Route::get('ai-studio', [AiThemeStudioController::class, 'index'])->name('ai-themes.index');
             Route::put('ai-studio/provider', [AiThemeStudioController::class, 'saveProvider'])->name('ai-themes.provider');
+            Route::post('ai-studio/models', [AiThemeStudioController::class, 'models'])->middleware('throttle:20,1')->name('ai-themes.models');
             Route::post('ai-studio/generate', [AiThemeStudioController::class, 'generate'])->name('ai-themes.generate');
             Route::post('ai-studio/import-json', [AiThemeStudioController::class, 'importJson'])->name('ai-themes.import-json');
             Route::post('ai-studio/addons/generate', [AiThemeStudioController::class, 'generateAddon'])->name('ai-addons.generate');

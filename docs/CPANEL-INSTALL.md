@@ -31,7 +31,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.6`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.7`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -99,7 +99,7 @@ v1.1.3 closes many security holes, so a few things now work differently. Go thro
 2. **Delete `public/robots.txt`.** The site now makes its own `/robots.txt` (with your sitemap). Extracting a ZIP never deletes old files, and the old file would win.
 3. **Everyone signs in again once.** Sessions are now tied to each password.
 4. **Security key.** If the Dashboard shows *"Security key needs replacing"*, run `php artisan cms:rotate-key` in cPanel **Terminal** from the website folder. It gives your site its own key and re-encrypts saved secrets and 2FA data. Backups saved before this can no longer be restored, so it saves a fresh backup for you.
-5. **Edited the built-in files?** The upgrade ZIP replaces `themes/starter` and the built-in add-ons. Your own themes and add-ons (other folder names) are not touched.
+5. **Edited the built-in files?** The upgrade ZIP replaces the built-in themes (`themes/starter`, and from v1.1.7 `themes/editorial`, `themes/storefront` and `themes/showcase`) and the built-in add-ons. Your own themes and add-ons (other folder names) are not touched. Built-in themes are read-only in the admin: duplicate one to make changes. **If you made your own theme in a folder named `editorial`, `storefront` or `showcase`**, rename that folder (for example to `editorial-custom`) *before* you extract the ZIP, then choose it again in **Theme Studio**, or the ZIP overwrites it. The one-click update in **System & Backup** does this for you.
 6. **Custom themes with JavaScript.** Every page now has a Content Security Policy:
    - Inline handlers such as `onclick="..."` in theme templates no longer run. Move the code into a file in the theme's `assets/js/`.
    - Scripts loaded from other sites (CDNs) are blocked. Save a local copy in `assets/js/` instead.
@@ -171,7 +171,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.6`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.7`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -237,7 +237,7 @@ v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi s
 2. **Padam `public/robots.txt`.** Laman kini menjana `/robots.txt` sendiri (bersama sitemap anda). Ekstrak ZIP tidak pernah memadam fail lama, dan fail lama itu akan diutamakan.
 3. **Semua pengguna perlu log masuk semula sekali.** Sesi kini terikat kepada kata laluan setiap akaun.
 4. **Kunci keselamatan.** Jika Papan Pemuka memaparkan *"Kunci keselamatan perlu diganti"*, jalankan `php artisan cms:rotate-key` dalam **Terminal** cPanel dari folder laman web. Ia memberi laman anda kunci sendiri dan menyulitkan semula rahsia tersimpan serta data 2FA. Sandaran yang disimpan sebelum ini tidak lagi boleh dipulihkan, jadi ia terus menyimpan sandaran baharu untuk anda.
-5. **Pernah mengubah fail terbina?** ZIP upgrade menggantikan `themes/starter` dan add-on terbina. Tema dan add-on anda sendiri (nama folder lain) tidak terjejas.
+5. **Pernah mengubah fail terbina?** ZIP upgrade menggantikan tema terbina (`themes/starter`, dan mulai v1.1.7 `themes/editorial`, `themes/storefront` dan `themes/showcase`) serta add-on terbina. Tema dan add-on anda sendiri (nama folder lain) tidak terjejas. Tema terbina hanya boleh dibaca di admin: salin dahulu untuk membuat perubahan. **Jika anda membina tema sendiri dalam folder bernama `editorial`, `storefront` atau `showcase`**, namakan semula folder itu (contohnya `editorial-custom`) *sebelum* mengekstrak ZIP, kemudian pilih semula dalam **Studio Tema**, jika tidak ZIP akan menulis gantinya. Kemas kini satu klik dalam **Sistem & Sandaran** melakukannya untuk anda.
 6. **Tema tersuai dengan JavaScript.** Setiap halaman kini mempunyai Content Security Policy:
    - Pengendali sebaris seperti `onclick="..."` dalam templat tema tidak lagi berjalan. Pindahkan kod ke fail dalam `assets/js/` tema.
    - Skrip yang dimuatkan dari laman lain (CDN) disekat. Simpan salinan tempatan dalam `assets/js/`.
