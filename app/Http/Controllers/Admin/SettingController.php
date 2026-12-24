@@ -102,6 +102,7 @@ class SettingController extends Controller
             if ($request->has('notifications_settings_present')) {
                 $rules['notify_on_contact'] = ['nullable', 'boolean'];
                 $rules['notify_on_order'] = ['nullable', 'boolean'];
+                $rules['notify_on_update'] = ['nullable', 'boolean'];
                 $rules['notify_email_mode'] = ['nullable', Rule::in(['off', 'cpanel', 'smtp'])];
                 $rules['notify_email_to'] = ['nullable', 'string', 'max:500'];
                 $rules['notify_email_from'] = ['nullable', 'email', 'max:150'];
@@ -200,7 +201,7 @@ class SettingController extends Controller
         }
 
         $notifyKeys = [
-            'notify_on_contact', 'notify_on_order',
+            'notify_on_contact', 'notify_on_order', 'notify_on_update',
             'notify_email_mode', 'notify_email_to', 'notify_email_from', 'notify_email_from_name',
             'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username',
             'notify_smtp_password', 'notify_clear_smtp_password',
@@ -257,6 +258,7 @@ class SettingController extends Controller
                 NotificationService::saveConfig([
                     'notify_on_contact' => $request->boolean('notify_on_contact'),
                     'notify_on_order' => $request->boolean('notify_on_order'),
+                    'notify_on_update' => $request->boolean('notify_on_update'),
                     'notify_email_mode' => $request->input('notify_email_mode', 'off'),
                     'notify_email_to' => $request->input('notify_email_to', ''),
                     'notify_email_from' => $request->input('notify_email_from', ''),

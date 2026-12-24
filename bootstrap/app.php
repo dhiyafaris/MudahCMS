@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateAiToken;
+use App\Http\Middleware\CheckForNewVersion;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureAppKey;
 use App\Http\Middleware\EnsureRole;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureSiteInstalled::class,
         ], append: [
             SecurityHeaders::class,
+            CheckForNewVersion::class,
         ]);
 
         $middleware->alias([

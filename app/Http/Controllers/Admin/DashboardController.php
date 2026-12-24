@@ -14,7 +14,7 @@ use App\Models\Product;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\PrivacyAnalytics;
-use App\Support\SiteMode;
+use App\Support\Update\NewVersionAlert;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -43,6 +43,7 @@ class DashboardController extends Controller
                 ->latest('updated_at')
                 ->limit(5)
                 ->get(),
+            'newVersion' => auth()->user()->isSuperAdmin() ? NewVersionAlert::newerVersion() : null,
             'activeTheme' => Cms::activeTheme(),
             'modules' => Cms::enabledModules(),
         ]);

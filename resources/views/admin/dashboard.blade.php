@@ -28,6 +28,13 @@
         </div>
     @endif
 
+    @if($newVersion)
+        <div class="alert alert-warning" role="status">
+            <strong>{{ __('cms.update.available', ['version' => $newVersion]) }}</strong>
+            <a href="{{ route('admin.system.index') }}#updates">{{ __('cms.update.open_link') }}</a>
+        </div>
+    @endif
+
     <div class="hero-cta-card">
         <div>
             <h2>{{ __('cms.builder.hero_cta_title') }}</h2>
