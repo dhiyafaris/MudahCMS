@@ -18,6 +18,8 @@ return [
     */
     'update_repository' => 'dhiyafaris/MudahCMS',
     'update_public_key' => resource_path('update-key.pem'),
+    // The daily check for a new version. Site owners have their own switch in Settings > Notifications.
+    'update_alerts' => (bool) env('CMS_UPDATE_ALERTS', true),
 
     /*
     |--------------------------------------------------------------------------

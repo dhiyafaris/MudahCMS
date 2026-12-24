@@ -2,6 +2,7 @@
 
 namespace App\Support\Update;
 
+use App\Support\Cms;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -13,6 +14,9 @@ use Throwable;
 class UpdateChecker
 {
     private const CACHE_KEY = 'mudah-update-latest';
+
+    /** The newest version seen, kept after the cache expires so the dashboard never waits for GitHub. */
+    public const LATEST_SETTING = 'update_latest_version';
 
     public static function repository(): string
     {
@@ -42,6 +46,9 @@ class UpdateChecker
         // so one bad moment does not hide a new version for half a day.
         $result = self::fetch();
         Cache::put(self::CACHE_KEY, $result, isset($result['error']) ? now()->addMinutes(30) : now()->addHours(12));
+        if (isset($result['version'])) {
+            Cms::setSetting(self::LATEST_SETTING, $result['version'], 'technical');
+        }
 
         return $result;
     }

@@ -41,6 +41,7 @@ class NotificationService
         return [
             'notify_on_contact' => Cms::setting('notify_on_contact', '1') !== '0',
             'notify_on_order' => Cms::setting('notify_on_order', '1') !== '0',
+            'notify_on_update' => Cms::setting('notify_on_update', '1') !== '0',
 
             'email_mode' => (string) Cms::setting('notify_email_mode', self::EMAIL_MODE_OFF),
             'email_to' => (string) Cms::setting('notify_email_to', ''),
@@ -85,6 +86,7 @@ class NotificationService
 
         Cms::setSetting('notify_on_contact', ! empty($input['notify_on_contact']) ? '1' : '0', 'notifications');
         Cms::setSetting('notify_on_order', ! empty($input['notify_on_order']) ? '1' : '0', 'notifications');
+        Cms::setSetting('notify_on_update', ! empty($input['notify_on_update']) ? '1' : '0', 'notifications');
 
         Cms::setSetting('notify_email_mode', $mode, 'notifications');
         Cms::setSetting('notify_email_to', trim((string) ($input['notify_email_to'] ?? '')), 'notifications');
@@ -290,6 +292,30 @@ class NotificationService
         $lines[] = __('cms.mail.manage_products').' '.Cms::siteLink(fn () => route('admin.products.index'));
 
         self::dispatchSafe('['.$siteTitle.'] '.__('cms.mail.low_stock_subject', ['count' => count($products)]), implode("\n", $lines));
+    }
+
+    /** Whether alerts have somewhere to go: email with a recipient, or Telegram. */
+    public static function alertsConfigured(): bool
+    {
+        $cfg = self::configSummary();
+
+        return ($cfg['email_mode'] !== self::EMAIL_MODE_OFF && self::resolveRecipients($cfg) !== [])
+            || ($cfg['telegram_enabled'] && $cfg['has_telegram_token'] && trim($cfg['telegram_chat_id']) !== '');
+    }
+
+    /** Sends at once, not after the response: the caller already runs there. True when email or Telegram took it. */
+    public static function notifyNewVersion(string $version, string $notesUrl): bool
+    {
+        $siteTitle = self::siteName();
+        $body = implode("\n", [
+            __('cms.mail.update_intro', ['site' => $siteTitle, 'version' => $version]),
+            __('cms.mail.update_current', ['version' => config('cms.version')]),
+            '',
+            __('cms.mail.update_notes').' '.$notesUrl,
+            __('cms.mail.update_open').' '.Cms::siteLink(fn () => route('admin.system.index')).'#updates',
+        ]);
+
+        return self::sendAlertNow('['.$siteTitle.'] '.__('cms.mail.update_subject', ['version' => $version]), $body, null);
     }
 
     /**
@@ -500,9 +526,11 @@ class NotificationService
         defer(fn () => self::sendAlertNow($subject, $body, $replyTo));
     }
 
-    private static function sendAlertNow(string $subject, string $body, ?string $replyTo): void
+    /** True when at least one channel took the message. */
+    private static function sendAlertNow(string $subject, string $body, ?string $replyTo): bool
     {
         $cfg = self::configSummary();
+        $sent = false;
 
         // 1. Email channel (non-blocking)
         if ($cfg['email_mode'] !== self::EMAIL_MODE_OFF) {
@@ -510,6 +538,7 @@ class NotificationService
             if ($recipients !== []) {
                 try {
                     self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
+                    $sent = true;
                 } catch (Throwable $e) {
                     Log::error('Mudah CMS email notification failed: '.self::errorText($e));
                 }
@@ -523,11 +552,14 @@ class NotificationService
             if ($token !== '' && $chatId !== '') {
                 try {
                     self::sendTelegramNow($token, $chatId, $subject."\n\n".$body);
+                    $sent = true;
                 } catch (Throwable $e) {
                     Log::error('Mudah CMS Telegram notification failed: '.self::errorText($e));
                 }
             }
         }
+
+        return $sent;
     }
 
     /**

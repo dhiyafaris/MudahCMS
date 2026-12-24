@@ -304,6 +304,10 @@
                                 <input type="checkbox" name="notify_on_order" value="1" {{ cms_ticked('notify_on_order', $notifications['notify_on_order'], 'notifications_settings_present') ? 'checked' : '' }} style="width:18px;height:18px;">
                                 <span>{{ __('cms.notifications.on_order') }}</span>
                             </label>
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                <input type="checkbox" name="notify_on_update" value="1" {{ cms_ticked('notify_on_update', $notifications['notify_on_update'], 'notifications_settings_present') ? 'checked' : '' }} style="width:18px;height:18px;flex-shrink:0;">
+                                <span>{{ __('cms.notifications.on_update') }}</span>
+                            </label>
                         </div>
                     </div>
 

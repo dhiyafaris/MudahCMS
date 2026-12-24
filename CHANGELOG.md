@@ -11,6 +11,17 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### v1.1.8 (not released yet)
+
+**New version alerts**
+- When a new version of Mudah CMS is out, Super Admins see a notice on the dashboard with a link to update. If email or Telegram alerts are set up, one message goes out per version, in the site's language. If it can't be sent, the site tries again the next day, up to three times.
+- The site asks GitHub about once a day, started by a page visit or a cron job. GitHub sees your server's address, but not your site's name or your details. Nothing updates by itself.
+- To turn it off, untick **New versions of Mudah CMS** in **Settings > Notifications**. That stops the daily check, the notice and the messages.
+
+**Fixes**
+- One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version.
+- Laravel and other packages are updated to their latest small releases.
+
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
 **New built-in themes**
@@ -262,6 +273,17 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### v1.1.8 (belum dikeluarkan)
+
+**Makluman versi baharu**
+- Apabila versi baharu Mudah CMS dikeluarkan, Super Admin akan nampak notis pada papan pemuka dengan pautan untuk mengemas kini. Jika makluman emel atau Telegram sudah ditetapkan, satu mesej dihantar bagi setiap versi, dalam bahasa laman. Jika mesej gagal dihantar, laman cuba lagi pada hari berikutnya, sehingga tiga kali.
+- Laman bertanya kepada GitHub kira-kira sekali sehari, dimulakan oleh lawatan ke laman atau cron job. GitHub nampak alamat pelayan anda, tetapi bukan nama laman atau butiran anda. Tiada apa-apa dikemas kini dengan sendirinya.
+- Untuk mematikannya, buang tanda pada **Versi baharu Mudah CMS** di **Tetapan > Notifikasi**. Semakan harian, notis dan mesej akan berhenti.
+
+**Pembaikan**
+- Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang ditambah cPanel dalam `.htaccess`, seperti versi PHP pilihan anda.
+- Laravel dan pakej lain dikemas kini kepada keluaran kecil terkini.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 
