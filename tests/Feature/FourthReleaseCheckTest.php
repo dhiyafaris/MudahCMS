@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\AiApiToken;
+use App\Models\Post;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Cms;
+use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
 use App\Support\ThemeManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,6 +155,36 @@ class FourthReleaseCheckTest extends TestCase
         foreach ($names as $name) {
             $this->assertFileEquals($source.'/'.$name, $public.'/'.$name);
         }
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function untidyHtml(): array
+    {
+        return [
+            'one closing tag too many' => ['<p>one</p></div><p>two</p>', '<p>one</p><p>two</p>'],
+            'several too many' => ['<div><p>one</p></div></div></div><p>two</p></div>three', '<div><p>one</p></div><p>two</p>three'],
+            'a whole page pasted in' => ['<!DOCTYPE html><html lang="en"><body class="a>b"><p>one</p></body></html><p>two</p>', '<p>one</p><p>two</p>'],
+            'an unclosed comment' => ['<p>one</p><!-- note --><!--<p>two</p>', '<p>one</p> <p>two</p>'],
+            'text between Word comments' => ['<p>one</p><!--[if !mso]><!--><p>two</p><!--<![endif]--><p>three</p>', '<p>one</p><p>two</p><p>three</p>'],
+            'a comment that hides a form' => ['<p>one</p><!--><form action="/x"><input></form><img src=x onerror=alert(1)>--><p>two</p>', '<p>one</p><img>--&gt;<p>two</p>'],
+            'still cleaned after the extra tag' => ['<p>one</p></div><script>x</script><p onclick="x">two</p>', '<p>one</p><p>two</p>'],
+            'escaped tags are text' => ['<p>&lt;!-- &lt;/body&gt; é</p>', '<p>&lt;!-- &lt;/body&gt; é</p>'],
+        ];
+    }
+
+    #[DataProvider('untidyHtml')]
+    public function test_untidy_html_keeps_its_text_and_is_still_cleaned(string $html, string $expected): void
+    {
+        $this->actingAs($this->admin)->post(route('admin.posts.store'), ['title' => 'Untidy', 'slug' => 'untidy', 'body' => $html, 'status' => 'published'])
+            ->assertSessionHasNoErrors();
+        $body = Post::where('slug', 'untidy')->firstOrFail()->body;
+        $this->assertSame($expected, $body);
+        $this->assertSame($expected, HtmlSanitizer::sanitize($body));
+    }
+
+    public function test_an_extra_closing_tag_does_not_hide_the_rest_of_an_add_on(): void
+    {
+        $this->assertSame('<section>one</section><p>two</p>', HtmlSanitizer::sanitizeAddonHtml('<section>one</section></div><!-- x --><p>two</p>'));
     }
 
     private function activeThemeCopy(): string

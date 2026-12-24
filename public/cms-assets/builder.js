@@ -912,10 +912,15 @@
             const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'b-btn b-btn-sm'; dn.textContent = '↓'; dn.title = T('Move Down');
             const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.innerHTML = SVG_ICO.copy; dup.title = T('Duplicate');
             const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.innerHTML = SVG_ICO.trash; del.title = T('Delete');
-            up.addEventListener('click', () => moveSection(idx, -1));
-            dn.addEventListener('click', () => moveSection(idx, 1));
-            dup.addEventListener('click', () => duplicateSection(idx));
-            del.addEventListener('click', () => deleteSection(idx));
+            // The section may have moved since this panel was drawn, so look up where it is now.
+            const onClick = (btn, action) => btn.addEventListener('click', () => {
+                const at = sections.findIndex((s) => s.id === sec.id);
+                if (at !== -1) action(at);
+            });
+            onClick(up, (at) => moveSection(at, -1));
+            onClick(dn, (at) => moveSection(at, 1));
+            onClick(dup, duplicateSection);
+            onClick(del, deleteSection);
             btnBox.append(up, dn, dup, del);
         }
         inspectorEl.appendChild(head);

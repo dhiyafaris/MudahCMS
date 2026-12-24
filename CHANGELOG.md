@@ -23,6 +23,8 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
 - **Page Builder:** a new page made from starter sections begins as a draft. Sample products, photos and links are added when you save it as Live, not when you load the sections.
 - **Page Builder:** saving a draft says it's a draft. A page holds up to 50 sections and a section up to 24 items. The builder now stops there and tells you, where it used to drop the extra ones.
+- **Page Builder:** after you move a section, the buttons in its panel still act on that section. They could move, copy or delete the wrong one.
+- **HTML view in the editor:** a closing tag too many, or a whole pasted page, no longer makes the text after it disappear when you save. HTML comments are removed.
 - **Lock Page Section Structure for Client / Editor:** clients can change the text of cards, questions and plans, but can't add or remove any.
 - **Footer and social links:** deleting one no longer removes another, and deleted links stay deleted when the form comes back with a warning.
 - **Two people editing:** Site Settings, Design & Colors and products now warn you when someone else saved while you had the form open, like pages and posts already did. Two saves at the very same moment are caught too.
@@ -329,6 +331,8 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - **Pembina Halaman:** teks yang anda taip semasa simpanan sedang berjalan, atau sejurus selepasnya, tidak lagi hilang.
 - **Pembina Halaman:** halaman baharu daripada bahagian permulaan bermula sebagai draf. Produk, gambar dan pautan contoh ditambah apabila anda menyimpannya sebagai Aktif, bukan semasa bahagian itu dimuatkan.
 - **Pembina Halaman:** mesej simpanan kini menyatakan jika halaman itu masih draf. Satu halaman memuatkan hingga 50 bahagian dan satu bahagian hingga 24 item. Pembina kini berhenti di situ dan memberitahu anda, sedangkan dahulu lebihannya dibuang.
+- **Pembina Halaman:** selepas anda mengalihkan bahagian, butang dalam panelnya tetap bertindak pada bahagian itu. Dahulu butang itu boleh mengalih, menyalin atau memadam bahagian yang salah.
+- **Paparan HTML dalam editor:** tag penutup yang berlebihan, atau seluruh halaman yang ditampal, tidak lagi menyebabkan teks selepasnya hilang apabila disimpan. Komen HTML dibuang.
 - **Kunci Struktur Seksyen untuk Klien / Editor:** klien boleh menukar teks kad, soalan dan pelan, tetapi tidak boleh menambah atau membuangnya.
 - **Pautan footer dan media sosial:** memadam satu pautan tidak lagi membuang pautan lain, dan pautan yang dipadam kekal terpadam apabila borang dipaparkan semula dengan amaran.
 - **Dua orang menyunting:** Tetapan Laman, Reka Bentuk & Warna dan produk kini memberi amaran jika orang lain menyimpan semasa borang anda terbuka, seperti halaman dan artikel sebelum ini. Dua simpanan pada saat yang sama juga dikesan.
