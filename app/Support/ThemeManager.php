@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Support\Security\Csp;
 use App\Support\Security\SecurityService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -25,6 +26,9 @@ class ThemeManager
      * Owners still change colours, fonts and the footer (kept in settings), or duplicate one to edit its files.
      */
     public const BUILT_IN = ['starter', 'editorial', 'storefront', 'showcase'];
+
+    /** Sits in a theme's public folder while its files are being copied there. */
+    private const COPYING = '/.copying';
 
     public static function isBuiltIn(string $slug): bool
     {
@@ -1288,11 +1292,13 @@ HTML;
     /**
      * Copies a theme's assets folder to its public copy. Static assets only: a page (.html, .xml)
      * served from the site's own address would run outside the Content Security Policy, so such
-     * files are never published.
+     * files are never published. The marker file stays behind when the copying stops part-way, so the
+     * next page view does it again.
      */
     public static function copyPublicAssets(string $source, string $target): void
     {
         File::ensureDirectoryExists($target);
+        File::put($target.self::COPYING, '');
         $isPage = fn (string $path): bool => (bool) preg_match('/\.(x?html?|xht|xml|shtml)$/i', $path);
         foreach (File::allFiles($source) as $file) {
             if ($isPage($file->getFilename())) {
@@ -1300,17 +1306,19 @@ HTML;
             }
             $dest = $target.'/'.str_replace('\\', '/', $file->getRelativePathname());
             File::ensureDirectoryExists(dirname($dest));
-            File::copy($file->getPathname(), $dest);
+            ExtensionReplacer::putFile($dest, File::get($file->getPathname()));
         }
         foreach (File::allFiles($target) as $file) {
             if ($isPage($file->getFilename())) {
                 File::delete($file->getPathname());
             }
         }
+        File::delete($target.self::COPYING);
     }
 
     /**
      * Ensure public/theme-assets/<slug> exists and stays up-to-date when themes/<slug>/assets changes.
+     * Visitors get the page with the old files when they can't be replaced (a full or read-only disk).
      */
     private static function ensureFreshPublicAssets(string $slug): void
     {
@@ -1323,9 +1331,20 @@ HTML;
         $srcCss = $source.'/css/style.css';
         $dstCss = $target.'/css/style.css';
 
-        if (! File::isDirectory($target)
-            || (is_file($srcCss) && (! is_file($dstCss) || @filemtime($srcCss) > @filemtime($dstCss)))) {
+        $isFresh = File::isDirectory($target)
+            && ! is_file($target.self::COPYING)
+            && (! is_file($srcCss) || (is_file($dstCss) && @filemtime($srcCss) <= @filemtime($dstCss)));
+        $failedKey = 'theme-assets-failed:'.$slug;
+        if ($isFresh || rescue(fn () => Cache::has($failedKey), false, false)) {
+            return;
+        }
+
+        try {
             self::syncAssetsToPublic($slug);
+        } catch (Throwable $e) {
+            // One try a minute, so a full disk doesn't also make every page slow.
+            rescue(fn () => Cache::put($failedKey, true, 60), null, false);
+            rescue(fn () => Log::warning("Could not copy the files of theme [{$slug}] to public/theme-assets: ".$e->getMessage()), null, false);
         }
     }
 

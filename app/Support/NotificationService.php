@@ -665,6 +665,9 @@ class NotificationService
                         'port' => (int) ($cfg['smtp_port'] ?: 465),
                         'username' => $cfg['smtp_username'] !== '' ? (string) $cfg['smtp_username'] : null,
                         'password' => $password !== '' ? $password : null,
+                        // Without this the password goes out unencrypted when someone on the way hides
+                        // STARTTLS. Mail to the same machine never leaves it.
+                        'require_tls' => $enc === 'tls' && ! in_array(strtolower((string) $cfg['smtp_host']), ['localhost', '127.0.0.1', '::1'], true),
                         'timeout' => 10,
                         'local_domain' => $host,
                     ],
@@ -698,6 +701,10 @@ class NotificationService
     /** Error text safe to show or log: the Telegram token sits in the request URL, so strip URLs and secrets. */
     private static function errorText(Throwable $e, array $route = []): string
     {
+        if (str_starts_with($e->getMessage(), 'TLS required')) {
+            return __('cms.notifications.smtp_no_starttls');
+        }
+
         return SecretScrubber::clean($e->getMessage(), [
             $route['telegram_token'] ?? self::decryptedTelegramToken(),
             $route['smtp_password'] ?? self::decryptedSmtpPassword(),

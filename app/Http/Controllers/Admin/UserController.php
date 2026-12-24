@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiApiToken;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\NotificationService;
@@ -11,6 +12,7 @@ use App\Support\Security\PasswordPolicy;
 use App\Support\Security\SessionList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -126,7 +128,12 @@ class UserController extends Controller
         }
 
         $before = $user->only(['email', 'role', 'is_active']);
-        $user->update($updateData);
+        DB::transaction(function () use ($user, $updateData): void {
+            $user->update($updateData);
+            if (isset($updateData['password'])) {
+                AiApiToken::revokeAllFor($user);
+            }
+        });
 
         $changes = [];
         foreach ($before as $field => $old) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiApiToken;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Cms;
@@ -9,6 +10,7 @@ use App\Support\NotificationService;
 use App\Support\Security\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -79,7 +81,10 @@ class PasswordResetController extends Controller
             function (User $user, string $password) use (&$resetUser) {
                 // A new password (and remember token) signs out every other session and "remember me" cookie.
                 $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
-                $user->save();
+                DB::transaction(function () use ($user): void {
+                    $user->save();
+                    AiApiToken::revokeAllFor($user);
+                });
                 $resetUser = $user;
             }
         );

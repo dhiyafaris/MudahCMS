@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiApiToken;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\NotificationService;
@@ -15,6 +16,7 @@ use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -49,6 +51,7 @@ class ProfileController extends Controller
             'canUseTelegramOtp' => $user->isSuperAdmin() && $notifyCfg['has_telegram_token'] && trim((string) $notifyCfg['telegram_chat_id']) !== '',
             'remainingRecoveryCodes' => $user->remainingRecoveryCodesCount(),
             'sessionsAvailable' => SessionList::available(),
+            'hasAiTokens' => AiApiToken::activeFor($user)->exists(),
             'sessions' => SessionList::forUser($user, $request->session()->getId()),
         ]);
     }
@@ -92,18 +95,22 @@ class ProfileController extends Controller
         }
 
         $oldEmail = (string) $user->email;
-        $user->update($updateData);
+        $endedTokens = DB::transaction(function () use ($user, $updateData, $passwordChanged): int {
+            $user->update($updateData);
+
+            return $passwordChanged ? AiApiToken::revokeAllFor($user) : 0;
+        });
 
         if ($emailChanged) {
             SecurityLog::record('email_changed', 'warning', $user, $user->email, "Account email changed from {$oldEmail}.");
         }
         if ($passwordChanged) {
-            SecurityLog::record('password_changed', 'warning', $user, $user->email, 'Account password updated.');
+            SecurityLog::record('password_changed', 'warning', $user, $user->email, 'Account password updated.'.($endedTokens > 0 ? " AI access tokens cancelled: {$endedTokens}." : ''));
         }
 
         return redirect()
             ->route('admin.profile.edit')
-            ->with('success', __('cms.profile.updated'));
+            ->with('success', __('cms.profile.updated').self::endedTokensNote($endedTokens));
     }
 
     public function logoutOtherDevices(Request $request): RedirectResponse
@@ -120,11 +127,17 @@ class ProfileController extends Controller
         }
 
         Auth::logoutOtherDevices($validated['session_password']);
-        SecurityLog::record('sessions_revoked', 'warning', $user, $user->email, 'Logged out all other browser sessions.');
+        $endedTokens = AiApiToken::revokeAllFor($user);
+        SecurityLog::record('sessions_revoked', 'warning', $user, $user->email, 'Logged out all other browser sessions.'.($endedTokens > 0 ? " AI access tokens cancelled: {$endedTokens}." : ''));
 
         return redirect()
             ->to(route('admin.profile.edit').'#security-sessions')
-            ->with('success', __('cms.security.other_devices_logged_out'));
+            ->with('success', __('cms.security.other_devices_logged_out').self::endedTokensNote($endedTokens));
+    }
+
+    private static function endedTokensNote(int $ended): string
+    {
+        return $ended > 0 ? ' '.__('cms.security.ai_tokens_ended') : '';
     }
 
     public function endSession(Request $request, string $session): RedirectResponse

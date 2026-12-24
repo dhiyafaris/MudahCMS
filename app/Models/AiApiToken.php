@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -114,6 +115,19 @@ class AiApiToken extends Model
             'model' => $model,
             'plain_text' => $raw,
         ];
+    }
+
+    /** @return Builder<self> tokens of this user that still work */
+    public static function activeFor(User $user): Builder
+    {
+        return self::query()->where('user_id', $user->id)->whereNull('revoked_at')
+            ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+    }
+
+    /** A new password ends every token too, or one made by someone else would keep working. */
+    public static function revokeAllFor(User $user): int
+    {
+        return self::activeFor($user)->update(['revoked_at' => now()]);
     }
 
     public static function findByPlainText(string $plainText): ?self

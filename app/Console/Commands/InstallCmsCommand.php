@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AiApiToken;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\Installer;
@@ -9,6 +10,7 @@ use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Interactive & Non-Interactive CLI Setup Installer for Mudah CMS.
@@ -119,15 +121,20 @@ class InstallCmsCommand extends Command
         Cms::setSetting('shop_currency', 'RM', 'shop');
         Cms::setSetting('shop_enable_whatsapp', '1', 'shop');
 
-        $admin = User::updateOrCreate(
-            ['email' => $adminEmail],
-            [
-                'name' => $adminName,
-                'password' => $adminPassword,
-                'role' => User::ROLE_SUPER_ADMIN,
-                'is_active' => true,
-            ]
-        );
+        $admin = DB::transaction(function () use ($adminEmail, $adminName, $adminPassword): User {
+            $admin = User::updateOrCreate(
+                ['email' => $adminEmail],
+                [
+                    'name' => $adminName,
+                    'password' => $adminPassword,
+                    'role' => User::ROLE_SUPER_ADMIN,
+                    'is_active' => true,
+                ]
+            );
+            AiApiToken::revokeAllFor($admin);
+
+            return $admin;
+        });
 
         $removedDemo = Installer::removeDemoAccounts($admin->id);
 

@@ -46,6 +46,8 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 **Account safety**
 - Adding a Super Admin, changing an account's email, password or role, or switching an account back on under **Users** asks for your own password and sends a security alert.
 - If you change the SMTP host, port or encryption, you type the SMTP password again. The saved one is only sent to the server it was saved for.
+- Creating an AI access token asks for your password and sends a security alert. Changing your password, or logging out all other devices, cancels your AI access tokens, so connected AI tools need a new one afterwards.
+- With **TLS / STARTTLS** chosen, email is only sent when the connection is encrypted. If your mail server doesn't offer that, sending stops, login codes by email included, until you choose **SSL** or **None**. After updating, send a test email to check.
 - A change to your payment details, or to the site's contact email, is also reported to the email address used before the change. The same goes for changes to where your alerts are sent, how they're sent or which ones you get.
 - Passwords you typed are no longer kept when a form comes back with a mistake.
 - **Forgot password** only appears once the site's own address is set in `.env`. Site Settings shows the line to add if it's missing.
@@ -56,6 +58,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 **Themes and add-ons**
 - An add-on or theme with a badly written `addon.json` or `theme.json` is refused and can't break the site.
 - Theme and add-on files are saved one at a time and swapped in only when complete, so a full disk can't leave half a file behind. Edits to add-on code now keep the previous version in **Version History**.
+- If a theme's files can't be copied to the public folder, for example on a full disk, visitors still get the page with the old files. A copy that stopped half-way is finished on a later visit.
 - The safety check for uploaded themes and add-ons is stricter.
 - Theme and add-on CSS can use `scroll-behavior` and `overscroll-behavior`. They used to be refused by mistake.
 - Clicking **Replace** twice no longer loses the previous version, and two uploads with the same name can't overwrite each other.
@@ -349,6 +352,8 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 **Keselamatan akaun**
 - Menambah Super Admin, menukar e-mel, kata laluan atau peranan sesuatu akaun, atau mengaktifkannya semula di **Pengguna** memerlukan kata laluan anda sendiri dan menghantar makluman keselamatan.
 - Jika anda menukar hos, port atau penyulitan SMTP, anda perlu menaip semula kata laluan SMTP. Kata laluan yang disimpan hanya dihantar kepada pelayan asalnya.
+- Menjana token akses AI memerlukan kata laluan anda dan menghantar makluman keselamatan. Menukar kata laluan, atau log keluar semua peranti lain, membatalkan token akses AI anda, jadi alat AI yang disambungkan perlukan token baharu selepas itu.
+- Jika **TLS / STARTTLS** dipilih, e-mel hanya dihantar apabila sambungan disulitkan. Jika pelayan mel anda tidak menawarkannya, penghantaran berhenti, termasuk kod log masuk melalui e-mel, sehingga anda memilih **SSL** atau **Tiada**. Selepas kemas kini, hantar e-mel ujian untuk menyemak.
 - Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu. Begitu juga dengan perubahan pada tempat dan cara makluman anda dihantar, atau makluman yang anda terima.
 - Kata laluan yang anda taip tidak lagi disimpan apabila borang dipaparkan semula kerana ada kesilapan.
 - **Lupa kata laluan** hanya muncul selepas alamat laman ditetapkan dalam `.env`. Tetapan Laman menunjukkan baris yang perlu ditambah jika tiada.
@@ -359,6 +364,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 **Tema dan add-on**
 - Add-on atau tema dengan `addon.json` atau `theme.json` yang salah tulis akan ditolak dan tidak boleh merosakkan laman.
 - Fail tema dan add-on disimpan satu demi satu dan hanya ditukar apabila lengkap, jadi cakera penuh tidak meninggalkan fail separuh siap. Suntingan kod add-on kini menyimpan versi sebelumnya dalam **Sejarah Versi**.
+- Jika fail tema tidak dapat disalin ke folder awam, contohnya kerana cakera penuh, pelawat masih mendapat halaman dengan fail lama. Salinan yang terhenti separuh jalan disiapkan pada lawatan kemudian.
 - Semakan keselamatan untuk tema dan add-on yang dimuat naik lebih ketat.
 - CSS tema dan add-on boleh menggunakan `scroll-behavior` dan `overscroll-behavior`. Dahulu kedua-duanya ditolak secara silap.
 - Menekan **Ganti** dua kali tidak lagi menghilangkan versi sebelumnya, dan dua muat naik dengan nama yang sama tidak boleh menimpa satu sama lain.

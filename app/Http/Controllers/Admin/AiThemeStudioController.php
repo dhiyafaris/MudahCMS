@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiApiToken;
+use App\Models\SecurityLog;
 use App\Support\AddonManager;
 use App\Support\Ai\AiAddonSpec;
 use App\Support\Ai\AiThemeClient;
 use App\Support\Ai\AiThemeSpec;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
+use App\Support\NotificationService;
+use App\Support\Security\PasswordCheck;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
@@ -267,6 +270,7 @@ class AiThemeStudioController extends Controller
             'allow_publish' => ['nullable', 'boolean'],
             'expires_in' => ['nullable', Rule::in(AiApiToken::EXPIRY_CHOICES)],
             'theme_slugs' => ['nullable', 'string', 'max:500'],
+            'current_password' => ['required', 'string'],
         ]);
 
         $themeSlugs = [];
@@ -277,6 +281,12 @@ class AiThemeStudioController extends Controller
             $themeSlugs[] = $raw;
         }
 
+        // A token works without signing in, so a few minutes at an open session must not be enough to make one.
+        $user = $request->user();
+        if ($error = PasswordCheck::error($user, $validated['current_password'])) {
+            return back()->withInput($request->except('current_password'))->withErrors(['current_password' => $error]);
+        }
+
         $abilities = ['themes:read', 'themes:write'];
         if ($request->boolean('allow_publish')) {
             $abilities[] = 'themes:publish';
@@ -285,7 +295,13 @@ class AiThemeStudioController extends Controller
         $expiresIn = (string) ($validated['expires_in'] ?? AiApiToken::DEFAULT_EXPIRY);
         $expiresAt = $expiresIn === 'never' ? null : now()->addDays((int) $expiresIn);
 
-        $issued = AiApiToken::issue($request->user(), $validated['token_name'], $abilities, $expiresAt, array_values(array_unique($themeSlugs)));
+        $issued = AiApiToken::issue($user, $validated['token_name'], $abilities, $expiresAt, array_values(array_unique($themeSlugs)));
+        SecurityLog::record('ai_token_created', 'warning', $user, $user->email, "Created AI access token {$issued['model']->token_prefix} (".implode(', ', $abilities).", expires: {$expiresIn}).");
+        NotificationService::notifySecurityAlert(__('cms.mail.alert_ai_token_created'), __('cms.mail.alert_ai_token_created_body', [
+            'admin' => $user->email,
+            'name' => $issued['model']->name,
+            'expires' => __('cms.ai.token_expiry_'.$expiresIn),
+        ]));
 
         return redirect()
             ->route('admin.ai-themes.index')

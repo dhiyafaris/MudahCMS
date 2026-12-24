@@ -4,6 +4,7 @@ namespace App\Support\Update;
 
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
+use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSlug;
 use App\Support\ThemeManager;
 use Closure;
@@ -491,6 +492,7 @@ class Updater
     {
         @set_time_limit(300);
         ignore_user_abort(true);
+        $this->preload();
         // A time-out or out-of-memory error is not an exception: without this the site would stay
         // on the "Updating" page with half-run database updates.
         register_shutdown_function(function () {
@@ -826,7 +828,7 @@ class Updater
      */
     private function preload(): void
     {
-        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, ThemeManager::class, UpdateJournal::class, MaintenanceModeBypassCookie::class,
+        foreach ([BackupManager::class, Cms::class, ExtensionReplacer::class, ExtensionSlug::class, ThemeManager::class, UpdateJournal::class, MaintenanceModeBypassCookie::class,
             UpCommand::class, DownCommand::class,
             JsonResponse::class, Cookie::class] as $class) {
             class_exists($class);
