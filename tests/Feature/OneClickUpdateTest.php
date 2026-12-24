@@ -664,4 +664,28 @@ class OneClickUpdateTest extends TestCase
         $this->assertSame($merged, Updater::mergeHtaccess($merged, $merged), 'A block already there is not added twice.');
         $this->assertSame($new, Updater::mergeHtaccess("OldRule\n", $new));
     }
+
+    public function test_host_blocks_an_older_updater_dropped_are_put_back(): void
+    {
+        $this->seedSite();
+        $original = "# php -- BEGIN cPanel-generated handler, do not edit\nAddHandler application/x-httpd-ea-php83 .php\n# php -- END cPanel-generated handler, do not edit\n\nOldRule\n";
+        $live = $this->dir.'/site/.htaccess';
+        File::put($live, $original);
+        $updater = $this->updater();
+        $updater->recordBackup($this->admin->id);
+        $updater->prepare($this->makeZip(['.htaccess' => "NewRule\n"]), '9.9.9', $this->admin->id);
+        for ($i = 0; $i < 50 && $updater->state()['status'] !== 'swapped'; $i++) {
+            $updater->step();
+        }
+
+        // 1.1.4 and 1.1.5 swapped the files like this; the last step then runs the new version's code.
+        File::put($live, "NewRule\n");
+        $this->assertSame('done', $updater->step()['status']);
+        $this->assertSame(1, substr_count(File::get($live), 'ea-php83'));
+        $this->assertStringContainsString('NewRule', File::get($live));
+        $this->assertStringNotContainsString('OldRule', File::get($live));
+
+        $updater->undo();
+        $this->assertSame($original, File::get($live));
+    }
 }
