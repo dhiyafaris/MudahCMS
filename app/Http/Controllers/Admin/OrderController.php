@@ -106,15 +106,21 @@ class OrderController extends Controller
                 return false;
             }
 
+            // Read again: another save may have changed what this order took since the page was opened.
+            $fresh = Order::query()->findOrFail($order->id);
             // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
-            $lines = (array) $order->items_json;
+            $lines = (array) $fresh->items_json;
             $wasCancelled = $was['order_status'] === Order::STATUS_CANCELLED;
             $isCancelled = $new['order_status'] === Order::STATUS_CANCELLED;
             if ($isCancelled && ! $wasCancelled) {
                 StockKeeper::giveBack($lines);
             } elseif ($wasCancelled && ! $isCancelled) {
-                $short = StockKeeper::take($lines, allowShort: true);
+                $short = StockKeeper::takeWhatIsLeft($lines);
                 $lowStock = StockKeeper::markLowStock($lines);
+                $fresh->update(['items_json' => $lines]);
+            }
+            if ($new !== $was) {
+                $fresh->restartHold();
             }
 
             return true;
@@ -135,6 +141,10 @@ class OrderController extends Controller
     public function destroy(Order $order): RedirectResponse
     {
         DB::transaction(function () use ($order) {
+            $fresh = Order::query()->lockForUpdate()->find($order->id);
+            if (! $fresh) {
+                return;
+            }
             // An open, unpaid order still holds its stock: deleting it (a test or spam order) gives it
             // back. A completed or paid order's goods are sold, so deleting the record keeps stock as is.
             $deleted = Order::query()->whereKey($order->id)
@@ -142,9 +152,9 @@ class OrderController extends Controller
                 ->where('payment_status', '!=', Order::PAYMENT_PAID)
                 ->delete();
             if ($deleted === 1) {
-                StockKeeper::giveBack((array) $order->items_json);
+                StockKeeper::giveBack((array) $fresh->items_json);
             } else {
-                $order->delete();
+                $fresh->delete();
             }
         }, 3);
 

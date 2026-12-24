@@ -112,7 +112,8 @@
                 </p>
 
                 @php
-                    $socialRows = old('social_links', $socialLinks ?? []);
+                    // The form came back (someone else saved, for example): show the rows it had, even when that is none.
+                    $socialRows = old('social_links_present') ? array_values((array) old('social_links', [])) : ($socialLinks ?? []);
                     if (empty($socialRows)) {
                         $socialRows = [['url' => '', 'label' => '']];
                     }

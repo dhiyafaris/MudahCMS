@@ -200,6 +200,9 @@ class PageBuilderController extends Controller
         }
 
         $validated = $request->validate($rules);
+        if ($tooMany = SectionCatalog::overLimit($validated['sections'])) {
+            return response()->json(['ok' => false, 'message' => $tooMany], 422);
+        }
         $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
         $sanitizedSections = BuilderPolicy::prepareSections($request->user(), $validated['sections'], $baseline);
 
@@ -248,11 +251,15 @@ class PageBuilderController extends Controller
             ], 409);
         }
         BuilderPolicy::enableModulesFor($request->user(), $sanitizedSections);
-        BuilderPolicy::seedSampleDataFor($request->user(), (string) ($validated['blueprint'] ?? ''), $sanitizedSections);
+        // Sample items are public at once, so they wait until the page itself is.
+        $isLive = $validated['status'] === Page::STATUS_PUBLISHED;
+        if ($isLive) {
+            BuilderPolicy::seedSampleDataFor($request->user(), (string) ($validated['blueprint'] ?? ''), $sanitizedSections);
+        }
 
         return response()->json([
             'ok' => true,
-            'message' => __('cms.builder.saved_toast'),
+            'message' => __($isLive ? 'cms.builder.saved_toast' : 'cms.builder.saved_draft_toast'),
             'public_url' => $page->publicUrl(),
             'edit_version' => $page->editVersion(),
             'sections' => $sanitizedSections,

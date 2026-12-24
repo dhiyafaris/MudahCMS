@@ -444,8 +444,8 @@ class ThemeManager
                 ];
             }
         } else {
-            $count = max(count($rawLabels), count($rawUrls));
-            for ($i = 0; $i < $count; $i++) {
+            // The numbers have gaps once a row was deleted in the browser.
+            foreach (array_keys($rawLabels + $rawUrls) as $i) {
                 $label = trim(strip_tags((string) ($rawLabels[$i] ?? '')));
                 $url = HtmlSanitizer::sanitizeLinkUrl((string) ($rawUrls[$i] ?? ''));
                 if ($label === '' || $url === '') {
@@ -1353,6 +1353,7 @@ HTML;
         if (! $scan['valid']) {
             return ['ok' => false, 'slug' => $newSlug, 'error' => implode(' ', $scan['errors'])];
         }
+        $lock = ExtensionReplacer::lock('theme', $newSlug);
         if (File::exists($targetDir)) {
             return ['ok' => false, 'slug' => $newSlug, 'error' => "Theme '{$newSlug}' already exists."];
         }

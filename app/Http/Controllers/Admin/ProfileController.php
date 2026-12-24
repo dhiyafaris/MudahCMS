@@ -69,14 +69,14 @@ class ProfileController extends Controller
         $emailChanged = strtolower(trim($validated['email'])) !== strtolower((string) $user->email);
         if ($emailChanged && empty($validated['current_password'])) {
             return back()
-                ->withInput()
+                ->withInput($request->except(['current_password', 'password', 'password_confirmation']))
                 ->withErrors(['current_password' => __('cms.security.email_change_needs_password')]);
         }
 
         if (($emailChanged || ! empty($validated['password']))
             && $error = PasswordCheck::error($user, (string) $validated['current_password'])) {
             return back()
-                ->withInput()
+                ->withInput($request->except(['current_password', 'password', 'password_confirmation']))
                 ->withErrors(['current_password' => $error]);
         }
 

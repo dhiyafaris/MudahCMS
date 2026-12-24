@@ -166,17 +166,19 @@ class NewVersionAlertTest extends TestCase
         Cms::setSetting('update_latest_version', '9.9.9', 'technical');
         $settings = ['site_title' => 'Site', 'active_theme' => 'starter', 'site_locale' => 'en', 'notifications_settings_present' => '1',
             'notify_telegram_enabled' => '1', 'notify_telegram_chat_id' => '42'];
+        // Changing the switch sends a security alert of its own, which is not what this test is about.
+        $versionMessages = fn (): array => array_filter($this->messages, fn (string $m) => str_contains($m, '9.9.9'));
 
         $this->actingAs($admin)->put('/admin/settings', $settings)->assertSessionHasNoErrors();
         Cms::flushMemoryCache();
         $this->actingAs($admin)->get('/admin')->assertDontSee('9.9.9');
         $this->visit();
         $this->assertSame(0, $this->checks);
-        $this->assertSame([], $this->messages);
+        $this->assertSame([], $versionMessages());
 
         $this->actingAs($admin)->put('/admin/settings', $settings + ['notify_on_update' => '1'])->assertSessionHasNoErrors();
         $this->visit();
-        $this->assertCount(1, $this->messages);
+        $this->assertCount(1, $versionMessages());
     }
 
     public static function badAnswers(): array

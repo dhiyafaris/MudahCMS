@@ -160,10 +160,17 @@
         newPageBtn.addEventListener('click', () => { newPageModal.hidden = false; });
     }
 
+    // The server refuses a page above these limits, so stop before work is typed into it.
+    function pageIsFull() {
+        if (sections.length < cfg.maxSections) return false;
+        showToast(i18n.tooManySections, true);
+        return true;
+    }
+
     // Add Section Catalog click
     document.querySelectorAll('[data-add-section]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (structureLocked) return;
+            if (structureLocked || pageIsFull()) return;
             const type = btn.dataset.addSection;
             const def = catalog[type];
             if (!def) return;
@@ -301,6 +308,21 @@
     // Save Page via PUT JSON
     saveBtn.addEventListener('click', () => savePage());
 
+    function copyInto(target, source) {
+        Object.keys(target).forEach((key) => { if (!(key in source)) delete target[key]; });
+        if (Array.isArray(target)) target.length = source.length;
+        Object.keys(source).forEach((key) => {
+            const old = target[key];
+            const fresh = source[key];
+            const bothFilled = old && fresh && typeof old === 'object' && typeof fresh === 'object';
+            if (bothFilled && Array.isArray(old) === Array.isArray(fresh)) {
+                copyInto(old, fresh);
+            } else {
+                target[key] = fresh;
+            }
+        });
+    }
+
     async function savePage() {
         // An emptied title used to be saved as "Page"; ask for one instead of renaming the page.
         if (!String(pageMeta.title || '').trim()) {
@@ -349,7 +371,8 @@
                 throw new Error(data.message || T('Save failed'));
             }
             cfg.editVersion = data.edit_version;
-            if (sentBlueprint && starterBlueprint === sentBlueprint) {
+            // A draft gets no sample items yet: they are added by the first save as Live.
+            if (sentBlueprint && starterBlueprint === sentBlueprint && data.page.status === 'published') {
                 starterBlueprint = '';
                 // Reloading must not bring sample items back once the owner has deleted them.
                 window.history.replaceState(null, '', window.location.pathname);
@@ -358,10 +381,11 @@
             const editedMeanwhile = pageState() !== sentState;
             const cleaned = Array.isArray(data.sections) && JSON.stringify(data.sections) !== JSON.stringify(sections);
             if (!editedMeanwhile && cleaned) {
-                sections = data.sections;
-                // The open fields write into the sections they were drawn from, so draw them again.
+                // The open fields and the picture window write into these same objects, so fill them
+                // with the cleaned text instead of replacing them.
+                copyInto(sections, data.sections);
                 renderOutline();
-                renderInspector();
+                if (mediaModal.hidden && !inspectorEl.contains(document.activeElement)) renderInspector();
             }
             if (data.public_url && viewLink) {
                 viewLink.href = data.public_url;
@@ -504,7 +528,7 @@
     }
 
     function duplicateSection(idx) {
-        if (structureLocked) return;
+        if (structureLocked || pageIsFull()) return;
         const copy = JSON.parse(JSON.stringify(sections[idx]));
         copy.id = uid();
         sections.splice(idx + 1, 0, copy);
@@ -1198,6 +1222,10 @@
             addBtn.style.marginBottom = '12px';
             addBtn.textContent = '+ ' + T('Add Item');
             addBtn.addEventListener('click', () => {
+                if (list.length >= cfg.maxItems) {
+                    showToast(i18n.tooManyItems, true);
+                    return;
+                }
                 list.push(createBlank());
                 pushHistory();
                 setDirty(true);

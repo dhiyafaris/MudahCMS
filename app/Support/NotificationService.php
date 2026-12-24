@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\MailFake;
 use Throwable;
 
@@ -157,8 +158,7 @@ class NotificationService
             if ($cleanVal === '') {
                 continue;
             }
-            // Later lines are indented, so a message cannot pass itself off as another field.
-            $lines[] = "{$label}: ".str_replace("\n", "\n    ", $cleanVal);
+            $lines[] = "{$label}: ".self::indented($cleanVal);
             if ($replyTo === null && filter_var($cleanVal, FILTER_VALIDATE_EMAIL)) {
                 $replyTo = $cleanVal;
             }
@@ -198,18 +198,18 @@ class NotificationService
             __('cms.mail.order_total', ['total' => $totalFormatted]),
             __('cms.mail.order_method', ['method' => str_starts_with($methodLabel, 'cms.') ? $method : $methodLabel]),
             '----------------------------------------',
-            __('cms.mail.order_customer', ['name' => $order->customer_name]),
-            __('cms.mail.order_phone', ['phone' => $order->customer_phone]),
+            __('cms.mail.order_customer', ['name' => Str::squish((string) $order->customer_name)]),
+            __('cms.mail.order_phone', ['phone' => Str::squish((string) $order->customer_phone)]),
         ];
 
         if (! empty($order->customer_email)) {
             $lines[] = __('cms.mail.order_email', ['email' => $order->customer_email]);
         }
         if (! empty($order->customer_address)) {
-            $lines[] = __('cms.mail.order_address', ['address' => $order->customer_address]);
+            $lines[] = __('cms.mail.order_address', ['address' => self::indented($order->customer_address)]);
         }
         if (! empty($order->notes)) {
-            $lines[] = __('cms.mail.order_notes', ['notes' => $order->notes]);
+            $lines[] = __('cms.mail.order_notes', ['notes' => self::indented($order->notes)]);
         }
 
         $lines[] = '----------------------------------------';
@@ -245,7 +245,9 @@ class NotificationService
         $siteTitle = self::siteName();
         $currency = $order->currencySymbol();
         $lines = [
-            __('cms.shop.receipt_intro', ['name' => $order->customer_name, 'site' => $siteTitle]),
+            // Without the buyer's name: anyone can type any address and any "name", so it would let a
+            // stranger write their own text in an email from this site.
+            __('cms.shop.receipt_intro', ['site' => $siteTitle]),
             '',
             __('cms.shop.receipt_order', ['number' => $order->order_number]),
         ];
@@ -503,8 +505,10 @@ class NotificationService
 
     /**
      * Send a non-blocking Security Alert (e.g. Brute-Force Lockout) to Super Admin's Email & Telegram.
+     *
+     * @param  list<array<string, mixed>>  $routes  alertRoute() results to send through instead of the saved settings
      */
-    public static function notifySecurityAlert(string $title, string $details, array $emailTo = []): void
+    public static function notifySecurityAlert(string $title, string $details, array $routes = []): void
     {
         $siteTitle = self::siteName();
         $subject = '['.$siteTitle.'] '.__('cms.mail.security_subject', ['title' => $title]);
@@ -517,7 +521,13 @@ class NotificationService
             __('cms.mail.sent_at', ['time' => self::localNow()]),
         ]);
 
-        self::dispatchSafe($subject, $body, emailTo: $emailTo);
+        self::dispatchSafe($subject, $body, routes: $routes);
+    }
+
+    /** Later lines are indented, so what a visitor typed cannot pass itself off as another field. */
+    private static function indented(string $text): string
+    {
+        return (string) preg_replace('/\R/u', "\n    ", trim(mb_scrub($text)));
     }
 
     /** The site's own name for subjects and greetings: never the CMS's name on a client's site. */
@@ -531,51 +541,63 @@ class NotificationService
         return Cms::localNow()->format('d M Y, H:i').' ('.Cms::siteTimezone().')';
     }
 
-    /** @param  list<string>  $emailTo  instead of the usual recipients */
-    private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null, array $emailTo = []): void
+    /** @param  list<array<string, mixed>>  $routes */
+    private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null, array $routes = []): void
     {
         // Send after the response: a visitor's checkout or form submit never waits on SMTP or Telegram.
-        defer(fn () => self::sendAlertNow($subject, $body, $replyTo, $emailTo));
+        defer(fn () => self::sendAlertNow($subject, $body, $replyTo, $routes));
     }
 
     /**
-     * True when at least one channel took the message.
+     * Where alerts go right now and how, secrets included: keep it in memory only. Taken before a save,
+     * it still reaches the owner when that save sends the alerts elsewhere or turns them off.
      *
-     * @param  list<string>  $emailTo
+     * @return array<string, mixed>
      */
-    private static function sendAlertNow(string $subject, string $body, ?string $replyTo, array $emailTo = []): bool
+    public static function alertRoute(): array
     {
         $cfg = self::configSummary();
-        $sent = false;
 
-        // 1. Email channel (non-blocking)
-        if ($cfg['email_mode'] !== self::EMAIL_MODE_OFF) {
-            $recipients = $emailTo ?: self::resolveRecipients($cfg);
-            if ($recipients !== []) {
+        return $cfg + [
+            'recipients' => self::resolveRecipients($cfg),
+            'smtp_password' => self::decryptedSmtpPassword(),
+            'telegram_token' => self::decryptedTelegramToken(),
+        ];
+    }
+
+    /**
+     * True when at least one channel took the message. With several routes, nobody gets it twice.
+     *
+     * @param  list<array<string, mixed>>  $routes
+     */
+    private static function sendAlertNow(string $subject, string $body, ?string $replyTo, array $routes = []): bool
+    {
+        $reached = [];
+        foreach ($routes ?: [self::alertRoute()] as $route) {
+            // 1. Email channel (non-blocking)
+            $recipients = array_values(array_diff($route['recipients'], $reached));
+            if ($route['email_mode'] !== self::EMAIL_MODE_OFF && $recipients !== []) {
                 try {
-                    self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
-                    $sent = true;
+                    self::sendEmailNow($route, $recipients, $subject, $body, $replyTo);
+                    $reached = [...$reached, ...$recipients];
                 } catch (Throwable $e) {
-                    Log::error('Mudah CMS email notification failed: '.self::errorText($e));
+                    Log::error('Mudah CMS email notification failed: '.self::errorText($e, $route));
+                }
+            }
+
+            // 2. Telegram channel (non-blocking)
+            $chatId = trim((string) $route['telegram_chat_id']);
+            if ($route['telegram_enabled'] && $route['telegram_token'] !== '' && $chatId !== '' && ! in_array('telegram:'.$chatId, $reached, true)) {
+                try {
+                    self::sendTelegramNow($route['telegram_token'], $chatId, $subject."\n\n".$body);
+                    $reached[] = 'telegram:'.$chatId;
+                } catch (Throwable $e) {
+                    Log::error('Mudah CMS Telegram notification failed: '.self::errorText($e, $route));
                 }
             }
         }
 
-        // 2. Telegram channel (non-blocking)
-        if ($cfg['telegram_enabled']) {
-            $token = self::decryptedTelegramToken();
-            $chatId = trim((string) $cfg['telegram_chat_id']);
-            if ($token !== '' && $chatId !== '') {
-                try {
-                    self::sendTelegramNow($token, $chatId, $subject."\n\n".$body);
-                    $sent = true;
-                } catch (Throwable $e) {
-                    Log::error('Mudah CMS Telegram notification failed: '.self::errorText($e));
-                }
-            }
-        }
-
-        return $sent;
+        return $reached !== [];
     }
 
     /**
@@ -585,6 +607,7 @@ class NotificationService
     private static function sendEmailNow(array $cfg, array $recipients, string $subject, string $body, ?string $replyTo = null): void
     {
         $siteTitle = self::siteName();
+        $password = $cfg['smtp_password'] ?? self::decryptedSmtpPassword();
         $host = parse_url((string) config('app.url', 'http://localhost'), PHP_URL_HOST) ?: 'localhost';
         $defaultFrom = $cfg['email_mode'] === self::EMAIL_MODE_SMTP && filter_var($cfg['smtp_username'], FILTER_VALIDATE_EMAIL)
             ? (string) $cfg['smtp_username']
@@ -611,7 +634,7 @@ class NotificationService
                         'host' => (string) $cfg['smtp_host'],
                         'port' => (int) ($cfg['smtp_port'] ?: 465),
                         'username' => $cfg['smtp_username'] !== '' ? (string) $cfg['smtp_username'] : null,
-                        'password' => self::decryptedSmtpPassword() !== '' ? self::decryptedSmtpPassword() : null,
+                        'password' => $password !== '' ? $password : null,
                         'timeout' => 10,
                         'local_domain' => $host,
                     ],
@@ -643,9 +666,12 @@ class NotificationService
     }
 
     /** Error text safe to show or log: the Telegram token sits in the request URL, so strip URLs and secrets. */
-    private static function errorText(Throwable $e): string
+    private static function errorText(Throwable $e, array $route = []): string
     {
-        return SecretScrubber::clean($e->getMessage(), [self::decryptedTelegramToken(), self::decryptedSmtpPassword()]);
+        return SecretScrubber::clean($e->getMessage(), [
+            $route['telegram_token'] ?? self::decryptedTelegramToken(),
+            $route['smtp_password'] ?? self::decryptedSmtpPassword(),
+        ]);
     }
 
     private static function sendTelegramNow(string $token, string $chatId, string $text): void
@@ -692,12 +718,6 @@ class NotificationService
         }
 
         return array_values(array_unique($emails));
-    }
-
-    /** @return list<string> */
-    public static function alertRecipients(): array
-    {
-        return self::resolveRecipients(self::configSummary());
     }
 
     private static function decryptSetting(string $key): string

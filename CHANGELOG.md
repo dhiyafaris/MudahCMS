@@ -21,11 +21,16 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 **Fixes**
 - One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version. If your host's default PHP is older than 8.3, the update can still stop and put the old version back. Then update by hand with the ZIP instead, as the [cPanel guide](docs/CPANEL-INSTALL.md) shows.
 - **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
-- **Page Builder:** a new page made from starter sections begins as a draft. Sample products, photos and links are added when you save, not when you load the sections.
+- **Page Builder:** a new page made from starter sections begins as a draft. Sample products, photos and links are added when you save it as Live, not when you load the sections.
+- **Page Builder:** saving a draft says it's a draft. A page holds up to 50 sections and a section up to 24 items. The builder now stops there and tells you, where it used to drop the extra ones.
+- **Lock Page Section Structure for Client / Editor:** clients can change the text of cards, questions and plans, but can't add or remove any.
+- **Footer and social links:** deleting one no longer removes another, and deleted links stay deleted when the form comes back with a warning.
 - **Two people editing:** Site Settings, Design & Colors and products now warn you when someone else saved while you had the form open, like pages and posts already did. Two saves at the very same moment are caught too.
 - **Pages:** a page made of sections has a link to the Page Builder in its form, in place of a text box that visitors never saw.
 - **Restoring an older version** of a page or post also empties the fields that were empty back then, and brings back the hidden header and footer.
-- **Shop:** stock held by unpaid orders is freed without a cron job, and one visitor can have at most 10 unpaid orders open.
+- **Shop:** stock held by unpaid orders is freed without a cron job, and one visitor can place at most 10 unpaid orders in two hours.
+- **Orders:** an order you reopen gets its full hold time again. If less stock was left when you reopened it, cancelling it gives back only what it took.
+- **Order messages:** what a buyer types stays in its own field in your email and Telegram alerts. The receipt no longer repeats the buyer's name.
 - **Shop:** a product you marked **Out of Stock** yourself stays that way when an order is cancelled.
 - **Orders:** if someone changed an order after you opened the list, your older page no longer undoes it. You see a message instead.
 - **Contact form:** messages keep their line breaks and characters like `<`, as in "Budget <RM500".
@@ -34,7 +39,8 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Laravel and other packages are updated to their latest small releases.
 
 **Account safety**
-- A change to your payment details, or to the site's contact email, is also reported to the email address used before the change.
+- A change to your payment details, or to the site's contact email, is also reported to the email address used before the change. The same goes for changes to where your alerts are sent, how they're sent or which ones you get.
+- Passwords you typed are no longer kept when a form comes back with a mistake.
 - **Forgot password** only appears once the site's own address is set in `.env`. Site Settings shows the line to add if it's missing.
 - Five wrong password checks inside the admin lock those checks for 15 minutes, and each one is written to the security log.
 - You can't turn off email or Telegram while someone still gets their login codes that way. The message names the accounts.
@@ -44,6 +50,10 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - An add-on or theme with a badly written `addon.json` or `theme.json` is refused and can't break the site.
 - Theme and add-on files are saved one at a time and swapped in only when complete, so a full disk can't leave half a file behind. Edits to add-on code now keep the previous version in **Version History**.
 - The safety check for uploaded themes and add-ons is stricter.
+- Theme and add-on CSS can use `scroll-behavior` and `overscroll-behavior`. They used to be refused by mistake.
+- Clicking **Replace** twice no longer loses the previous version, and two uploads with the same name can't overwrite each other.
+- A template with too many loops inside loops is stopped before it slows the site down.
+- In add-on and AI theme templates, a `{{ value }}` can go in text or inside an attribute's quotes, but not in a tag or attribute name. `{{{ raw }}}` values and rich text can't go inside a tag at all. An installed add-on that does either won't load until its template is changed.
 
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
@@ -307,11 +317,16 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 **Pembaikan**
 - Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang cPanel tambah dalam `.htaccess`, seperti versi PHP pilihan anda. Jika PHP asal hosting anda lebih lama daripada 8.3, kemas kini masih boleh terhenti dan versi lama dipulihkan. Kalau begitu, kemas kini secara manual dengan ZIP seperti dalam [panduan cPanel](docs/CPANEL-INSTALL.md).
 - **Pembina Halaman:** teks yang anda taip semasa simpanan sedang berjalan, atau sejurus selepasnya, tidak lagi hilang.
-- **Pembina Halaman:** halaman baharu daripada bahagian permulaan bermula sebagai draf. Produk, gambar dan pautan contoh ditambah apabila anda menyimpan, bukan semasa bahagian itu dimuatkan.
+- **Pembina Halaman:** halaman baharu daripada bahagian permulaan bermula sebagai draf. Produk, gambar dan pautan contoh ditambah apabila anda menyimpannya sebagai Aktif, bukan semasa bahagian itu dimuatkan.
+- **Pembina Halaman:** mesej simpanan kini menyatakan jika halaman itu masih draf. Satu halaman memuatkan hingga 50 bahagian dan satu bahagian hingga 24 item. Pembina kini berhenti di situ dan memberitahu anda, sedangkan dahulu lebihannya dibuang.
+- **Kunci Struktur Seksyen untuk Klien / Editor:** klien boleh menukar teks kad, soalan dan pelan, tetapi tidak boleh menambah atau membuangnya.
+- **Pautan footer dan media sosial:** memadam satu pautan tidak lagi membuang pautan lain, dan pautan yang dipadam kekal terpadam apabila borang dipaparkan semula dengan amaran.
 - **Dua orang menyunting:** Tetapan Laman, Reka Bentuk & Warna dan produk kini memberi amaran jika orang lain menyimpan semasa borang anda terbuka, seperti halaman dan artikel sebelum ini. Dua simpanan pada saat yang sama juga dikesan.
 - **Halaman:** halaman yang dibina daripada bahagian kini ada pautan ke Pembina Halaman dalam borangnya, menggantikan kotak teks yang tidak pernah dilihat pelawat.
 - **Memulihkan versi lama** halaman atau artikel turut mengosongkan medan yang kosong ketika itu, dan memulihkan tetapan sembunyi header dan footer.
-- **Kedai:** stok yang ditahan oleh pesanan belum bayar dilepaskan tanpa cron job, dan seorang pelawat boleh ada paling banyak 10 pesanan belum bayar.
+- **Kedai:** stok yang ditahan oleh pesanan belum bayar dilepaskan tanpa cron job, dan seorang pelawat boleh membuat paling banyak 10 pesanan belum bayar dalam masa dua jam.
+- **Pesanan:** pesanan yang anda buka semula mendapat tempoh tahanan penuh sekali lagi. Jika stok yang tinggal kurang semasa dibuka semula, pembatalan hanya memulangkan jumlah yang diambil.
+- **Mesej pesanan:** apa yang pembeli taip kekal dalam medannya sendiri dalam makluman emel dan Telegram anda. Resit tidak lagi mengulang nama pembeli.
 - **Kedai:** produk yang anda tandakan **Habis Stok** sendiri kekal begitu apabila pesanan dibatalkan.
 - **Pesanan:** jika orang lain mengubah pesanan selepas anda membuka senarai, halaman lama anda tidak lagi membatalkan perubahan itu. Anda akan nampak mesej.
 - **Borang hubungi:** mesej mengekalkan baris baharu dan aksara seperti `<`, contohnya "Bajet <RM500".
@@ -320,7 +335,8 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Laravel dan pakej lain dikemas kini kepada keluaran kecil terkini.
 
 **Keselamatan akaun**
-- Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu.
+- Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu. Begitu juga dengan perubahan pada tempat dan cara makluman anda dihantar, atau makluman yang anda terima.
+- Kata laluan yang anda taip tidak lagi disimpan apabila borang dipaparkan semula kerana ada kesilapan.
 - **Lupa kata laluan** hanya muncul selepas alamat laman ditetapkan dalam `.env`. Tetapan Laman menunjukkan baris yang perlu ditambah jika tiada.
 - Lima semakan kata laluan yang salah dalam admin menyekat semakan itu selama 15 minit, dan setiap satu direkodkan dalam log keselamatan.
 - Anda tidak boleh mematikan emel atau Telegram selagi ada orang yang menerima kod log masuk melaluinya. Mesej itu menamakan akaun berkenaan.
@@ -330,6 +346,10 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Add-on atau tema dengan `addon.json` atau `theme.json` yang salah tulis akan ditolak dan tidak boleh merosakkan laman.
 - Fail tema dan add-on disimpan satu demi satu dan hanya ditukar apabila lengkap, jadi cakera penuh tidak meninggalkan fail separuh siap. Suntingan kod add-on kini menyimpan versi sebelumnya dalam **Sejarah Versi**.
 - Semakan keselamatan untuk tema dan add-on yang dimuat naik lebih ketat.
+- CSS tema dan add-on boleh menggunakan `scroll-behavior` dan `overscroll-behavior`. Dahulu kedua-duanya ditolak secara silap.
+- Menekan **Ganti** dua kali tidak lagi menghilangkan versi sebelumnya, dan dua muat naik dengan nama yang sama tidak boleh menimpa satu sama lain.
+- Templat dengan terlalu banyak gelung di dalam gelung dihentikan sebelum memperlahankan laman.
+- Dalam templat add-on dan tema AI, `{{ nilai }}` boleh diletakkan dalam teks atau di dalam tanda petikan atribut, tetapi bukan pada nama tag atau nama atribut. Nilai `{{{ mentah }}}` dan teks kaya tidak boleh diletakkan di dalam tag langsung. Add-on yang sudah dipasang dan berbuat salah satu daripadanya tidak akan dimuatkan sehingga templatnya diubah.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 

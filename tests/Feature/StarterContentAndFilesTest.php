@@ -47,7 +47,7 @@ class StarterContentAndFilesTest extends TestCase
         Cms::flushMemoryCache();
     }
 
-    public function test_a_new_starter_page_is_a_draft_and_adds_samples_only_on_save(): void
+    public function test_a_new_starter_page_is_a_draft_and_adds_samples_only_once_live(): void
     {
         $this->post(route('admin.builder.create-page'), ['title' => 'Our Work', 'blueprint' => 'gallery'])
             ->assertRedirect(route('admin.builder.edit', ['page' => $page = Page::latest('id')->first(), 'starter' => 'gallery']));
@@ -57,6 +57,8 @@ class StarterContentAndFilesTest extends TestCase
         $this->assertFalse(Cms::moduleEnabled('gallery'));
 
         $this->save($page, ['blueprint' => 'gallery']);
+        $this->assertSame(0, GalleryItem::count());
+        $this->save($page->refresh(), ['blueprint' => 'gallery', 'status' => Page::STATUS_PUBLISHED]);
         $this->assertGreaterThan(0, GalleryItem::count());
         $this->assertTrue(Cms::moduleEnabled('gallery'));
     }
@@ -96,17 +98,28 @@ class StarterContentAndFilesTest extends TestCase
         $this->assertTrue(ThemeManager::duplicate('starter', 'lock-test', 'Lock Test')['ok']);
         $file = ThemeManager::themesPath().'/lock-test/templates/home.html';
         $old = (string) file_get_contents($file);
-        File::makeDirectory($file.'.new'); // the new copy has nowhere to go
+        // The new copy has nowhere to go: a file sits where the storage folder should be.
+        $storage = storage_path();
+        $blocked = storage_path('framework/testing/blocked-storage');
+        File::put($blocked, '');
 
         $url = route('admin.themes.editor', ['slug' => 'lock-test', 'file' => 'templates/home.html']);
         $save = fn () => $this->from($url)->put(route('admin.themes.editor.save', 'lock-test'), ['file' => 'templates/home.html', 'content' => '<p>New</p>']);
-        $save()->assertSessionHasErrors('file');
-        $this->assertSame($old, file_get_contents($file));
+        $this->app->useStoragePath($blocked);
+        try {
+            $save()->assertSessionHasErrors('file');
+            ExtensionReplacer::putFile($file, '<p>New</p>');
+            $this->fail('The file was saved.');
+        } catch (ValidationException) {
+            $this->assertSame($old, file_get_contents($file));
+        } finally {
+            $this->app->useStoragePath($storage);
+            File::delete($blocked);
+        }
 
-        File::deleteDirectory($file.'.new');
         $save()->assertSessionHasNoErrors();
         $this->assertSame('<p>New</p>', file_get_contents($file));
-        $this->assertFileDoesNotExist($file.'.new');
+        $this->assertSame([], glob(storage_path('app/private/staging-files-*')));
     }
 
     public function test_an_add_on_edit_keeps_the_version_it_replaces(): void

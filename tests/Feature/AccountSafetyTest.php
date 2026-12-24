@@ -46,7 +46,8 @@ class AccountSafetyTest extends TestCase
         Cms::setSetting('email', 'owner@example.com', 'contact');
         $outbox = new ArrayTransport;
         Mail::extend('sendmail', fn () => $outbox);
-        $sentTo = fn (): array => array_map(fn ($a) => $a->getAddress(), $outbox->messages()->last()->getEnvelope()->getRecipients());
+        // The old address first, through the settings from before the save, then the new one.
+        $sentTo = fn (): array => $outbox->messages()->slice(-2)->flatMap(fn ($m) => array_map(fn ($a) => $a->getAddress(), $m->getEnvelope()->getRecipients()))->values()->all();
 
         $this->actingAs($this->editor)->put(route('admin.settings.update'), [
             'site_title' => 'Kedai', 'email' => 'thief@example.net', 'shop_bank_account' => '999988887777',

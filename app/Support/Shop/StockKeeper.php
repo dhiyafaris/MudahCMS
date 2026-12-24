@@ -13,14 +13,11 @@ final class StockKeeper
     /**
      * Take each line's quantity from stock. Call inside a transaction: on a short line it stops and
      * returns that product (with its current count), and the caller rolls back the lines already taken.
-     * With $allowShort (an admin re-opening a cancelled order) every line is taken, the count stops at
-     * zero, and the first short product is returned.
      *
      * @param  array<int, array<string, mixed>>  $lines  order items_json lines (product_id, qty)
      */
-    public static function take(array $lines, bool $allowShort = false): ?Product
+    public static function take(array $lines): ?Product
     {
-        $short = null;
         foreach (self::quantities($lines) as $productId => $qty) {
             $product = Product::query()->find($productId);
             if (! $product || $product->stock_qty === null) {
@@ -34,18 +31,47 @@ final class StockKeeper
                 ->update(['stock_qty' => DB::raw('stock_qty - '.$qty)]);
 
             if ($taken === 0) {
-                $short ??= $product->refresh();
-                if (! $allowShort) {
-                    return $short;
-                }
-                Product::query()->whereKey($productId)->whereNotNull('stock_qty')->update(['stock_qty' => 0]);
+                return $product->refresh();
             }
+            self::markSoldOut($productId);
+        }
 
-            Product::query()->whereKey($productId)->where('stock_qty', 0)
-                ->update(['stock_status' => Product::STOCK_OUT_OF_STOCK]);
+        return null;
+    }
+
+    /**
+     * For an admin re-opening a cancelled order: takes what is left of each line, even when that is
+     * less than was ordered, and returns the first product that ran short. Each line gets a 'taken'
+     * count to save with the order, so cancelling it again gives back no more than this. Call inside
+     * a transaction.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    public static function takeWhatIsLeft(array &$lines): ?Product
+    {
+        $short = null;
+        foreach ($lines as &$line) {
+            unset($line['taken']);
+            foreach (self::quantities([$line]) as $productId => $qty) {
+                $product = Product::query()->lockForUpdate()->find($productId);
+                $line['taken'] = $product?->stock_qty === null ? 0 : max(0, min($qty, $product->stock_qty));
+                if ($line['taken'] > 0) {
+                    Product::query()->whereKey($productId)->decrement('stock_qty', $line['taken']);
+                    self::markSoldOut($productId);
+                }
+                if ($product?->stock_qty !== null && $line['taken'] < $qty) {
+                    $short ??= $product;
+                }
+            }
         }
 
         return $short;
+    }
+
+    private static function markSoldOut(int $productId): void
+    {
+        Product::query()->whereKey($productId)->where('stock_qty', 0)
+            ->update(['stock_status' => Product::STOCK_OUT_OF_STOCK]);
     }
 
     /**
@@ -100,7 +126,8 @@ final class StockKeeper
     }
 
     /**
-     * Quantities of the lines that track stock ('stock' flag, set at checkout since v1.1.3).
+     * Quantities of the lines that track stock ('stock' flag, set at checkout since v1.1.3). A
+     * re-opened order may have taken less than was ordered ('taken').
      *
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, int> product id => total quantity
@@ -113,7 +140,7 @@ final class StockKeeper
                 continue;
             }
             $id = (int) ($line['product_id'] ?? 0);
-            $qty = (int) ($line['qty'] ?? 0);
+            $qty = (int) ($line['taken'] ?? $line['qty'] ?? 0);
             if ($id > 0 && $qty > 0) {
                 $totals[$id] = ($totals[$id] ?? 0) + $qty;
             }

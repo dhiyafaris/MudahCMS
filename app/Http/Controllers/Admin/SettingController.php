@@ -14,12 +14,14 @@ use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
+use App\Support\Payments\PaymentManager;
 use App\Support\Security\SecurityService;
 use App\Support\SettingsVersion;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -27,9 +29,17 @@ use Illuminate\View\View;
 class SettingController extends Controller
 {
     /** Settings that decide where customers send money or orders, and where alerts go: every change is logged and alerted. */
-    private const PAYMENT_KEYS = [
-        'email', 'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
-        'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+    private const WATCHED_KEYS = [
+        'payment_details_changed' => [
+            'email', 'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
+            'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+        ],
+        'alert_settings_changed' => [
+            'notify_email_mode', 'notify_email_to', 'notify_email_from',
+            'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username', 'notify_smtp_password_enc',
+            'notify_telegram_enabled', 'notify_telegram_chat_id', 'notify_telegram_token_enc',
+            'notify_on_contact', 'notify_on_order', 'notify_on_update', 'security_alert_bruteforce',
+        ],
     ];
 
     public function edit(): View
@@ -222,8 +232,8 @@ class SettingController extends Controller
             unset($validated[$nk]);
         }
 
-        $paymentBefore = $this->paymentSnapshot();
-        $alertsBefore = NotificationService::alertRecipients();
+        $watchedBefore = $this->watchedSettings();
+        $routeBefore = NotificationService::alertRoute();
 
         $oldAdminPath = SecurityService::resolveAdminPrefix();
 
@@ -309,7 +319,7 @@ class SettingController extends Controller
                 ->withErrors(['edit_version' => __('cms.common.edit_clash_no_history')]);
         }
 
-        $this->reportPaymentChanges($request, $paymentBefore, $alertsBefore);
+        $this->reportWatchedChanges($request, $watchedBefore, $routeBefore);
 
         if ($isSuperAdmin && $request->has('security_settings_present')) {
             FormSubmission::pruneExpired(force: true);
@@ -364,33 +374,54 @@ class SettingController extends Controller
     }
 
     /** @return array<string, string> */
-    private function paymentSnapshot(): array
+    private function watchedSettings(): array
     {
         Cms::flushMemoryCache();
 
-        return collect(self::PAYMENT_KEYS)->mapWithKeys(fn ($k) => [$k => (string) Cms::setting($k, '')])->all();
+        // Never saved counts as what the site does without it, so the first save of an untouched form is not a change.
+        $unsaved = [
+            'notify_email_mode' => NotificationService::EMAIL_MODE_OFF, 'notify_telegram_enabled' => '0',
+            'notify_smtp_port' => '465', 'notify_smtp_encryption' => 'ssl',
+            'notify_on_contact' => '1', 'notify_on_order' => '1', 'notify_on_update' => '1', 'security_alert_bruteforce' => '1',
+            'shop_enable_whatsapp' => '1', 'shop_enable_duitnow' => PaymentManager::duitnowTicked() ? '1' : '0',
+        ];
+
+        return collect(array_merge(...array_values(self::WATCHED_KEYS)))->mapWithKeys(function (string $k) use ($unsaved): array {
+            $value = (string) Cms::setting($k, $unsaved[$k] ?? '');
+            // The same password typed again is encrypted differently, so compare what is inside.
+            if ($value !== '' && str_ends_with($k, '_enc')) {
+                $value = (string) rescue(fn () => Crypt::decryptString($value), $value, false);
+            }
+
+            return [$k => $value];
+        })->all();
     }
 
     /**
+     * Log and report changes to where buyers pay and where alerts go.
+     *
      * @param  array<string, string>  $before
-     * @param  list<string>  $alertsBefore
+     * @param  array<string, mixed>  $routeBefore
      */
-    private function reportPaymentChanges(Request $request, array $before, array $alertsBefore): void
+    private function reportWatchedChanges(Request $request, array $before, array $routeBefore): void
     {
-        $after = $this->paymentSnapshot();
-        $changed = array_keys(array_diff_assoc($after, $before));
-        if ($changed === []) {
-            return;
-        }
-
+        $after = $this->watchedSettings();
         $user = $request->user();
-        $lines = array_map(fn ($k) => "{$k}: \"{$before[$k]}\" -> \"{$after[$k]}\"", $changed);
-        $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
+        foreach (self::WATCHED_KEYS as $event => $keys) {
+            $changed = array_filter($keys, fn ($k) => $after[$k] !== $before[$k]);
+            if ($changed === []) {
+                continue;
+            }
 
-        SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
-        // To the address from before this save too: whoever changed the account may have changed the email with it.
-        $emailTo = array_values(array_unique([...$alertsBefore, ...NotificationService::alertRecipients()]));
-        NotificationService::notifySecurityAlert(__('cms.mail.alert_payment_changed'), $details, $emailTo);
+            // Saved passwords and tokens ("_enc") are named, never shown.
+            $lines = array_map(fn ($k) => $k.': '.(str_ends_with($k, '_enc') ? '***' : "\"{$before[$k]}\" -> \"{$after[$k]}\""), $changed);
+            $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
+
+            SecurityLog::record($event, 'warning', $user, $user->email, mb_substr($details, 0, 1000));
+            // First the way alerts went before this save: whoever changed the account may have sent the
+            // alerts elsewhere, or turned them off, at the same time.
+            NotificationService::notifySecurityAlert(__('cms.mail.alert_'.$event), $details, [$routeBefore, NotificationService::alertRoute()]);
+        }
     }
 
     public function testEmail(): RedirectResponse

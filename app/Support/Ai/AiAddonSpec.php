@@ -25,6 +25,7 @@ STRICT SECURITY & SANDBOX RULES (violating ANY rule causes automatic rejection):
 3. ONLY output these 3 files:
    - addon.json (valid JSON with "name", "version", "author": "{$cleanAuthor}", "description", "slots": ["{$safeSlot}"], and "settings": { key: { "label", "type": "text|textarea|color|url|toggle|repeater", "default" } })
    - template.html (pure semantic HTML using SafeTemplateEngine variables: {{ config.* }}, {{ site.title }}, {{ site.phone }}, {{ site.whatsapp }}, {{ site.whatsapp_url }}, {{ site.email }}, {{#if ...}}...{{/if}}, {{#each lists.*}}...{{/each}})
+     Use {{ values }} only as text or inside a quoted attribute value, never in a tag or attribute name.
    - style.css (pure CSS — NO @import, NO expression(), NO javascript:, NO behavior:)
 4. VISUAL READABILITY & ACCESSIBILITY:
    - Guarantee WCAG AA contrast (>= 4.5:1) between text and background.

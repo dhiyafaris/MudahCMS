@@ -90,7 +90,7 @@ class UserController extends Controller
 
         if ($isSelf && (! $isActive || $validated['role'] !== User::ROLE_SUPER_ADMIN)) {
             return back()
-                ->withInput()
+                ->withInput($request->except(['current_password', 'password', 'password_confirmation']))
                 ->withErrors(['role' => __('cms.users.cannot_deactivate_self')]);
         }
 

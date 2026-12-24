@@ -260,10 +260,11 @@
             $fShowContact = cms_ticked('footer_show_contact', $fc['show_contact'] ?? true, 'footer_config_present');
             $fShowSocials = cms_ticked('footer_show_socials', $fc['show_socials'] ?? true, 'footer_config_present');
             $fLinks = is_array($fc['links'] ?? null) ? $fc['links'] : [];
-            if (is_array(old('footer_link_labels'))) {
+            // The form came back (someone else saved, for example): show the rows it had, even when that is none.
+            if (old('footer_config_present')) {
                 $fLinks = [];
-                foreach (old('footer_link_labels') as $i => $oldLabel) {
-                    $fLinks[$i] = ['label' => (string) $oldLabel, 'url' => (string) old('footer_link_urls.'.$i), 'new_tab' => (bool) old('footer_link_new_tabs.'.$i)];
+                foreach ((array) old('footer_link_labels', []) as $i => $oldLabel) {
+                    $fLinks[] = ['label' => (string) $oldLabel, 'url' => (string) old('footer_link_urls.'.$i), 'new_tab' => (bool) old('footer_link_new_tabs.'.$i)];
                 }
             }
         @endphp

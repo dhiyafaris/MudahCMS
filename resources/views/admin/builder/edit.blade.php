@@ -30,6 +30,8 @@
         'catalog' => $catalog,
         'linkTargets' => $linkTargets ?? [],
         'structureLocked' => $structureLocked,
+        'maxSections' => \App\Support\PageBuilder\SectionCatalog::MAX_SECTIONS,
+        'maxItems' => \App\Support\PageBuilder\SectionCatalog::MAX_ITEMS,
         'routes' => [
             'preview' => route('admin.builder.preview', $page),
             'save' => route('admin.builder.save', $page),
@@ -53,6 +55,8 @@
             'saving' => __('cms.builder.saving'),
             'savedToast' => __('cms.builder.saved_toast'),
             'signedOut' => __('cms.builder.signed_out'),
+            'tooManySections' => __('cms.builder.too_many_sections', ['max' => \App\Support\PageBuilder\SectionCatalog::MAX_SECTIONS]),
+            'tooManyItems' => __('cms.builder.too_many_items', ['max' => \App\Support\PageBuilder\SectionCatalog::MAX_ITEMS]),
             'errorToast' => __('cms.builder.error_toast'),
             'selectSectionHint' => __('cms.builder.select_section_hint'),
             'confirmDeleteSection' => __('cms.builder.confirm_delete_section'),
