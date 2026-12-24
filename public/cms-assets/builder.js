@@ -189,6 +189,9 @@
         });
     });
 
+    // The starter blueprint whose sample items the next save adds.
+    let starterBlueprint = cfg.starter || '';
+
     // Apply Blueprint
     document.querySelectorAll('[data-apply-blueprint]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -219,7 +222,8 @@
                 renderOutline();
                 renderInspector();
                 schedulePreview(true);
-                showToast(T('Blueprint loaded! Click Save to publish.'));
+                starterBlueprint = btn.dataset.applyBlueprint;
+                showToast(data.message);
             } catch (err) {
                 showToast(err.message || T('Could not load blueprint.'), true);
             }
@@ -305,6 +309,9 @@
         }
         saveBtn.disabled = true;
         saveStatusEl.textContent = i18n.saving || 'Saving...';
+        const pageState = () => JSON.stringify([pageMeta, sections]);
+        const sentState = pageState();
+        const sentBlueprint = starterBlueprint;
 
         try {
             const res = await send(routes.save, {
@@ -324,6 +331,7 @@
                     meta_title: pageMeta.meta_title || '',
                     meta_description: pageMeta.meta_description || '',
                     sections: sections,
+                    blueprint: sentBlueprint,
                     edit_version: cfg.editVersion || '',
                 }),
             });
@@ -341,13 +349,24 @@
                 throw new Error(data.message || T('Save failed'));
             }
             cfg.editVersion = data.edit_version;
-            if (Array.isArray(data.sections)) {
+            if (sentBlueprint && starterBlueprint === sentBlueprint) {
+                starterBlueprint = '';
+                // Reloading must not bring sample items back once the owner has deleted them.
+                window.history.replaceState(null, '', window.location.pathname);
+            }
+            // Typed while the save was on its way: keep it, and it still needs saving.
+            const editedMeanwhile = pageState() !== sentState;
+            const cleaned = Array.isArray(data.sections) && JSON.stringify(data.sections) !== JSON.stringify(sections);
+            if (!editedMeanwhile && cleaned) {
                 sections = data.sections;
+                // The open fields write into the sections they were drawn from, so draw them again.
+                renderOutline();
+                renderInspector();
             }
             if (data.public_url && viewLink) {
                 viewLink.href = data.public_url;
             }
-            setDirty(false);
+            setDirty(editedMeanwhile);
             showToast(data.message || i18n.savedToast || T('Saved!'));
             schedulePreview(false);
         } catch (err) {

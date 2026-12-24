@@ -15,8 +15,8 @@ class ProductController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = trim((string) $request->query('q', ''));
-        $category = trim((string) $request->query('category', ''));
+        $search = cms_query('q');
+        $category = cms_query('category');
 
         $products = Product::query()
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
@@ -84,6 +84,19 @@ class ProductController extends Controller
         $data = $this->validateProduct($request, $product);
         $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
 
+        $saved = $product->saveUnlessChanged($request, fn (Product $current) => $this->saveChanges($request, $current, $data));
+        if (! $saved) {
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash_no_history')]);
+        }
+
+        return redirect()
+            ->route('admin.products.edit', $product)
+            ->with('success', __('cms.products.updated'));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function saveChanges(Request $request, Product $product, array $data): void
+    {
         // Orders may have changed the stock since the form was opened: a quantity or status the
         // owner didn't touch is left alone, not saved back as it was.
         $untouched = fn (string $field): bool => $request->has($field.'_was')
@@ -108,10 +121,6 @@ class ProductController extends Controller
         }
 
         $product->update($data);
-
-        return redirect()
-            ->route('admin.products.edit', $product)
-            ->with('success', __('cms.products.updated'));
     }
 
     public function toggle(Product $product): RedirectResponse

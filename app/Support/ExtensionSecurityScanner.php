@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -118,6 +119,50 @@ class ExtensionSecurityScanner
     }
 
     /**
+     * Every page reads these files, so a list where text belongs (npm's "author": {"name": ...}) must
+     * not reach them. Returns the manifest without such values, and what was wrong.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanManifest(string $kind, array $manifest): array
+    {
+        $errors = [];
+        $keep = function (array &$from, string $path, array $keys, bool $wantsList = false) use (&$errors, $kind): void {
+            foreach ($keys as $key) {
+                if (isset($from[$key]) && is_array($from[$key]) !== $wantsList) {
+                    unset($from[$key]);
+                    $errors[] = "{$kind}.json: \"{$path}{$key}\" must be ".($wantsList ? 'an object or list.' : 'plain text.');
+                }
+            }
+        };
+
+        $keep($manifest, '', ['name', 'slug', 'version', 'author', 'description']);
+        $keep($manifest, '', [$kind === 'theme' ? 'tokens' : 'settings'], true);
+        if (is_array($manifest['form'] ?? null)) {
+            $keep($manifest['form'], 'form.', ['fields'], true);
+        }
+
+        $textIn = $kind === 'theme'
+            ? ['tokens' => ['label', 'type', 'css_var', 'default'], 'presets' => ['label', 'name']]
+            : ['settings' => ['label', 'type'], 'form.fields' => ['label', 'type']];
+        foreach ($textIn as $path => $keys) {
+            $entries = Arr::get($manifest, $path);
+            if (! is_array($entries)) {
+                continue;
+            }
+            foreach ($entries as $name => $entry) {
+                if (is_array($entry)) {
+                    $keep($entries[$name], "{$path}.{$name}.", $keys);
+                }
+            }
+            Arr::set($manifest, $path, $entries);
+        }
+
+        return [$manifest, $errors];
+    }
+
+    /**
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
     private static function scanThemeDirectory(string $dir): array
@@ -138,15 +183,12 @@ class ExtensionSecurityScanner
             if (! is_array($decoded)) {
                 $errors[] = 'theme.json contains invalid JSON.';
             } else {
-                $manifest = $decoded;
+                $manifest = self::cleanManifest('theme', $decoded)[0];
                 if (empty($decoded['name']) || ! is_string($decoded['name'])) {
                     $errors[] = 'theme.json must declare a string "name".';
                 }
                 if (empty($decoded['version']) || ! is_string($decoded['version'])) {
                     $errors[] = 'theme.json must declare a string "version".';
-                }
-                if (isset($decoded['tokens']) && ! is_array($decoded['tokens'])) {
-                    $errors[] = 'theme.json "tokens" must be an object/array.';
                 }
             }
         }
@@ -188,7 +230,7 @@ class ExtensionSecurityScanner
             if (! is_array($decoded)) {
                 $errors[] = 'addon.json contains invalid JSON.';
             } else {
-                $manifest = $decoded;
+                $manifest = self::cleanManifest('addon', $decoded)[0];
                 if (empty($decoded['name']) || ! is_string($decoded['name'])) {
                     $errors[] = 'addon.json must declare a string "name".';
                 }
@@ -541,8 +583,15 @@ class ExtensionSecurityScanner
      */
     public static function zeroJsErrors(string $relative, string $html): array
     {
-        $html = self::zeroJsView($html);
+        // As the engine does: comments vanish before anything else is read.
+        $source = preg_replace('/\{\{!.*?\}\}/s', '', $html) ?? $html;
         $errors = [];
+        // The engine prints the text before an inner tag as it is, so "{{ <script>{{#if x}}" would hide the script here.
+        if (preg_match('/\{\{(?:(?!\}\}).)*?\{\{/s', $source) !== 0) {
+            $errors[] = "{$relative}: A {{ tag is not closed before the next one starts.";
+        }
+        // Checked as written and as rendered: either one alone can be tricked.
+        $html = $source."\n".self::zeroJsView($source);
         if (preg_match('/<\s*script\b/i', $html)) {
             $errors[] = "{$relative}: <script> tags are forbidden here (Zero-JS Sandbox).";
         }
@@ -563,7 +612,7 @@ class ExtensionSecurityScanner
     }
 
     /**
-     * The template as the browser could end up seeing it: template comments vanish and any
+     * The template as the browser could end up seeing it: any
      * {{ value }} may render empty, so "<{{! x }}script>" or "o{{ x }}nerror" must be checked
      * as "<script>" and "onerror".
      */
@@ -585,9 +634,11 @@ class ExtensionSecurityScanner
         }
 
         if ($ext === 'json') {
-            json_decode($content, true);
+            $decoded = json_decode($content, true);
             if (json_last_error() !== JSON_ERROR_NONE) {
                 $errors[] = "{$relative}: Invalid JSON — ".json_last_error_msg();
+            } elseif ($relative === $kind.'.json' && is_array($decoded)) {
+                array_push($errors, ...self::cleanManifest($kind, $decoded)[1]);
             }
         }
 

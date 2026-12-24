@@ -14,6 +14,7 @@
         @csrf
         @if($isEdit)
             @method('PUT')
+            <input type="hidden" name="edit_version" value="{{ $product->formEditVersion($errors) }}">
         @endif
 
         <div class="form-layout-sidebar">

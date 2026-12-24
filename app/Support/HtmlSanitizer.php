@@ -165,6 +165,17 @@ class HtmlSanitizer
     }
 
     /**
+     * What a visitor typed in a form, kept as typed ("under <RM500", line breaks). It is not safe HTML:
+     * always escape it when shown. Only control characters and broken text encoding are removed.
+     */
+    public static function visitorText(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", mb_scrub($text, 'UTF-8'));
+
+        return trim(preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/', '', $text) ?? '');
+    }
+
+    /**
      * Allowlist for link targets (href / redirects): #anchors, same-site /paths,
      * http(s), mailto: and tel:. Anything else, including javascript: hidden behind
      * tabs or control characters and protocol-relative //host or /\host, returns ''.

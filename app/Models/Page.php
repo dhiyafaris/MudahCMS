@@ -168,6 +168,8 @@ class Page extends Model
             'nav_order' => $this->nav_order,
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,
+            'hide_header' => $this->hide_header,
+            'hide_footer' => $this->hide_footer,
         ];
     }
 }

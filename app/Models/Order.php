@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Cms;
 use App\Support\Shop\StockKeeper;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -36,6 +37,12 @@ class Order extends Model
     /** Default hours an unpaid, unconfirmed order keeps its stock before it is cancelled. */
     public const HOLD_HOURS_DEFAULT = 48;
 
+    /** Open, unpaid orders one visitor may have at a time while they hold counted stock. */
+    public const MAX_OPEN_HOLDS = 10;
+
+    /** Without a cron job, page views look for expired holds at most this often. */
+    private const HOLD_CHECK_SECONDS = 600;
+
     protected $fillable = [
         'order_number',
         'customer_name',
@@ -53,6 +60,7 @@ class Order extends Model
         'payment_reference',
         'paid_at',
         'checkout_key',
+        'placed_by',
     ];
 
     protected function casts(): array
@@ -119,6 +127,31 @@ class Order extends Model
         } while (static::query()->where('order_number', $number)->exists());
 
         return $number;
+    }
+
+    /**
+     * Whether this visitor already holds stock with as many open, unpaid orders as allowed. Call it
+     * inside the checkout transaction after stock was taken: the write lock keeps two orders sent at
+     * the same moment from both passing.
+     */
+    public static function tooManyHolds(string $placedBy): bool
+    {
+        return self::query()
+            ->where('placed_by', $placedBy)
+            ->where('order_status', self::STATUS_NEW)
+            ->whereIn('payment_status', [self::PAYMENT_UNPAID, self::PAYMENT_PENDING])
+            ->count() >= self::MAX_OPEN_HOLDS;
+    }
+
+    /** For page views: the look itself is only worth doing now and then, and never breaks the page. */
+    public static function releaseExpiredHoldsIfDue(): void
+    {
+        rescue(function (): void {
+            // Read first: adding a cache entry writes to the database, too much for every page view.
+            if (Cms::moduleEnabled('shop') && ! Cache::has('mudah-holds-checked') && Cache::add('mudah-holds-checked', 1, self::HOLD_CHECK_SECONDS)) {
+                self::releaseExpiredHolds();
+            }
+        });
     }
 
     /**

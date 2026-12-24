@@ -75,6 +75,7 @@ return [
     ],
 
     'common' => [
+        'edit_clash_no_history' => 'Orang lain telah menyimpan kandungan ini semasa anda membukanya. Apa yang anda taip masih ada di sini, tetapi belum disimpan. Klik Simpan sekali lagi untuk menggantikan versi mereka, atau muat semula halaman untuk melihatnya.',
         'edit_clash' => 'Orang lain telah menyimpan kandungan ini semasa anda membukanya. Apa yang anda taip masih ada di sini, tetapi belum disimpan. Klik Simpan sekali lagi untuk menggantikan versi mereka (versi mereka kekal dalam sejarah versi), atau muat semula halaman untuk melihatnya.',
         'eg' => 'cth. :example',
         'name' => 'Nama',
@@ -230,6 +231,7 @@ return [
         'field_title' => 'Tajuk Halaman',
         'field_slug' => 'Slug URL Halaman',
         'field_slug_help' => 'Contoh: "mengenai-kami" boleh diakses di /mengenai-kami',
+        'body_in_builder' => 'Halaman ini dibina daripada bahagian. Edit teks dan gambarnya dalam Pembina Halaman Visual.',
         'field_body' => 'Kandungan Halaman',
         'field_featured_image' => 'Gambar Banner / Utama',
         'field_status' => 'Status Halaman',
@@ -578,7 +580,6 @@ return [
         'ui_preview' => 'Pratonton',
         'ui_you_have_unsaved_changes_switch_page_anyway' => 'Anda ada perubahan yang belum disimpan. Tukar halaman juga?',
         'ui_failed' => 'Gagal',
-        'ui_blueprint_loaded_click_save_to_publish' => 'Pelan asas dimuatkan! Klik Simpan untuk menerbitkan.',
         'ui_could_not_load_blueprint' => 'Pelan asas tidak dapat dimuatkan.',
         'ui_save_failed' => 'Gagal menyimpan',
         'ui_saved' => 'Disimpan!',
@@ -722,6 +723,8 @@ return [
         'pick_link' => 'Pilih Halaman atau Seksyen...',
         'blueprints_heading' => 'Blueprint Permulaan',
         'blueprints_help' => 'Muatkan susunan seksyen siap guna dalam satu klik, kemudian ubah suai sesuka hati.',
+        'blueprint_loaded' => 'Bahagian permulaan dimuatkan. Klik Simpan untuk mengekalkannya.',
+        'blueprint_loaded_samples' => 'Bahagian permulaan dimuatkan. Klik Simpan untuk mengekalkannya; item contoh juga ditambah pada masa itu.',
         'load_blueprint' => 'Muatkan seksyen contoh',
         'blueprint_blank' => 'Halaman Kosong (Tajuk + Teks Berformat)',
         'page_chrome_heading' => 'Paparan Header & Footer',
@@ -795,6 +798,8 @@ return [
     ],
 
     'studio' => [
+        'busy' => 'Orang lain sedang menyimpan tema atau add-on ini. Tunggu beberapa saat, kemudian cuba lagi.',
+        'file_save_failed' => 'Fail tidak dapat disimpan, jadi fail lama masih digunakan. Semak ruang cakera hosting dan kebenaran folder anda, kemudian cuba lagi.',
         'install_failed' => 'Tidak semua fail dapat disimpan, jadi tiada apa-apa yang dipasang. Semak ruang cakera hosting dan kebenaran folder anda, kemudian cuba lagi.',
         'file_not_editable' => 'Fail itu tidak boleh disunting di sini.',
         'check_layout_content' => ':file tidak memaparkan :shows, jadi setiap halaman laman web kosong.',
@@ -981,6 +986,7 @@ return [
     ],
 
     'revisions' => [
+        'label_addon_file' => 'Add-on :slug — :file',
         'label_theme_file' => 'Tema :slug — :file',
         'filter_block' => 'Blok Inline',
         'filter_post' => 'Berita & Blog',
@@ -1273,6 +1279,8 @@ return [
         'status' => 'Status Pesanan',
         'updated' => 'Status pesanan dikemas kini.',
         'deleted' => 'Pesanan dipadam.',
+        'changed_meanwhile' => 'Pesanan :number telah berubah sejak anda membuka halaman ini, jadi tiada apa yang disimpan. Ini keadaannya sekarang.',
+        'reopened_short' => 'Pesanan dibuka semula, tetapi hanya tinggal :left unit ":name" dalam stok. Pastikan anda masih boleh menghantarnya.',
         'empty' => 'Belum ada pesanan pelanggan diterima lagi.',
     ],
 
@@ -1302,6 +1310,7 @@ return [
         'product_unavailable' => 'Satu atau lebih produk dalam bakul tidak tersedia buat masa ini.',
         'order_placed' => 'Pesanan :number telah direkodkan!',
         'checkout_closed' => 'Kedai tidak menerima pesanan buat masa ini. Sila hubungi kami terus.',
+        'too_many_open_orders' => 'Anda sudah ada beberapa pesanan yang belum dibayar. Sila bayar salah satu atau hubungi kami sebelum membuat pesanan baharu.',
         'not_enough_stock' => 'Hanya tinggal :left unit ":name" dalam stok. Sila kurangkan kuantiti.',
         'send_whatsapp' => 'Hantar pesanan saya melalui WhatsApp',
         'transfer_hint' => 'Pindahkan jumlah bayaran, kemudian hantar nombor pesanan dan resit kepada kami.',
@@ -1521,6 +1530,8 @@ return [
         'telegram_chat_id' => 'Telegram Chat ID',
         'test_telegram_btn' => 'Hantar Ujian Telegram',
         'save_before_test' => 'Pastikan anda klik Simpan Perubahan dahulu sebelum menekan butang ujian.',
+        'still_used_for_2fa' => 'Akaun ini menerima kod log masuk melalui saluran ini dan tidak akan dapat log masuk lagi: :accounts. Minta mereka tukar kaedah 2FA di Profil Saya dahulu.',
+        'reset_needs_site_address' => '"Lupa kata laluan?" dimatikan kerana alamat laman belum disimpan. Tambah baris ini dalam fail .env anda: :line',
         'err_email_off' => 'Notifikasi emel sedang ditutup. Pilih cPanel Auto Mail atau SMTP Tersuai dan klik Simpan dahulu.',
         'err_email_missing_to' => 'Sila masukkan Emel Penerima (atau Emel Hubungi Laman) dan simpan dahulu.',
         'err_smtp_missing_host' => 'Sila masukkan Hos SMTP dan simpan sebelum menghantar emel ujian.',
@@ -1551,6 +1562,7 @@ return [
         'form_retention_months' => ':months bulan',
         'form_retention_help' => 'Untuk peraturan data peribadi (PDPA): mesej lama dalam Peti Borang dipadam secara automatik, disemak sekali sehari. Pesanan kedai tidak akan dipadam.',
 
+        'password_check_locked' => 'Terlalu banyak kata laluan salah. Cuba lagi dalam :minutes minit.',
         'login_locked' => 'Terlalu banyak cubaan gagal. Log masuk disekat sementara selama :minutes minit.',
         'challenge_expired' => 'Sesi pengesahan 2FA anda telah tamat tempoh. Sila log masuk semula.',
         'invalid_2fa_code' => 'Kod pengesahan tidak sah atau telah tamat tempoh. Sila cuba lagi.',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\NotificationService;
+use App\Support\Security\PasswordCheck;
 use App\Support\Security\SecurityService;
 use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
@@ -197,13 +198,10 @@ class TwoFactorController extends Controller
      */
     private function requireCurrentPassword(Request $request): ?RedirectResponse
     {
-        $password = (string) $request->input('current_password', '');
-        if ($password !== '' && Hash::check($password, (string) $request->user()->password)) {
-            return null;
-        }
+        $error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''));
 
-        return redirect()->to(route('admin.profile.edit').'#security-2fa')
-            ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        return $error === null ? null : redirect()->to(route('admin.profile.edit').'#security-2fa')
+            ->withErrors(['current_password' => $error]);
     }
 
     public function cancelSetup(Request $request): RedirectResponse

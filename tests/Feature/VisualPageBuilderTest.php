@@ -337,7 +337,7 @@ class VisualPageBuilderTest extends TestCase
             ->assertOk()
             ->assertDontSee('footer-admin-link', false);
 
-        // Disable shop & gallery modules, then load ecommerce & gallery blueprints -> auto-enables them
+        // Disable shop & gallery modules, then load blueprints -> only saving their sections turns them on
         Cms::setSetting('module_shop', '0', 'modules');
         Cms::setSetting('module_gallery', '0', 'modules');
         Cms::flushMemoryCache();
@@ -345,18 +345,20 @@ class VisualPageBuilderTest extends TestCase
         $this->actingAs($admin)->get('/admin/builder');
         $homePage = Page::where('is_home', true)->firstOrFail();
 
-        $this->actingAs($admin)
-            ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => 'ecommerce'])
-            ->assertOk()
-            ->assertJsonPath('hide_header', false);
-        Cms::flushMemoryCache();
-        $this->assertTrue(Cms::moduleEnabled('shop'));
+        foreach (['ecommerce' => 'shop', 'gallery' => 'gallery'] as $blueprint => $module) {
+            $loaded = $this->actingAs($admin)
+                ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => $blueprint])
+                ->assertOk()
+                ->assertJsonPath('hide_header', false);
+            Cms::flushMemoryCache();
+            $this->assertFalse(Cms::moduleEnabled($module));
 
-        $this->actingAs($admin)
-            ->postJson(route('admin.builder.blueprint', $homePage), ['blueprint' => 'gallery'])
-            ->assertOk();
-        Cms::flushMemoryCache();
-        $this->assertTrue(Cms::moduleEnabled('gallery'));
+            $this->actingAs($admin)
+                ->putJson(route('admin.builder.save', $homePage), ['title' => 'Home', 'status' => Page::STATUS_PUBLISHED, 'sections' => $loaded->json('sections')])
+                ->assertOk();
+            Cms::flushMemoryCache();
+            $this->assertTrue(Cms::moduleEnabled($module));
+        }
 
         // Link-in-Bio blueprint recommends hiding header & footer, and saving persists it
         $bioRes = $this->actingAs($admin)

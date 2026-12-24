@@ -72,11 +72,33 @@ final class BuilderPolicy
         }
     }
 
-    /** Sample products, gallery items and posts are only added when a Super Admin picks a blueprint. */
-    public static function seedSampleDataFor(?User $user, string $blueprint): void
+    /**
+     * Sample products, gallery items and posts for a starter blueprint. Visitors see them at once, so
+     * they wait until a Super Admin saves a page that still has the blueprint's product, gallery,
+     * link or news section.
+     *
+     * @param  list<array<string, mixed>>  $savedSections
+     */
+    public static function seedSampleDataFor(?User $user, string $blueprint, array $savedSections): void
     {
-        if ($user?->isSuperAdmin() && SiteMode::exists($blueprint)) {
+        if (self::addsSampleData($user, $blueprint)
+            && array_intersect(self::moduleSections(SectionCatalog::blueprint($blueprint)), self::moduleSections($savedSections)) !== []) {
             SiteMode::seedSampleDataForMode($blueprint);
         }
+    }
+
+    public static function addsSampleData(?User $user, string $blueprint): bool
+    {
+        return (bool) $user?->isSuperAdmin() && SiteMode::exists($blueprint)
+            && self::moduleSections(SectionCatalog::blueprint($blueprint)) !== [];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $sections
+     * @return list<string>
+     */
+    private static function moduleSections(array $sections): array
+    {
+        return array_values(array_intersect(array_column($sections, 'type'), array_keys(self::MODULE_FOR_SECTION)));
     }
 }

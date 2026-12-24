@@ -9,10 +9,12 @@ use App\Support\Cms;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
+use App\Support\SettingsVersion;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 
@@ -47,45 +49,54 @@ class ThemeStudioController extends Controller
     public function updateTokens(Request $request): RedirectResponse
     {
         $activeSlug = Cms::activeTheme();
-        $this->keepDesignVersion($request, $activeSlug, 'label_design_tokens');
+        $saved = DB::transaction(function () use ($request, $activeSlug): bool {
+            if (SettingsVersion::changedSinceOpened(SettingsVersion::DESIGN, $request)) {
+                return false;
+            }
+            $this->keepDesignVersion($request, $activeSlug, 'label_design_tokens');
 
-        ThemeManager::saveTokens($activeSlug, $request->input('tokens', []));
+            ThemeManager::saveTokens($activeSlug, $request->input('tokens', []));
 
-        if ($request->has('typo_layout_present')) {
-            ThemeManager::saveTypographyAndLayout($request->only([
-                'heading_font',
-                'heading_font_custom',
-                'body_font',
-                'body_font_custom',
-                'page_align',
-                'container_width',
-                'header_style',
-                'card_style',
-                'button_style',
-            ]));
-        }
+            if ($request->has('typo_layout_present')) {
+                ThemeManager::saveTypographyAndLayout($request->only([
+                    'heading_font',
+                    'heading_font_custom',
+                    'body_font',
+                    'body_font_custom',
+                    'page_align',
+                    'container_width',
+                    'header_style',
+                    'card_style',
+                    'button_style',
+                ]));
+            }
 
-        if ($request->has('footer_config_present')) {
-            ThemeManager::saveFooterConfig([
-                'logo_mode' => $request->input('footer_logo_mode', 'none'),
-                'logo_url' => $request->input('footer_logo_url', ''),
-                'logo_height' => $request->input('footer_logo_height', 32),
-                'description' => $request->input('footer_description', ''),
-                'copyright' => $request->input('footer_copyright', ''),
-                'link_labels' => $request->input('footer_link_labels', []),
-                'link_urls' => $request->input('footer_link_urls', []),
-                'link_new_tabs' => $request->input('footer_link_new_tabs', []),
-                'show_auto_nav' => $request->boolean('footer_show_auto_nav'),
-                'show_contact' => $request->boolean('footer_show_contact'),
-                'show_socials' => $request->boolean('footer_show_socials'),
-                'bg_color' => $request->input('footer_bg_color', '#0f172a'),
-                'text_color' => $request->input('footer_text_color', '#cbd5e1'),
-                'size' => $request->input('footer_size', 'normal'),
-                'align' => $request->input('footer_align', 'left'),
-            ]);
-        }
+            if ($request->has('footer_config_present')) {
+                ThemeManager::saveFooterConfig([
+                    'logo_mode' => $request->input('footer_logo_mode', 'none'),
+                    'logo_url' => $request->input('footer_logo_url', ''),
+                    'logo_height' => $request->input('footer_logo_height', 32),
+                    'description' => $request->input('footer_description', ''),
+                    'copyright' => $request->input('footer_copyright', ''),
+                    'link_labels' => $request->input('footer_link_labels', []),
+                    'link_urls' => $request->input('footer_link_urls', []),
+                    'link_new_tabs' => $request->input('footer_link_new_tabs', []),
+                    'show_auto_nav' => $request->boolean('footer_show_auto_nav'),
+                    'show_contact' => $request->boolean('footer_show_contact'),
+                    'show_socials' => $request->boolean('footer_show_socials'),
+                    'bg_color' => $request->input('footer_bg_color', '#0f172a'),
+                    'text_color' => $request->input('footer_text_color', '#cbd5e1'),
+                    'size' => $request->input('footer_size', 'normal'),
+                    'align' => $request->input('footer_align', 'left'),
+                ]);
+            }
 
+            return true;
+        }, 3);
         Cms::flushMemoryCache();
+        if (! $saved) {
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
+        }
 
         return redirect()
             ->route('admin.design.customize')
@@ -288,6 +299,7 @@ class ThemeStudioController extends Controller
         }
 
         $fullPath = $theme['path'].'/'.$relFile;
+        $lock = ExtensionReplacer::lock('theme', $slug);
         $previous = File::isFile($fullPath) ? (string) File::get($fullPath) : '';
 
         if ($previous !== $validated['content']) {
@@ -305,7 +317,7 @@ class ThemeStudioController extends Controller
             );
         }
 
-        File::put($fullPath, $validated['content']);
+        ExtensionReplacer::putFile($fullPath, $validated['content']);
 
         if (str_starts_with($relFile, 'assets/')) {
             ThemeManager::syncAssetsToPublic($slug);

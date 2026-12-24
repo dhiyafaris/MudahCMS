@@ -60,7 +60,8 @@
             note.setAttribute('role', 'alert');
             note.textContent = names.map((n) => errors[n]).filter(Boolean).join(' ');
             if (note.textContent !== '') sent.appendChild(note);
-            sent.scrollIntoView({ block: 'center' });
+            // To the message, not the middle of the form: Settings and Design are many screens long.
+            (note.isConnected ? note : sent).scrollIntoView({ block: 'center' });
         }
         if (first && typeof first.focus === 'function') first.focus({ preventScroll: true });
     })();

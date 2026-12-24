@@ -707,7 +707,7 @@ class Cms
      * Build a link that leaves the site (an email or Telegram message) from the site address saved
      * at install (APP_URL), not from the request's Host header: a forged Host must not turn a
      * receipt or an alert into a link to another site. Falls back to the request when APP_URL is
-     * still a placeholder.
+     * still a placeholder (password reset links are not sent then: see passwordResetAvailable()).
      *
      * @template T
      *
@@ -716,9 +716,8 @@ class Cms
      */
     public static function siteLink(callable $build): mixed
     {
-        $root = rtrim((string) config('app.url'), '/');
-        $host = strtolower((string) parse_url($root, PHP_URL_HOST));
-        if ($host === '' || in_array($host, ['localhost', '127.0.0.1', 'yourdomain.com'], true)) {
+        $root = self::siteAddress();
+        if ($root === null) {
             return $build();
         }
 
@@ -730,6 +729,15 @@ class Cms
             URL::forceRootUrl(null);
             URL::forceScheme(null);
         }
+    }
+
+    /** The site address saved in .env (APP_URL), or null while it is still a placeholder. */
+    public static function siteAddress(): ?string
+    {
+        $root = rtrim((string) config('app.url'), '/');
+        $host = strtolower((string) parse_url($root, PHP_URL_HOST));
+
+        return $host === '' || in_array($host, ['localhost', '127.0.0.1', 'yourdomain.com'], true) ? null : $root;
     }
 
     /** The time zone the owner works in. Dates are stored in UTC and shown/entered in this one. */

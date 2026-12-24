@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -82,6 +83,38 @@ class ExtensionReplacer
         }
     }
 
+    /**
+     * One change at a time per theme or add-on. Keep the result in a variable: the lock ends when the
+     * function that holds it returns, or the request dies. Waits a little for the other change first.
+     *
+     * @return resource
+     */
+    public static function lock(string $kind, string $slug, int $waitSeconds = 10)
+    {
+        $dir = storage_path('app/private/extension-locks');
+        File::ensureDirectoryExists($dir);
+        $handle = fopen($dir.'/'.sha1($kind.'/'.$slug).'.lock', 'c');
+        $until = microtime(true) + $waitSeconds;
+        while (! flock($handle, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) >= $until) {
+                throw ValidationException::withMessages(['file' => __('cms.studio.busy')]);
+            }
+            usleep(100_000);
+        }
+
+        return $handle;
+    }
+
+    /** The whole file or nothing: written next to the old one, which it replaces only when complete. */
+    public static function putFile(string $path, string $content): void
+    {
+        $new = $path.'.new';
+        if (@file_put_contents($new, $content) !== strlen($content) || ! @rename($new, $path)) {
+            File::delete($new);
+            throw ValidationException::withMessages(['file' => __('cms.studio.file_save_failed')]);
+        }
+    }
+
     private static function backupPath(string $kind, string $slug): string
     {
         return storage_path("app/private/extension-backups/{$kind}/{$slug}");
@@ -133,6 +166,7 @@ class ExtensionReplacer
         if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
             throw new RuntimeException(__('cms.studio.built_in_read_only'));
         }
+        $lock = self::lock($kind, $slug);
         $live = self::livePath($kind, $slug);
         $backup = self::backupPath($kind, $slug);
 
@@ -182,6 +216,7 @@ class ExtensionReplacer
         if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
             throw new RuntimeException(__('cms.studio.built_in_read_only'));
         }
+        $lock = self::lock($kind, $slug);
         $backup = self::backupPath($kind, $slug);
         if (! File::isDirectory($backup)) {
             throw new RuntimeException(__('cms.studio.restore_none'));
@@ -223,7 +258,7 @@ class ExtensionReplacer
     {
         $manifest = json_decode((string) @file_get_contents($dir.'/'.($kind === 'theme' ? 'theme.json' : 'addon.json')), true);
 
-        return is_array($manifest) ? (string) ($manifest['version'] ?? '') : '';
+        return is_scalar($manifest['version'] ?? null) ? (string) $manifest['version'] : '';
     }
 
     private static function isVersion(string $version): bool

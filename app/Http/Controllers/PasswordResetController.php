@@ -23,14 +23,14 @@ class PasswordResetController extends Controller
 {
     public function showRequest(): View
     {
-        abort_unless(NotificationService::emailEnabled(), 404);
+        abort_unless(NotificationService::passwordResetAvailable(), 404);
 
         return view('admin.auth.forgot-password');
     }
 
     public function sendLink(Request $request): RedirectResponse
     {
-        abort_unless(NotificationService::emailEnabled(), 404);
+        abort_unless(NotificationService::passwordResetAvailable(), 404);
 
         $email = strtolower(trim((string) $request->validate(['email' => ['required', 'email', 'max:150']])['email']));
         $user = User::query()->where('email', $email)->first();
@@ -54,7 +54,7 @@ class PasswordResetController extends Controller
 
         return view('admin.auth.reset-password', [
             'token' => $token,
-            'email' => (string) $request->query('email', ''),
+            'email' => cms_query('email'),
         ]);
     }
 

@@ -41,8 +41,14 @@
                         </div>
 
                         <div class="form-group" style="margin-bottom:0;">
-                            <label class="form-label" for="body">{{ __('cms.pages.field_body') }}</label>
-                            <textarea id="body" name="body" data-wysiwyg class="form-textarea">{{ old('body', $page->body) }}</textarea>
+                            @if($isEdit && $page->hasSections())
+                                <span class="form-label">{{ __('cms.pages.field_body') }}</span>
+                                <p class="form-help">{{ __('cms.pages.body_in_builder') }}</p>
+                                <a href="{{ route('admin.builder.edit', $page) }}" class="btn btn-secondary btn-sm">{!! cms_icon('edit', 14) !!} {{ __('cms.builder.open_builder_btn') }}</a>
+                            @else
+                                <label class="form-label" for="body">{{ __('cms.pages.field_body') }}</label>
+                                <textarea id="body" name="body" data-wysiwyg class="form-textarea">{{ old('body', $page->body) }}</textarea>
+                            @endif
                         </div>
                     </div>
                 </div>

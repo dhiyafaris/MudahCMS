@@ -66,7 +66,7 @@
             </button>
         </form>
 
-        @if(\App\Support\NotificationService::emailEnabled())
+        @if(\App\Support\NotificationService::passwordResetAvailable())
             <div style="margin-top:14px;text-align:center;">
                 <a href="{{ route('password.request') }}">{{ __('cms.auth.forgot_link') }}</a>
             </div>

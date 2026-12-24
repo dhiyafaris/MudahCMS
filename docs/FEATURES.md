@@ -52,7 +52,7 @@ Jump to language / Pilih bahasa:
 - **Brute-Force Protection:** 5 failed logins trigger a 15-minute lockout + instant Email & Telegram alert + Security Audit Log entry. A browser that has signed in before can still sign in during a lockout, so strangers can't lock the owner out.
 - **Custom Admin URL:** Change `/admin` (and `/login`) to any private path (returns `404` on `/admin`). Emergency recovery: `MUDAH_ADMIN_PATH=admin` in `.env`, `php artisan cms:reset-admin-path`, or `php artisan cms:reset-2fa user@email.com`.
 - **HTTP Security Headers & Session Control:** Strict nonce-based **Content Security Policy**, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` (on HTTPS), rolling 200-entry Audit Log, a **Signed-in Devices list** (sign out any one), and **Log Out All Other Devices**.
-- **Account Recovery:** **Forgot Password** by email (when site email is on; never skips 2FA), Super Admin **Reset 2FA** for another user (password-confirmed, signs them out everywhere), and `php artisan cms:reset-password user@email.com`.
+- **Account Recovery:** **Forgot Password** by email (when site email is on and the site's address is set as `APP_URL` in `.env`; never skips 2FA), Super Admin **Reset 2FA** for another user (password-confirmed, signs them out everywhere), and `php artisan cms:reset-password user@email.com`.
 
 ### Instant Notifications (Email & Telegram Bot)
 - Triggers on **Contact Form Submissions**, **New Shop Orders**, **Low Stock**, **2FA OTPs**, **Payment Detail Changes**, **New Mudah CMS Versions**, and **Brute-Force Lockouts**. Alerts are sent after the page responds, so visitors never wait.
@@ -107,7 +107,7 @@ Jump to language / Pilih bahasa:
 
 ### Keselamatan Admin, 2FA & Notifikasi Pantas
 - **2FA (Profil Saya → 2FA):** Aplikasi Authenticator (QR SVG PHP tulen 100% tempatan), OTP 6-Digit Emel/Telegram, 8 Kod Pemulihan, serta pilihan Wajib 2FA untuk semua admin.
-- **Pemulihan Akaun & Sesi:** **Lupa Kata Laluan** melalui e-mel (apabila e-mel laman dihidupkan; tidak melangkau 2FA), **Tetap Semula 2FA** pengguna lain oleh Super Admin, `php artisan cms:reset-password emel@anda.com`, **Senarai Peranti Log Masuk** (log keluar mana-mana satu), dan **Content Security Policy** berasaskan nonce.
+- **Pemulihan Akaun & Sesi:** **Lupa Kata Laluan** melalui e-mel (apabila e-mel laman dihidupkan dan alamat laman ditetapkan sebagai `APP_URL` dalam `.env`; tidak melangkau 2FA), **Tetap Semula 2FA** pengguna lain oleh Super Admin, `php artisan cms:reset-password emel@anda.com`, **Senarai Peranti Log Masuk** (log keluar mana-mana satu), dan **Content Security Policy** berasaskan nonce.
 - **Sekatan Brute-Force & URL Admin Tersuai:** 5 cubaan gagal = sekatan 15 minit + amaran Emel/Telegram + Log Audit Keselamatan. Pelayar yang pernah log masuk masih boleh log masuk semasa sekatan, jadi orang luar tidak boleh menyekat pemilik. Reset kecemasan: `MUDAH_ADMIN_PATH=admin` dalam `.env`, `php artisan cms:reset-admin-path`, atau `php artisan cms:reset-2fa emel@anda.com`.
 - **Notifikasi Emel & Bot Telegram:** Untuk Borang Hubungi, Pesanan Kedai Baharu, Stok Rendah, OTP 2FA, Perubahan Butiran Bayaran, Versi Baharu Mudah CMS, dan amaran Brute-Force. Amaran dihantar selepas halaman menjawab, jadi pelawat tidak menunggu. Menyokong **cPanel Auto Mail** (tanpa setting SMTP), **SMTP Tersuai**, dan **Bot Telegram** (`@BotFather`) dengan butang ujian & simpanan tersulit.
 

@@ -2,13 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Order;
 use App\Support\Update\NewVersionAlert;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Lets an ordinary page view start the daily check, since many sites have no cron job. */
-class CheckForNewVersion
+/** Lets ordinary page views start small timed jobs, since many sites have no cron job. */
+class RunDueChores
 {
     public function handle(Request $request, Closure $next): Response
     {
@@ -20,6 +21,7 @@ class CheckForNewVersion
     {
         if ($request->isMethod('GET') && $response->getStatusCode() === 200) {
             NewVersionAlert::runIfDue();
+            Order::releaseExpiredHoldsIfDue();
         }
     }
 }

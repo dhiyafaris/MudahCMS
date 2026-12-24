@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\TrustConfiguredProxies;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\Cms;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Handles Basic E-Commerce Cart Checkout with strict server-side price calculation.
@@ -54,11 +56,12 @@ class ShopCheckoutController extends Controller
         }
 
         $key = Schema::hasColumn('orders', 'checkout_key') ? ($validated['checkout_key'] ?? null) : null;
+        $placedBy = Schema::hasColumn('orders', 'placed_by') ? $this->visitorKey((string) $request->ip()) : null;
 
         try {
             // Two buyers at the same moment can make SQLite report "database is locked"; retry.
             Order::releaseExpiredHolds();
-            $order = DB::transaction(fn () => self::placedWith($key) ?? $this->placeOrder($quantities, $validated, $key), 3);
+            $order = DB::transaction(fn () => self::placedWith($key) ?? $this->placeOrder($quantities, $validated, $key, $placedBy), 3);
         } catch (CheckoutRefused $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
         } catch (UniqueConstraintViolationException $e) {
@@ -87,12 +90,26 @@ class ShopCheckoutController extends Controller
     }
 
     /**
+     * Tells visitors apart without storing their address. Null when the address is a proxy's own
+     * (Cloudflare without TRUSTED_PROXIES in .env): every buyer shares it, so counting orders by it
+     * would turn real customers away.
+     */
+    private function visitorKey(string $ip): ?string
+    {
+        if ($ip === '' || IpUtils::isPrivateIp($ip) || IpUtils::checkIp($ip, TrustConfiguredProxies::CLOUDFLARE_RANGES)) {
+            return null;
+        }
+
+        return hash_hmac('sha256', 'order|'.$ip, (string) config('app.key'));
+    }
+
+    /**
      * Prices come from the database, never the browser. Runs in a transaction: a refusal rolls back any stock taken.
      *
      * @param  array<int, int>  $quantities  product id => quantity
      * @param  array<string, mixed>  $validated
      */
-    private function placeOrder(array $quantities, array $validated, ?string $key): Order
+    private function placeOrder(array $quantities, array $validated, ?string $key, ?string $placedBy): Order
     {
         $products = Product::query()
             ->whereIn('id', array_keys($quantities))
@@ -130,6 +147,12 @@ class ShopCheckoutController extends Controller
             throw new CheckoutRefused(__('cms.shop.not_enough_stock', ['name' => $short->name, 'left' => (int) $short->stock_qty]));
         }
 
+        // Only orders that take counted stock can block other buyers.
+        $placedBy = in_array(true, array_column($lineItems, 'stock'), true) ? $placedBy : null;
+        if ($placedBy !== null && Order::tooManyHolds($placedBy)) {
+            throw new CheckoutRefused(__('cms.shop.too_many_open_orders'));
+        }
+
         return Order::create([
             'order_number' => Order::generateOrderNumber(),
             'customer_name' => trim($validated['customer_name']),
@@ -147,7 +170,7 @@ class ShopCheckoutController extends Controller
                 ? Order::PAYMENT_PENDING
                 : Order::PAYMENT_UNPAID,
             'order_status' => Order::STATUS_NEW,
-        ] + ($key === null ? [] : ['checkout_key' => $key]));
+        ] + ($key === null ? [] : ['checkout_key' => $key]) + ($placedBy === null ? [] : ['placed_by' => $placedBy]));
     }
 
     /**

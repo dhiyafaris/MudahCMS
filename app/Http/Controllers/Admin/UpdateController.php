@@ -6,13 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Backup\FullBackup;
 use App\Support\Cms;
+use App\Support\Security\PasswordCheck;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -29,9 +29,8 @@ class UpdateController extends Controller
     /** Sends a full backup ZIP. Downloading one is what unlocks the Update button for 30 minutes. */
     public function fullBackup(Request $request, Updater $updater): BinaryFileResponse|RedirectResponse
     {
-        if (! $this->passwordOk($request)) {
-            return redirect()->to(route('admin.system.index').'#updates')
-                ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        if ($error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''))) {
+            return redirect()->to(route('admin.system.index').'#updates')->withErrors(['current_password' => $error]);
         }
 
         try {
@@ -58,8 +57,8 @@ class UpdateController extends Controller
 
     public function start(Request $request, Updater $updater): JsonResponse
     {
-        if (! $this->passwordOk($request)) {
-            return response()->json(['error' => __('cms.auth.invalid_credentials')], 422);
+        if ($error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''))) {
+            return response()->json(['error' => $error], 422);
         }
         if (! $request->boolean('backup_saved')) {
             return response()->json(['error' => __('cms.update.tick_backup')], 422);
@@ -104,9 +103,8 @@ class UpdateController extends Controller
 
     public function undo(Request $request, Updater $updater): RedirectResponse
     {
-        if (! $this->passwordOk($request)) {
-            return redirect()->to(route('admin.system.index').'#updates')
-                ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        if ($error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''))) {
+            return redirect()->to(route('admin.system.index').'#updates')->withErrors(['current_password' => $error]);
         }
 
         // The database put back may not know this sign-in. Saved as a new one, the owner stays signed in
@@ -161,12 +159,5 @@ class UpdateController extends Controller
         }
 
         return $response;
-    }
-
-    private function passwordOk(Request $request): bool
-    {
-        $password = (string) $request->input('current_password', '');
-
-        return $password !== '' && Hash::check($password, (string) $request->user()->password);
     }
 }

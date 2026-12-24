@@ -52,6 +52,7 @@
     <form method="POST" action="{{ route('admin.design.update') }}" data-save-bar>
         @csrf
         @method('PUT')
+        <input type="hidden" name="edit_version" value="{{ \App\Support\SettingsVersion::forForm('design', $errors) }}">
         <input type="hidden" name="typo_layout_present" value="1">
 
         @if(!empty($theme['tokens_schema']))
@@ -255,10 +256,16 @@
             $fTextColor = old('footer_text_color', $fc['text_color'] ?? '#cbd5e1');
             $fSize = old('footer_size', $fc['size'] ?? 'normal');
             $fAlign = old('footer_align', $fc['align'] ?? 'left');
-            $fShowAutoNav = (bool) ($fc['show_auto_nav'] ?? true);
-            $fShowContact = (bool) ($fc['show_contact'] ?? true);
-            $fShowSocials = (bool) ($fc['show_socials'] ?? true);
+            $fShowAutoNav = cms_ticked('footer_show_auto_nav', $fc['show_auto_nav'] ?? true, 'footer_config_present');
+            $fShowContact = cms_ticked('footer_show_contact', $fc['show_contact'] ?? true, 'footer_config_present');
+            $fShowSocials = cms_ticked('footer_show_socials', $fc['show_socials'] ?? true, 'footer_config_present');
             $fLinks = is_array($fc['links'] ?? null) ? $fc['links'] : [];
+            if (is_array(old('footer_link_labels'))) {
+                $fLinks = [];
+                foreach (old('footer_link_labels') as $i => $oldLabel) {
+                    $fLinks[$i] = ['label' => (string) $oldLabel, 'url' => (string) old('footer_link_urls.'.$i), 'new_tab' => (bool) old('footer_link_new_tabs.'.$i)];
+                }
+            }
         @endphp
 
         <div class="card" id="footer-customizer">

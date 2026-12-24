@@ -49,8 +49,8 @@ class FrontController extends Controller
             }
         }
 
-        $categoryFilter = trim((string) $request->query('category', ''));
-        $searchQuery = trim((string) $request->query('q', ''));
+        $categoryFilter = cms_query('category');
+        $searchQuery = cms_query('q');
 
         // Only load what the enabled modules can show.
         $modules = Cms::enabledModules();
@@ -215,8 +215,8 @@ class FrontController extends Controller
     {
         abort_unless(Cms::moduleEnabled('blog') || Cms::canInlineEdit(), 404);
 
-        $categoryFilter = trim((string) $request->query('category', ''));
-        $searchQuery = trim((string) $request->query('q', ''));
+        $categoryFilter = cms_query('category');
+        $searchQuery = cms_query('q');
 
         $paginator = Post::query()
             ->published()

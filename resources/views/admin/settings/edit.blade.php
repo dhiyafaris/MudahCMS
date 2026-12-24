@@ -13,6 +13,7 @@
     <form method="POST" action="{{ route('admin.settings.update') }}" data-save-bar>
         @csrf
         @method('PUT')
+        <input type="hidden" name="edit_version" value="{{ \App\Support\SettingsVersion::forForm('settings', $errors) }}">
 
         <div class="card">
             <div class="card-header">
@@ -323,6 +324,10 @@
                         @php
                             $emailMode = old('notify_email_mode', $notifications['email_mode']);
                         @endphp
+
+                        @if($notifications['email_mode'] !== 'off' && ! \App\Support\NotificationService::passwordResetAvailable())
+                            <div class="alert alert-warning">{{ __('cms.notifications.reset_needs_site_address', ['line' => 'APP_URL='.url('/')]) }}</div>
+                        @endif
 
                         <div class="form-grid">
                             <div class="form-group">

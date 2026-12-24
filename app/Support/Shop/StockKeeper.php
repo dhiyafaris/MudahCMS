@@ -13,53 +13,57 @@ final class StockKeeper
     /**
      * Take each line's quantity from stock. Call inside a transaction: on a short line it stops and
      * returns that product (with its current count), and the caller rolls back the lines already taken.
-     * With $allowShort (an admin re-opening a cancelled order) the count stops at zero instead.
+     * With $allowShort (an admin re-opening a cancelled order) every line is taken, the count stops at
+     * zero, and the first short product is returned.
      *
      * @param  array<int, array<string, mixed>>  $lines  order items_json lines (product_id, qty)
      */
     public static function take(array $lines, bool $allowShort = false): ?Product
     {
+        $short = null;
         foreach (self::quantities($lines) as $productId => $qty) {
             $product = Product::query()->find($productId);
             if (! $product || $product->stock_qty === null) {
                 continue;
             }
 
-            if ($allowShort) {
-                $product->stock_qty = max(0, $product->stock_qty - $qty);
-                $product->save();
-            } else {
-                // One conditional UPDATE, so two buyers can never both take the last item.
-                $taken = Product::query()
-                    ->whereKey($productId)
-                    ->where('stock_qty', '>=', $qty)
-                    ->update(['stock_qty' => DB::raw('stock_qty - '.$qty)]);
+            // One conditional UPDATE, so two buyers can never both take the last item.
+            $taken = Product::query()
+                ->whereKey($productId)
+                ->where('stock_qty', '>=', $qty)
+                ->update(['stock_qty' => DB::raw('stock_qty - '.$qty)]);
 
-                if ($taken === 0) {
-                    return $product->refresh();
+            if ($taken === 0) {
+                $short ??= $product->refresh();
+                if (! $allowShort) {
+                    return $short;
                 }
+                Product::query()->whereKey($productId)->whereNotNull('stock_qty')->update(['stock_qty' => 0]);
             }
 
             Product::query()->whereKey($productId)->where('stock_qty', 0)
                 ->update(['stock_status' => Product::STOCK_OUT_OF_STOCK]);
         }
 
-        return null;
+        return $short;
     }
 
     /**
-     * Put a cancelled order's items back into stock.
+     * Put a cancelled order's items back into stock. A product that had sold out goes back on sale;
+     * one marked "Out of Stock" by hand, with stock still left, stays that way.
      *
      * @param  array<int, array<string, mixed>>  $lines
      */
     public static function giveBack(array $lines): void
     {
         foreach (self::quantities($lines) as $productId => $qty) {
-            Product::query()->whereKey($productId)->whereNotNull('stock_qty')->increment('stock_qty', $qty);
-            Product::query()->whereKey($productId)
+            $soldOut = Product::query()->whereKey($productId)
                 ->where('stock_status', Product::STOCK_OUT_OF_STOCK)
-                ->where('stock_qty', '>', 0)
-                ->update(['stock_status' => Product::STOCK_LOW_STOCK]);
+                ->where('stock_qty', '<=', 0)
+                ->update(['stock_qty' => DB::raw('stock_qty + '.$qty), 'stock_status' => Product::STOCK_LOW_STOCK]);
+            if ($soldOut === 0) {
+                Product::query()->whereKey($productId)->whereNotNull('stock_qty')->increment('stock_qty', $qty);
+            }
             Product::query()->whereKey($productId)
                 ->where('stock_status', Product::STOCK_LOW_STOCK)
                 ->where('stock_qty', '>', Product::lowStockThreshold())

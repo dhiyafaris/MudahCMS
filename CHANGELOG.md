@@ -19,8 +19,31 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - To turn it off, untick **New versions of Mudah CMS** in **Settings > Notifications**. That stops the daily check, the notice and the messages.
 
 **Fixes**
-- One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version.
+- One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version. If your host's default PHP is older than 8.3, the update can still stop and put the old version back. Then update by hand with the ZIP instead, as the [cPanel guide](docs/CPANEL-INSTALL.md) shows.
+- **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
+- **Page Builder:** a new page made from starter sections begins as a draft. Sample products, photos and links are added when you save, not when you load the sections.
+- **Two people editing:** Site Settings, Design & Colors and products now warn you when someone else saved while you had the form open, like pages and posts already did. Two saves at the very same moment are caught too.
+- **Pages:** a page made of sections has a link to the Page Builder in its form, in place of a text box that visitors never saw.
+- **Restoring an older version** of a page or post also empties the fields that were empty back then, and brings back the hidden header and footer.
+- **Shop:** stock held by unpaid orders is freed without a cron job, and one visitor can have at most 10 unpaid orders open.
+- **Shop:** a product you marked **Out of Stock** yourself stays that way when an order is cancelled.
+- **Orders:** if someone changed an order after you opened the list, your older page no longer undoes it. You see a message instead.
+- **Contact form:** messages keep their line breaks and characters like `<`, as in "Budget <RM500".
+- When a long form comes back with a mistake in it, the page scrolls to the message.
+- Web addresses with odd search or category values no longer show an error page.
 - Laravel and other packages are updated to their latest small releases.
+
+**Account safety**
+- A change to your payment details, or to the site's contact email, is also reported to the email address used before the change.
+- **Forgot password** only appears once the site's own address is set in `.env`. Site Settings shows the line to add if it's missing.
+- Five wrong password checks inside the admin lock those checks for 15 minutes, and each one is written to the security log.
+- You can't turn off email or Telegram while someone still gets their login codes that way. The message names the accounts.
+- Sign-in, orders, forms and other actions each have their own limit, so using one no longer blocks another.
+
+**Themes and add-ons**
+- An add-on or theme with a badly written `addon.json` or `theme.json` is refused and can't break the site.
+- Theme and add-on files are saved one at a time and swapped in only when complete, so a full disk can't leave half a file behind. Edits to add-on code now keep the previous version in **Version History**.
+- The safety check for uploaded themes and add-ons is stricter.
 
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
@@ -282,8 +305,31 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Untuk mematikannya, buang tanda pada **Versi baharu Mudah CMS** di **Tetapan > Notifikasi**. Semakan harian, notis dan mesej akan berhenti.
 
 **Pembaikan**
-- Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang ditambah cPanel dalam `.htaccess`, seperti versi PHP pilihan anda.
+- Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang cPanel tambah dalam `.htaccess`, seperti versi PHP pilihan anda. Jika PHP asal hosting anda lebih lama daripada 8.3, kemas kini masih boleh terhenti dan versi lama dipulihkan. Kalau begitu, kemas kini secara manual dengan ZIP seperti dalam [panduan cPanel](docs/CPANEL-INSTALL.md).
+- **Pembina Halaman:** teks yang anda taip semasa simpanan sedang berjalan, atau sejurus selepasnya, tidak lagi hilang.
+- **Pembina Halaman:** halaman baharu daripada bahagian permulaan bermula sebagai draf. Produk, gambar dan pautan contoh ditambah apabila anda menyimpan, bukan semasa bahagian itu dimuatkan.
+- **Dua orang menyunting:** Tetapan Laman, Reka Bentuk & Warna dan produk kini memberi amaran jika orang lain menyimpan semasa borang anda terbuka, seperti halaman dan artikel sebelum ini. Dua simpanan pada saat yang sama juga dikesan.
+- **Halaman:** halaman yang dibina daripada bahagian kini ada pautan ke Pembina Halaman dalam borangnya, menggantikan kotak teks yang tidak pernah dilihat pelawat.
+- **Memulihkan versi lama** halaman atau artikel turut mengosongkan medan yang kosong ketika itu, dan memulihkan tetapan sembunyi header dan footer.
+- **Kedai:** stok yang ditahan oleh pesanan belum bayar dilepaskan tanpa cron job, dan seorang pelawat boleh ada paling banyak 10 pesanan belum bayar.
+- **Kedai:** produk yang anda tandakan **Habis Stok** sendiri kekal begitu apabila pesanan dibatalkan.
+- **Pesanan:** jika orang lain mengubah pesanan selepas anda membuka senarai, halaman lama anda tidak lagi membatalkan perubahan itu. Anda akan nampak mesej.
+- **Borang hubungi:** mesej mengekalkan baris baharu dan aksara seperti `<`, contohnya "Bajet <RM500".
+- Apabila borang panjang dipaparkan semula kerana ada kesilapan, halaman terus menatal ke mesejnya.
+- Alamat web dengan nilai carian atau kategori yang pelik tidak lagi memaparkan halaman ralat.
 - Laravel dan pakej lain dikemas kini kepada keluaran kecil terkini.
+
+**Keselamatan akaun**
+- Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu.
+- **Lupa kata laluan** hanya muncul selepas alamat laman ditetapkan dalam `.env`. Tetapan Laman menunjukkan baris yang perlu ditambah jika tiada.
+- Lima semakan kata laluan yang salah dalam admin menyekat semakan itu selama 15 minit, dan setiap satu direkodkan dalam log keselamatan.
+- Anda tidak boleh mematikan emel atau Telegram selagi ada orang yang menerima kod log masuk melaluinya. Mesej itu menamakan akaun berkenaan.
+- Log masuk, pesanan, borang dan tindakan lain kini ada had masing-masing, jadi menggunakan satu tidak menyekat yang lain.
+
+**Tema dan add-on**
+- Add-on atau tema dengan `addon.json` atau `theme.json` yang salah tulis akan ditolak dan tidak boleh merosakkan laman.
+- Fail tema dan add-on disimpan satu demi satu dan hanya ditukar apabila lengkap, jadi cakera penuh tidak meninggalkan fail separuh siap. Suntingan kod add-on kini menyimpan versi sebelumnya dalam **Sejarah Versi**.
+- Semakan keselamatan untuk tema dan add-on yang dimuat naik lebih ketat.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 

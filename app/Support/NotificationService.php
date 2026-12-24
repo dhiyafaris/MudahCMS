@@ -157,7 +157,8 @@ class NotificationService
             if ($cleanVal === '') {
                 continue;
             }
-            $lines[] = "{$label}: {$cleanVal}";
+            // Later lines are indented, so a message cannot pass itself off as another field.
+            $lines[] = "{$label}: ".str_replace("\n", "\n    ", $cleanVal);
             if ($replyTo === null && filter_var($cleanVal, FILTER_VALIDATE_EMAIL)) {
                 $replyTo = $cleanVal;
             }
@@ -462,6 +463,16 @@ class NotificationService
     }
 
     /**
+     * Reset links need a known site address: taken from the request, a forged Host header would send
+     * the owner a link to someone else's site. On this computer (localhost) there is nobody to fool.
+     */
+    public static function passwordResetAvailable(): bool
+    {
+        return self::emailEnabled()
+            && (Cms::siteAddress() !== null || in_array(request()->getHost(), ['localhost', '127.0.0.1'], true));
+    }
+
+    /**
      * Email a password reset link to the account owner. Failures are logged, never shown,
      * so the page cannot reveal which emails have accounts.
      */
@@ -493,7 +504,7 @@ class NotificationService
     /**
      * Send a non-blocking Security Alert (e.g. Brute-Force Lockout) to Super Admin's Email & Telegram.
      */
-    public static function notifySecurityAlert(string $title, string $details): void
+    public static function notifySecurityAlert(string $title, string $details, array $emailTo = []): void
     {
         $siteTitle = self::siteName();
         $subject = '['.$siteTitle.'] '.__('cms.mail.security_subject', ['title' => $title]);
@@ -506,7 +517,7 @@ class NotificationService
             __('cms.mail.sent_at', ['time' => self::localNow()]),
         ]);
 
-        self::dispatchSafe($subject, $body);
+        self::dispatchSafe($subject, $body, emailTo: $emailTo);
     }
 
     /** The site's own name for subjects and greetings: never the CMS's name on a client's site. */
@@ -520,21 +531,26 @@ class NotificationService
         return Cms::localNow()->format('d M Y, H:i').' ('.Cms::siteTimezone().')';
     }
 
-    private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null): void
+    /** @param  list<string>  $emailTo  instead of the usual recipients */
+    private static function dispatchSafe(string $subject, string $body, ?string $replyTo = null, array $emailTo = []): void
     {
         // Send after the response: a visitor's checkout or form submit never waits on SMTP or Telegram.
-        defer(fn () => self::sendAlertNow($subject, $body, $replyTo));
+        defer(fn () => self::sendAlertNow($subject, $body, $replyTo, $emailTo));
     }
 
-    /** True when at least one channel took the message. */
-    private static function sendAlertNow(string $subject, string $body, ?string $replyTo): bool
+    /**
+     * True when at least one channel took the message.
+     *
+     * @param  list<string>  $emailTo
+     */
+    private static function sendAlertNow(string $subject, string $body, ?string $replyTo, array $emailTo = []): bool
     {
         $cfg = self::configSummary();
         $sent = false;
 
         // 1. Email channel (non-blocking)
         if ($cfg['email_mode'] !== self::EMAIL_MODE_OFF) {
-            $recipients = self::resolveRecipients($cfg);
+            $recipients = $emailTo ?: self::resolveRecipients($cfg);
             if ($recipients !== []) {
                 try {
                     self::sendEmailNow($cfg, $recipients, $subject, $body, $replyTo);
@@ -676,6 +692,12 @@ class NotificationService
         }
 
         return array_values(array_unique($emails));
+    }
+
+    /** @return list<string> */
+    public static function alertRecipients(): array
+    {
+        return self::resolveRecipients(self::configSummary());
     }
 
     private static function decryptSetting(string $key): string

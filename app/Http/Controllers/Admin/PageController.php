@@ -18,8 +18,8 @@ class PageController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = trim((string) $request->query('q', ''));
-        $status = (string) $request->query('status', '');
+        $search = cms_query('q');
+        $status = cms_query('status');
 
         $pages = Page::query()
             ->with('author:id,name')
@@ -126,11 +126,6 @@ class PageController extends Controller
             $request->merge(['slug' => $page->slug]);
         }
         $data = $this->validatePage($request, $page);
-        if ($page->changedSinceOpened($request)) {
-            // The form comes back with what was typed and the new version, so saving again goes through.
-            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
-        }
-
         $data['slug'] = $data['slug'] !== ''
             ? Page::generateUniqueSlug($data['slug'], $page->id)
             : Page::generateUniqueSlug($data['title'], $page->id);
@@ -139,6 +134,10 @@ class PageController extends Controller
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
         $data['show_in_nav'] = $request->boolean('show_in_nav');
         $data['nav_order'] = (int) ($data['nav_order'] ?? 0);
+        if ($page->hasSections()) {
+            // The Page Builder's sections are what visitors see, so the form has no body field to save.
+            unset($data['body']);
+        }
         if ($locked) {
             // The address and menu place are part of the site's structure: they stay as they are.
             $data['slug'] = $page->slug;
@@ -146,16 +145,21 @@ class PageController extends Controller
             $data['nav_order'] = $page->nav_order;
         }
 
-        Revision::record(
-            Revision::TYPE_PAGE,
-            (string) $page->id,
-            __('cms.revisions.label_page', ['title' => $page->title]),
-            $page->revisionPayload(),
-            $request->user()?->id,
-            (int) config('cms.max_revisions', 20)
-        );
-
-        $page->update($data);
+        $saved = $page->saveUnlessChanged($request, function (Page $current) use ($request, $data): void {
+            Revision::record(
+                Revision::TYPE_PAGE,
+                (string) $current->id,
+                __('cms.revisions.label_page', ['title' => $current->title]),
+                $current->revisionPayload(),
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+            $current->update($data);
+        });
+        if (! $saved) {
+            // The form comes back with what was typed and the new version, so saving again goes through.
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
+        }
 
         return redirect()
             ->route('admin.pages.edit', $page)

@@ -75,6 +75,7 @@ return [
     ],
 
     'common' => [
+        'edit_clash_no_history' => 'Someone else saved this while you had it open. What you typed is still here, but not saved. Click Save again to replace their version, or reload the page to see it.',
         'edit_clash' => 'Someone else saved this while you had it open. What you typed is still here, but not saved. Click Save again to replace their version (theirs stays in the version history), or reload the page to see it.',
         'eg' => 'e.g. :example',
         'name' => 'Name',
@@ -230,6 +231,7 @@ return [
         'field_title' => 'Page Title',
         'field_slug' => 'Page URL Slug',
         'field_slug_help' => 'Example: "about-us" will be accessible at /about-us',
+        'body_in_builder' => 'This page is made of sections. Edit its words and pictures in the Visual Page Builder.',
         'field_body' => 'Page Content',
         'field_featured_image' => 'Header / Banner Image',
         'field_status' => 'Page Status',
@@ -578,7 +580,6 @@ return [
         'ui_preview' => 'Preview',
         'ui_you_have_unsaved_changes_switch_page_anyway' => 'You have unsaved changes. Switch page anyway?',
         'ui_failed' => 'Failed',
-        'ui_blueprint_loaded_click_save_to_publish' => 'Blueprint loaded! Click Save to publish.',
         'ui_could_not_load_blueprint' => 'Could not load blueprint.',
         'ui_save_failed' => 'Save failed',
         'ui_saved' => 'Saved!',
@@ -722,6 +723,8 @@ return [
         'pick_link' => 'Pick a Page or Section...',
         'blueprints_heading' => 'Starter Blueprints',
         'blueprints_help' => 'Load a ready-made stack of sections in one click, then customize freely.',
+        'blueprint_loaded' => 'Starter sections loaded. Click Save to keep them.',
+        'blueprint_loaded_samples' => 'Starter sections loaded. Click Save to keep them; sample items are added then too.',
         'load_blueprint' => 'Load starter sections',
         'blueprint_blank' => 'Blank Page (Heading + Rich Text)',
         'page_chrome_heading' => 'Header & Footer Visibility',
@@ -795,6 +798,8 @@ return [
     ],
 
     'studio' => [
+        'busy' => 'Someone else is saving this theme or add-on right now. Wait a few seconds, then try again.',
+        'file_save_failed' => 'The file could not be saved, so the old one is still in place. Check your hosting disk space and folder permissions, then try again.',
         'install_failed' => 'Not every file could be saved, so nothing was installed. Check your hosting disk space and folder permissions, then try again.',
         'file_not_editable' => 'That file can\'t be edited here.',
         'check_layout_content' => ':file never shows :shows, so every page of the site comes out empty.',
@@ -981,6 +986,7 @@ return [
     ],
 
     'revisions' => [
+        'label_addon_file' => 'Add-on :slug — :file',
         'label_theme_file' => 'Theme :slug — :file',
         'filter_block' => 'Inline Blocks',
         'filter_post' => 'News & Blog',
@@ -1273,6 +1279,8 @@ return [
         'status' => 'Order Status',
         'updated' => 'Order status updated.',
         'deleted' => 'Order deleted.',
+        'changed_meanwhile' => 'Order :number changed since you opened this page, so nothing was saved. This is how it looks now.',
+        'reopened_short' => 'The order is open again, but only :left of ":name" was left in stock. Check that you can still deliver it.',
         'empty' => 'No customer orders received yet.',
     ],
 
@@ -1302,6 +1310,7 @@ return [
         'product_unavailable' => 'One or more items in your cart are currently unavailable.',
         'order_placed' => 'Order :number has been recorded!',
         'checkout_closed' => 'The shop is not taking orders right now. Please contact us directly.',
+        'too_many_open_orders' => 'You already have several unpaid orders. Please pay for one or contact us before placing another.',
         'not_enough_stock' => 'Only :left of ":name" left in stock. Please lower the quantity.',
         'send_whatsapp' => 'Send my order on WhatsApp',
         'transfer_hint' => 'Transfer the total, then send your order number and receipt to us.',
@@ -1521,6 +1530,8 @@ return [
         'telegram_chat_id' => 'Telegram Chat ID',
         'test_telegram_btn' => 'Send Test Telegram',
         'save_before_test' => 'Remember to click Save Changes first before sending a test alert.',
+        'still_used_for_2fa' => 'These accounts get their sign-in codes this way and could no longer sign in: :accounts. Ask them to change their 2FA method in My Profile first.',
+        'reset_needs_site_address' => '"Forgot password?" is switched off because the site address isn\'t saved yet. Add this line to your .env file: :line',
         'err_email_off' => 'Email notification is currently set to Off. Select cPanel Auto Mail or Custom SMTP and click Save first.',
         'err_email_missing_to' => 'Please enter a Recipient Email (or Site Contact Email) and save first.',
         'err_smtp_missing_host' => 'Please enter your SMTP Host and save before sending a test email.',
@@ -1551,6 +1562,7 @@ return [
         'form_retention_months' => ':months months',
         'form_retention_help' => 'For personal data rules (PDPA): old Form Inbox messages are deleted automatically, checked once a day. Shop orders are never deleted.',
 
+        'password_check_locked' => 'Too many wrong passwords. Try again in :minutes minute(s).',
         'login_locked' => 'Too many failed attempts. Login is temporarily locked for :minutes minute(s).',
         'challenge_expired' => 'Your 2FA verification session expired. Please sign in again.',
         'invalid_2fa_code' => 'Invalid or expired verification code. Please try again.',

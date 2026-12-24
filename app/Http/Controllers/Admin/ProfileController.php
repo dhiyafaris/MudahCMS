@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\NotificationService;
+use App\Support\Security\PasswordCheck;
 use App\Support\Security\PasswordPolicy;
 use App\Support\Security\QrCodeSvg;
 use App\Support\Security\SecurityService;
@@ -14,7 +15,6 @@ use App\Support\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -74,10 +74,10 @@ class ProfileController extends Controller
         }
 
         if (($emailChanged || ! empty($validated['password']))
-            && ! Hash::check((string) $validated['current_password'], $user->password)) {
+            && $error = PasswordCheck::error($user, (string) $validated['current_password'])) {
             return back()
                 ->withInput()
-                ->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+                ->withErrors(['current_password' => $error]);
         }
 
         $updateData = [
@@ -113,10 +113,10 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
-        if (! Hash::check($validated['session_password'], $user->password)) {
+        if ($error = PasswordCheck::error($user, $validated['session_password'])) {
             return redirect()
                 ->to(route('admin.profile.edit').'#security-sessions')
-                ->withErrors(['session_password' => __('cms.auth.invalid_credentials')]);
+                ->withErrors(['session_password' => $error]);
         }
 
         Auth::logoutOtherDevices($validated['session_password']);

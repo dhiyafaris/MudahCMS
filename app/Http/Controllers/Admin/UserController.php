@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\NotificationService;
+use App\Support\Security\PasswordCheck;
 use App\Support\Security\PasswordPolicy;
 use App\Support\Security\SessionList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -154,8 +154,8 @@ class UserController extends Controller
             return back()->withErrors(['admin_password' => __('cms.users.reset_2fa_self')]);
         }
 
-        if (! Hash::check((string) $request->input('admin_password', ''), (string) $admin->password)) {
-            return back()->withErrors(['admin_password' => __('cms.auth.invalid_credentials')]);
+        if ($error = PasswordCheck::error($admin, (string) $request->input('admin_password', ''))) {
+            return back()->withErrors(['admin_password' => $error]);
         }
 
         $oldMethod = (string) $user->two_factor_method;

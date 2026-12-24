@@ -802,7 +802,7 @@ class ThemeManager
             return null;
         }
 
-        $requested = trim((string) request()->query('preview_theme', ''));
+        $requested = cms_query('preview_theme');
         if (! ExtensionSlug::isValid($requested)) {
             return null;
         }
@@ -907,6 +907,7 @@ class ThemeManager
         }
 
         $targetDir = self::themesPath().'/'.$slug;
+        $lock = ExtensionReplacer::lock('theme', $slug);
         $stagingDir = storage_path('app/private/staging-ai-theme-'.Str::random(10));
         File::ensureDirectoryExists($stagingDir);
 
@@ -1356,7 +1357,11 @@ HTML;
             return ['ok' => false, 'slug' => $newSlug, 'error' => "Theme '{$newSlug}' already exists."];
         }
 
-        File::copyDirectory($sourceDir, $targetDir);
+        if (! File::copyDirectory($sourceDir, $targetDir)) {
+            File::deleteDirectory($targetDir);
+
+            return ['ok' => false, 'slug' => $newSlug, 'error' => __('cms.studio.install_failed')];
+        }
 
         $manifestPath = $targetDir.'/theme.json';
         if (File::isFile($manifestPath)) {

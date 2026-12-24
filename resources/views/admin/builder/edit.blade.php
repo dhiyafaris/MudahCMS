@@ -45,6 +45,7 @@
         ],
         'csrf' => csrf_token(),
         'editVersion' => $page->editVersion(),
+        'starter' => $starter,
         'cspNonce' => cms_csp_nonce(),
         'i18n' => [
             'allSaved' => __('cms.builder.all_saved'),
@@ -177,7 +178,6 @@
                 'Preview' => __('cms.builder.ui_preview'),
                 'You have unsaved changes. Switch page anyway?' => __('cms.builder.ui_you_have_unsaved_changes_switch_page_anyway'),
                 'Failed' => __('cms.builder.ui_failed'),
-                'Blueprint loaded! Click Save to publish.' => __('cms.builder.ui_blueprint_loaded_click_save_to_publish'),
                 'Could not load blueprint.' => __('cms.builder.ui_could_not_load_blueprint'),
                 'Save failed' => __('cms.builder.ui_save_failed'),
                 'Load more' => __('cms.media.load_more'),

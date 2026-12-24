@@ -8,12 +8,14 @@ use App\Models\Order;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\SecurityLog;
+use App\Models\User;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
 use App\Support\Security\SecurityService;
+use App\Support\SettingsVersion;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
 use Illuminate\Http\RedirectResponse;
@@ -24,9 +26,9 @@ use Illuminate\View\View;
 
 class SettingController extends Controller
 {
-    /** Settings that decide where customers send money or orders: every change is logged and alerted. */
+    /** Settings that decide where customers send money or orders, and where alerts go: every change is logged and alerted. */
     private const PAYMENT_KEYS = [
-        'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
+        'email', 'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
         'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
     ];
 
@@ -128,6 +130,8 @@ class SettingController extends Controller
         }
 
         $validated = $request->validate($rules);
+        // What a refused form gets back. Passwords stay out of the session.
+        $typed = $request->except(['notify_smtp_password', 'notify_telegram_token']);
 
         // Switching theme here gets the same checks as Activate in Themes: a theme that fails the
         // security scan or would show empty pages is sent there, where its problems are listed.
@@ -135,8 +139,12 @@ class SettingController extends Controller
         if ($isSuperAdmin && $newTheme !== '' && $newTheme !== Cms::activeTheme()) {
             $dir = ExtensionSlug::directory(ThemeManager::themesPath(), $newTheme);
             if ($dir === null || ! ExtensionSecurityScanner::validateThemeDirectory($dir)['valid'] || ThemeTemplateCheck::forTheme($newTheme) !== []) {
-                return back()->withInput()->withErrors(['active_theme' => __('cms.settings.active_theme_use_themes')]);
+                return back()->withInput($typed)->withErrors(['active_theme' => __('cms.settings.active_theme_use_themes')]);
             }
+        }
+
+        if ($isSuperAdmin && $request->has('notifications_settings_present') && $lockedOut = $this->accountsLosingLoginCodes($request)) {
+            return back()->withInput($typed)->withErrors(['notify_email_mode' => __('cms.notifications.still_used_for_2fa', ['accounts' => implode(', ', $lockedOut)])]);
         }
 
         $newAdminPath = null;
@@ -148,7 +156,7 @@ class SettingController extends Controller
                 && ($sanitizedPath === Cms::blogSlug() || Page::query()->where('slug', $sanitizedPath)->exists());
             if ($sanitizedPath === null || $takenBySite) {
                 return back()
-                    ->withInput()
+                    ->withInput($typed)
                     ->withErrors(['security_admin_path' => __('cms.security.invalid_admin_path')]);
             }
             $newAdminPath = $sanitizedPath;
@@ -215,11 +223,15 @@ class SettingController extends Controller
         }
 
         $paymentBefore = $this->paymentSnapshot();
+        $alertsBefore = NotificationService::alertRecipients();
 
         $oldAdminPath = SecurityService::resolveAdminPrefix();
 
         // All or nothing: an error half-way must not leave some settings saved and others not.
-        DB::transaction(function () use ($request, $validated, $cleanSocials, $groupMap, $isSuperAdmin, $newAdminPath) {
+        $saved = DB::transaction(function () use ($request, $validated, $cleanSocials, $groupMap, $isSuperAdmin, $newAdminPath) {
+            if (SettingsVersion::changedSinceOpened(SettingsVersion::SETTINGS, $request)) {
+                return false;
+            }
             if ($cleanSocials !== null) {
                 Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
             }
@@ -288,10 +300,16 @@ class SettingController extends Controller
             if ($isSuperAdmin && $request->has('technical_settings_present')) {
                 Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
             }
+
+            return true;
         }, 3);
         Cms::flushMemoryCache();
+        if (! $saved) {
+            return back()->withInput($typed)
+                ->withErrors(['edit_version' => __('cms.common.edit_clash_no_history')]);
+        }
 
-        $this->reportPaymentChanges($request, $paymentBefore);
+        $this->reportPaymentChanges($request, $paymentBefore, $alertsBefore);
 
         if ($isSuperAdmin && $request->has('security_settings_present')) {
             FormSubmission::pruneExpired(force: true);
@@ -321,6 +339,30 @@ class SettingController extends Controller
             ->with('success', __('cms.settings.updated'));
     }
 
+    /**
+     * Accounts that get their sign-in codes by a channel this save would switch off. They could no
+     * longer sign in, so the save is refused until they use another method.
+     *
+     * @return list<string>
+     */
+    private function accountsLosingLoginCodes(Request $request): array
+    {
+        $now = NotificationService::configSummary();
+        $losing = [];
+        if ($now['email_mode'] !== NotificationService::EMAIL_MODE_OFF
+            && $request->input('notify_email_mode', NotificationService::EMAIL_MODE_OFF) === NotificationService::EMAIL_MODE_OFF) {
+            $losing[] = 'email';
+        }
+        if ($now['has_telegram_token'] && trim($now['telegram_chat_id']) !== ''
+            && ($request->boolean('notify_clear_telegram_token') || trim((string) $request->input('notify_telegram_chat_id')) === '')) {
+            $losing[] = 'telegram';
+        }
+
+        return $losing === [] || ! SecurityService::hasTwoFactorSchema() ? [] : User::query()
+            ->whereIn('two_factor_method', $losing)->whereNotNull('two_factor_confirmed_at')
+            ->orderBy('email')->pluck('email')->all();
+    }
+
     /** @return array<string, string> */
     private function paymentSnapshot(): array
     {
@@ -329,8 +371,11 @@ class SettingController extends Controller
         return collect(self::PAYMENT_KEYS)->mapWithKeys(fn ($k) => [$k => (string) Cms::setting($k, '')])->all();
     }
 
-    /** @param  array<string, string>  $before */
-    private function reportPaymentChanges(Request $request, array $before): void
+    /**
+     * @param  array<string, string>  $before
+     * @param  list<string>  $alertsBefore
+     */
+    private function reportPaymentChanges(Request $request, array $before, array $alertsBefore): void
     {
         $after = $this->paymentSnapshot();
         $changed = array_keys(array_diff_assoc($after, $before));
@@ -343,7 +388,9 @@ class SettingController extends Controller
         $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
 
         SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
-        NotificationService::notifySecurityAlert(__('cms.mail.alert_payment_changed'), $details);
+        // To the address from before this save too: whoever changed the account may have changed the email with it.
+        $emailTo = array_values(array_unique([...$alertsBefore, ...NotificationService::alertRecipients()]));
+        NotificationService::notifySecurityAlert(__('cms.mail.alert_payment_changed'), $details, $emailTo);
     }
 
     public function testEmail(): RedirectResponse

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AddonState;
+use App\Models\Revision;
 use App\Support\AddonManager;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
@@ -211,7 +212,20 @@ class AddonStudioController extends Controller
             return back()->withInput()->withErrors(['content' => $errors]);
         }
 
-        File::put($addon['path'].'/'.$validated['file'], $validated['content']);
+        $lock = ExtensionReplacer::lock('addon', $slug);
+        $fullPath = $addon['path'].'/'.$validated['file'];
+        $previous = File::isFile($fullPath) ? (string) File::get($fullPath) : '';
+        if ($previous !== $validated['content']) {
+            Revision::record(
+                Revision::TYPE_ADDON_FILE,
+                $slug.':'.$validated['file'],
+                __('cms.revisions.label_addon_file', ['slug' => $slug, 'file' => $validated['file']]),
+                ['slug' => $slug, 'file' => $validated['file'], 'content' => $previous],
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+        }
+        ExtensionReplacer::putFile($fullPath, $validated['content']);
         AddonManager::flushCache();
 
         return redirect()

@@ -79,7 +79,7 @@ class MediaController extends Controller
     {
         // The picker shows 60 at a time, newest first; "Load more" asks for the next page and the
         // search box filters by file name or alt text.
-        $search = trim((string) $request->query('q', ''));
+        $search = cms_query('q');
         $page = max(1, (int) $request->query('page', 1));
         $perPage = 60;
 

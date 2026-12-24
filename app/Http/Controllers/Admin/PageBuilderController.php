@@ -82,6 +82,7 @@ class PageBuilderController extends Controller
             'linkTargets' => $linkTargets,
             'structureLocked' => $structureLocked,
             'modes' => SiteMode::all(),
+            'starter' => BuilderPolicy::addsSampleData($request->user(), cms_query('starter')) ? cms_query('starter') : '',
         ]);
     }
 
@@ -102,15 +103,14 @@ class PageBuilderController extends Controller
 
         $blueprint = (string) ($validated['blueprint'] ?? 'blank');
         $sections = SectionCatalog::blueprint($blueprint);
-        BuilderPolicy::enableModulesFor($request->user(), $sections);
-        BuilderPolicy::seedSampleDataFor($request->user(), $blueprint);
 
         $createData = [
             'title' => $validated['title'],
             'slug' => Page::generateUniqueSlug($validated['title']),
             'body' => '',
             'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            'status' => Page::STATUS_PUBLISHED,
+            // Starter text is not for visitors yet: the owner switches the page to Live when it is ready.
+            'status' => Page::STATUS_DRAFT,
             'show_in_nav' => true,
             'is_home' => false,
             'nav_order' => (int) Page::max('nav_order') + 1,
@@ -124,7 +124,7 @@ class PageBuilderController extends Controller
 
         $page = Page::create($createData);
 
-        return redirect()->route('admin.builder.edit', $page);
+        return redirect()->route('admin.builder.edit', ['page' => $page, 'starter' => $blueprint]);
     }
 
     public function preview(Request $request, Page $page): Response
@@ -184,6 +184,7 @@ class PageBuilderController extends Controller
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
             'sections' => ['required', 'array'],
+            'blueprint' => ['nullable', 'string', 'max:40'],
         ];
 
         if (! $isHome && ! $structureLocked) {
@@ -199,26 +200,8 @@ class PageBuilderController extends Controller
         }
 
         $validated = $request->validate($rules);
-        if ($page->changedSinceOpened($request)) {
-            return response()->json([
-                'ok' => false,
-                'message' => __('cms.builder.edit_clash'),
-                'edit_version' => $page->editVersion(),
-            ], 409);
-        }
-
         $baseline = $page->hasSections() ? $page->sections() : $this->defaultSectionsFor($page);
         $sanitizedSections = BuilderPolicy::prepareSections($request->user(), $validated['sections'], $baseline);
-
-        // Record revision snapshot before overwriting
-        Revision::record(
-            Revision::TYPE_PAGE,
-            (string) $page->id,
-            __('cms.revisions.label_builder', ['title' => $page->title]),
-            $page->revisionPayload(),
-            $request->user()?->id,
-            (int) config('cms.max_revisions', 20)
-        );
 
         $updateData = [
             'title' => $validated['title'],
@@ -245,14 +228,33 @@ class PageBuilderController extends Controller
             $updateData['nav_order'] = (int) ($validated['nav_order'] ?? $page->nav_order);
         }
 
-        $page->update($updateData);
+        $saved = $page->saveUnlessChanged($request, function (Page $current) use ($request, $updateData): void {
+            // Keep the version that is about to be replaced.
+            Revision::record(
+                Revision::TYPE_PAGE,
+                (string) $current->id,
+                __('cms.revisions.label_builder', ['title' => $current->title]),
+                $current->revisionPayload(),
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+            $current->update($updateData);
+        });
+        if (! $saved) {
+            return response()->json([
+                'ok' => false,
+                'message' => __('cms.builder.edit_clash'),
+                'edit_version' => $page->editVersion(),
+            ], 409);
+        }
         BuilderPolicy::enableModulesFor($request->user(), $sanitizedSections);
+        BuilderPolicy::seedSampleDataFor($request->user(), (string) ($validated['blueprint'] ?? ''), $sanitizedSections);
 
         return response()->json([
             'ok' => true,
             'message' => __('cms.builder.saved_toast'),
             'public_url' => $page->publicUrl(),
-            'edit_version' => $page->fresh()->editVersion(),
+            'edit_version' => $page->editVersion(),
             'sections' => $sanitizedSections,
             'page' => [
                 'id' => $page->id,
@@ -282,13 +284,14 @@ class PageBuilderController extends Controller
 
         $blueprint = (string) $validated['blueprint'];
         $sections = SectionCatalog::blueprint($blueprint);
-        BuilderPolicy::enableModulesFor($request->user(), $sections);
-        BuilderPolicy::seedSampleDataFor($request->user(), $blueprint);
 
         $recommendHideChrome = $blueprint === SiteMode::MODE_LINK_IN_BIO;
 
         return response()->json([
             'ok' => true,
+            'message' => BuilderPolicy::addsSampleData($request->user(), $blueprint)
+                ? __('cms.builder.blueprint_loaded_samples')
+                : __('cms.builder.blueprint_loaded'),
             'sections' => $sections,
             'hide_header' => $recommendHideChrome,
             'hide_footer' => $recommendHideChrome,

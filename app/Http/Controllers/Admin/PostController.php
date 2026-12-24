@@ -20,8 +20,8 @@ class PostController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = trim((string) $request->query('q', ''));
-        $status = (string) $request->query('status', '');
+        $search = cms_query('q');
+        $status = cms_query('status');
 
         $posts = Post::query()
             ->with('author:id,name')
@@ -130,11 +130,6 @@ class PostController extends Controller
     public function update(Request $request, Post $post): RedirectResponse
     {
         $data = $this->validatePost($request, $post);
-        if ($post->changedSinceOpened($request)) {
-            // The form comes back with what was typed and the new version, so saving again goes through.
-            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
-        }
-
         $data['slug'] = $data['slug'] !== ''
             ? Post::generateUniqueSlug($data['slug'], $post->id)
             : Post::generateUniqueSlug($data['title'], $post->id);
@@ -146,16 +141,21 @@ class PostController extends Controller
             $data['published_at'] = $post->published_at ?? now();
         }
 
-        Revision::record(
-            Revision::TYPE_POST,
-            (string) $post->id,
-            __('cms.revisions.label_article', ['title' => $post->title]),
-            $post->revisionPayload(),
-            $request->user()?->id,
-            (int) config('cms.max_revisions', 20)
-        );
-
-        $post->update($data);
+        $saved = $post->saveUnlessChanged($request, function (Post $current) use ($request, $data): void {
+            Revision::record(
+                Revision::TYPE_POST,
+                (string) $current->id,
+                __('cms.revisions.label_article', ['title' => $current->title]),
+                $current->revisionPayload(),
+                $request->user()?->id,
+                (int) config('cms.max_revisions', 20)
+            );
+            $current->update($data);
+        });
+        if (! $saved) {
+            // The form comes back with what was typed and the new version, so saving again goes through.
+            return back()->withInput()->withErrors(['edit_version' => __('cms.common.edit_clash')]);
+        }
 
         return redirect()
             ->route('admin.posts.edit', $post)

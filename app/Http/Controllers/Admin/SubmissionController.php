@@ -18,7 +18,7 @@ class SubmissionController extends Controller
     {
         FormSubmission::pruneExpired();
 
-        $addonFilter = (string) $request->query('addon', '');
+        $addonFilter = cms_query('addon');
 
         $submissions = FormSubmission::query()
             ->when($addonFilter !== '', fn ($q) => $q->where('addon_slug', $addonFilter))
@@ -40,7 +40,7 @@ class SubmissionController extends Controller
     /** One row per message; each form field becomes a column, in order of first appearance. */
     public function export(Request $request): StreamedResponse
     {
-        $addonFilter = (string) $request->query('addon', '');
+        $addonFilter = cms_query('addon');
         $query = FormSubmission::query()->when($addonFilter !== '', fn ($q) => $q->where('addon_slug', $addonFilter));
 
         $fields = [];

@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ViewErrorBag;
 
 /**
@@ -14,7 +15,13 @@ trait HasEditVersion
 {
     public function editVersion(): string
     {
-        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at'])));
+        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at', ...$this->notPartOfEditVersion()])));
+    }
+
+    /** @return list<string> columns that change without anyone editing */
+    protected function notPartOfEditVersion(): array
+    {
+        return [];
     }
 
     /**
@@ -32,5 +39,27 @@ trait HasEditVersion
         $opened = $request->input('edit_version');
 
         return is_string($opened) && $opened !== '' && $opened !== $this->editVersion();
+    }
+
+    /**
+     * Checks and saves in one transaction on a fresh copy, so of two saves at the same moment only
+     * one gets through. Returns false, with nothing saved, when someone else saved first.
+     *
+     * @param  callable(static): void  $save
+     */
+    public function saveUnlessChanged(Request $request, callable $save): bool
+    {
+        $saved = DB::transaction(function () use ($request, $save): bool {
+            $current = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            if ($current->changedSinceOpened($request)) {
+                return false;
+            }
+            $save($current);
+
+            return true;
+        }, 3);
+        $this->refresh();
+
+        return $saved;
     }
 }

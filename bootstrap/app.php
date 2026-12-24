@@ -1,12 +1,12 @@
 <?php
 
 use App\Http\Middleware\AuthenticateAiToken;
-use App\Http\Middleware\CheckForNewVersion;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureAppKey;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
+use App\Http\Middleware\RunDueChores;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustConfiguredProxies;
 use App\Support\Security\SecurityService;
@@ -34,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureSiteInstalled::class,
         ], append: [
             SecurityHeaders::class,
-            CheckForNewVersion::class,
+            RunDueChores::class,
         ]);
 
         $middleware->alias([

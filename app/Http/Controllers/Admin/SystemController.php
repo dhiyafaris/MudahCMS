@@ -9,6 +9,7 @@ use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ImageVariants;
+use App\Support\Security\PasswordCheck;
 use App\Support\Security\SecurityService;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
@@ -19,7 +20,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -285,12 +285,9 @@ class SystemController extends Controller
 
     private function requirePassword(Request $request): ?RedirectResponse
     {
-        $password = (string) $request->input('current_password', '');
-        if ($password !== '' && Hash::check($password, (string) $request->user()->password)) {
-            return null;
-        }
+        $error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''));
 
-        return back()->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        return $error === null ? null : back()->withErrors(['current_password' => $error]);
     }
 
     public function clearCache(): RedirectResponse
