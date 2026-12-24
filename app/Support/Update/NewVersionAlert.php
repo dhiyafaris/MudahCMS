@@ -60,8 +60,9 @@ class NewVersionAlert
     {
         $next = (int) Cms::setting(self::NEXT_CHECK, 0);
 
-        // More than a day ahead means the server's clock was wrong when it was saved.
-        return $next <= time() || $next > time() + self::DAY;
+        // Far ahead means the server's clock was wrong when it was saved. The spare day is for sites on
+        // two servers whose clocks differ a little: both would check otherwise.
+        return $next <= time() || $next > time() + 2 * self::DAY;
     }
 
     /** Two visitors can get here together. Each write is one statement, and only one of them changes the row. */

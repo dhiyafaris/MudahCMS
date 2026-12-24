@@ -231,6 +231,14 @@ class NewVersionAlertTest extends TestCase
         $this->assertCount(1, $this->messages);
     }
 
+    public function test_a_check_started_by_a_server_whose_clock_is_ahead_is_not_repeated(): void
+    {
+        $this->telegramOn();
+        Cms::setSetting('update_next_check', (string) (time() + 86400 + 30), 'technical');
+        $this->visit();
+        $this->assertSame(0, $this->checks);
+    }
+
     public function test_pages_that_are_not_ordinary_views_do_not_start_the_check(): void
     {
         $this->visit('/no-such-page');
