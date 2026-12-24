@@ -19,6 +19,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import socket
 import sqlite3
 import ssl
@@ -138,18 +139,22 @@ class Site:
     def __init__(self, root, github):
         self.root = root
         self.github = github
-        self.port, self.loopback_port = free_port(), free_port()
-        # The updater asks its own site whether it still works. PHP's web server answers one request
-        # at a time, so a second one, at the address the site knows as its own, answers those.
+        # The updater asks its own site whether it still works, so two requests must run at once.
+        # Like on real hosting, PHP's workers share one memory of compiled code. PHP on Windows has
+        # no workers: there, a second server at the address the site knows as its own answers.
+        self.port = free_port()
+        self.loopback_port = free_port() if os.name == 'nt' else self.port
         self.url = f'http://127.0.0.1:{self.loopback_port}'
         self.servers = []
 
     def start(self):
-        env = dict(os.environ, UPDATE_TEST_PROXY=self.github.address)
-        for port in (self.port, self.loopback_port):
+        env = dict(os.environ, UPDATE_TEST_PROXY=self.github.address, PHP_CLI_SERVER_WORKERS='4')
+        # Hosts keep compiled code in memory for a while; code the updater fails to clear would show.
+        settings = {'curl.cainfo': self.github.cert, 'openssl.cafile': self.github.cert, 'opcache.enable_cli': 1, 'opcache.revalidate_freq': 60}
+        for port in {self.port, self.loopback_port}:
             self.servers.append(subprocess.Popen(
-                ['php', '-d', f'curl.cainfo={self.github.cert}', '-d', f'openssl.cafile={self.github.cert}', '-S', f'127.0.0.1:{port}', str(HERE / 'router.php')],
-                cwd=self.root / 'public', env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                ['php', *(part for k, v in settings.items() for part in ('-d', f'{k}={v}')), '-S', f'127.0.0.1:{port}', str(HERE / 'router.php')],
+                cwd=self.root / 'public', env=env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         for port in (self.port, self.loopback_port):
             for _ in range(100):
                 try:
@@ -162,7 +167,10 @@ class Site:
 
     def stop(self):
         for server in self.servers:
-            server.kill()
+            if os.name == 'nt':
+                server.kill()
+            else:
+                os.killpg(server.pid, signal.SIGKILL)  # the workers too
             server.wait()
 
     def artisan(self, *args):
