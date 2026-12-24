@@ -1,5 +1,8 @@
 name: Build cPanel Ready Release ZIP
 
+# A v* tag builds the ZIPs, tests the update on older sites, then publishes the release.
+# "Run workflow" does the same as a rehearsal and publishes nothing.
+
 on:
   push:
     tags:
@@ -13,8 +16,6 @@ permissions:
 jobs:
   package-cpanel:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # attach the ZIPs to the GitHub Release
 
     steps:
       - name: Checkout code
@@ -76,13 +77,14 @@ jobs:
           php artisan cms:package-cpanel --upgrade --output="${{ steps.meta.outputs.upgrade_zip_name }}"
 
       - name: Sign the upgrade ZIP for one-click updates
+        if: github.event_name == 'push'
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           UPGRADE_ZIP: ${{ steps.meta.outputs.upgrade_zip_name }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
-            echo "::warning::UPDATE_SIGNING_KEY is not set: this release can only be installed by hand."
-            exit 0
+            echo "::error::UPDATE_SIGNING_KEY is not set. Sites could not install this release with one click."
+            exit 1
           fi
           umask 077
           printf '%s\n' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update-signing.pem"
@@ -99,18 +101,80 @@ jobs:
             ${{ steps.meta.outputs.zip_name }}
             ${{ steps.meta.outputs.upgrade_zip_name }}
             ${{ steps.meta.outputs.upgrade_zip_name }}.sig
-          if-no-files-found: warn
+          if-no-files-found: error
 
-      - name: Publish GitHub Release with Fresh & Upgrade ZIPs (on v* tag)
-        if: startsWith(github.ref, 'refs/tags/v')
+  update-test:
+    name: Update from ${{ matrix.from }}, then undo
+    needs: package-cpanel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # v1.1.4 was the first version with one-click updates; its sites jump straight to the newest.
+        from: [previous, v1.1.4]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, zip, fileinfo, xml, dom
+          coverage: none
+
+      - name: Get the new ZIPs
+        uses: actions/download-artifact@v8
+        with:
+          name: mudah-cms-cpanel-zips
+          path: new
+
+      - name: Get the older version
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ matrix.from }}
+        run: |
+          if [ "$FROM" = previous ]; then
+            # The newest release below this tag; a rehearsal counts as newer than all of them.
+            NEW=v99.0.0
+            if [ "$GITHUB_EVENT_NAME" = push ]; then NEW="$GITHUB_REF_NAME"; fi
+            TAGS=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+            FROM=$(printf '%s\n' "$TAGS" "$NEW" | sort -Vu | grep -xF -B1 "$NEW" | head -n 1)
+          fi
+          gh release download "$FROM" --pattern "mudah-cms-${FROM#v}.zip" --output old.zip
+
+      - name: Update the older site, check it, then undo
+        run: |
+          ZIP=$(ls new/*-upgrade.zip)
+          SIG=()
+          if [ "$GITHUB_EVENT_NAME" = push ]; then SIG=(--sig "$ZIP.sig"); fi
+          python3 .github/update-test/run.py --from-zip old.zip --zip "$ZIP" "${SIG[@]}"
+
+  publish:
+    needs: [package-cpanel, update-test]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attach the ZIPs to the GitHub Release
+
+    steps:
+      - name: Get the tested ZIPs
+        uses: actions/download-artifact@v8
+        with:
+          name: mudah-cms-cpanel-zips
+
+      - name: Publish GitHub Release with Fresh & Upgrade ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          ZIP_FILE="${{ steps.meta.outputs.zip_name }}"
-          UPGRADE_ZIP="${{ steps.meta.outputs.upgrade_zip_name }}"
-          FILES=("$ZIP_FILE" "$UPGRADE_ZIP")
-          if [ -f "$UPGRADE_ZIP.sig" ]; then FILES+=("$UPGRADE_ZIP.sig"); fi
+          UPGRADE_ZIP="mudah-cms-${TAG#v}-upgrade.zip"
+          FILES=("mudah-cms-${TAG#v}.zip" "$UPGRADE_ZIP" "$UPGRADE_ZIP.sig")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else

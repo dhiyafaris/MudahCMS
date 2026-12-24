@@ -502,6 +502,7 @@ class Updater
             }
         });
 
+        $this->restoreHostBlocks();
         Artisan::call('migrate', ['--force' => true]);
         $this->rescueOwnThemes((string) ($state['from'] ?? ''));
         Artisan::call('optimize:clear');
@@ -699,6 +700,26 @@ class Updater
                 }
             } catch (Throwable) {
                 // A leftover copy does no harm; the old files and database matter more.
+            }
+        }
+    }
+
+    /**
+     * The updater in 1.1.4 and 1.1.5 replaced .htaccess without keeping the host's blocks, and it is
+     * the old version that swaps the files. Changes nothing when the swap already kept them.
+     */
+    private function restoreHostBlocks(): void
+    {
+        foreach (UpdateJournal::readJson($this->work.'/rollback/moved.json') as $rel) {
+            $live = $this->root.'/'.$rel;
+            $old = $this->work.'/rollback/files/'.$rel;
+            if (basename($rel) !== '.htaccess' || ! is_file($old) || ! is_file($live)) {
+                continue;
+            }
+            $current = File::get($live);
+            $merged = self::mergeHtaccess(File::get($old), $current);
+            if ($merged !== $current) {
+                File::replace($live, $merged, fileperms($live) & 0777);
             }
         }
     }
