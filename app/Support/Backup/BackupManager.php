@@ -63,7 +63,13 @@ final class BackupManager
 
     public static function directory(): string
     {
-        return storage_path('app/private/backups/saved');
+        return self::workFolder().'/saved';
+    }
+
+    /** Where downloads and uploaded backups wait for a moment. Nothing in it is kept. */
+    public static function workFolder(): string
+    {
+        return storage_path('app/private/backups');
     }
 
     /** A consistent copy of the live database at $target (VACUUM INTO, or a file copy on old SQLite). */
@@ -118,12 +124,8 @@ final class BackupManager
         // A copy needs about the database's size in free space; a full disk mid-copy would leave a
         // broken backup and could stop the site writing at all.
         $source = self::databasePath();
-        if ($source !== null && File::isFile($source) && function_exists('disk_free_space')) {
-            File::ensureDirectoryExists(self::directory(), 0755);
-            $free = @disk_free_space(self::directory());
-            if ($free !== false && $free < File::size($source) * 1.2 + 20 * 1024 * 1024) {
-                throw new RuntimeException(__('cms.system.backup_no_space'));
-            }
+        if ($source !== null && File::isFile($source)) {
+            self::requireSpace((int) (File::size($source) * 1.2));
         }
 
         self::snapshotTo(self::directory().'/'.$name);
@@ -133,6 +135,27 @@ final class BackupManager
         }
 
         return $name;
+    }
+
+    /** Stops before writing when the disk has no room for this many bytes and a little to spare. */
+    public static function requireSpace(int $bytes): void
+    {
+        File::ensureDirectoryExists(self::directory(), 0755);
+        $free = function_exists('disk_free_space') ? @disk_free_space(self::directory()) : false;
+        if ($free !== false && $free < $bytes + 20 * 1024 * 1024) {
+            throw new RuntimeException(__('cms.system.backup_no_space'));
+        }
+    }
+
+    /** Deletes what a backup left behind when the host stopped it part-way. Saved backups stay. */
+    public static function clearLeftovers(): void
+    {
+        $files = [...(glob(self::directory().'/*'.self::PART) ?: []), ...(glob(self::workFolder().'/*') ?: [])];
+        foreach (array_filter($files, 'is_file') as $file) {
+            if (time() - (int) @filemtime($file) > 3600) {
+                File::delete($file);
+            }
+        }
     }
 
     /**
@@ -368,12 +391,7 @@ final class BackupManager
 
     private static function rotate(?string $keepName): void
     {
-        // Left behind when the host stopped a backup part-way.
-        foreach (glob(self::directory().'/*'.self::PART) ?: [] as $part) {
-            if (time() - (int) @filemtime($part) > 3600) {
-                File::delete($part);
-            }
-        }
+        self::clearLeftovers();
         foreach (['auto' => self::KEEP_AUTO, 'manual' => self::KEEP_MANUAL, 'safety' => self::KEEP_SAFETY] as $kind => $keep) {
             $old = array_slice(array_values(array_filter(self::list(), fn ($b) => $b['kind'] === $kind)), $keep);
             foreach ($old as $backup) {

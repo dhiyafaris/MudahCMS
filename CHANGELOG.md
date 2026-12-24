@@ -36,9 +36,16 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - **Contact form:** messages keep their line breaks and characters like `<`, as in "Budget <RM500".
 - When a long form comes back with a mistake in it, the page scrolls to the message.
 - Web addresses with odd search or category values no longer show an error page.
+- **Pages:** opening the Page Builder twice at the same moment no longer makes two home pages. If you already have a spare one, you can now delete it from the page list. Visitors only ever see the first.
+- **Full backup:** files left behind when the host stops a backup half-way are cleared after an hour, and the backup checks for free disk space before it starts.
+- **SMTP encryption:** choosing **None** is now kept. It used to go back to SSL.
+- The sitemap uses much less memory on sites with thousands of articles.
+- Changing the site key (`cms:rotate-key`) on a full disk no longer risks damaging `.env`.
 - Laravel and other packages are updated to their latest small releases.
 
 **Account safety**
+- Adding a Super Admin, changing an account's email, password or role, or switching an account back on under **Users** asks for your own password and sends a security alert.
+- If you change the SMTP host, port or encryption, you type the SMTP password again. The saved one is only sent to the server it was saved for.
 - A change to your payment details, or to the site's contact email, is also reported to the email address used before the change. The same goes for changes to where your alerts are sent, how they're sent or which ones you get.
 - Passwords you typed are no longer kept when a form comes back with a mistake.
 - **Forgot password** only appears once the site's own address is set in `.env`. Site Settings shows the line to add if it's missing.
@@ -332,9 +339,16 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - **Borang hubungi:** mesej mengekalkan baris baharu dan aksara seperti `<`, contohnya "Bajet <RM500".
 - Apabila borang panjang dipaparkan semula kerana ada kesilapan, halaman terus menatal ke mesejnya.
 - Alamat web dengan nilai carian atau kategori yang pelik tidak lagi memaparkan halaman ralat.
+- **Halaman:** membuka Pembina Halaman dua kali pada saat yang sama tidak lagi menghasilkan dua laman utama. Jika anda sudah ada yang lebih, anda kini boleh memadamnya daripada senarai halaman. Pelawat hanya nampak yang pertama.
+- **Sandaran penuh:** fail yang tertinggal apabila hosting menghentikan sandaran separuh jalan dibuang selepas sejam, dan ruang cakera disemak sebelum sandaran bermula.
+- **Penyulitan SMTP:** pilihan **Tiada** kini kekal. Dahulu ia kembali kepada SSL.
+- Peta laman (sitemap) menggunakan jauh lebih sedikit memori pada laman yang ada beribu-ribu artikel.
+- Menukar kunci laman (`cms:rotate-key`) semasa cakera penuh tidak lagi berisiko merosakkan `.env`.
 - Laravel dan pakej lain dikemas kini kepada keluaran kecil terkini.
 
 **Keselamatan akaun**
+- Menambah Super Admin, menukar e-mel, kata laluan atau peranan sesuatu akaun, atau mengaktifkannya semula di **Pengguna** memerlukan kata laluan anda sendiri dan menghantar makluman keselamatan.
+- Jika anda menukar hos, port atau penyulitan SMTP, anda perlu menaip semula kata laluan SMTP. Kata laluan yang disimpan hanya dihantar kepada pelayan asalnya.
 - Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu. Begitu juga dengan perubahan pada tempat dan cara makluman anda dihantar, atau makluman yang anda terima.
 - Kata laluan yang anda taip tidak lagi disimpan apabila borang dipaparkan semula kerana ada kesilapan.
 - **Lupa kata laluan** hanya muncul selepas alamat laman ditetapkan dalam `.env`. Tetapan Laman menunjukkan baris yang perlu ditambah jika tiada.

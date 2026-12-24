@@ -157,6 +157,10 @@ class SettingController extends Controller
             return back()->withInput($typed)->withErrors(['notify_email_mode' => __('cms.notifications.still_used_for_2fa', ['accounts' => implode(', ', $lockedOut)])]);
         }
 
+        if ($isSuperAdmin && $request->has('notifications_settings_present') && NotificationService::needsSmtpPasswordAgain($request->all())) {
+            return back()->withInput($typed)->withErrors(['notify_smtp_password' => __('cms.notifications.smtp_password_again')]);
+        }
+
         $newAdminPath = null;
         if ($isSuperAdmin && $request->has('security_settings_present') && trim((string) env('MUDAH_ADMIN_PATH', '')) === '') {
             $rawAdminPath = (string) ($validated['security_admin_path'] ?? '');

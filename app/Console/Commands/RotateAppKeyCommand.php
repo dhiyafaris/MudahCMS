@@ -69,9 +69,10 @@ class RotateAppKeyCommand extends Command
 
         $unreadable = 0;
         $reencrypted = 0;
+        $keyWritten = false;
 
         try {
-            DB::transaction(function () use ($old, $new, $newKey, &$unreadable, &$reencrypted): void {
+            DB::transaction(function () use ($old, $new, $newKey, &$unreadable, &$reencrypted, &$keyWritten): void {
                 if (Schema::hasTable('settings')) {
                     foreach (DB::table('settings')->whereIn('key', self::ENCRYPTED_SETTINGS)->get(['key', 'value']) as $row) {
                         $value = $this->recrypt($old, $new, $row->value, $unreadable);
@@ -108,8 +109,13 @@ class RotateAppKeyCommand extends Command
                 if (! Installer::writeEnv(['APP_KEY' => $newKey], [Installer::PENDING_KEY_FLAG])) {
                     throw new RuntimeException('Could not write APP_KEY to '.Installer::envPath().'. Make the file writable and try again.');
                 }
+                $keyWritten = true;
             });
         } catch (Throwable $e) {
+            // The database went back to the old key, so .env has to as well.
+            if ($keyWritten && ! Installer::writeEnv(['APP_KEY' => $oldKey])) {
+                $this->error('Put this line back in '.Installer::envPath().' yourself, or saved secrets stay unreadable: APP_KEY='.$oldKey);
+            }
             $this->error($e->getMessage());
 
             return self::FAILURE;

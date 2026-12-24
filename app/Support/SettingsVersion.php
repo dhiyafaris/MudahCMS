@@ -28,10 +28,10 @@ final class SettingsVersion
     ];
 
     /** Read from the database, not the memory cache: another request may have saved a moment ago. */
-    private static function current(string $form): string
+    private static function current(string $form, bool $lock = false): string
     {
         $values = Setting::query()->whereIn('group', self::GROUPS[$form])->orWhereIn('key', self::KEYS[$form])
-            ->orderBy('key')->pluck('value', 'key')->all();
+            ->when($lock, fn ($query) => $query->lockForUpdate())->orderBy('key')->pluck('value', 'key')->all();
 
         return hash_hmac('sha256', (string) json_encode($values), (string) config('app.key'));
     }
@@ -42,11 +42,14 @@ final class SettingsVersion
         return $errors->has('edit_version') ? self::current($form) : (string) old('edit_version', self::current($form));
     }
 
-    /** Call inside the transaction that saves, so two saves at the same moment cannot both pass. */
+    /**
+     * Call inside the transaction that saves, so two saves at the same moment cannot both pass. On MySQL
+     * the second one waits here for the first; SQLite lets only one write at a time anyway.
+     */
     public static function changedSinceOpened(string $form, Request $request): bool
     {
         $opened = $request->input('edit_version');
 
-        return is_string($opened) && $opened !== '' && ! hash_equals(self::current($form), $opened);
+        return is_string($opened) && $opened !== '' && ! hash_equals(self::current($form, lock: true), $opened);
     }
 }

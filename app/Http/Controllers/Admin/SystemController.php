@@ -150,20 +150,14 @@ class SystemController extends Controller
             return back()->withErrors(['backup' => __('cms.system.db_missing')]);
         }
 
-        $backupDir = storage_path('app/private/backups');
+        $backupDir = BackupManager::workFolder();
         File::ensureDirectoryExists($backupDir, 0755);
 
         $downloadName = 'cms-backup-'.Cms::localNow()->format('Y-m-d-His').'.sqlite';
         // Unique temp name: two backups in the same second must not share (or delete) one file.
         $tempFile = $backupDir.'/'.Str::random(16).'-'.$downloadName;
 
-        // Clean up stale temporary downloads older than 1 hour (saved backups live in a subfolder).
-        foreach (File::files($backupDir) as $oldFile) {
-            if (time() - $oldFile->getMTime() > 3600) {
-                @File::delete($oldFile->getPathname());
-            }
-        }
-
+        BackupManager::clearLeftovers();
         try {
             BackupManager::snapshotTo($tempFile);
         } catch (\RuntimeException $e) {
@@ -237,7 +231,7 @@ class SystemController extends Controller
 
         $upload = null;
         if ($request->hasFile('backup_file')) {
-            $upload = storage_path('app/private/backups/upload-'.Str::random(16).'.sqlite');
+            $upload = BackupManager::workFolder().'/upload-'.Str::random(16).'.sqlite';
             File::ensureDirectoryExists(dirname($upload), 0755);
             File::copy($request->file('backup_file')->getRealPath(), $upload);
             $source = $upload;

@@ -62,6 +62,12 @@
                     </label>
                 </div>
 
+                <div class="form-group">
+                    <label class="form-label" for="current_password">{{ __('cms.users.own_password') }}</label>
+                    <input id="current_password" type="password" name="current_password" class="form-control" autocomplete="current-password">
+                    <span class="form-help">{{ $isEdit ? __('cms.users.own_password_help_edit') : __('cms.users.own_password_help_new') }}</span>
+                </div>
+
                 <button type="submit" class="btn btn-primary">
                     {{ $isEdit ? __('cms.common.save') : __('cms.common.create') }}
                 </button>

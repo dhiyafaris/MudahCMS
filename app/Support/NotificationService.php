@@ -61,6 +61,46 @@ class NotificationService
     }
 
     /**
+     * True when the mail server would change while the saved password stays: that password would then
+     * be sent to a server it was never meant for.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public static function needsSmtpPasswordAgain(array $input): bool
+    {
+        $saved = self::configSummary();
+        if (! $saved['has_smtp_password'] || ! empty($input['notify_clear_smtp_password']) || trim((string) ($input['notify_smtp_password'] ?? '')) !== '') {
+            return false;
+        }
+        [$host, $port, $enc] = self::smtpServer($input);
+
+        return strcasecmp($host, (string) $saved['smtp_host']) !== 0 || $port !== (int) $saved['smtp_port'] || $enc !== $saved['smtp_encryption'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{0: string, 1: int, 2: string} host, port and encryption as they are saved
+     */
+    private static function smtpServer(array $input): array
+    {
+        $enc = strtolower(trim((string) ($input['notify_smtp_encryption'] ?? 'ssl')));
+        // Saved as a word: an empty setting reads back as its default, SSL.
+        if ($enc === '') {
+            $enc = 'none';
+        }
+        if (! in_array($enc, ['ssl', 'tls', 'none'], true)) {
+            $enc = 'ssl';
+        }
+
+        $port = (int) ($input['notify_smtp_port'] ?? 465);
+        if ($port < 1 || $port > 65535) {
+            $port = $enc === 'tls' ? 587 : 465;
+        }
+
+        return [trim((string) ($input['notify_smtp_host'] ?? '')), $port, $enc];
+    }
+
+    /**
      * Persist Super Admin notification settings, encrypting sensitive credentials.
      *
      * @param  array<string, mixed>  $input
@@ -72,18 +112,8 @@ class NotificationService
             $mode = self::EMAIL_MODE_OFF;
         }
 
-        $enc = strtolower(trim((string) ($input['notify_smtp_encryption'] ?? 'ssl')));
-        if (! in_array($enc, ['ssl', 'tls', 'none', ''], true)) {
-            $enc = 'ssl';
-        }
-        if ($enc === 'none') {
-            $enc = '';
-        }
-
-        $port = (int) ($input['notify_smtp_port'] ?? 465);
-        if ($port < 1 || $port > 65535) {
-            $port = $enc === 'tls' ? 587 : 465;
-        }
+        [$host, $port, $enc] = self::smtpServer($input);
+        $forgetPassword = ! empty($input['notify_clear_smtp_password']) || self::needsSmtpPasswordAgain($input);
 
         Cms::setSetting('notify_on_contact', ! empty($input['notify_on_contact']) ? '1' : '0', 'notifications');
         Cms::setSetting('notify_on_order', ! empty($input['notify_on_order']) ? '1' : '0', 'notifications');
@@ -93,12 +123,12 @@ class NotificationService
         Cms::setSetting('notify_email_to', trim((string) ($input['notify_email_to'] ?? '')), 'notifications');
         Cms::setSetting('notify_email_from', trim((string) ($input['notify_email_from'] ?? '')), 'notifications');
         Cms::setSetting('notify_email_from_name', trim((string) ($input['notify_email_from_name'] ?? '')), 'notifications');
-        Cms::setSetting('notify_smtp_host', trim((string) ($input['notify_smtp_host'] ?? '')), 'notifications');
+        Cms::setSetting('notify_smtp_host', $host, 'notifications');
         Cms::setSetting('notify_smtp_port', (string) $port, 'notifications');
         Cms::setSetting('notify_smtp_encryption', $enc, 'notifications');
         Cms::setSetting('notify_smtp_username', trim((string) ($input['notify_smtp_username'] ?? '')), 'notifications');
 
-        if (! empty($input['notify_clear_smtp_password'])) {
+        if ($forgetPassword) {
             Cms::setSetting('notify_smtp_password_enc', '', 'notifications');
         } elseif (isset($input['notify_smtp_password']) && trim((string) $input['notify_smtp_password']) !== '') {
             Cms::setSetting(

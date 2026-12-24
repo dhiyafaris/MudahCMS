@@ -29,7 +29,7 @@ class FrontController extends Controller
         // A Visual Builder home page (without a ?preview_theme= override) renders its own sections first,
         // so the theme home data below is only loaded when it is actually used.
         if (Schema::hasColumn('pages', 'is_home') && ThemeManager::resolvePreviewTheme() === null) {
-            $homePage = Page::query()->where('is_home', true)->first();
+            $homePage = Page::home();
             if ($homePage && $homePage->hasSections() && ($homePage->isPublished() || Cms::canInlineEdit())) {
                 $homeMetaTitle = (string) ($homePage->meta_title ?: $metaTitle);
                 $homeMetaDesc = (string) ($homePage->meta_description ?: $metaDescription);

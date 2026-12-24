@@ -49,7 +49,13 @@ class UserController extends Controller
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_EDITOR])],
             'password' => ['required', ...PasswordPolicy::rules()],
             'is_active' => ['nullable', 'boolean'],
+            'current_password' => ['nullable', 'string'],
         ]);
+
+        $isSuperAdmin = $validated['role'] === User::ROLE_SUPER_ADMIN;
+        if ($isSuperAdmin && $refused = $this->refusedWithoutOwnPassword($request)) {
+            return $refused;
+        }
 
         $created = User::create([
             'name' => $validated['name'],
@@ -60,6 +66,9 @@ class UserController extends Controller
         ]);
 
         SecurityLog::record('user_created', 'info', $request->user(), $request->user()?->email, "Created user {$created->email} ({$created->role}).");
+        if ($isSuperAdmin) {
+            NotificationService::notifySecurityAlert(__('cms.mail.alert_super_admin_added'), __('cms.mail.alert_super_admin_added_body', ['admin' => $request->user()->email, 'user' => $created->email]));
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -83,6 +92,7 @@ class UserController extends Controller
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_EDITOR])],
             'password' => ['nullable', ...PasswordPolicy::rules()],
             'is_active' => ['nullable', 'boolean'],
+            'current_password' => ['nullable', 'string'],
         ]);
 
         $isActive = $request->boolean('is_active');
@@ -92,6 +102,16 @@ class UserController extends Controller
             return back()
                 ->withInput($request->except(['current_password', 'password', 'password_confirmation']))
                 ->withErrors(['role' => __('cms.users.cannot_deactivate_self')]);
+        }
+
+        $signInChanges = array_keys(array_filter([
+            'email' => $validated['email'] !== strtolower((string) $user->email),
+            'password' => ! empty($validated['password']),
+            'role' => $validated['role'] !== $user->role,
+            'is_active' => $isActive && ! $user->is_active,
+        ]));
+        if ($signInChanges !== [] && $refused = $this->refusedWithoutOwnPassword($request)) {
+            return $refused;
         }
 
         $updateData = [
@@ -121,10 +141,31 @@ class UserController extends Controller
         if ($changes !== []) {
             SecurityLog::record('user_updated', 'warning', $request->user(), $request->user()?->email, "Updated user {$user->email}: ".implode('; ', $changes).'.');
         }
+        if ($signInChanges !== []) {
+            NotificationService::notifySecurityAlert(__('cms.mail.alert_account_changed'), __('cms.mail.alert_account_changed_body', [
+                'admin' => $request->user()->email,
+                'user' => $before['email'],
+                'changes' => implode(', ', array_map(fn (string $field) => __('cms.users.'.$field), $signInChanges)),
+            ]));
+        }
 
         return redirect()
             ->route('admin.users.index')
             ->with('success', __('cms.users.updated'));
+    }
+
+    /**
+     * Adding a Super Admin, or changing how an account signs in, needs the Super Admin's own password:
+     * a few minutes at an open session must not turn into an account of one's own.
+     */
+    private function refusedWithoutOwnPassword(Request $request): ?RedirectResponse
+    {
+        $password = (string) $request->input('current_password', '');
+        $error = $password === '' ? __('cms.users.own_password_needed') : PasswordCheck::error($request->user(), $password);
+
+        return $error === null ? null : back()
+            ->withInput($request->except(['current_password', 'password', 'password_confirmation']))
+            ->withErrors(['current_password' => $error]);
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

@@ -169,7 +169,7 @@ class PageController extends Controller
     public function destroy(Request $request, Page $page): RedirectResponse
     {
         $this->abortIfStructureLocked($request);
-        if ($page->is_home) {
+        if ($page->isTheHome()) {
             return redirect()
                 ->route('admin.pages.index')
                 ->withErrors(['page' => __('cms.pages.home_cannot_delete')]);

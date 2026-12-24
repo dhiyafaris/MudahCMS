@@ -363,8 +363,7 @@ class PageBuilderController extends Controller
 
     private function findOrCreateHomePage(?int $userId): Page
     {
-        $existing = Page::query()->where('is_home', true)->first();
-        if ($existing) {
+        if ($existing = Page::home()) {
             return $existing;
         }
 
@@ -372,14 +371,13 @@ class PageBuilderController extends Controller
 
         // Starts as a draft: opening the builder must not swap the theme's home page for the starter
         // layout on the live site. Visitors keep the theme home until the page is set to live and saved.
-        return Page::create([
+        return Page::homeOrCreate([
             'title' => 'Home',
             'slug' => 'home-'.Str::lower(Str::random(5)),
             'body' => '',
             'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'status' => Page::STATUS_DRAFT,
             'show_in_nav' => false,
-            'is_home' => true,
             'nav_order' => 0,
             'author_id' => $userId,
         ]);
