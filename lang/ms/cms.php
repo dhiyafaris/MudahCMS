@@ -315,6 +315,7 @@ return [
         'whatsapp' => 'Nombor WhatsApp',
         'whatsapp_help' => 'Masukkan kod negara tanpa + atau ruang (cth: 60123456789).',
         'email' => 'E-mel Perhubungan',
+        'email_help' => 'Pelawat nampak e-mel ini di laman web anda. Biarkan kosong jika tidak mahu memaparkannya.',
         'address' => 'Alamat Perniagaan',
         'social_help' => 'Tampal mana-mana URL profil sosial — nama platform akan dikesan secara automatik (Instagram, TikTok, Threads, Telegram, Shopee, X dll.). Klik "+ Tambah Pautan Sosial" untuk tambah lagi.',
         'social_url_label' => 'URL Profil',

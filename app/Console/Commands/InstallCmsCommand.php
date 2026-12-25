@@ -115,7 +115,9 @@ class InstallCmsCommand extends Command
         Cms::setSetting('site_tagline', $tagline, 'general');
         Cms::setSetting('footer_text', '© '.$title, 'general');
         Cms::setSetting('whatsapp', $whatsapp, 'contact');
-        Cms::setSetting('email', $adminEmail, 'contact');
+        // Running setup again keeps the contact email, except the example one from the sample data.
+        $contact = $alreadyInstalled ? trim((string) Cms::setting('email', '')) : '';
+        Installer::saveContactEmail($contact === 'hello@example.com' ? '' : $contact, $adminEmail);
         Cms::setSetting('default_meta_title', $title, 'seo');
         Cms::setSetting('default_meta_description', $tagline, 'seo');
         Cms::setSetting('shop_currency', 'RM', 'shop');

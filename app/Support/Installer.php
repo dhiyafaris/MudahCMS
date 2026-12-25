@@ -205,6 +205,18 @@ final class Installer
         return $hasMode && fileowner($new) === fileowner($old) && filegroup($new) === filegroup($old);
     }
 
+    /**
+     * Visitors see the contact email, so the login email never becomes one by itself. Without a contact
+     * email, alerts go to the login email, which only the admin sees.
+     */
+    public static function saveContactEmail(string $contact, string $adminEmail): void
+    {
+        Cms::setSetting('email', $contact, 'contact');
+        if ($contact === '' && trim((string) Cms::setting('notify_email_to', '')) === '') {
+            Cms::setSetting('notify_email_to', $adminEmail, 'notifications');
+        }
+    }
+
     /** Reduce a submitted site address to scheme://host[:port][/path] with no query or fragment. */
     public static function normalizeSiteUrl(string $url): ?string
     {

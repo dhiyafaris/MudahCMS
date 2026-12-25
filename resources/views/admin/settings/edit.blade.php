@@ -92,6 +92,7 @@
                 <div class="form-group">
                     <label class="form-label" for="email">{{ __('cms.settings.email') }}</label>
                     <input id="email" type="email" name="email" value="{{ old('email', $settings['email'] ?? '') }}" class="form-control" placeholder="hello@example.com">
+                    <span class="form-help">{{ __('cms.settings.email_help') }}</span>
                 </div>
 
                 <div class="form-group" style="margin-bottom:0;">

@@ -315,6 +315,7 @@ return [
         'whatsapp' => 'WhatsApp Number',
         'whatsapp_help' => 'Include country code without + or spaces (e.g. 60123456789).',
         'email' => 'Contact Email',
+        'email_help' => 'Visitors see this email on your website. Leave it blank to show none.',
         'address' => 'Business Address',
         'social_help' => 'Paste any social profile URL — the platform name is auto-detected (Instagram, TikTok, Threads, Telegram, Shopee, X, etc.). Click "+ Add Social Link" for more.',
         'social_url_label' => 'Profile URL',

@@ -46,6 +46,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - **Pages:** opening the Page Builder twice at the same moment no longer makes two home pages. If you already have a spare one, you can now delete it from the page list. Visitors only ever see the first.
 - **Full backup:** files left behind when the host stops a backup half-way are cleared after an hour, and the backup checks for free disk space before it starts.
 - **cPanel Auto Mail** also works on hosts that turn off PHP's `proc_open`. It used to fail there, so alerts, login codes and password reset emails never went out.
+- **Setup:** if you leave the contact email blank, it stays blank. Setup used to show your login email to visitors instead. Alerts still go to your login email. To check a site you already have, look at **Contact Email** in Site Settings.
 - **SMTP encryption:** choosing **None** is now kept. It used to go back to SSL.
 - The sitemap uses much less memory on sites with thousands of articles.
 - Changing the site key (`cms:rotate-key`) on a full disk no longer risks damaging `.env`.
@@ -360,6 +361,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - **Halaman:** membuka Pembina Halaman dua kali pada saat yang sama tidak lagi menghasilkan dua laman utama. Jika anda sudah ada yang lebih, anda kini boleh memadamnya daripada senarai halaman. Pelawat hanya nampak yang pertama.
 - **Sandaran penuh:** fail yang tertinggal apabila hosting menghentikan sandaran separuh jalan dibuang selepas sejam, dan ruang cakera disemak sebelum sandaran bermula.
 - **cPanel Auto Mail** kini berfungsi juga pada hos yang menutup `proc_open` PHP. Sebelum ini ia gagal di situ, jadi makluman, kod log masuk dan emel tetapan semula kata laluan tidak pernah dihantar.
+- **Persediaan:** jika e-mel perhubungan dibiarkan kosong, ia kekal kosong. Sebelum ini e-mel log masuk anda dipaparkan kepada pelawat. Makluman masih dihantar ke e-mel log masuk anda. Untuk laman sedia ada, semak **E-mel Perhubungan** dalam Tetapan Laman.
 - **Penyulitan SMTP:** pilihan **Tiada** kini kekal. Dahulu ia kembali kepada SSL.
 - Peta laman (sitemap) menggunakan jauh lebih sedikit memori pada laman yang ada beribu-ribu artikel.
 - Menukar kunci laman (`cms:rotate-key`) semasa cakera penuh tidak lagi berisiko merosakkan `.env`.

@@ -8,14 +8,15 @@ use App\Models\Order;
 use App\Models\Post;
 use App\Models\Product;
 use App\Models\Revision;
-use App\Models\Setting;
 use App\Models\User;
 use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class SiteModeAndInstallerTest extends TestCase
@@ -86,6 +87,50 @@ class SiteModeAndInstallerTest extends TestCase
 
         // Frontend renders All-in-One Visual Builder Landing blueprint cleanly
         $this->get('/')->assertOk()->assertSee('Kempen Raya Kita')->assertSee('Simple, Transparent Pricing');
+    }
+
+    public function test_setup_never_shows_the_login_email_to_visitors(): void
+    {
+        $this->get('/install')->assertOk()->assertSee(__('cms.settings.email_help'));
+        $this->post('/install', [
+            'site_locale' => 'en',
+            'site_mode' => SiteMode::MODE_LINK_IN_BIO,
+            'site_title' => 'Client Site',
+            'email' => '',
+            'admin_name' => 'Dev',
+            'admin_email' => 'Dev@Studio.test',
+            'admin_password' => 'strongpass123',
+            'admin_password_confirmation' => 'strongpass123',
+            'site_url' => 'https://example.test',
+            'load_demo' => '1',
+        ])->assertRedirect('/admin');
+
+        Cms::flushMemoryCache();
+        $this->assertSame('', (string) Cms::setting('email'));
+        $this->assertSame('dev@studio.test', Cms::setting('notify_email_to'));
+        $this->get('/')->assertOk()->assertSee('Client Site')->assertDontSee('dev@studio.test', false);
+        $this->get('/admin/settings')->assertOk()->assertSee(__('cms.settings.email_help'));
+    }
+
+    public function test_running_cli_setup_again_keeps_the_contact_email(): void
+    {
+        $setup = fn () => $this->artisan('cms:install', [
+            '--mode' => SiteMode::MODE_BUSINESS, '--locale' => 'en', '--title' => 'Site', '--whatsapp' => '60123456789',
+            '--admin-name' => 'Dev', '--admin-email' => 'dev@studio.test', '--admin-password' => 'kopipass123', '--force' => true,
+        ])->assertSuccessful()->run();
+
+        $setup();
+        $this->assertSame('', (string) Cms::setting('email'));
+
+        // The example address from the sample data goes, and the login email doesn't take its place.
+        Cms::setSetting('email', 'hello@example.com', 'contact');
+        $setup();
+        $this->assertSame(['', 'dev@studio.test'], [(string) Cms::setting('email'), Cms::setting('notify_email_to')]);
+
+        Cms::setSetting('email', 'hello@client.test', 'contact');
+        Cms::setSetting('notify_email_to', '', 'notifications');
+        $setup();
+        $this->assertSame(['hello@client.test', ''], [Cms::setting('email'), (string) Cms::setting('notify_email_to')]);
     }
 
     public function test_cli_installer_configures_site_mode_and_admin(): void
@@ -284,7 +329,7 @@ class SiteModeAndInstallerTest extends TestCase
 
     public function test_subfolder_installation_redirects_to_subfolder_install_and_resolves_media_urls(): void
     {
-        $request = new \Illuminate\Http\Request(
+        $request = new Request(
             [],
             [],
             [],
@@ -305,7 +350,7 @@ class SiteModeAndInstallerTest extends TestCase
         $this->assertSame('/web', $request->getBaseUrl());
         $this->assertSame('/', $request->getPathInfo());
 
-        $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        $kernel = $this->app->make(Kernel::class);
         $response = $kernel->handle($request);
 
         $this->assertSame(302, $response->getStatusCode());
