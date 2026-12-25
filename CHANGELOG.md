@@ -82,7 +82,6 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Custom SMTP on a real host. cPanel Auto Mail was tested on one.
 - Hosts that turn off `set_time_limit` or `ignore_user_abort`. That was tested on a computer with the functions turned off, not on such a host.
 - Very large backups, and cancelling a backup download half-way.
-- MySQL. Mudah CMS is made for SQLite.
 
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
@@ -407,7 +406,6 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - SMTP sendiri di hos sebenar. cPanel Auto Mail sudah diuji di hos sebenar.
 - Hos yang menutup `set_time_limit` atau `ignore_user_abort`. Ini diuji di komputer dengan fungsi itu ditutup, bukan di hos sedemikian.
 - Sandaran yang sangat besar, dan muat turun sandaran yang dibatalkan separuh jalan.
-- MySQL. Mudah CMS dibina untuk SQLite.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 
