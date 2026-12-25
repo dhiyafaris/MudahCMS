@@ -35,6 +35,13 @@
         </div>
     @endif
 
+    @foreach($offsiteProblems as $problem)
+        <div class="alert alert-warning" role="status">
+            <strong>{{ __('cms.offsite.dashboard_problem') }}</strong> {{ $problem }}
+            <a href="{{ route('admin.system.index') }}#offsite">{{ __('cms.offsite.open_link') }}</a>
+        </div>
+    @endforeach
+
     <div class="hero-cta-card">
         <div>
             <h2>{{ __('cms.builder.hero_cta_title') }}</h2>

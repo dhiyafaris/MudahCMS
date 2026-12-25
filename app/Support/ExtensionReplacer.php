@@ -199,7 +199,6 @@ class ExtensionReplacer
         }
         $lock = self::lock($kind, $slug);
         $live = self::livePath($kind, $slug);
-        $backup = self::backupPath($kind, $slug);
 
         // A double click: the first request has installed this upload while this one waited.
         if (! File::isDirectory((string) $pending['staging'])) {
@@ -210,23 +209,43 @@ class ExtensionReplacer
             throw new RuntimeException(__('cms.studio.replace_expired'));
         }
 
+        self::swapIn($kind, $slug, (string) $pending['staging']);
+        session()->forget(self::SESSION_KEY.'.'.$kind);
+
+        return $slug;
+    }
+
+    /** The same for a checked folder that needs no confirming, like one from a backup. */
+    public static function replace(string $kind, string $slug, string $stagingDir): void
+    {
+        try {
+            $lock = self::lock($kind, $slug);
+            self::swapIn($kind, $slug, $stagingDir);
+        } finally {
+            File::deleteDirectory($stagingDir);
+        }
+    }
+
+    private static function swapIn(string $kind, string $slug, string $stagingDir): void
+    {
+        $live = self::livePath($kind, $slug);
+        $backup = self::backupPath($kind, $slug);
+        $oldVersion = self::version($kind, $live);
+
         File::deleteDirectory($backup);
         File::delete($backup.'.json');
         File::ensureDirectoryExists(dirname($backup), 0755);
         if (File::isDirectory($live) && ! File::moveDirectory($live, $backup)) {
             throw new RuntimeException(__('cms.studio.replace_failed'));
         }
-        if (! File::moveDirectory((string) $pending['staging'], $live)) {
+        if (! File::moveDirectory($stagingDir, $live)) {
             // Put the old version straight back: the site never runs without it.
             File::moveDirectory($backup, $live);
             throw new RuntimeException(__('cms.studio.replace_failed'));
         }
-        File::put($backup.'.json', json_encode(['version' => $pending['installed_version'], 'replaced_at' => now()->getTimestamp()]));
+        File::put($backup.'.json', json_encode(['version' => $oldVersion, 'replaced_at' => now()->getTimestamp()]));
 
-        session()->forget(self::SESSION_KEY.'.'.$kind);
         self::refresh($kind, $slug);
-
-        return $slug;
     }
 
     public static function cancel(string $kind): void

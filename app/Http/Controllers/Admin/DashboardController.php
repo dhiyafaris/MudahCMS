@@ -12,6 +12,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\Backup\BackupManager;
+use App\Support\Backup\OffsiteBackup;
 use App\Support\Cms;
 use App\Support\PrivacyAnalytics;
 use App\Support\Update\NewVersionAlert;
@@ -44,6 +45,7 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get(),
             'newVersion' => auth()->user()->isSuperAdmin() ? NewVersionAlert::newerVersion() : null,
+            'offsiteProblems' => auth()->user()->isSuperAdmin() ? array_filter(array_map(fn ($backup) => $backup->problem(), OffsiteBackup::all())) : [],
             'activeTheme' => Cms::activeTheme(),
             'modules' => Cms::enabledModules(),
         ]);

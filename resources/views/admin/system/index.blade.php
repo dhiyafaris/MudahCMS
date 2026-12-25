@@ -112,7 +112,7 @@
                             <tbody>
                                 @foreach($savedBackups as $backup)
                                     <tr>
-                                        <td>{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }}</td>
+                                        <td style="overflow-wrap:anywhere;">{{ $backup['kind'] === 'locked' ? $backup['name'] : \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }}</td>
                                         <td><span class="badge badge-neutral">{{ __('cms.system.kind_'.$backup['kind']) }}</span></td>
                                         <td>{{ number_format($backup['size'] / 1048576, 2) }} MB</td>
                                         <td>
@@ -132,7 +132,7 @@
                 @endif
 
                 <h3 style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
-                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }}</p>
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }} {{ __('cms.system.restore_max', ['size' => $maxUpload]) }}</p>
                 <form method="POST" action="{{ route('admin.system.backups.restore') }}" enctype="multipart/form-data" data-confirm="{{ __('cms.system.restore_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                     @csrf
                     <div style="flex:1;min-width:200px;">
@@ -140,13 +140,17 @@
                         <select id="saved_backup" name="saved_backup" class="form-select">
                             <option value="">-</option>
                             @foreach($savedBackups as $backup)
-                                <option value="{{ $backup['name'] }}">{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
+                                <option value="{{ $backup['name'] }}">{{ $backup['kind'] === 'locked' ? $backup['name'] : \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
                             @endforeach
                         </select>
                     </div>
                     <div style="flex:1;min-width:200px;">
                         <label class="form-label" for="backup_file">{{ __('cms.system.restore_from_file') }}</label>
-                        <input id="backup_file" type="file" name="backup_file" accept=".sqlite,application/x-sqlite3,application/octet-stream" class="form-control">
+                        <input id="backup_file" type="file" name="backup_file" accept=".sqlite,.locked,application/x-sqlite3,application/octet-stream" class="form-control">
+                    </div>
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label" for="recovery_code">{{ __('cms.offsite.code_field') }}</label>
+                        <input id="recovery_code" type="text" name="recovery_code" class="form-control" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100">
                     </div>
                     <div style="flex:1;min-width:200px;">
                         <label class="form-label" for="restore_pw">{{ __('cms.security.confirm_password_label') }}</label>
@@ -156,6 +160,10 @@
                 </form>
             </div>
         </div>
+    @endif
+
+    @if($canBackupSqlite)
+        @include('admin.system._offsite')
     @endif
 
     <div class="card">

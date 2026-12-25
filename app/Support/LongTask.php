@@ -15,6 +15,12 @@ final class LongTask
         }
     }
 
+    /** False where a visitor would have to wait for work done after the page. Commands have no visitor. */
+    public static function canRunAfterPage(): bool
+    {
+        return PHP_SAPI === 'cli' || function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+    }
+
     /** Also carries on when the person closes the page half-way. */
     public static function allowToFinish(int $seconds): void
     {

@@ -4,7 +4,7 @@ namespace App\Support\Update;
 
 use App\Support\Cms;
 use App\Support\NotificationService;
-use Illuminate\Support\Facades\DB;
+use App\Support\TimedJob;
 use Throwable;
 
 /**
@@ -34,7 +34,7 @@ class NewVersionAlert
     public static function runIfDue(): void
     {
         try {
-            if (self::enabled() && self::due() && self::claim()) {
+            if (self::enabled() && TimedJob::claim(self::NEXT_CHECK, self::DAY)) {
                 self::check();
             }
         } catch (Throwable $e) {
@@ -56,35 +56,11 @@ class NewVersionAlert
         return version_compare($version, UpdateChecker::currentVersion(), '>');
     }
 
-    private static function due(): bool
-    {
-        $next = (int) Cms::setting(self::NEXT_CHECK, 0);
-
-        // Far ahead means the server's clock was wrong when it was saved. The spare day is for sites on
-        // two servers whose clocks differ a little: both would check otherwise.
-        return $next <= time() || $next > time() + 2 * self::DAY;
-    }
-
-    /** Two visitors can get here together. Each write is one statement, and only one of them changes the row. */
-    private static function claim(): bool
-    {
-        $seen = Cms::setting(self::NEXT_CHECK);
-        $next = ['value' => (string) (time() + self::DAY), 'group' => 'technical', 'updated_at' => now()];
-        $table = DB::table('settings');
-
-        $claimed = $seen === null
-            ? $table->insertOrIgnore($next + ['key' => self::NEXT_CHECK, 'created_at' => now()])
-            : $table->where('key', self::NEXT_CHECK)->where('value', $seen)->update($next);
-        Cms::flushMemoryCache();
-
-        return $claimed === 1;
-    }
-
     private static function check(): void
     {
         $latest = UpdateChecker::latest();
         if (! isset($latest['version'])) {
-            Cms::setSetting(self::NEXT_CHECK, (string) (time() + self::RETRY_AFTER), 'technical');
+            TimedJob::runAgainIn(self::NEXT_CHECK, self::RETRY_AFTER);
 
             return;
         }

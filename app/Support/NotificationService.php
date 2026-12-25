@@ -8,12 +8,14 @@ use App\Models\Product;
 use App\Models\User;
 use App\Support\Security\SecretScrubber;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\MailFake;
+use RuntimeException;
 use Throwable;
 
 use function Illuminate\Support\defer;
@@ -440,12 +442,49 @@ class NotificationService
         } catch (Throwable $e) {
             Log::warning('Mudah CMS test Telegram failed: '.self::errorText($e));
 
-            return [
-                'ok' => false,
-                'message' => $e instanceof ConnectionException
-                    ? __('cms.notifications.err_telegram_unreachable')
-                    : TelegramConnect::explain($e->getMessage()) ?? __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]),
-            ];
+            return ['ok' => false, 'message' => self::telegramProblem($e)];
+        }
+    }
+
+    /** What went wrong with Telegram, for the owner. */
+    private static function telegramProblem(Throwable $e): string
+    {
+        return $e instanceof ConnectionException
+            ? __('cms.notifications.err_telegram_unreachable')
+            : TelegramConnect::explain($e->getMessage()) ?? __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]);
+    }
+
+    /** Whether a bot and a chat are saved, even with the alerts turned off. */
+    public static function telegramConnected(): bool
+    {
+        return self::decryptedTelegramToken() !== '' && trim((string) Cms::setting('notify_telegram_chat_id', '')) !== '';
+    }
+
+    /**
+     * Sends a file to the same chat as the alerts.
+     *
+     * @throws RuntimeException with a message for the owner
+     */
+    public static function sendTelegramFile(string $path, string $name, string $caption, bool $silent): void
+    {
+        if (! self::telegramConnected()) {
+            throw new RuntimeException(__('cms.notifications.err_telegram_missing'));
+        }
+
+        $file = fopen($path, 'rb');
+        try {
+            self::checkTelegram(Http::connectTimeout(10)->timeout(240)
+                ->attach('document', $file, $name)
+                ->post('https://api.telegram.org/bot'.self::decryptedTelegramToken().'/sendDocument', [
+                    'chat_id' => trim((string) Cms::setting('notify_telegram_chat_id', '')),
+                    'caption' => mb_substr($caption, 0, 1000),
+                    'disable_notification' => $silent ? 'true' : 'false',
+                ]));
+        } catch (Throwable $e) {
+            Log::warning('Mudah CMS could not send a file to Telegram: '.self::errorText($e));
+            throw new RuntimeException(self::telegramProblem($e), 0, $e);
+        } finally {
+            is_resource($file) && fclose($file);
         }
     }
 
@@ -589,7 +628,7 @@ class NotificationService
     }
 
     /** The site's own name for subjects and greetings: never the CMS's name on a client's site. */
-    private static function siteName(): string
+    public static function siteName(): string
     {
         return trim((string) Cms::setting('site_title', '')) ?: (parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'Website');
     }
@@ -754,9 +793,13 @@ class NotificationService
                 'disable_web_page_preview' => true,
             ]);
 
-        if (! $response->successful() || ! ($response->json('ok') === true)) {
-            $desc = (string) ($response->json('description') ?: 'HTTP '.$response->status());
-            throw new \RuntimeException($desc);
+        self::checkTelegram($response);
+    }
+
+    private static function checkTelegram(Response $response): void
+    {
+        if (! $response->successful() || $response->json('ok') !== true) {
+            throw new RuntimeException((string) ($response->json('description') ?: 'HTTP '.$response->status()));
         }
     }
 
