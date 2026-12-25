@@ -9,6 +9,7 @@ use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ImageVariants;
+use App\Support\LongTask;
 use App\Support\Security\PasswordCheck;
 use App\Support\Security\SecurityService;
 use App\Support\Update\UpdateChecker;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class SystemController extends Controller
@@ -140,7 +141,7 @@ class SystemController extends Controller
         }
     }
 
-    public function backupDatabase(Request $request): BinaryFileResponse|RedirectResponse
+    public function backupDatabase(Request $request): StreamedResponse|RedirectResponse
     {
         if ($failed = $this->requirePassword($request)) {
             return $failed;
@@ -166,11 +167,7 @@ class SystemController extends Controller
 
         SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
-        return response()
-            ->download($tempFile, $downloadName, [
-                'Content-Type' => 'application/x-sqlite3',
-            ])
-            ->deleteFileAfterSend(true);
+        return LongTask::sendAndDelete($tempFile, $downloadName, 'application/x-sqlite3');
     }
 
     /** "Save backup now": a copy kept on the server, listed under Saved backups. */

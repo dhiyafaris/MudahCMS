@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
 use App\Support\Backup\FullBackup;
 use App\Support\Cms;
+use App\Support\LongTask;
 use App\Support\Security\PasswordCheck;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
@@ -14,7 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** One-click updates on System & Backup. Super Admin only (see routes/web.php). */
 class UpdateController extends Controller
@@ -27,7 +28,7 @@ class UpdateController extends Controller
     }
 
     /** Sends a full backup ZIP. Downloading one is what unlocks the Update button for 30 minutes. */
-    public function fullBackup(Request $request, Updater $updater): BinaryFileResponse|RedirectResponse
+    public function fullBackup(Request $request, Updater $updater): StreamedResponse|RedirectResponse
     {
         if ($error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''))) {
             return redirect()->to(route('admin.system.index').'#updates')->withErrors(['current_password' => $error]);
@@ -42,9 +43,7 @@ class UpdateController extends Controller
         $updater->recordBackup((int) $request->user()->id);
         SecurityLog::record('full_backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full backup (database, uploads, themes, add-ons and .env).');
 
-        $response = response()
-            ->download($path, 'mudah-cms-full-backup-'.Cms::localNow()->format('Y-m-d-His').'.zip', ['Content-Type' => 'application/zip'])
-            ->deleteFileAfterSend(true);
+        $response = LongTask::sendAndDelete($path, 'mudah-cms-full-backup-'.Cms::localNow()->format('Y-m-d-His').'.zip', 'application/zip');
 
         // Tells the open System page the download has started, so it reloads and unlocks Update.
         $ticket = (string) $request->input('download_token', '');

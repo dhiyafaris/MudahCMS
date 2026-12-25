@@ -46,6 +46,8 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - **Pages:** opening the Page Builder twice at the same moment no longer makes two home pages. If you already have a spare one, you can now delete it from the page list. Visitors only ever see the first.
 - **Full backup:** files left behind when the host stops a backup half-way are cleared after an hour, and the backup checks for free disk space before it starts.
 - **cPanel Auto Mail** also works on hosts that turn off PHP's `proc_open`. It used to fail there, so alerts, login codes and password reset emails never went out.
+- **Two people saving at once:** a save now waits its turn for a few seconds. Before, it could stop with "database is locked" and lose what you typed. This covers every save, including settings, pages, products and checkout.
+- **Hosts that limit PHP:** full backups, one-click updates, Undo and smaller image copies now work when the host turns off `set_time_limit` or `ignore_user_abort`. If one-click updates fail on your site for this reason, install v1.1.8 from the ZIP once.
 - **Setup:** if you leave the contact email blank, it stays blank. Setup used to show your login email to visitors instead. Alerts still go to your login email. To check a site you already have, look at **Contact Email** in Site Settings.
 - **SMTP encryption:** choosing **None** is now kept. It used to go back to SSL.
 - The sitemap uses much less memory on sites with thousands of articles.
@@ -361,6 +363,8 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - **Halaman:** membuka Pembina Halaman dua kali pada saat yang sama tidak lagi menghasilkan dua laman utama. Jika anda sudah ada yang lebih, anda kini boleh memadamnya daripada senarai halaman. Pelawat hanya nampak yang pertama.
 - **Sandaran penuh:** fail yang tertinggal apabila hosting menghentikan sandaran separuh jalan dibuang selepas sejam, dan ruang cakera disemak sebelum sandaran bermula.
 - **cPanel Auto Mail** kini berfungsi juga pada hos yang menutup `proc_open` PHP. Sebelum ini ia gagal di situ, jadi makluman, kod log masuk dan emel tetapan semula kata laluan tidak pernah dihantar.
+- **Dua orang menyimpan serentak:** simpanan kini menunggu giliran selama beberapa saat. Sebelum ini ia boleh terhenti dengan mesej "database is locked" dan apa yang anda taip hilang. Ini meliputi semua simpanan, termasuk tetapan, halaman, produk dan checkout.
+- **Hos yang mengehadkan PHP:** sandaran penuh, kemas kini satu klik, Undo dan salinan imej kecil kini berfungsi walaupun hos menutup `set_time_limit` atau `ignore_user_abort`. Jika kemas kini satu klik gagal di laman anda atas sebab ini, pasang v1.1.8 daripada ZIP sekali.
 - **Persediaan:** jika e-mel perhubungan dibiarkan kosong, ia kekal kosong. Sebelum ini e-mel log masuk anda dipaparkan kepada pelawat. Makluman masih dihantar ke e-mel log masuk anda. Untuk laman sedia ada, semak **E-mel Perhubungan** dalam Tetapan Laman.
 - **Penyulitan SMTP:** pilihan **Tiada** kini kekal. Dahulu ia kembali kepada SSL.
 - Peta laman (sitemap) menggunakan jauh lebih sedikit memori pada laman yang ada beribu-ribu artikel.

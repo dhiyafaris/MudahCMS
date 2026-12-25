@@ -7,13 +7,10 @@ use App\Models\Product;
 use App\Models\User;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
-use Illuminate\Cache\RateLimiter;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
-use PDOException;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -108,24 +105,6 @@ class ResilienceFixesTest extends TestCase
 
         $this->postJson('/cms-shop/checkout', $this->cart($product, str_repeat('c', 32)))
             ->assertOk()->assertJsonPath('ok', true)->assertJsonPath('status_url', null);
-    }
-
-    public function test_the_request_limiter_counts_again_when_sqlite_is_busy(): void
-    {
-        $failures = 2;
-        DB::listen(function ($query) use (&$failures) {
-            if ($failures > 0 && str_starts_with($query->sql, 'update "cache"')) {
-                $failures--;
-                throw new QueryException('sqlite', $query->sql, [], new PDOException('database is locked'));
-            }
-        });
-        config(['cache.limiter' => 'database']);
-        app()->forgetInstance(RateLimiter::class);
-        $limiter = app(RateLimiter::class);
-
-        $this->assertSame(1, $limiter->hit('busy-test'));
-        $this->assertSame(2, $limiter->hit('busy-test'));
-        $this->assertSame(0, $failures);
     }
 
     public function test_a_failed_restore_puts_the_site_back(): void

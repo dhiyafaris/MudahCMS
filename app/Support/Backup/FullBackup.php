@@ -3,6 +3,7 @@
 namespace App\Support\Backup;
 
 use App\Support\Cms;
+use App\Support\LongTask;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
@@ -32,7 +33,7 @@ class FullBackup
             throw new RuntimeException('Full backups need the PHP zip extension and the SQLite database file.');
         }
 
-        @set_time_limit(300);
+        LongTask::allow(300);
         $dir = BackupManager::workFolder();
         File::ensureDirectoryExists($dir, 0755);
         $token = Str::random(16);

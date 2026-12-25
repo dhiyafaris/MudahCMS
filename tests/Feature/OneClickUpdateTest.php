@@ -315,10 +315,14 @@ class OneClickUpdateTest extends TestCase
         // The page watches for this cookie to know the download started, then refreshes itself.
         $download->assertPlainCookie('mc_backup_ready', 'abc12345xyz');
         $zip = new ZipArchive;
-        $this->assertTrue($zip->open($download->baseResponse->getFile()->getPathname()) === true);
+        $copy = (string) tempnam(sys_get_temp_dir(), 'zip');
+        file_put_contents($copy, $download->streamedContent());
+        $download->assertHeader('Content-Length', (string) filesize($copy));
+        $this->assertTrue($zip->open($copy) === true);
         $this->assertNotFalse($zip->locateName('database/database.sqlite'));
         $this->assertNotFalse($zip->locateName('RESTORE.txt'));
         $zip->close();
+        unlink($copy);
         $this->assertTrue(app(Updater::class)->backupFresh($this->admin->id));
 
         // Without the tick, or with a wrong password, nothing starts.

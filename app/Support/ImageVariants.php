@@ -51,7 +51,7 @@ final class ImageVariants
             return 0;
         }
 
-        @set_time_limit(60); // each image gets its own time, also after an upload of many images
+        LongTask::allow(60); // each image gets its own time, also after an upload of many images
 
         try {
             $image = match ($info[2]) {
