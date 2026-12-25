@@ -274,6 +274,8 @@ Route::prefix($adminPrefix)
 
             // Notification Test Endpoints (Super Admin ONLY)
             Route::post('settings/test-email', [SettingController::class, 'testEmail'])->name('settings.test-email');
+            Route::post('settings/telegram/connect', [SettingController::class, 'connectTelegram'])->middleware('throttle:10,1,telegram-connect')->name('settings.telegram.connect');
+            Route::post('settings/telegram/check', [SettingController::class, 'checkTelegram'])->middleware('throttle:40,1,telegram-check')->name('settings.telegram.check');
             Route::post('settings/test-telegram', [SettingController::class, 'testTelegram'])->name('settings.test-telegram');
         });
     });

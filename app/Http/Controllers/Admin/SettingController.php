@@ -17,14 +17,18 @@ use App\Support\NotificationService;
 use App\Support\Payments\PaymentManager;
 use App\Support\Security\SecurityService;
 use App\Support\SettingsVersion;
+use App\Support\TelegramConnect;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
+use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 class SettingController extends Controller
 {
@@ -126,7 +130,11 @@ class SettingController extends Controller
                 $rules['notify_smtp_password'] = ['nullable', 'string', 'max:300'];
                 $rules['notify_clear_smtp_password'] = ['nullable', 'boolean'];
                 $rules['notify_telegram_enabled'] = ['nullable', 'boolean'];
-                $rules['notify_telegram_token'] = ['nullable', 'string', 'max:300'];
+                $rules['notify_telegram_token'] = ['nullable', 'string', 'max:1000', function (string $field, mixed $value, Closure $fail): void {
+                    if (is_string($value) && ! TelegramConnect::looksLikeToken(TelegramConnect::cleanToken($value))) {
+                        $fail(__('cms.notifications.err_telegram_token'));
+                    }
+                }];
                 $rules['notify_clear_telegram_token'] = ['nullable', 'boolean'];
                 $rules['notify_telegram_chat_id'] = ['nullable', 'string', 'max:80'];
             }
@@ -435,6 +443,65 @@ class SettingController extends Controller
         return redirect()
             ->to(route('admin.settings.edit').'#notifications-section')
             ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    /** Step one of connecting Telegram: checks the token and gives the link that opens the bot. */
+    public function connectTelegram(Request $request): JsonResponse
+    {
+        $typed = $request->validate(['token' => ['nullable', 'string', 'max:1000']])['token'] ?? '';
+        $token = TelegramConnect::cleanToken((string) $typed);
+
+        try {
+            return response()->json(TelegramConnect::begin($request->user(), $token !== '' ? $token : NotificationService::decryptedTelegramToken()));
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** Step two, asked every few seconds while the owner taps Start: saves the chat once the code arrives. */
+    public function checkTelegram(Request $request): JsonResponse
+    {
+        try {
+            $found = TelegramConnect::find($request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        if ($found === null) {
+            return response()->json(['connected' => false]);
+        }
+
+        if (! isset($found['done'])) {
+            $watchedBefore = $this->watchedSettings();
+            $routeBefore = NotificationService::alertRoute();
+            // The settings form is still open. It gets the new version only if nobody else saved meanwhile, and
+            // the version is read right here: a save that comes a moment later must still give a warning.
+            $newVersion = DB::transaction(function () use ($request, $found): ?string {
+                $pageIsCurrent = ! SettingsVersion::changedSinceOpened(SettingsVersion::SETTINGS, $request);
+                NotificationService::saveTelegram($found['token'], $found['chat_id']);
+
+                return $pageIsCurrent ? SettingsVersion::current(SettingsVersion::SETTINGS) : null;
+            }, 3);
+            $done = [
+                'connected' => true,
+                'chat_id' => $found['chat_id'],
+                'message' => __('cms.notifications.connect_done', ['name' => $found['name']]),
+                'edit_version' => $newVersion,
+            ];
+            TelegramConnect::finish($request->user(), $done + ['opened' => $request->input('edit_version')]);
+            $this->reportWatchedChanges($request, $watchedBefore, $routeBefore);
+            NotificationService::sendTelegramConnected();
+
+            return response()->json($done);
+        }
+
+        $done = $found['done'];
+        // Another page of the same admin may be asking: the new version is only for the one that connected.
+        if ($done['opened'] !== $request->input('edit_version')) {
+            $done['edit_version'] = null;
+        }
+        unset($done['opened']);
+
+        return response()->json($done);
     }
 
     public function testTelegram(): RedirectResponse

@@ -18,6 +18,11 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - The site asks GitHub about once a day, started by a page visit or a cron job. GitHub sees your server's address, but not your site's name or your details. Nothing updates by itself.
 - To turn it off, untick **New versions of Mudah CMS** in **Settings > Notifications**. That stops the daily check, the notice and the messages.
 
+**Easier Telegram setup**
+- You no longer have to look up a chat ID. Paste the token from @BotFather in **Settings > Notifications**, click **Connect Telegram** and tap Start in your bot. It works for a group too.
+- The connection uses a one-time code, so someone else who messages your bot doesn't get your alerts.
+- When something is wrong, the message says what to do, where it used to say "Not Found". A token copied with extra text around it still works.
+
 **Fixes**
 - One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version. If your host's default PHP is older than 8.3, the update can still stop and put the old version back. Then update by hand with the ZIP instead, as the [cPanel guide](docs/CPANEL-INSTALL.md) shows.
 - **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
@@ -325,6 +330,11 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Apabila versi baharu Mudah CMS dikeluarkan, Super Admin akan nampak notis pada papan pemuka dengan pautan untuk mengemas kini. Jika makluman emel atau Telegram sudah ditetapkan, satu mesej dihantar bagi setiap versi, dalam bahasa laman. Jika mesej gagal dihantar, laman cuba lagi pada hari berikutnya, sehingga tiga kali.
 - Laman bertanya kepada GitHub kira-kira sekali sehari, dimulakan oleh lawatan ke laman atau cron job. GitHub nampak alamat pelayan anda, tetapi bukan nama laman atau butiran anda. Tiada apa-apa dikemas kini dengan sendirinya.
 - Untuk mematikannya, buang tanda pada **Versi baharu Mudah CMS** di **Tetapan > Notifikasi**. Semakan harian, notis dan mesej akan berhenti.
+
+**Penyediaan Telegram yang lebih mudah**
+- Anda tidak perlu lagi mencari Chat ID. Tampal token daripada @BotFather di **Tetapan > Notifikasi**, klik **Sambung Telegram** dan tekan Start dalam bot anda. Cara ini juga boleh digunakan untuk group.
+- Sambungan ini menggunakan kod sekali guna, jadi orang lain yang menghantar mesej kepada bot anda tidak akan menerima notifikasi anda.
+- Jika ada masalah, mesej akan memberitahu apa yang perlu dibuat. Dahulu ia hanya menyebut "Not Found". Token yang disalin bersama teks lain juga masih boleh digunakan.
 
 **Pembaikan**
 - Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang cPanel tambah dalam `.htaccess`, seperti versi PHP pilihan anda. Jika PHP asal hosting anda lebih lama daripada 8.3, kemas kini masih boleh terhenti dan versi lama dipulihkan. Kalau begitu, kemas kini secara manual dengan ZIP seperti dalam [panduan cPanel](docs/CPANEL-INSTALL.md).

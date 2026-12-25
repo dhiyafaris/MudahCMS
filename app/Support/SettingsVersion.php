@@ -28,7 +28,7 @@ final class SettingsVersion
     ];
 
     /** Read from the database, not the memory cache: another request may have saved a moment ago. */
-    private static function current(string $form, bool $lock = false): string
+    public static function current(string $form, bool $lock = false): string
     {
         $values = Setting::query()->whereIn('group', self::GROUPS[$form])->orWhereIn('key', self::KEYS[$form])
             ->when($lock, fn ($query) => $query->lockForUpdate())->orderBy('key')->pluck('value', 'key')->all();

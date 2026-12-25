@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\Security\SecretScrubber;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -146,10 +147,21 @@ class NotificationService
         } elseif (isset($input['notify_telegram_token']) && trim((string) $input['notify_telegram_token']) !== '') {
             Cms::setSetting(
                 'notify_telegram_token_enc',
-                Crypt::encryptString(trim((string) $input['notify_telegram_token'])),
+                Crypt::encryptString(TelegramConnect::cleanToken((string) $input['notify_telegram_token'])),
                 'notifications'
             );
         }
+    }
+
+    /** Saves a bot and chat that Telegram has just confirmed, and turns the alerts on. */
+    public static function saveTelegram(string $token, string $chatId): void
+    {
+        // Kept as it is when it's the same one: encrypting it again would look like a change.
+        if ($token !== self::decryptedTelegramToken()) {
+            Cms::setSetting('notify_telegram_token_enc', Crypt::encryptString($token), 'notifications');
+        }
+        Cms::setSetting('notify_telegram_chat_id', $chatId, 'notifications');
+        Cms::setSetting('notify_telegram_enabled', '1', 'notifications');
     }
 
     public static function decryptedSmtpPassword(): string
@@ -430,8 +442,24 @@ class NotificationService
 
             return [
                 'ok' => false,
-                'message' => __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]),
+                'message' => $e instanceof ConnectionException
+                    ? __('cms.notifications.err_telegram_unreachable')
+                    : TelegramConnect::explain($e->getMessage()) ?? __('cms.notifications.test_telegram_failed', ['error' => self::errorText($e)]),
             ];
+        }
+    }
+
+    /** The bot's first message, so the owner sees in Telegram that it worked. */
+    public static function sendTelegramConnected(): void
+    {
+        try {
+            self::sendTelegramNow(
+                self::decryptedTelegramToken(),
+                (string) self::configSummary()['telegram_chat_id'],
+                __('cms.notifications.connect_message', ['site' => self::siteName()])
+            );
+        } catch (Throwable $e) {
+            Log::warning('Mudah CMS Telegram welcome message failed: '.self::errorText($e));
         }
     }
 
