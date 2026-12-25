@@ -32,13 +32,15 @@ class DropboxController extends Controller
     public function connect(Request $request): RedirectResponse
     {
         $code = trim((string) $request->validate(['code' => ['required', 'string', 'max:300']])['code']);
-        $verifier = $request->session()->pull(self::VERIFIER);
+        $verifier = $request->session()->get(self::VERIFIER);
 
         try {
             if (! is_string($verifier)) {
                 throw new RuntimeException(__('cms.offsite.dropbox_bad_code'));
             }
             DropboxPlace::connect(DropboxClient::exchange($code, $verifier));
+            // Kept until it worked: after a cut connection the same code is still good.
+            $request->session()->forget(self::VERIFIER);
         } catch (RuntimeException $e) {
             return redirect()->route('admin.system.dropbox.connect')->withErrors(['code' => $e->getMessage()]);
         }

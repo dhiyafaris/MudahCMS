@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -69,12 +70,14 @@ final class DropboxClient
         try {
             $response = Http::connectTimeout(10)->timeout(20)->asForm()
                 ->post('https://api.dropboxapi.com/oauth2/token', $fields + ['client_id' => self::appKey()]);
-        } catch (ConnectionException) {
-            throw new RuntimeException(__('cms.offsite.dropbox_unreachable'));
+        } catch (ConnectionException $e) {
+            throw self::unreachable($e);
         }
         if ($response->successful() && is_array($response->json())) {
             return $response->json();
         }
+        // Dropbox's own words, such as "code has expired". They never repeat the code or token.
+        Log::warning('Dropbox refused to sign in ('.$response->status().'): '.Str::limit((string) $response->json('error').' '.(string) $response->json('error_description'), 300));
         throw new RuntimeException($response->status() === 400 ? $refused : __('cms.offsite.dropbox_busy'));
     }
 
@@ -206,9 +209,17 @@ final class DropboxClient
         $this->accessToken ??= (string) (self::token(['grant_type' => 'refresh_token', 'refresh_token' => $this->refreshToken], __('cms.offsite.dropbox_reconnect'))['access_token'] ?? '');
         try {
             return $request(Http::connectTimeout(10)->withToken($this->accessToken));
-        } catch (ConnectionException) {
-            throw new RuntimeException(__('cms.offsite.dropbox_unreachable'));
+        } catch (ConnectionException $e) {
+            throw self::unreachable($e);
         }
+    }
+
+    private static function unreachable(ConnectionException $e): RuntimeException
+    {
+        // The reason (a timeout, or a host without security certificates) is for whoever looks after the hosting.
+        Log::warning('Dropbox could not be reached: '.$e->getMessage());
+
+        return new RuntimeException(__('cms.offsite.dropbox_unreachable'));
     }
 
     /** @return array<string, mixed> */

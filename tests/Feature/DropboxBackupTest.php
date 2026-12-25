@@ -201,17 +201,20 @@ class DropboxBackupTest extends TestCase
         $this->assertSame(rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='), $first[1]);
 
         $this->post(route('admin.system.dropbox.connect.save'), ['code' => 'bad'])->assertSessionHasErrors(['code' => __('cms.offsite.dropbox_bad_code')]);
-        // Each code belongs to one visit to Dropbox's page.
-        $this->post(route('admin.system.dropbox.connect.save'), ['code' => 'good'])->assertSessionHasErrors('code');
-        $this->get(route('admin.system.dropbox.connect'));
+        $this->broken['oauth2/token'] = 'down';
+        $this->post(route('admin.system.dropbox.connect.save'), ['code' => 'good'])->assertSessionHasErrors(['code' => __('cms.offsite.dropbox_unreachable')]);
+        $this->broken = [];
+        $this->assertSame($verifier, session('dropbox_verifier'));
         $this->scope = 'files.content.write';
         $this->post(route('admin.system.dropbox.connect.save'), ['code' => 'good'])->assertSessionHasErrors('code');
         $this->assertFalse((new DropboxPlace)->connected());
 
         $this->scope = 'files.content.read files.content.write files.metadata.read';
-        $this->get(route('admin.system.dropbox.connect'));
         $this->post(route('admin.system.dropbox.connect.save'), ['code' => ' good '])->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->assertTrue((new DropboxPlace)->connected());
+        // A code without a visit to Dropbox's page first.
+        $this->assertNull(session('dropbox_verifier'));
+        $this->post(route('admin.system.dropbox.connect.save'), ['code' => 'good'])->assertSessionHasErrors('code');
         $this->assertStringNotContainsString('lasting', DB::table('settings')->pluck('value')->implode(' '));
 
         $this->get(route('admin.system.index'))->assertOk()->assertSee(__('cms.offsite.turn_on', ['place' => 'Dropbox']));
