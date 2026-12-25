@@ -31,7 +31,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.7`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.8`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -52,7 +52,7 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 2. Mudah CMS automatically generates a **unique `APP_KEY`** for your site and opens the **Web Setup Wizard (`/install`)**. If you see *"Setup needs one more step"*, make `.env` writable (permission `644` or `664`) and reload:
    - Choose your language (**English** or **Bahasa Melayu**)
    - Pick 1 of the **6 Starter Blueprints** (*Business, Landing Page, Link-in-Bio, Gallery, Online Shop, or Blog*) for the **All-in-One Visual Page Builder**
-   - Enter your website name, confirm your **Website Address** (your real domain), add your WhatsApp number, and create your **Super Admin** email & password
+   - Enter your website name, confirm your **Website Address** (your real domain), add your WhatsApp number, and create your **Super Admin** email & password. Visitors can see the **Contact Email**, so leave it blank if you don't want one shown
    - Click **Complete Setup & Launch Website**
 3. You are signed straight into `/admin`, and `/install` **permanently locks itself (`404`)** so nobody else can access it.
 
@@ -64,7 +64,7 @@ In File Manager, verify these folders have **`755`** permissions (and `database/
 ### Upgrading an Existing Site (Zero Terminal — Safe!)
 
 #### One-click update (sites on v1.1.4 or newer)
-1. Open **`/admin/system`**. When a new version is out, **Software updates** says so (it checks GitHub twice a day, or click **Check now**).
+1. Open **`/admin/system`**. When a new version is out, **Software updates** says so (from v1.1.8 the site checks about once a day by itself and also shows a notice on the dashboard; you can click **Check now** any time).
 2. **Step 1:** enter your password and click **Download full backup**. The ZIP holds the database, uploaded files, your themes and add-ons, and `.env` (your site's secret key), so keep it private and away from the server. The Update button unlocks for 30 minutes.
 3. **Step 2:** tick *I have saved the full backup*, enter your password and click **Update**. Keep the page open for about a minute.
 
@@ -75,6 +75,8 @@ If one-click is not possible on your hosting (no PHP zip extension, folders not 
 > **Stuck on the "Updating" page** (for example the browser was closed halfway)? Open `/admin/system` in the same browser and click **Continue the update**: it finishes the update, or puts the old files back if the server stopped it part-way. From another browser, delete `storage/framework/down` and `storage/framework/maintenance.php` in File Manager first, then do the same; the old files stay in `storage/app/private/update/rollback/files` until then.
 >
 > **Updating by hand with the ZIP** replaces `.htaccess`. If cPanel's MultiPHP Manager set your PHP version, open it again afterwards and click **Apply** for your domain (one-click updates from v1.1.6 keep that setting by themselves).
+>
+> **Full backup or one-click update stops with an error on v1.1.7 or older?** Your host may have turned off some PHP functions. Update by hand with the ZIP once; from v1.1.8, one-click updates work on those hosts too.
 
 #### Update by hand (any version)
 
@@ -171,7 +173,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.7`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.8`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -192,7 +194,7 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 2. Mudah CMS akan automatik menjana **`APP_KEY` unik** khas untuk laman anda dan membuka **Web Setup Wizard (`/install`)**. Jika anda melihat *"Persediaan memerlukan satu langkah lagi"*, benarkan fail `.env` ditulis (kebenaran `644` atau `664`) dan muat semula:
    - Pilih bahasa (**Bahasa Melayu** atau **English**)
    - Pilih 1 daripada **6 Blueprint Pemula** (*Web Bisnes, Landing Page, Link-in-Bio, Galeri, Kedai Online, atau Blog*) untuk **Pembina Halaman Visual All-in-One**
-   - Masukkan nama laman/bisnes, sahkan **Alamat Laman Web** (domain sebenar anda), nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda
+   - Masukkan nama laman/bisnes, sahkan **Alamat Laman Web** (domain sebenar anda), nombor WhatsApp, serta e-mel & kata laluan **Super Admin** anda. Pelawat boleh melihat **E-mel Perhubungan**, jadi biarkan kosong jika tidak mahu memaparkannya
    - Klik **Selesaikan Pemasangan & Lancarkan Web**
 3. Anda akan terus dilog masuk ke `/admin`, dan laluan `/install` akan **dikunci secara kekal (`404`)** supaya orang luar tidak dapat mengaksesnya semula.
 
@@ -204,13 +206,15 @@ Dalam File Manager, pastikan folder berikut mempunyai kebenaran **`755`** (dan f
 ### Cara Naik Taraf / Upgrade Laman Sedia Ada (Tanpa Terminal — Selamat!)
 
 #### Kemas kini satu klik (laman v1.1.4 atau lebih baharu)
-1. Buka **`/admin/system`**. Apabila versi baharu keluar, **Kemas kini perisian** akan memaklumkannya (semakan ke GitHub dua kali sehari, atau klik **Semak sekarang**).
+1. Buka **`/admin/system`**. Apabila versi baharu keluar, **Kemas kini perisian** akan memaklumkannya (mulai v1.1.8 laman menyemak sendiri kira-kira sekali sehari dan turut memaparkan notis pada papan pemuka; anda boleh klik **Semak sekarang** pada bila-bila masa).
 2. **Langkah 1:** masukkan kata laluan dan klik **Muat turun sandaran penuh**. ZIP ini mengandungi pangkalan data, fail yang dimuat naik, tema dan add-on anda, serta `.env` (kunci rahsia laman), jadi simpan secara peribadi dan bukan di pelayan. Butang Kemas Kini dibuka selama 30 minit.
 3. **Langkah 2:** tandakan *Saya telah menyimpan sandaran penuh*, masukkan kata laluan dan klik **Kemas kini**. Biarkan halaman terbuka selama kira-kira seminit.
 
 Apa yang laman lakukan: memuat turun ZIP naik taraf dari GitHub dan menolaknya jika tandatangannya tidak sepadan dengan binaan keluaran; membukanya ke folder sampingan; memaparkan halaman "Sedang dikemas kini" kepada pelawat; menukar fail; menjalankan kemas kini pangkalan data; dan menyemak versi baharu bermula. Jika mana-mana langkah gagal, ia memulihkan fail lama dan pangkalan data dengan sendirinya. Selepas itu, **Batalkan kemas kini terakhir** boleh kembali ke versi sebelumnya (perubahan sejak kemas kini akan hilang).
 
 Jika kemas kini satu klik tidak boleh dibuat di hosting anda (tiada sambungan PHP zip, folder tidak boleh ditulis, atau laman tidak dapat menghubungi dirinya melalui web), kad itu akan menerangkan sebabnya: gunakan langkah di bawah.
+
+> **Sandaran penuh atau kemas kini satu klik terhenti dengan ralat pada v1.1.7 atau lebih lama?** Hos anda mungkin menutup beberapa fungsi PHP. Kemas kini secara manual dengan ZIP sekali; mulai v1.1.8, kemas kini satu klik turut berfungsi pada hos seperti itu.
 
 > **Tersekat pada halaman "Sedang dikemas kini"** (contohnya pelayar ditutup separuh jalan)? Buka `/admin/system` dalam pelayar yang sama dan klik **Teruskan kemas kini**. Dari pelayar lain, padam `storage/framework/down` dan `storage/framework/maintenance.php` dalam File Manager; fail lama disimpan dalam `storage/app/private/update/rollback/files`.
 

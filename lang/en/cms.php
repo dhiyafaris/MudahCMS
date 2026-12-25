@@ -1746,7 +1746,7 @@ return [
         'ch1_s1' => 'Open **Visual Page Builder** from the top button or sidebar to edit your **Homepage**, or switch to *any other page* using the top page selector.',
         'ch1_s2' => 'Pick a **1-click Starter Blueprint** (*Business, Landing Page, Link-in-Bio, Gallery, or Shop*) to load a complete ready-made layout instantly.',
         'ch1_s3' => 'Click any section on the left to edit text, buttons, links (using the **Page/Section Link Picker**), or upload photos via the **Media Library** (give each photo **Alt text** there so screen readers and Google can describe it).',
-        'ch1_s4' => 'Toggle **Hide Header** or **Hide Footer** per page (*ideal for Link-in-Bio or promo pages*), then click **Save** to publish live.',
+        'ch1_s4' => 'Toggle **Hide Header** or **Hide Footer** per page (*ideal for Link-in-Bio or promo pages*), then tick **Live** and click **Save** so visitors can see the page.',
 
         'ch2_short' => 'Pages & Menu',
         'ch2_title' => 'Creating Pages & Managing Header Menu',
@@ -1798,7 +1798,7 @@ return [
 
         'ch8_short' => 'SMTP & Alerts',
         'ch8_title' => 'Email (cPanel SMTP) & Telegram Bot Notifications',
-        'ch8_intro' => 'Receive instant alerts whenever visitors submit a **Contact Form**, place a **New Shop Order**, or a product runs **low on stock**.',
+        'ch8_intro' => 'Receive instant alerts whenever visitors submit a **Contact Form**, place a **New Shop Order**, or a product runs **low on stock**, and when a **new version of Mudah CMS** is out.',
         'ch8_s1' => 'Go to **Site Settings -> Notifications (Email & Telegram Bot)**. For the easiest cPanel setup, keep **cPanel Auto Mail** selected and fill in your **Recipient Email**.',
         'ch8_s2' => 'For **Custom SMTP** on cPanel: create an email account in *cPanel -> Email Accounts*, then enter your Mail Host (`mail.yourdomain.com`), Port `465` (*SSL*) or `587` (*TLS*), username, and password.',
         'ch8_s3' => 'For **Telegram** alerts: in Telegram, open `@BotFather`, send `/newbot`, answer its two questions and copy the token. Paste it into **Telegram Bot Token** and click **Connect Telegram**, then open your bot with the button that appears and tap **Start**. Come back to the page, and it says when it\'s connected. The bot only sends alerts, so it won\'t reply to other messages.',
@@ -1817,7 +1817,7 @@ return [
         'ch10_intro' => 'Because Mudah CMS stores your entire database in *one SQLite file*, backing up, restoring, and upgrading on cPanel takes seconds.',
         'ch10_s1' => 'Go to **System & Backup** and tick **Make a backup automatically every day** (*no cron needed; the last 7 are kept on the server*), click **Save backup now** before big changes, and use **Download SQLite Backup** now and then to keep a copy on your computer.',
         'ch10_s2' => 'To restore, open **Restore a Backup** in **System & Backup**, pick a saved backup or upload a `.sqlite` file, and enter your password. *A safety copy of the current data is saved first*, and everyone signs in again.',
-        'ch10_s3' => 'To upgrade Mudah CMS *without losing data*, download the **Upgrade-Only ZIP** (`mudah-cms-X.Y.Z-upgrade.zip`), extract it into `public_html`, click **Run Database Updates** in **System & Backup**, and read that version\'s upgrade notes in `docs/CPANEL-INSTALL.md`.',
+        'ch10_s3' => 'To update Mudah CMS *without losing data*, open **Software updates** in **System & Backup**, download a full backup and click the update button. If your host doesn\'t allow that, extract the **Upgrade ZIP** (`mudah-cms-X.Y.Z-upgrade.zip`) into your site folder and click **Run Database Updates**.',
         'ch10_s4' => '*Accidentally overwrote a page, post, or theme file?* Open **Version History** to restore any of the last **20 automatic snapshots** in 1 click.',
     ],
 

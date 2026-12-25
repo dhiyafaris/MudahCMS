@@ -11,7 +11,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
-### v1.1.8 (not released yet)
+### v1.1.8 — New Version Alerts, Easier Telegram Setup and Safer Saving
 
 **New version alerts**
 - When a new version of Mudah CMS is out, Super Admins see a notice on the dashboard with a link to update. If email or Telegram alerts are set up, one message goes out per version, in the site's language. If it can't be sent, the site tries again the next day, up to three times.
@@ -26,7 +26,7 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 **Fixes**
 - One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version. If your host's default PHP is older than 8.3, the update can still stop and put the old version back. Then update by hand with the ZIP instead, as the [cPanel guide](docs/CPANEL-INSTALL.md) shows.
 - **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
-- **Page Builder:** a new page made from starter sections begins as a draft. Sample products, photos and links are added when you save it as Live, not when you load the sections.
+- **Page Builder:** a page made with **New Page** begins as a draft. Tick **Live** and save when it's ready for visitors. Sample products, photos and links are added when you save it as Live, not when you load the sections.
 - **Page Builder:** saving a draft says it's a draft. A page holds up to 50 sections and a section up to 24 items. The builder now stops there and tells you, where it used to drop the extra ones.
 - **Page Builder:** after you move a section, the buttons in its panel still act on that section. They could move, copy or delete the wrong one.
 - **HTML view in the editor:** a closing tag too many, or a whole pasted page, no longer makes the text after it disappear when you save. HTML comments are removed.
@@ -75,6 +75,14 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Clicking **Replace** twice no longer loses the previous version, and two uploads with the same name can't overwrite each other.
 - A template with too many loops inside loops is stopped before it slows the site down.
 - In add-on and AI theme templates, a `{{ value }}` can go in text or inside an attribute's quotes, but not in a tag or attribute name. `{{{ raw }}}` values and rich text can't go inside a tag at all. An installed add-on that does either won't load until its template is changed.
+
+**Not tested in this release**
+- Every screen on a real iPhone. It had a quick look on one, and phone layouts were checked in a desktop browser at phone size.
+- AI Studio with a real key from an AI provider.
+- Custom SMTP on a real host. cPanel Auto Mail was tested on one.
+- Hosts that turn off `set_time_limit` or `ignore_user_abort`. That was tested on a computer with the functions turned off, not on such a host.
+- Very large backups, and cancelling a backup download half-way.
+- MySQL. Mudah CMS is made for SQLite.
 
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
@@ -328,7 +336,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
 
-### v1.1.8 (belum dikeluarkan)
+### v1.1.8 — Makluman Versi Baharu, Telegram Lebih Mudah dan Simpanan Lebih Selamat
 
 **Makluman versi baharu**
 - Apabila versi baharu Mudah CMS dikeluarkan, Super Admin akan nampak notis pada papan pemuka dengan pautan untuk mengemas kini. Jika makluman emel atau Telegram sudah ditetapkan, satu mesej dihantar bagi setiap versi, dalam bahasa laman. Jika mesej gagal dihantar, laman cuba lagi pada hari berikutnya, sehingga tiga kali.
@@ -343,7 +351,7 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 **Pembaikan**
 - Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang cPanel tambah dalam `.htaccess`, seperti versi PHP pilihan anda. Jika PHP asal hosting anda lebih lama daripada 8.3, kemas kini masih boleh terhenti dan versi lama dipulihkan. Kalau begitu, kemas kini secara manual dengan ZIP seperti dalam [panduan cPanel](docs/CPANEL-INSTALL.md).
 - **Pembina Halaman:** teks yang anda taip semasa simpanan sedang berjalan, atau sejurus selepasnya, tidak lagi hilang.
-- **Pembina Halaman:** halaman baharu daripada bahagian permulaan bermula sebagai draf. Produk, gambar dan pautan contoh ditambah apabila anda menyimpannya sebagai Aktif, bukan semasa bahagian itu dimuatkan.
+- **Pembina Halaman:** halaman yang dibuat dengan **Halaman Baru** bermula sebagai draf. Tandakan **Aktif** dan simpan apabila sudah siap untuk pelawat. Produk, gambar dan pautan contoh ditambah apabila anda menyimpannya sebagai Aktif, bukan semasa bahagian itu dimuatkan.
 - **Pembina Halaman:** mesej simpanan kini menyatakan jika halaman itu masih draf. Satu halaman memuatkan hingga 50 bahagian dan satu bahagian hingga 24 item. Pembina kini berhenti di situ dan memberitahu anda, sedangkan dahulu lebihannya dibuang.
 - **Pembina Halaman:** selepas anda mengalihkan bahagian, butang dalam panelnya tetap bertindak pada bahagian itu. Dahulu butang itu boleh mengalih, menyalin atau memadam bahagian yang salah.
 - **Paparan HTML dalam editor:** tag penutup yang berlebihan, atau seluruh halaman yang ditampal, tidak lagi menyebabkan teks selepasnya hilang apabila disimpan. Komen HTML dibuang.
@@ -392,6 +400,14 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Menekan **Ganti** dua kali tidak lagi menghilangkan versi sebelumnya, dan dua muat naik dengan nama yang sama tidak boleh menimpa satu sama lain.
 - Templat dengan terlalu banyak gelung di dalam gelung dihentikan sebelum memperlahankan laman.
 - Dalam templat add-on dan tema AI, `{{ nilai }}` boleh diletakkan dalam teks atau di dalam tanda petikan atribut, tetapi bukan pada nama tag atau nama atribut. Nilai `{{{ mentah }}}` dan teks kaya tidak boleh diletakkan di dalam tag langsung. Add-on yang sudah dipasang dan berbuat salah satu daripadanya tidak akan dimuatkan sehingga templatnya diubah.
+
+**Belum diuji dalam keluaran ini**
+- Setiap skrin pada iPhone sebenar. Ia dilihat sepintas lalu pada sebuah iPhone, dan susun atur telefon disemak dalam pelayar komputer pada saiz telefon.
+- Studio AI dengan kunci sebenar daripada penyedia AI.
+- SMTP sendiri di hos sebenar. cPanel Auto Mail sudah diuji di hos sebenar.
+- Hos yang menutup `set_time_limit` atau `ignore_user_abort`. Ini diuji di komputer dengan fungsi itu ditutup, bukan di hos sedemikian.
+- Sandaran yang sangat besar, dan muat turun sandaran yang dibatalkan separuh jalan.
+- MySQL. Mudah CMS dibina untuk SQLite.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 

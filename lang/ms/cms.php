@@ -1746,7 +1746,7 @@ return [
         'ch1_s1' => 'Buka **Visual Page Builder** daripada butang atas atau sidebar untuk sunting **Laman Utama**, atau tukar ke *mana-mana halaman lain* melalui pemilih halaman di bahagian atas.',
         'ch1_s2' => 'Pilih **Starter Blueprint 1-klik** (*Bisnes, Landing Page, Link-in-Bio, Galeri, atau Kedai*) untuk memuatkan susun atur lengkap serta-merta.',
         'ch1_s3' => 'Klik mana-mana seksyen di sebelah kiri untuk ubah teks, butang, pautan (guna **Pemilih Pautan Halaman/Seksyen**), atau muat naik gambar melalui **Pustaka Media** (beri setiap gambar **Teks alt** di situ supaya pembaca skrin dan Google boleh menerangkannya).',
-        'ch1_s4' => 'Aktifkan suis **Sembunyi Header** atau **Sembunyi Footer** bagi setiap halaman (*sesuai untuk Link-in-Bio atau halaman promosi*), kemudian klik **Simpan**.',
+        'ch1_s4' => 'Aktifkan suis **Sembunyi Header** atau **Sembunyi Footer** bagi setiap halaman (*sesuai untuk Link-in-Bio atau halaman promosi*), kemudian tandakan **Aktif** dan klik **Simpan** supaya pelawat boleh melihat halaman itu.',
 
         'ch2_short' => 'Halaman & Menu',
         'ch2_title' => 'Mencipta Halaman & Mengurus Menu Header',
@@ -1798,7 +1798,7 @@ return [
 
         'ch8_short' => 'SMTP & Notifikasi',
         'ch8_title' => 'Notifikasi Emel (SMTP cPanel) & Bot Telegram',
-        'ch8_intro' => 'Terima makluman segera setiap kali pelawat menghantar **Borang Hubungi**, membuat **Pesanan Kedai** baru, atau stok produk menjadi **rendah**.',
+        'ch8_intro' => 'Terima makluman segera setiap kali pelawat menghantar **Borang Hubungi**, membuat **Pesanan Kedai** baru, atau stok produk menjadi **rendah**, dan apabila **versi baharu Mudah CMS** dikeluarkan.',
         'ch8_s1' => 'Pergi ke **Tetapan Laman -> Notifikasi (Emel & Bot Telegram)**. Untuk tetapan cPanel paling mudah, kekalkan **Emel Auto cPanel** dan isi **Emel Penerima**.',
         'ch8_s2' => 'Untuk **SMTP Tersuai** di cPanel: cipta akaun emel di *cPanel -> Email Accounts*, kemudian masukkan Hos Mel (`mail.domainanda.com`), Port `465` (*SSL*) atau `587` (*TLS*), nama pengguna, dan kata laluan.',
         'ch8_s3' => 'Untuk notifikasi **Telegram**: dalam Telegram, buka `@BotFather`, hantar `/newbot`, jawab dua soalannya dan salin token. Tampal di **Token Bot Telegram** dan klik **Sambung Telegram**, kemudian buka bot anda dengan butang yang muncul dan tekan **Start**. Kembali ke halaman itu, dan ia akan memberitahu apabila sudah bersambung. Bot ini hanya menghantar notifikasi, jadi ia tidak membalas mesej lain.',
@@ -1817,7 +1817,7 @@ return [
         'ch10_intro' => 'Kerana Mudah CMS menyimpan seluruh pangkalan data dalam *satu fail SQLite*, proses sandaran, pemulihan, dan naik taraf di cPanel sangat pantas.',
         'ch10_s1' => 'Pergi ke **Sistem & Sandaran** dan tandakan **Buat sandaran secara automatik setiap hari** (*tanpa cron; 7 terakhir disimpan di pelayan*), klik **Simpan sandaran sekarang** sebelum perubahan besar, dan guna **Muat Turun Sandaran SQLite** sekali-sekala untuk menyimpan salinan di komputer anda.',
         'ch10_s2' => 'Untuk memulihkan, buka **Pulihkan Sandaran** di **Sistem & Sandaran**, pilih sandaran tersimpan atau muat naik fail `.sqlite`, dan masukkan kata laluan anda. *Salinan keselamatan data semasa disimpan dahulu*, dan semua pengguna log masuk semula.',
-        'ch10_s3' => 'Untuk naik taraf Mudah CMS *tanpa kehilangan data*, muat turun **ZIP Naik Taraf Sahaja** (`mudah-cms-X.Y.Z-upgrade.zip`), ekstrak ke `public_html`, klik **Jalankan Kemas Kini Pangkalan Data** di **Sistem & Sandaran**, dan baca nota naik taraf versi itu dalam `docs/CPANEL-INSTALL.md`.',
+        'ch10_s3' => 'Untuk mengemas kini Mudah CMS *tanpa kehilangan data*, buka **Kemas kini perisian** di **Sistem & Sandaran**, muat turun sandaran penuh dan klik butang kemas kini. Jika hos anda tidak membenarkannya, ekstrak **ZIP Naik Taraf** (`mudah-cms-X.Y.Z-upgrade.zip`) ke folder laman dan klik **Jalankan Kemas Kini Pangkalan Data**.',
         'ch10_s4' => '*Tersilap ubah halaman, artikel, atau fail tema?* Buka **Sejarah Versi** untuk pulihkan mana-mana daripada **20 salinan automatik terakhir** dengan 1 klik.',
     ],
 
