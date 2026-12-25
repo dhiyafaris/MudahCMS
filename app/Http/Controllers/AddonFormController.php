@@ -91,7 +91,7 @@ class AddonFormController extends Controller
             if (($def['type'] ?? 'text') === 'checkbox') {
                 $cleanData[$label] = ! empty($validated[$key]) ? 'Yes' : 'No';
             } else {
-                $cleanData[$label] = HtmlSanitizer::sanitizePlainText((string) ($validated[$key] ?? ''));
+                $cleanData[$label] = HtmlSanitizer::visitorText((string) ($validated[$key] ?? ''));
             }
         }
 

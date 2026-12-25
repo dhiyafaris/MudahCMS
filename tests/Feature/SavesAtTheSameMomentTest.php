@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Page;
+use App\Models\Post;
+use App\Models\Product;
+use App\Models\User;
+use App\Support\Cms;
+use App\Support\SettingsVersion;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use PDO;
+use Tests\TestCase;
+
+/** Real PHP processes on one database file, which another save keeps busy when they all start. */
+class SavesAtTheSameMomentTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = storage_path('framework/testing/saves-'.uniqid());
+        File::ensureDirectoryExists($this->dir);
+        touch($this->dir.'/site.sqlite');
+        config(['database.connections.sqlite.database' => $this->dir.'/site.sqlite']);
+        DB::purge('sqlite');
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        Cms::flushMemoryCache();
+        User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'is_active' => true]);
+        Cms::setSetting('setup_completed', '1', 'technical');
+        Cms::setSetting('whatsapp', '60123456789', 'contact');
+        Cms::setSetting('shop_enable_whatsapp', '1', 'shop');
+    }
+
+    protected function tearDown(): void
+    {
+        DB::purge('sqlite');
+        File::deleteDirectory($this->dir);
+        parent::tearDown();
+    }
+
+    public function test_every_kind_of_save_waits_for_its_turn(): void
+    {
+        $page = Page::create(['title' => 'Info', 'slug' => 'info', 'body' => 'Old', 'status' => 'published']);
+        $post = Post::create(['title' => 'News', 'slug' => 'news-1', 'body' => 'Old', 'status' => 'draft']);
+        $product = Product::create(['name' => 'Kopi', 'slug' => 'kopi', 'price_sen' => 100, 'stock_status' => 'in_stock', 'stock_qty' => 5, 'is_active' => true]);
+        $order = Order::create(['order_number' => 'ORD-1', 'customer_name' => 'A', 'customer_phone' => '1', 'items_json' => [], 'total_sen' => 100, 'payment_method' => 'whatsapp', 'payment_status' => 'unpaid', 'order_status' => 'new']);
+
+        $checkout = ['POST', url('/cms-shop/checkout'), ['customer_name' => 'Aina', 'customer_phone' => '0123456789', 'payment_method' => 'whatsapp', 'items' => [['product_id' => $product->id, 'qty' => 1]]]];
+        $this->sendTogether([$checkout]); // so the next one finds a visitor who is already being counted
+
+        $answers = $this->sendTogether([
+            ['PUT', route('admin.settings.update'), $this->settings('03-1111')],
+            ['PUT', route('admin.design.update'), ['footer_config_present' => '1', 'footer_description' => 'Mine', 'edit_version' => SettingsVersion::current(SettingsVersion::DESIGN)]],
+            ['PUT', route('admin.pages.update', $page), ['title' => 'Info', 'body' => 'New', 'status' => 'published', 'edit_version' => $page->fresh()->editVersion()]],
+            ['PUT', route('admin.posts.update', $post), ['title' => 'News', 'body' => 'New', 'status' => 'draft', 'edit_version' => $post->fresh()->editVersion()]],
+            ['DELETE', route('admin.orders.destroy', $order), []],
+            $checkout,
+        ]);
+
+        // The design version covers the site title and more, so a settings save at the same moment may count as a clash.
+        $this->assertSame([302, [], null], $answers[0]);
+        $this->assertContains($answers[1], [[302, [], null], [302, ['edit_version'], null]]);
+        $this->assertSame(array_fill(0, 3, [302, [], null]), array_slice($answers, 2, 3));
+        $this->assertSame([200, [], null], $answers[5]);
+        $this->assertSame('03-1111', DB::table('settings')->where('key', 'phone')->value('value'));
+        $this->assertSame(['New', 'New', 3], [$page->fresh()->body, $post->fresh()->body, $product->fresh()->stock_qty]);
+        $this->assertNull($order->fresh());
+    }
+
+    public function test_of_two_saves_from_the_same_page_one_is_kept_and_the_other_gets_the_warning(): void
+    {
+        $answers = $this->sendTogether([
+            ['PUT', route('admin.settings.update'), $this->settings('03-1111')],
+            ['PUT', route('admin.settings.update'), $this->settings('03-2222')],
+        ]);
+
+        $saved = DB::table('settings')->where('key', 'phone')->value('value') === '03-1111' ? 0 : 1;
+        $this->assertSame([302, [], null], $answers[$saved]);
+        $this->assertSame([302, ['edit_version'], null], $answers[1 - $saved]);
+    }
+
+    /** @return array<string, string> */
+    private function settings(string $phone): array
+    {
+        return ['active_theme' => Cms::activeTheme(), 'site_locale' => 'en', 'site_title' => 'Kedai', 'phone' => $phone, 'edit_version' => SettingsVersion::current(SettingsVersion::SETTINGS)];
+    }
+
+    /**
+     * @param  list<array{string, string, array<string, mixed>}>  $requests
+     * @return list<array{int, list<string>, string|null}>
+     */
+    private function sendTogether(array $requests): array
+    {
+        $env = ['APP_KEY' => config('app.key'), 'APP_ENV' => 'testing', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $this->dir.'/site.sqlite', 'DB_URL' => '',
+            'CACHE_STORE' => 'database', 'SESSION_DRIVER' => 'array', 'MAIL_MAILER' => 'array', 'CMS_UPDATE_ALERTS' => 'false'] + getenv();
+        $running = $all = [];
+        $db = new PDO('sqlite:'.$this->dir.'/site.sqlite');
+        try {
+            foreach ($requests as $request) {
+                $running[] = proc_open([PHP_BINARY, base_path('tests/scripts/send-request.php')], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, base_path(), ['TEST_REQUEST' => json_encode($request)] + $env);
+                $all[] = $pipes;
+            }
+            foreach ($all as $pipes) {
+                $this->assertSame("ready\n", fgets($pipes[1]));
+            }
+            $db->exec('begin immediate');
+            foreach ($all as $pipes) {
+                fwrite($pipes[0], "go\n");
+            }
+            usleep(1_000_000);
+            $db->exec('commit');
+
+            return array_map(function (array $pipes): array {
+                $output = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
+
+                return json_decode($output, true) ?? $this->fail($output);
+            }, $all);
+        } finally {
+            foreach ($running as $process) {
+                proc_terminate($process);
+                proc_close($process);
+            }
+        }
+    }
+}

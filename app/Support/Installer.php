@@ -154,10 +154,66 @@ final class Installer
             }
         }
 
+        return self::replaceEnv($path, $contents);
+    }
+
+    /** The whole new .env or the old one: a full disk part-way must not cost the site its key. */
+    private static function replaceEnv(string $path, string $contents): bool
+    {
+        $path = realpath($path) ?: $path;
+        // Starts with a dot like .env itself, so .htaccess blocks it too.
+        $new = $path.'.new-'.bin2hex(random_bytes(6));
+        if (@file_put_contents($new, '') === 0) {
+            $isAlike = self::matchOwnerAndMode($new, $path);
+            $isWhole = ! $isAlike || @file_put_contents($new, $contents) === strlen($contents);
+            if ($isAlike && $isWhole && @rename($new, $path)) {
+                return true;
+            }
+            @unlink($new);
+            if (! $isWhole) {
+                return false;
+            }
+        }
+
+        // .env can be edited but not swapped here (a read-only folder, a Docker mount, another owner):
+        // write over it, and put the old text back if that stops short.
+        $old = (string) @file_get_contents($path);
+        if (@file_put_contents($path, $contents, LOCK_EX) === strlen($contents)) {
+            return true;
+        }
+        @file_put_contents($path, $old, LOCK_EX);
+
+        return false;
+    }
+
+    /** Run by root over SSH, the new file would be root's, and the site could no longer read it. */
+    private static function matchOwnerAndMode(string $new, string $old): bool
+    {
         try {
-            return File::put($path, $contents, true) !== false;
+            if (fileowner($new) !== fileowner($old)) {
+                @chown($new, (int) fileowner($old));
+            }
+            if (filegroup($new) !== filegroup($old)) {
+                @chgrp($new, (int) filegroup($old));
+            }
+            $hasMode = @chmod($new, fileperms($old) & 0777);
         } catch (Throwable) {
-            return false;
+            return false; // Some hosts switch these functions off.
+        }
+        clearstatcache(true, $new);
+
+        return $hasMode && fileowner($new) === fileowner($old) && filegroup($new) === filegroup($old);
+    }
+
+    /**
+     * Visitors see the contact email, so the login email never becomes one by itself. Without a contact
+     * email, alerts go to the login email, which only the admin sees.
+     */
+    public static function saveContactEmail(string $contact, string $adminEmail): void
+    {
+        Cms::setSetting('email', $contact, 'contact');
+        if ($contact === '' && trim((string) Cms::setting('notify_email_to', '')) === '') {
+            Cms::setSetting('notify_email_to', $adminEmail, 'notifications');
         }
     }
 

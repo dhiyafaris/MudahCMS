@@ -47,6 +47,7 @@ class AiThemeSpec
             ],
             'template_syntax' => [
                 'escaped_variable' => '{{ site.title }}',
+                'where_values_go' => 'As text or inside a quoted attribute value, never in a tag or attribute name.',
                 'raw_trusted_html' => '{{{ slot.content }}}',
                 'conditionals' => '{{#if var}} ... {{else}} ... {{/if}} and {{#unless var}} ... {{/unless}}',
                 'loops' => '{{#each items}} ... {{else}} ... {{/each}} (supports @index, @number, @first, @last)',
@@ -126,7 +127,7 @@ STRICT RULES:
    - {{{ slot.body_end }}} right before </body>
 6. theme.json MUST declare "name", "version", "author" ("{$cleanAuthor}"), "description", "tokens" (including --theme-accent, --theme-bg, --theme-tint, --theme-text), and "presets" (at least 2 presets).
 7. HIGH-CONTRAST READABILITY (WCAG AA >= 4.5:1): Ensure every heading, body paragraph, link, button, and card is crisp and easily readable against both --theme-bg and --theme-tint. Never pair light text on a light background or dark text on a dark background. Use clean minimal inline SVGs instead of emojis.
-8. Every {{#if}}, {{#unless}}, and {{#each}} tag MUST have an exact matching {{/if}}, {{/unless}}, or {{/each}} closing tag.
+8. Every {{#if}}, {{#unless}}, and {{#each}} tag MUST have an exact matching {{/if}}, {{/unless}}, or {{/each}} closing tag. Use {{ values }} only as text or inside a quoted attribute value, never in a tag or attribute name.
 9. Each template only receives the variables listed for it in "page_variables". The site-mode lists (latest_posts, other_blog_posts, products, ...) exist on templates/home.html only: the blog list page must loop {{#each posts}}, the article page must output {{{ post.body }}}, and a page must output {{{ page.body }}}.
 
 OFFICIAL SPEC:

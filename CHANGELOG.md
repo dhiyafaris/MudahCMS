@@ -11,16 +11,78 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
-### v1.1.8 (not released yet)
+### v1.1.8 — New Version Alerts, Easier Telegram Setup and Safer Saving
 
 **New version alerts**
 - When a new version of Mudah CMS is out, Super Admins see a notice on the dashboard with a link to update. If email or Telegram alerts are set up, one message goes out per version, in the site's language. If it can't be sent, the site tries again the next day, up to three times.
 - The site asks GitHub about once a day, started by a page visit or a cron job. GitHub sees your server's address, but not your site's name or your details. Nothing updates by itself.
 - To turn it off, untick **New versions of Mudah CMS** in **Settings > Notifications**. That stops the daily check, the notice and the messages.
 
+**Easier Telegram setup**
+- You no longer have to look up a chat ID. Paste the token from @BotFather in **Settings > Notifications**, click **Connect Telegram** and tap Start in your bot. It works for a group too.
+- The connection uses a one-time code, so someone else who messages your bot doesn't get your alerts.
+- When something is wrong, the message says what to do, where it used to say "Not Found". A token copied with extra text around it still works.
+
 **Fixes**
-- One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version.
+- One-click updates from v1.1.4 or v1.1.5 now keep the lines cPanel adds to `.htaccess`, such as your chosen PHP version. If your host's default PHP is older than 8.3, the update can still stop and put the old version back. Then update by hand with the ZIP instead, as the [cPanel guide](docs/CPANEL-INSTALL.md) shows.
+- **Page Builder:** text you type while a save is still running, or right after it, is no longer lost.
+- **Page Builder:** a page made with **New Page** begins as a draft. Tick **Live** and save when it's ready for visitors. Sample products, photos and links are added when you save it as Live, not when you load the sections.
+- **Page Builder:** saving a draft says it's a draft. A page holds up to 50 sections and a section up to 24 items. The builder now stops there and tells you, where it used to drop the extra ones.
+- **Page Builder:** after you move a section, the buttons in its panel still act on that section. They could move, copy or delete the wrong one.
+- **HTML view in the editor:** a closing tag too many, or a whole pasted page, no longer makes the text after it disappear when you save. HTML comments are removed.
+- **Lock Page Section Structure for Client / Editor:** clients can change the text of cards, questions and plans, but can't add or remove any.
+- **Footer and social links:** deleting one no longer removes another, and deleted links stay deleted when the form comes back with a warning.
+- **Two people editing:** Site Settings, Design & Colors and products now warn you when someone else saved while you had the form open, like pages and posts already did. Two saves at the very same moment are caught too.
+- **Pages:** a page made of sections has a link to the Page Builder in its form, in place of a text box that visitors never saw.
+- **Restoring an older version** of a page or post also empties the fields that were empty back then, and brings back the hidden header and footer.
+- **Shop:** stock held by unpaid orders is freed without a cron job, and one visitor can place at most 10 unpaid orders in two hours.
+- **Orders:** an order you reopen gets its full hold time again. If less stock was left when you reopened it, cancelling it gives back only what it took.
+- **Order messages:** what a buyer types stays in its own field in your email and Telegram alerts. The receipt no longer repeats the buyer's name.
+- **Shop:** a product you marked **Out of Stock** yourself stays that way when an order is cancelled.
+- **Orders:** if someone changed an order after you opened the list, your older page no longer undoes it. You see a message instead.
+- **Contact form:** messages keep their line breaks and characters like `<`, as in "Budget <RM500".
+- When a long form comes back with a mistake in it, the page scrolls to the message.
+- Web addresses with odd search or category values no longer show an error page.
+- **Pages:** opening the Page Builder twice at the same moment no longer makes two home pages. If you already have a spare one, you can now delete it from the page list. Visitors only ever see the first.
+- **Full backup:** files left behind when the host stops a backup half-way are cleared after an hour, and the backup checks for free disk space before it starts.
+- **cPanel Auto Mail** also works on hosts that turn off PHP's `proc_open`. It used to fail there, so alerts, login codes and password reset emails never went out.
+- **Two people saving at once:** a save now waits its turn for a few seconds. Before, it could stop with "database is locked" and lose what you typed. This covers every save, including settings, pages, products and checkout.
+- **Hosts that limit PHP:** full backups, one-click updates, Undo and smaller image copies now work when the host turns off `set_time_limit` or `ignore_user_abort`. If one-click updates fail on your site for this reason, install v1.1.8 from the ZIP once.
+- **Setup:** if you leave the contact email blank, it stays blank. Setup used to show your login email to visitors instead. Alerts still go to your login email. To check a site you already have, look at **Contact Email** in Site Settings.
+- **SMTP encryption:** choosing **None** is now kept. It used to go back to SSL.
+- The sitemap uses much less memory on sites with thousands of articles.
+- Changing the site key (`cms:rotate-key`) on a full disk no longer risks damaging `.env`.
 - Laravel and other packages are updated to their latest small releases.
+
+**Account safety**
+- Adding a Super Admin, changing an account's email, password or role, or switching an account back on under **Users** asks for your own password and sends a security alert.
+- If you change the SMTP host, port or encryption, you type the SMTP password again. The saved one is only sent to the server it was saved for.
+- Creating an AI access token asks for your password and sends a security alert. Changing your password, or logging out all other devices, cancels your AI access tokens, so connected AI tools need a new one afterwards.
+- With **TLS / STARTTLS** chosen, email is only sent when the connection is encrypted. If your mail server doesn't offer that, sending stops, login codes by email included, until you choose **SSL** or **None**. After updating, send a test email to check.
+- A change to your payment details, or to the site's contact email, is also reported to the email address used before the change. The same goes for changes to where your alerts are sent, how they're sent or which ones you get.
+- Passwords you typed are no longer kept when a form comes back with a mistake.
+- **Forgot password** only appears once the site's own address is set in `.env`. Site Settings shows the line to add if it's missing.
+- Five wrong password checks inside the admin lock those checks for 15 minutes, and each one is written to the security log.
+- You can't turn off email or Telegram while someone still gets their login codes that way. The message names the accounts.
+- Sign-in, orders, forms and other actions each have their own limit, so using one no longer blocks another.
+
+**Themes and add-ons**
+- An add-on or theme with a badly written `addon.json` or `theme.json` is refused and can't break the site.
+- Theme and add-on files are saved one at a time and swapped in only when complete, so a full disk can't leave half a file behind. Edits to add-on code now keep the previous version in **Version History**.
+- If a theme's files can't be copied to the public folder, for example on a full disk, visitors still get the page with the old files. A copy that stopped half-way is finished on a later visit.
+- The safety check for uploaded themes and add-ons is stricter.
+- Theme and add-on CSS can use `scroll-behavior` and `overscroll-behavior`. They used to be refused by mistake.
+- Clicking **Replace** twice no longer loses the previous version, and two uploads with the same name can't overwrite each other.
+- A template with too many loops inside loops is stopped before it slows the site down.
+- In add-on and AI theme templates, a `{{ value }}` can go in text or inside an attribute's quotes, but not in a tag or attribute name. `{{{ raw }}}` values and rich text can't go inside a tag at all. An installed add-on that does either won't load until its template is changed.
+
+**Not tested in this release**
+- Every screen on a real iPhone. It had a quick look on one, and phone layouts were checked in a desktop browser at phone size.
+- AI Studio with a real key from an AI provider.
+- Custom SMTP on a real host. cPanel Auto Mail was tested on one.
+- Hosts that turn off `set_time_limit` or `ignore_user_abort`. That was tested on a computer with the functions turned off, not on such a host.
+- Very large backups, and cancelling a backup download half-way.
+- MySQL. Mudah CMS is made for SQLite.
 
 ### v1.1.7 — Three New Built-in Themes, a Save Bar and Phone Fixes
 
@@ -274,16 +336,78 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
 
-### v1.1.8 (belum dikeluarkan)
+### v1.1.8 — Makluman Versi Baharu, Telegram Lebih Mudah dan Simpanan Lebih Selamat
 
 **Makluman versi baharu**
 - Apabila versi baharu Mudah CMS dikeluarkan, Super Admin akan nampak notis pada papan pemuka dengan pautan untuk mengemas kini. Jika makluman emel atau Telegram sudah ditetapkan, satu mesej dihantar bagi setiap versi, dalam bahasa laman. Jika mesej gagal dihantar, laman cuba lagi pada hari berikutnya, sehingga tiga kali.
 - Laman bertanya kepada GitHub kira-kira sekali sehari, dimulakan oleh lawatan ke laman atau cron job. GitHub nampak alamat pelayan anda, tetapi bukan nama laman atau butiran anda. Tiada apa-apa dikemas kini dengan sendirinya.
 - Untuk mematikannya, buang tanda pada **Versi baharu Mudah CMS** di **Tetapan > Notifikasi**. Semakan harian, notis dan mesej akan berhenti.
 
+**Penyediaan Telegram yang lebih mudah**
+- Anda tidak perlu lagi mencari Chat ID. Tampal token daripada @BotFather di **Tetapan > Notifikasi**, klik **Sambung Telegram** dan tekan Start dalam bot anda. Cara ini juga boleh digunakan untuk group.
+- Sambungan ini menggunakan kod sekali guna, jadi orang lain yang menghantar mesej kepada bot anda tidak akan menerima notifikasi anda.
+- Jika ada masalah, mesej akan memberitahu apa yang perlu dibuat. Dahulu ia hanya menyebut "Not Found". Token yang disalin bersama teks lain juga masih boleh digunakan.
+
 **Pembaikan**
-- Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang ditambah cPanel dalam `.htaccess`, seperti versi PHP pilihan anda.
+- Kemas kini satu klik daripada v1.1.4 atau v1.1.5 kini mengekalkan baris yang cPanel tambah dalam `.htaccess`, seperti versi PHP pilihan anda. Jika PHP asal hosting anda lebih lama daripada 8.3, kemas kini masih boleh terhenti dan versi lama dipulihkan. Kalau begitu, kemas kini secara manual dengan ZIP seperti dalam [panduan cPanel](docs/CPANEL-INSTALL.md).
+- **Pembina Halaman:** teks yang anda taip semasa simpanan sedang berjalan, atau sejurus selepasnya, tidak lagi hilang.
+- **Pembina Halaman:** halaman yang dibuat dengan **Halaman Baru** bermula sebagai draf. Tandakan **Aktif** dan simpan apabila sudah siap untuk pelawat. Produk, gambar dan pautan contoh ditambah apabila anda menyimpannya sebagai Aktif, bukan semasa bahagian itu dimuatkan.
+- **Pembina Halaman:** mesej simpanan kini menyatakan jika halaman itu masih draf. Satu halaman memuatkan hingga 50 bahagian dan satu bahagian hingga 24 item. Pembina kini berhenti di situ dan memberitahu anda, sedangkan dahulu lebihannya dibuang.
+- **Pembina Halaman:** selepas anda mengalihkan bahagian, butang dalam panelnya tetap bertindak pada bahagian itu. Dahulu butang itu boleh mengalih, menyalin atau memadam bahagian yang salah.
+- **Paparan HTML dalam editor:** tag penutup yang berlebihan, atau seluruh halaman yang ditampal, tidak lagi menyebabkan teks selepasnya hilang apabila disimpan. Komen HTML dibuang.
+- **Kunci Struktur Seksyen untuk Klien / Editor:** klien boleh menukar teks kad, soalan dan pelan, tetapi tidak boleh menambah atau membuangnya.
+- **Pautan footer dan media sosial:** memadam satu pautan tidak lagi membuang pautan lain, dan pautan yang dipadam kekal terpadam apabila borang dipaparkan semula dengan amaran.
+- **Dua orang menyunting:** Tetapan Laman, Reka Bentuk & Warna dan produk kini memberi amaran jika orang lain menyimpan semasa borang anda terbuka, seperti halaman dan artikel sebelum ini. Dua simpanan pada saat yang sama juga dikesan.
+- **Halaman:** halaman yang dibina daripada bahagian kini ada pautan ke Pembina Halaman dalam borangnya, menggantikan kotak teks yang tidak pernah dilihat pelawat.
+- **Memulihkan versi lama** halaman atau artikel turut mengosongkan medan yang kosong ketika itu, dan memulihkan tetapan sembunyi header dan footer.
+- **Kedai:** stok yang ditahan oleh pesanan belum bayar dilepaskan tanpa cron job, dan seorang pelawat boleh membuat paling banyak 10 pesanan belum bayar dalam masa dua jam.
+- **Pesanan:** pesanan yang anda buka semula mendapat tempoh tahanan penuh sekali lagi. Jika stok yang tinggal kurang semasa dibuka semula, pembatalan hanya memulangkan jumlah yang diambil.
+- **Mesej pesanan:** apa yang pembeli taip kekal dalam medannya sendiri dalam makluman emel dan Telegram anda. Resit tidak lagi mengulang nama pembeli.
+- **Kedai:** produk yang anda tandakan **Habis Stok** sendiri kekal begitu apabila pesanan dibatalkan.
+- **Pesanan:** jika orang lain mengubah pesanan selepas anda membuka senarai, halaman lama anda tidak lagi membatalkan perubahan itu. Anda akan nampak mesej.
+- **Borang hubungi:** mesej mengekalkan baris baharu dan aksara seperti `<`, contohnya "Bajet <RM500".
+- Apabila borang panjang dipaparkan semula kerana ada kesilapan, halaman terus menatal ke mesejnya.
+- Alamat web dengan nilai carian atau kategori yang pelik tidak lagi memaparkan halaman ralat.
+- **Halaman:** membuka Pembina Halaman dua kali pada saat yang sama tidak lagi menghasilkan dua laman utama. Jika anda sudah ada yang lebih, anda kini boleh memadamnya daripada senarai halaman. Pelawat hanya nampak yang pertama.
+- **Sandaran penuh:** fail yang tertinggal apabila hosting menghentikan sandaran separuh jalan dibuang selepas sejam, dan ruang cakera disemak sebelum sandaran bermula.
+- **cPanel Auto Mail** kini berfungsi juga pada hos yang menutup `proc_open` PHP. Sebelum ini ia gagal di situ, jadi makluman, kod log masuk dan emel tetapan semula kata laluan tidak pernah dihantar.
+- **Dua orang menyimpan serentak:** simpanan kini menunggu giliran selama beberapa saat. Sebelum ini ia boleh terhenti dengan mesej "database is locked" dan apa yang anda taip hilang. Ini meliputi semua simpanan, termasuk tetapan, halaman, produk dan checkout.
+- **Hos yang mengehadkan PHP:** sandaran penuh, kemas kini satu klik, Undo dan salinan imej kecil kini berfungsi walaupun hos menutup `set_time_limit` atau `ignore_user_abort`. Jika kemas kini satu klik gagal di laman anda atas sebab ini, pasang v1.1.8 daripada ZIP sekali.
+- **Persediaan:** jika e-mel perhubungan dibiarkan kosong, ia kekal kosong. Sebelum ini e-mel log masuk anda dipaparkan kepada pelawat. Makluman masih dihantar ke e-mel log masuk anda. Untuk laman sedia ada, semak **E-mel Perhubungan** dalam Tetapan Laman.
+- **Penyulitan SMTP:** pilihan **Tiada** kini kekal. Dahulu ia kembali kepada SSL.
+- Peta laman (sitemap) menggunakan jauh lebih sedikit memori pada laman yang ada beribu-ribu artikel.
+- Menukar kunci laman (`cms:rotate-key`) semasa cakera penuh tidak lagi berisiko merosakkan `.env`.
 - Laravel dan pakej lain dikemas kini kepada keluaran kecil terkini.
+
+**Keselamatan akaun**
+- Menambah Super Admin, menukar e-mel, kata laluan atau peranan sesuatu akaun, atau mengaktifkannya semula di **Pengguna** memerlukan kata laluan anda sendiri dan menghantar makluman keselamatan.
+- Jika anda menukar hos, port atau penyulitan SMTP, anda perlu menaip semula kata laluan SMTP. Kata laluan yang disimpan hanya dihantar kepada pelayan asalnya.
+- Menjana token akses AI memerlukan kata laluan anda dan menghantar makluman keselamatan. Menukar kata laluan, atau log keluar semua peranti lain, membatalkan token akses AI anda, jadi alat AI yang disambungkan perlukan token baharu selepas itu.
+- Jika **TLS / STARTTLS** dipilih, e-mel hanya dihantar apabila sambungan disulitkan. Jika pelayan mel anda tidak menawarkannya, penghantaran berhenti, termasuk kod log masuk melalui e-mel, sehingga anda memilih **SSL** atau **Tiada**. Selepas kemas kini, hantar e-mel ujian untuk menyemak.
+- Perubahan pada butiran bayaran, atau pada emel hubungan laman, turut dimaklumkan kepada alamat emel yang digunakan sebelum perubahan itu. Begitu juga dengan perubahan pada tempat dan cara makluman anda dihantar, atau makluman yang anda terima.
+- Kata laluan yang anda taip tidak lagi disimpan apabila borang dipaparkan semula kerana ada kesilapan.
+- **Lupa kata laluan** hanya muncul selepas alamat laman ditetapkan dalam `.env`. Tetapan Laman menunjukkan baris yang perlu ditambah jika tiada.
+- Lima semakan kata laluan yang salah dalam admin menyekat semakan itu selama 15 minit, dan setiap satu direkodkan dalam log keselamatan.
+- Anda tidak boleh mematikan emel atau Telegram selagi ada orang yang menerima kod log masuk melaluinya. Mesej itu menamakan akaun berkenaan.
+- Log masuk, pesanan, borang dan tindakan lain kini ada had masing-masing, jadi menggunakan satu tidak menyekat yang lain.
+
+**Tema dan add-on**
+- Add-on atau tema dengan `addon.json` atau `theme.json` yang salah tulis akan ditolak dan tidak boleh merosakkan laman.
+- Fail tema dan add-on disimpan satu demi satu dan hanya ditukar apabila lengkap, jadi cakera penuh tidak meninggalkan fail separuh siap. Suntingan kod add-on kini menyimpan versi sebelumnya dalam **Sejarah Versi**.
+- Jika fail tema tidak dapat disalin ke folder awam, contohnya kerana cakera penuh, pelawat masih mendapat halaman dengan fail lama. Salinan yang terhenti separuh jalan disiapkan pada lawatan kemudian.
+- Semakan keselamatan untuk tema dan add-on yang dimuat naik lebih ketat.
+- CSS tema dan add-on boleh menggunakan `scroll-behavior` dan `overscroll-behavior`. Dahulu kedua-duanya ditolak secara silap.
+- Menekan **Ganti** dua kali tidak lagi menghilangkan versi sebelumnya, dan dua muat naik dengan nama yang sama tidak boleh menimpa satu sama lain.
+- Templat dengan terlalu banyak gelung di dalam gelung dihentikan sebelum memperlahankan laman.
+- Dalam templat add-on dan tema AI, `{{ nilai }}` boleh diletakkan dalam teks atau di dalam tanda petikan atribut, tetapi bukan pada nama tag atau nama atribut. Nilai `{{{ mentah }}}` dan teks kaya tidak boleh diletakkan di dalam tag langsung. Add-on yang sudah dipasang dan berbuat salah satu daripadanya tidak akan dimuatkan sehingga templatnya diubah.
+
+**Belum diuji dalam keluaran ini**
+- Setiap skrin pada iPhone sebenar. Ia dilihat sepintas lalu pada sebuah iPhone, dan susun atur telefon disemak dalam pelayar komputer pada saiz telefon.
+- Studio AI dengan kunci sebenar daripada penyedia AI.
+- SMTP sendiri di hos sebenar. cPanel Auto Mail sudah diuji di hos sebenar.
+- Hos yang menutup `set_time_limit` atau `ignore_user_abort`. Ini diuji di komputer dengan fungsi itu ditutup, bukan di hos sedemikian.
+- Sandaran yang sangat besar, dan muat turun sandaran yang dibatalkan separuh jalan.
+- MySQL. Mudah CMS dibina untuk SQLite.
 
 ### v1.1.7 — Tiga Tema Terbina Baharu, Bar Simpan dan Pembaikan Telefon
 

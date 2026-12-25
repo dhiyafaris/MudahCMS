@@ -95,6 +95,7 @@
                     <div class="form-group" style="margin-bottom:0;">
                         <label class="form-label" for="email">{{ __('cms.settings.email') }} ({{ __('cms.common.optional') }})</label>
                         <input id="email" type="email" name="email" value="{{ old('email') }}" class="form-control" placeholder="hello@example.com">
+                        <small style="color:#64748b;">{{ __('cms.settings.email_help') }}</small>
                     </div>
                 </div>
             </div>

@@ -18,6 +18,11 @@ class SectionCatalog
 
     public const PADDINGS = ['compact', 'normal', 'spacious'];
 
+    /** The builder stops adding at these, and refuses a save above them instead of dropping the rest. */
+    public const MAX_SECTIONS = 50;
+
+    public const MAX_ITEMS = 24;
+
     /**
      * Catalog metadata for the Visual Page Builder's left "Add" panel.
      *
@@ -482,6 +487,26 @@ class SectionCatalog
     }
 
     /**
+     * Why these sections are more than a page can hold, or null when they fit.
+     *
+     * @param  array<int, mixed>  $rawSections
+     */
+    public static function overLimit(array $rawSections): ?string
+    {
+        if (count($rawSections) > self::MAX_SECTIONS) {
+            return __('cms.builder.too_many_sections', ['max' => self::MAX_SECTIONS]);
+        }
+        foreach ($rawSections as $raw) {
+            $items = is_array($raw) ? ($raw['data']['items'] ?? null) : null;
+            if (is_array($items) && count($items) > self::MAX_ITEMS) {
+                return __('cms.builder.too_many_items', ['max' => self::MAX_ITEMS]);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Sanitize an incoming sections array cleanly before persisting to SQLite.
      *
      * @param  array<int, mixed>  $rawSections
@@ -492,7 +517,7 @@ class SectionCatalog
         $defs = self::definitions();
         $clean = [];
 
-        foreach (array_slice($rawSections, 0, 50) as $raw) {
+        foreach (array_slice($rawSections, 0, self::MAX_SECTIONS) as $raw) {
             if (! is_array($raw)) {
                 continue;
             }
@@ -550,6 +575,18 @@ class SectionCatalog
 
             $candData = is_array($candidate['data'] ?? null) ? $candidate['data'] : [];
             $sanitizedCand = self::sanitizeSectionData($type, array_merge($origData, $candData));
+
+            // Every card, question or plan the page had stays, and no new ones are added: only their text changes.
+            if (is_array($origData['items'] ?? null)) {
+                $newItems = is_array($sanitizedCand['items'] ?? null) ? array_values($sanitizedCand['items']) : [];
+                $sanitizedCand['items'] = array_map(
+                    fn ($item, int $i) => $newItems[$i] ?? $item,
+                    array_values($origData['items']),
+                    array_keys(array_values($origData['items']))
+                );
+            } else {
+                unset($sanitizedCand['items']);
+            }
 
             // Locked structural settings stay exactly as they were: kept when set, and not added when
             // the section never had them (a client can't slip in a new anchor or layout).
@@ -656,7 +693,7 @@ class SectionCatalog
     private static function sanitizeItems(string $type, array $items): array
     {
         $clean = [];
-        foreach (array_slice($items, 0, 24) as $item) {
+        foreach (array_slice($items, 0, self::MAX_ITEMS) as $item) {
             if (! is_array($item)) {
                 continue;
             }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AiApiToken;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\Installer;
@@ -9,6 +10,7 @@ use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Interactive & Non-Interactive CLI Setup Installer for Mudah CMS.
@@ -113,21 +115,28 @@ class InstallCmsCommand extends Command
         Cms::setSetting('site_tagline', $tagline, 'general');
         Cms::setSetting('footer_text', '© '.$title, 'general');
         Cms::setSetting('whatsapp', $whatsapp, 'contact');
-        Cms::setSetting('email', $adminEmail, 'contact');
+        // Running setup again keeps the contact email, except the example one from the sample data.
+        $contact = $alreadyInstalled ? trim((string) Cms::setting('email', '')) : '';
+        Installer::saveContactEmail($contact === 'hello@example.com' ? '' : $contact, $adminEmail);
         Cms::setSetting('default_meta_title', $title, 'seo');
         Cms::setSetting('default_meta_description', $tagline, 'seo');
         Cms::setSetting('shop_currency', 'RM', 'shop');
         Cms::setSetting('shop_enable_whatsapp', '1', 'shop');
 
-        $admin = User::updateOrCreate(
-            ['email' => $adminEmail],
-            [
-                'name' => $adminName,
-                'password' => $adminPassword,
-                'role' => User::ROLE_SUPER_ADMIN,
-                'is_active' => true,
-            ]
-        );
+        $admin = DB::transaction(function () use ($adminEmail, $adminName, $adminPassword): User {
+            $admin = User::updateOrCreate(
+                ['email' => $adminEmail],
+                [
+                    'name' => $adminName,
+                    'password' => $adminPassword,
+                    'role' => User::ROLE_SUPER_ADMIN,
+                    'is_active' => true,
+                ]
+            );
+            AiApiToken::revokeAllFor($admin);
+
+            return $admin;
+        });
 
         $removedDemo = Installer::removeDemoAccounts($admin->id);
 

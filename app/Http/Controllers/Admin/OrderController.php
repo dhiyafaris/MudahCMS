@@ -22,7 +22,7 @@ class OrderController extends Controller
     {
         // Sites without a cron job still release stale holds when the owner looks at orders.
         Order::releaseExpiredHolds();
-        $status = (string) $request->query('status', '');
+        $status = cms_query('status');
 
         $orders = Order::query()
             ->when($status !== '', fn ($q) => $q->where('order_status', $status))
@@ -38,7 +38,7 @@ class OrderController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $status = (string) $request->query('status', '');
+        $status = cms_query('status');
         $user = $request->user();
         SecurityLog::record('orders_exported', 'info', $user, $user?->email, 'Exported orders as CSV'.($status !== '' ? " (status: {$status})" : '').'.');
 
@@ -82,58 +82,69 @@ class OrderController extends Controller
                 Order::PAYMENT_REFUNDED,
             ])],
             'payment_reference' => ['nullable', 'string', 'max:120'],
+            'order_status_was' => ['nullable', 'string', 'max:30'],
+            'payment_status_was' => ['nullable', 'string', 'max:30'],
         ]);
 
+        // What the page showed when it was opened. Someone (or the hold timer) may have changed the order since.
+        $was = [
+            'order_status' => $validated['order_status_was'] ?? $order->order_status,
+            'payment_status' => $validated['payment_status_was'] ?? $order->payment_status,
+        ];
+        $new = ['order_status' => $validated['order_status'], 'payment_status' => $validated['payment_status']];
+        // Keep the stored reference when the form does not send the field; an empty value clears it.
+        $details = array_key_exists('payment_reference', $validated) ? ['payment_reference' => $validated['payment_reference']] : [];
         // paid_at is only kept while the order is marked paid.
-        $paidAt = $validated['payment_status'] === Order::PAYMENT_PAID
-            ? ($order->paid_at ?? now())
-            : null;
-
-        $isCancelled = $validated['order_status'] === Order::STATUS_CANCELLED;
+        $details['paid_at'] = $new['payment_status'] === Order::PAYMENT_PAID ? ($order->paid_at ?? now()) : null;
         $lowStock = [];
+        $short = null;
 
-        DB::transaction(function () use ($order, $validated, $paidAt, $isCancelled, &$lowStock) {
-            // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
-            // The status is switched with a conditional update first, so a double submit (two tabs,
-            // a double click) moves the stock only once.
-            $lines = (array) $order->items_json;
-            if ($isCancelled) {
-                $switched = Order::query()->whereKey($order->id)
-                    ->where('order_status', '!=', Order::STATUS_CANCELLED)
-                    ->update(['order_status' => Order::STATUS_CANCELLED]);
-                if ($switched === 1) {
-                    StockKeeper::giveBack($lines);
-                }
-            } else {
-                $switched = Order::query()->whereKey($order->id)
-                    ->where('order_status', Order::STATUS_CANCELLED)
-                    ->update(['order_status' => $validated['order_status']]);
-                if ($switched === 1) {
-                    StockKeeper::take($lines, allowShort: true);
-                    $lowStock = StockKeeper::markLowStock($lines);
-                }
+        $saved = DB::transaction(function () use ($order, $was, $new, $details, &$lowStock, &$short): bool {
+            // One conditional update, so an old tab or a double click cannot undo a newer change or
+            // move the stock twice.
+            if (Order::query()->whereKey($order->id)->where($was)->update($new + $details) === 0) {
+                return false;
             }
 
-            $order->update([
-                'order_status' => $validated['order_status'],
-                'payment_status' => $validated['payment_status'],
-                // Keep the stored reference when the form does not send the field; an empty value clears it.
-                'payment_reference' => array_key_exists('payment_reference', $validated)
-                    ? $validated['payment_reference']
-                    : $order->payment_reference,
-                'paid_at' => $paidAt,
-            ]);
+            // Read again: another save may have changed what this order took since the page was opened.
+            $fresh = Order::query()->findOrFail($order->id);
+            // Cancelling puts the items back in stock; re-opening a cancelled order takes them again.
+            $lines = (array) $fresh->items_json;
+            $wasCancelled = $was['order_status'] === Order::STATUS_CANCELLED;
+            $isCancelled = $new['order_status'] === Order::STATUS_CANCELLED;
+            if ($isCancelled && ! $wasCancelled) {
+                StockKeeper::giveBack($lines);
+            } elseif ($wasCancelled && ! $isCancelled) {
+                $short = StockKeeper::takeWhatIsLeft($lines);
+                $lowStock = StockKeeper::markLowStock($lines);
+                $fresh->update(['items_json' => $lines]);
+            }
+            if ($new !== $was) {
+                $fresh->restartHold();
+            }
+
+            return true;
         }, 3);
+
+        // A double click asks for what is already there: nothing to warn about.
+        if (! $saved && $order->refresh()->only(array_keys($new)) !== $new) {
+            return back()->with('error', __('cms.orders.changed_meanwhile', ['number' => $order->order_number]));
+        }
         NotificationService::notifyLowStock($lowStock);
 
         return redirect()
             ->route('admin.orders.index')
-            ->with('success', __('cms.orders.updated'));
+            ->with('success', __('cms.orders.updated'))
+            ->with('error', $short ? __('cms.orders.reopened_short', ['name' => $short->name, 'left' => (int) $short->stock_qty]) : null);
     }
 
     public function destroy(Order $order): RedirectResponse
     {
         DB::transaction(function () use ($order) {
+            $fresh = Order::query()->lockForUpdate()->find($order->id);
+            if (! $fresh) {
+                return;
+            }
             // An open, unpaid order still holds its stock: deleting it (a test or spam order) gives it
             // back. A completed or paid order's goods are sold, so deleting the record keeps stock as is.
             $deleted = Order::query()->whereKey($order->id)
@@ -141,9 +152,9 @@ class OrderController extends Controller
                 ->where('payment_status', '!=', Order::PAYMENT_PAID)
                 ->delete();
             if ($deleted === 1) {
-                StockKeeper::giveBack((array) $order->items_json);
+                StockKeeper::giveBack((array) $fresh->items_json);
             } else {
-                $order->delete();
+                $fresh->delete();
             }
         }, 3);
 

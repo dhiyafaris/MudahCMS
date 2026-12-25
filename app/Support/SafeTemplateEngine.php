@@ -14,6 +14,26 @@ class SafeTemplateEngine
 {
     private const MAX_DEPTH = 12;
 
+    /** Loops inside loops multiply: past these a page is refused instead of running until PHP gives up. */
+    private const MAX_LOOP_TURNS = 20_000;
+
+    private const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+
+    /** Values and blocks worked out for one page, those that print nothing included. */
+    private const MAX_STEPS = 300_000;
+
+    /** Looking through this much template takes about as long as working out one value. */
+    private const BYTES_PER_STEP = 300;
+
+    private int $loopTurns = 0;
+
+    private int $steps = 0;
+
+    private int $outputBytes = 0;
+
+    /** @var array<string, string> Add-ons already rendered for this template */
+    private array $renderedAddons = [];
+
     /**
      * Settings a template may read via cms.setting(). Everything else (SMTP, Telegram,
      * security, admin path, AI keys) is private and returns the template's default.
@@ -104,8 +124,23 @@ class SafeTemplateEngine
         }
 
         $this->rootContext = $context;
+        $this->loopTurns = 0;
+        $this->steps = 0;
+        $this->outputBytes = 0;
+        $this->renderedAddons = [];
+
+        // Comments go once, before anything else: taken out again further in, what is left of one could form a new tag.
+        $template = preg_replace('/\{\{!.*?\}\}/s', '', $template) ?? $template;
 
         return $this->renderSegment($template, $context, 0);
+    }
+
+    private function countSteps(int $steps): void
+    {
+        $this->steps += $steps;
+        if ($this->steps > self::MAX_STEPS) {
+            throw new RuntimeException('This template has too much to work out: loops inside loops grow very quickly.');
+        }
     }
 
     /**
@@ -117,10 +152,9 @@ class SafeTemplateEngine
             throw new RuntimeException('Maximum template nesting depth exceeded.');
         }
 
-        // 1. Strip template comments {{! comment }}
-        $segment = preg_replace('/\{\{!.*?\}\}/s', '', $segment) ?? $segment;
+        $this->countSteps(1 + intdiv(strlen($segment), self::BYTES_PER_STEP));
 
-        // 2. Process top-level block tags ({{#if}}, {{#unless}}, {{#each}}) sequentially
+        // Process top-level block tags ({{#if}}, {{#unless}}, {{#each}}) sequentially
         $output = '';
         $cursor = 0;
         $length = strlen($segment);
@@ -173,6 +207,9 @@ class SafeTemplateEngine
                 } else {
                     $total = count($list);
                     foreach ($list as $idx => $item) {
+                        if (++$this->loopTurns > self::MAX_LOOP_TURNS) {
+                            throw new RuntimeException('Too many {{#each}} turns: loops inside loops grow very quickly.');
+                        }
                         $loopContext = is_array($item) ? $item : ['this' => $item];
                         $loopContext['@index'] = $idx;
                         $loopContext['@number'] = $idx + 1;
@@ -197,7 +234,9 @@ class SafeTemplateEngine
     private function extractBlockParts(string $segment, string $blockType, int $startOffset): array
     {
         $pattern = '/\{\{\s*(#(?:if|unless|each)\b[^}]*|\/(?:if|unless|each)|else)\s*\}\}/';
-        preg_match_all($pattern, $segment, $matches, PREG_OFFSET_CAPTURE, $startOffset);
+        $found = (int) preg_match_all($pattern, $segment, $matches, PREG_OFFSET_CAPTURE, $startOffset);
+        // Reading a tag takes about a tenth of the time it takes to work out a value.
+        $this->countSteps(1 + intdiv($found, 10) + intdiv(strlen($segment) - $startOffset, self::BYTES_PER_STEP));
 
         $nesting = 0;
         $elsePos = null;
@@ -242,9 +281,10 @@ class SafeTemplateEngine
      */
     private function replaceExpressions(string $text, array $context): string
     {
-        return preg_replace_callback(
+        $out = preg_replace_callback(
             '/\{\{\{\s*(.+?)\s*\}\}\}|\{\{\s*(.+?)\s*\}\}/s',
             function (array $m) use ($context): string {
+                $this->countSteps(1);
                 $isRaw = $m[1] !== null;
 
                 return $this->evaluateExpression($isRaw ? $m[1] : $m[2], $context, $isRaw);
@@ -252,6 +292,13 @@ class SafeTemplateEngine
             $text,
             flags: PREG_UNMATCHED_AS_NULL
         ) ?? $text;
+
+        $this->outputBytes += strlen($out);
+        if ($this->outputBytes > self::MAX_OUTPUT_BYTES) {
+            throw new RuntimeException('The page made by this template is too large.');
+        }
+
+        return $out;
     }
 
     /**
@@ -325,7 +372,7 @@ class SafeTemplateEngine
 
             'theme_asset' => e($this->resolveThemeAsset($args[0] ?? '')),
 
-            'addon' => $this->addonRenderer ? (string) ($this->addonRenderer)($args[0] ?? '') : '',
+            'addon' => $this->renderedAddons[$args[0] ?? ''] ??= $this->addonRenderer ? (string) ($this->addonRenderer)($args[0] ?? '') : '',
 
             'lang' => e((string) __($args[0] ?? '')),
 

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -118,6 +119,68 @@ class ExtensionSecurityScanner
     }
 
     /**
+     * Every page reads these files, so a list where text belongs (npm's "author": {"name": ...}) must
+     * not reach them. Returns the manifest without such values, and what was wrong.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanManifest(string $kind, array $manifest): array
+    {
+        $errors = [];
+        $keep = function (array &$from, string $path, array $keys, bool $wantsList = false) use (&$errors, $kind): void {
+            foreach ($keys as $key) {
+                if (isset($from[$key]) && is_array($from[$key]) !== $wantsList) {
+                    unset($from[$key]);
+                    $errors[] = "{$kind}.json: \"{$path}{$key}\" must be ".($wantsList ? 'an object or list.' : 'plain text.');
+                }
+            }
+        };
+
+        $keep($manifest, '', ['name', 'slug', 'version', 'author', 'description']);
+        $keep($manifest, '', [$kind === 'theme' ? 'tokens' : 'settings'], true);
+        if (is_array($manifest['form'] ?? null)) {
+            $keep($manifest['form'], 'form.', ['fields'], true);
+        }
+
+        if ($kind === 'addon') {
+            $slots = $manifest['slots'] ?? null;
+            $manifest['slots'] = is_array($slots)
+                ? array_values(array_filter($slots, fn ($slot) => in_array($slot, self::ALLOWED_ADDON_SLOTS, true)))
+                : [];
+            if (! is_array($slots) || $slots === []) {
+                $errors[] = 'addon.json must declare at least one allowed slot (e.g. "shortcode", "body_start", "body_end").';
+            } elseif (count($slots) !== count($manifest['slots'])) {
+                $errors[] = 'addon.json: "slots" may only list '.implode(', ', self::ALLOWED_ADDON_SLOTS).'.';
+            }
+        }
+
+        $textIn = $kind === 'theme'
+            ? ['tokens' => ['label', 'type', 'css_var', 'default'], 'presets' => ['label', 'name']]
+            : ['settings' => ['label', 'type', 'default'], 'form.fields' => ['label', 'type', 'placeholder', 'max', 'required']];
+        foreach ($textIn as $path => $keys) {
+            $entries = Arr::get($manifest, $path);
+            if (! is_array($entries)) {
+                continue;
+            }
+            foreach ($entries as $name => $entry) {
+                if (is_array($entry)) {
+                    $keep($entries[$name], "{$path}.{$name}.", $keys);
+                    // Lists whose every value must be text: a form field's choices, a preset's layout.
+                    foreach (['form.fields' => 'options', 'presets' => 'design'] as $listPath => $list) {
+                        if ($path === $listPath && is_array($entry[$list] ?? null)) {
+                            $keep($entries[$name][$list], "{$path}.{$name}.{$list}.", array_keys($entry[$list]));
+                        }
+                    }
+                }
+            }
+            Arr::set($manifest, $path, $entries);
+        }
+
+        return [$manifest, $errors];
+    }
+
+    /**
      * @return array{valid: bool, errors: list<string>, manifest: ?array<string, mixed>}
      */
     private static function scanThemeDirectory(string $dir): array
@@ -138,15 +201,12 @@ class ExtensionSecurityScanner
             if (! is_array($decoded)) {
                 $errors[] = 'theme.json contains invalid JSON.';
             } else {
-                $manifest = $decoded;
+                $manifest = self::cleanManifest('theme', $decoded)[0];
                 if (empty($decoded['name']) || ! is_string($decoded['name'])) {
                     $errors[] = 'theme.json must declare a string "name".';
                 }
                 if (empty($decoded['version']) || ! is_string($decoded['version'])) {
                     $errors[] = 'theme.json must declare a string "version".';
-                }
-                if (isset($decoded['tokens']) && ! is_array($decoded['tokens'])) {
-                    $errors[] = 'theme.json "tokens" must be an object/array.';
                 }
             }
         }
@@ -188,22 +248,12 @@ class ExtensionSecurityScanner
             if (! is_array($decoded)) {
                 $errors[] = 'addon.json contains invalid JSON.';
             } else {
-                $manifest = $decoded;
+                $manifest = self::cleanManifest('addon', $decoded)[0];
                 if (empty($decoded['name']) || ! is_string($decoded['name'])) {
                     $errors[] = 'addon.json must declare a string "name".';
                 }
                 if (empty($decoded['version']) || ! is_string($decoded['version'])) {
                     $errors[] = 'addon.json must declare a string "version".';
-                }
-                $slots = $decoded['slots'] ?? [];
-                if (! is_array($slots) || $slots === []) {
-                    $errors[] = 'addon.json must declare at least one allowed slot (e.g. "shortcode", "body_start", "body_end").';
-                } else {
-                    foreach ($slots as $slot) {
-                        if (! in_array($slot, self::ALLOWED_ADDON_SLOTS, true)) {
-                            $errors[] = "Disallowed add-on slot: '{$slot}'. Allowed: ".implode(', ', self::ALLOWED_ADDON_SLOTS).'.';
-                        }
-                    }
                 }
             }
         }
@@ -432,25 +482,63 @@ class ExtensionSecurityScanner
      */
     public static function cssDangers(string $css, bool $strict): array
     {
+        $css = str_replace(["\r\n", "\r", "\f"], "\n", $css); // as a browser does first
         // Undo CSS escapes (\69 or \i) and comments so a keyword can't be split or disguised.
-        $plain = (string) preg_replace_callback(
+        $uncommented = preg_replace('#/\*.*?\*/#s', '', $css);
+        $plain = $uncommented === null ? null : preg_replace_callback(
             '/\\\\([0-9a-f]{1,6})\s?|\\\\(.)/i',
             fn (array $m) => isset($m[2]) && $m[2] !== '' ? $m[2] : mb_chr((int) hexdec($m[1]) ?: 0xFFFD),
-            (string) preg_replace('#/\*.*?\*/#s', '', $css)
+            $uncommented
         );
+        if ($plain === null) {
+            return ['This CSS is too long or too unusual to check.'];
+        }
 
         $dangers = [];
-        if (preg_match('#</\s*style|<\s*/?\s*script#i', $plain)) {
+        // A browser ends the <style> block at "</style" even inside a comment, so look at the CSS as written too.
+        if (preg_match('#</\s*style#i', $css) || preg_match('#</\s*style|<\s*/?\s*script#i', $plain)) {
             $dangers[] = 'HTML tags such as </style> are not permitted inside CSS.';
         }
-        if (preg_match('/expression\s*\(|(java|vb)script\s*:|behavior\s*:|-moz-binding/i', $plain)) {
+        if (preg_match('/expression\s*\(|(java|vb)script\s*:|(?<![\w-])behavior\s*:|-moz-binding/i', $plain)) {
             $dangers[] = 'Unsafe CSS expression/javascript URL detected.';
         }
-        if ($strict && preg_match('/@import\b/i', $plain)) {
+        if ($strict && (preg_match('/@import\b/i', $plain) || self::commentsHideImport($css))) {
             $dangers[] = 'External @import rules are not permitted in Add-on CSS.';
         }
 
         return $dangers;
+    }
+
+    /**
+     * Whether "@import" sits in what only looks like a comment. In '@charset "/*";@import "x";' the
+     * browser reads the first slash and star as text, so the import after it is real.
+     */
+    private static function commentsHideImport(string $css): bool
+    {
+        $decoded = preg_replace_callback('/\\\\([0-9a-f]{1,6})\s?/i', fn (array $m) => mb_chr((int) hexdec($m[1]) ?: 0xFFFD), $css) ?? '@import';
+        if (! preg_match('/@import\b/i', str_replace('\\', '', $decoded))) {
+            return false;
+        }
+        $pieces = preg_split('#/\*.*?(?:\*/|$)#s', $css) ?: [];
+        array_pop($pieces); // what follows the last comment starts none
+        $line = '';
+        $brackets = 0;
+        $hadBracket = false;
+        foreach ($pieces as $piece) {
+            $piece = (string) preg_replace('/\\\\./s', '', $piece);
+            $hadBracket = $hadBracket || str_contains($piece, '(');
+            $brackets += substr_count($piece, '(') - substr_count($piece, ')');
+            $newline = strrpos($piece, "\n");
+            $line = $newline === false ? $line.$piece : substr($piece, $newline + 1);
+            // Quotes that open and close on one line are safe to skip, unless a bracket such as "url(" came first.
+            $line = $hadBracket ? $line : (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '', $line);
+            // An escaped slash, an open quote or an open bracket: what follows may not be a comment.
+            if (str_ends_with($piece, '\\') || strpbrk($line, '"\'') !== false || $brackets !== 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -503,6 +591,26 @@ class ExtensionSecurityScanner
     }
 
     /** Limits for AI / API file bundles, so one request can't fill the disk. */
+    private const MAX_TEMPLATE_BYTES = 500_000;
+
+    private const MAX_TEMPLATE_TAGS = 5_000;
+
+    /** More places than this to look at, in every combination, and the template is refused. */
+    private const MAX_PATHS = 2_000_000;
+
+    /** One comment, block tag, {{{ raw }}} or {{ value }}. Never right after another "{", which the engine would read as part of it. */
+    private const TEMPLATE_TAG = '/(?<!\{)\{\{(?:!(?:(?!\{\{|\}\}).)*+|\s*#(?:if|unless|each)\s+[\w.@-]+\s*|\s*\/(?:if|unless|each)\s*|\s*else\s*|\{\s*(?!else\b)[\w@][^{}]*\}|\s*(?!else\b)[\w@][^{}]*)\}\}/s';
+
+    /** Tags a theme may use but an add-on may not. */
+    private const ADDON_ONLY_TAGS = ['meta', 'base', 'link', 'style', 'animate', 'set', 'foreignobject'];
+
+    /** Bytes no UTF-8 text contains, so they can mark places in it. */
+    private const VALUE = "\xFF";
+
+    private const VALUE_END = "\xFE";
+
+    private const PLAIN_SIGN = "\xFD";
+
     public const MAX_BUNDLE_FILES = 30;
 
     public const MAX_BUNDLE_FILE_BYTES = 200_000;
@@ -536,13 +644,31 @@ class ExtensionSecurityScanner
     /**
      * The Zero-JS rules for HTML: used for every add-on template and for every HTML file an AI
      * writes into a theme (AI bundles may never add JavaScript; uploaded theme ZIPs are trusted).
+     * Add-ons may not reach outside their own box either: no redirect, base address or page styles.
      *
      * @return list<string>
      */
-    public static function zeroJsErrors(string $relative, string $html): array
+    public static function zeroJsErrors(string $relative, string $html, bool $isAddon = false): array
     {
-        $html = self::zeroJsView($html);
+        if (strlen($html) > self::MAX_TEMPLATE_BYTES) {
+            return ["{$relative}: This template is larger than ".(self::MAX_TEMPLATE_BYTES / 1000).' KB, too large to check.'];
+        }
+
+        // Only tags written exactly as the engine reads them: anything it could read another way than the
+        // checks below do is refused here, instead of being guessed at.
+        $rest = preg_replace(self::TEMPLATE_TAG, ' ', $html, -1, $tags);
+        if ($rest === null || str_contains($rest, '{{')) {
+            return ["{$relative}: A {{ tag is not written correctly. Use {{ name }}, {{ helper('text') }}, {{#if name}}, {{else}}, {{/if}} or {{! comment }}, with no braces inside."];
+        }
+        if ($tags > self::MAX_TEMPLATE_TAGS) {
+            return ["{$relative}: This template has more than ".self::MAX_TEMPLATE_TAGS.' {{ }} tags, too many to check.'];
+        }
+
+        // As the engine does: comments vanish before anything else is read.
+        $source = preg_replace('/\{\{!.*?\}\}/s', '', $html) ?? $html;
         $errors = [];
+        // Checked as written and as rendered: either one alone can be tricked.
+        $html = $source."\n".self::zeroJsView($source);
         if (preg_match('/<\s*script\b/i', $html)) {
             $errors[] = "{$relative}: <script> tags are forbidden here (Zero-JS Sandbox).";
         }
@@ -551,19 +677,318 @@ class ExtensionSecurityScanner
         }
         // Entities decoded and ASCII whitespace/control characters dropped, as browsers do inside URLs:
         // "jav&#x61;script&colon;" and "java&#10;script:" are both still javascript:.
-        $decoded = preg_replace('/[\x00-\x20]+/', '', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '';
+        $decoded = preg_replace('/[\x00-\x20]+/', '', self::decodeEntities($html)) ?? '';
         if (preg_match('/(javascript|vbscript):/i', $decoded)) {
             $errors[] = "{$relative}: javascript:/vbscript: URLs are forbidden here.";
         }
         if (preg_match('/<\s*(iframe|frame|frameset|object|embed|applet|portal)\b/i', $html)) {
             $errors[] = "{$relative}: Embedded active frames (<iframe/frame/object/embed>) are forbidden here.";
         }
+        if (preg_match('/http-equiv=["\']?(refresh|\{\{)/i', $decoded)) {
+            $errors[] = "{$relative}: <meta http-equiv=\"refresh\"> is forbidden here: it sends visitors to another page.";
+        }
+        if ($isAddon && preg_match('/<\s*('.implode('|', self::ADDON_ONLY_TAGS).')\b/i', $html)) {
+            $errors[] = "{$relative}: <meta>, <base>, <link>, <style> and SVG animation tags are not allowed in Add-ons (put styles in style.css).";
+        }
+        if ($errors === [] && str_contains($source, '{{')) {
+            $page = self::possiblePage($source);
+            $misplaced = $page === null ? 'block' : self::misplacedInTag($page);
+            if ($misplaced === 'block') {
+                $errors[] = "{$relative}: Every {{#if}}, {{#unless}} and {{#each}} needs its own closing tag, in the right order.";
+            } elseif ($misplaced === 'value') {
+                $errors[] = "{$relative}: A {{ value }} cannot be part of a tag or attribute name, and {{{ raw }}} or rich text cannot be inside a tag. Put it inside the quotes of an attribute, such as class=\"{{ value }}\".";
+            } elseif ($misplaced === 'handler' || self::partsCanSpellScript($page, $isAddon)) {
+                $errors[] = "{$relative}: The parts of an {{#if}}, {{#each}} or {{ value }} could join into a script, frame, redirect or event handler (Zero-JS Sandbox).";
+            }
+        }
 
         return $errors;
     }
 
     /**
-     * The template as the browser could end up seeing it: template comments vanish and any
+     * Entities as the browser reads them, "&#115" without its semicolon included. A decoded quote, "<",
+     * "=" or "&" is only a character there and never opens anything, so it gets a mark of its own.
+     */
+    private static function decodeEntities(string $html): string
+    {
+        return preg_replace_callback('/&(?:#(?:x([0-9a-f]+)|([0-9]+));?|[a-z][a-z0-9]*;)/i', function (array $m): string {
+            $char = match (true) {
+                ($m[2] ?? '') !== '' => (string) mb_chr((int) $m[2]),
+                ($m[1] ?? '') !== '' => (string) mb_chr((int) hexdec($m[1])),
+                default => html_entity_decode($m[0], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            };
+
+            return match (true) {
+                $char === '' => self::PLAIN_SIGN,
+                strlen($char) === 1 && ord($char) <= 32 => "\x01",
+                default => strtr($char === $m[0] ? $char : str_replace('&', self::PLAIN_SIGN, $char), array_fill_keys(['<', '>', '"', "'", '=', '`'], self::PLAIN_SIGN)),
+            };
+        }, $html) ?? '';
+    }
+
+    /**
+     * The template as one text plus every way the engine can move through it: blocks can be left out,
+     * swapped for their {{else}} or repeated, and each {{ value }} can print nothing, its own fallback
+     * text or something unknown. Null when it cannot be read.
+     *
+     * @return array{text: string, jumps: array<int, list<int>>, values: array<int, array{end: int, texts: list<int>, raw: bool}>}|null
+     */
+    private static function possiblePage(string $source): ?array
+    {
+        $parts = preg_split('/(\{\{\s*(?:#(?:if|unless|each)\b[^}]*|\/(?:if|unless|each)|else)\s*\}\})/', $source, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) {
+            return null;
+        }
+        // A run of spaces says no more than one does, and is much slower to follow.
+        $parts = preg_replace('/\s{2,}/', "\n", $parts);
+
+        $text = '';
+        $jumps = [];
+        $values = [];
+        $open = [];
+        foreach ($parts as $i => $part) {
+            $at = strlen($text);
+            if ($i % 2 === 0) {
+                // The same pattern as SafeTemplateEngine::replaceExpressions().
+                $pieces = preg_split('/(\{\{\{\s*.+?\s*\}\}\}|\{\{\s*.+?\s*\}\})/s', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
+                if ($pieces === false) {
+                    return null;
+                }
+                foreach ($pieces as $n => $piece) {
+                    if ($n % 2 === 0) {
+                        $text .= strtolower(self::decodeEntities($piece));
+
+                        continue;
+                    }
+                    if (preg_match('/^\{+\s*cms\.attr\s*\([^)]*\)\s*\}+$/', $piece)) {
+                        continue; // always prints nothing; older themes have it inside their tags
+                    }
+                    $start = strlen($text);
+                    $text .= self::VALUE;
+                    $texts = [];
+                    $ends = [];
+                    preg_match_all("/'((?:\\\\'|[^'])*)'|\"((?:\\\\\"|[^\"])*)\"/", $piece, $quoted, PREG_SET_ORDER);
+                    foreach ($quoted as $q) {
+                        $texts[] = strlen($text);
+                        // Printed escaped, so these signs cannot open or close anything.
+                        $text .= strtolower(strtr(stripslashes($q[1] !== '' ? $q[1] : ($q[2] ?? '')), array_fill_keys(['&', '<', '>', '"', "'"], self::PLAIN_SIGN)));
+                        $ends[] = strlen($text);
+                        $text .= self::VALUE_END;
+                    }
+                    $values[$start] = [
+                        'end' => strlen($text),
+                        'texts' => $texts,
+                        // Printed as HTML: {{{ name }}}, and these two helpers in any braces.
+                        'raw' => preg_match('/^\{\{\{(?!\s*[\w.]+\s*\()|^\{+\s*(cms\.richtext|addon)\s*\(/', $piece) === 1,
+                    ];
+                    foreach ($ends as $end) {
+                        $jumps[$end][] = strlen($text);
+                    }
+                }
+            } else {
+                preg_match('/if|unless|each|else/', $part, $type);
+                $last = array_key_last($open);
+                if (str_contains($part, '#')) {
+                    $open[] = ['type' => $type[0], 'start' => $at, 'else' => null];
+                } elseif ($last === null || ($type[0] !== 'else' && $type[0] !== $open[$last]['type'])) {
+                    return null;
+                } elseif ($type[0] === 'else') {
+                    if ($open[$last]['else'] === null) {
+                        $jumps[$open[$last]['start']][] = $at;
+                        $open[$last]['else'] = $at;
+                    }
+                } else {
+                    $block = array_pop($open);
+                    $jumps[$block['else'] ?? $block['start']][] = $at;
+                    if ($block['type'] === 'each') {
+                        $jumps[$block['else'] ?? $at][] = $block['start'];
+                    }
+                }
+            }
+        }
+        if ($open !== []) {
+            return null;
+        }
+
+        // The page goes on after the template, so what stands last in it can still end a tag's name.
+        return ['text' => $text."\n", 'jumps' => $jumps, 'values' => $values];
+    }
+
+    /**
+     * Reads every tag the way a browser does, along every path. Returns 'value' when a {{ value }} can stand
+     * anywhere but in an attribute's value, as "<{{ x }}>" or "o{{ x }}error=" could become anything, or when
+     * raw HTML stands in a tag at all, where a quote in it would end the attribute. Returns 'handler' when the
+     * parts can join into an attribute that starts with "on".
+     *
+     * @param  array{text: string, jumps: array<int, list<int>>, values: array<int, array{end: int, texts: list<int>, raw: bool}>}  $page
+     */
+    private static function misplacedInTag(array $page): ?string
+    {
+        ['text' => $text, 'jumps' => $jumps, 'values' => $values] = $page;
+        $length = strlen($text);
+        // Where in a tag we are: just after "<", its name, between attributes, an attribute's name, after
+        // that name, after "=", in quotes, without quotes, and without quotes after a {{ value }}. Then the
+        // same for a name that starts with "o", with "on", and after one that starts with "on".
+        [$opened, $name, $gap, $attribute, $named, $equals, $double, $single, $bare, $bareValue, $o, $on, $onNamed] = range(0, 12);
+        $seen = [];
+        for ($start = 0; $start < $length; $start++) {
+            $queue = $text[$start] === '<' ? [[$start + 1, $opened]] : [];
+            while (($step = array_pop($queue)) !== null) {
+                [$pos, $state] = $step;
+                $key = $pos * 13 + $state;
+                if ($pos >= $length || isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                foreach ($jumps[$pos] ?? [] as $to) {
+                    $queue[] = [$to, $state];
+                }
+
+                $char = $text[$pos];
+                if ($char === self::VALUE && isset($values[$pos])) {
+                    if ($values[$pos]['raw'] ? $state !== $opened : ! in_array($state, [$equals, $double, $single, $bare], true)) {
+                        return 'value';
+                    }
+                    $queue[] = [$values[$pos]['end'], in_array($state, [$double, $single], true) ? $state : $bareValue];
+
+                    continue;
+                }
+                $isSpace = str_contains(" \t\r\n\f", $char);
+                if (($state === $bareValue || $state === $gap) && $char === '=') {
+                    // Text from an unquoted {{ value }} could have been the attribute's name.
+                    return 'value';
+                }
+                if ($char === '=' && ($state === $on || $state === $onNamed)) {
+                    return 'handler';
+                }
+                $next = match ($state) {
+                    $opened => $char === '/' || ctype_alpha($char) ? $name : null,
+                    $double => $char === '"' ? $gap : $double,
+                    $single => $char === "'" ? $gap : $single,
+                    $equals => match (true) {
+                        $isSpace => $equals,
+                        $char === '"' => $double,
+                        $char === "'" => $single,
+                        default => $char === '>' ? null : $bare,
+                    },
+                    $bare, $bareValue => $isSpace ? $gap : ($char === '>' ? null : $state),
+                    default => match (true) {
+                        $char === '>' => null,
+                        $isSpace => match ($state) {
+                            $on, $onNamed => $onNamed,
+                            $attribute, $o, $named => $named,
+                            default => $gap,
+                        },
+                        $char === '/' => $gap,
+                        $char === '=' && $state !== $name => $equals,
+                        $state === $name, $state === $on => $state,
+                        $state === $o => $char === 'n' ? $on : $attribute,
+                        default => $state !== $attribute && $char === 'o' ? $o : $attribute,
+                    },
+                };
+                if ($next !== null) {
+                    $queue[] = [$pos + 1, $next];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the parts can join into something the checks above only find in one piece, as in
+     * "<{{#if a}}b{{else}}script{{/if}}>", "java{{ cms.setting('x', 'script:') }}" or an entity cut in two.
+     *
+     * @param  array{text: string, jumps: array<int, list<int>>, values: array<int, array{end: int, texts: list<int>, raw: bool}>}  $page
+     */
+    private static function partsCanSpellScript(array $page, bool $isAddon): bool
+    {
+        ['text' => $text, 'jumps' => $jumps, 'values' => $values] = $page;
+
+        // Each step: the characters it accepts, whether it may repeat or be left out, and whether an
+        // unknown {{ value }} may supply it.
+        $wordChars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        $space = implode('', array_map('chr', range(0, 32)));
+        $wordEnd = $space.'/>"\'=<';
+        $spell = fn (string $word, bool $spaced = false, bool $any = false): array => array_merge(...array_map(
+            fn (string $c) => $spaced ? [[$c, false, $any], [$space, true, $any]] : [[$c, false, $any]],
+            str_split($word)
+        ));
+        $is = [[$space, true, false], ['=', false, false], [$space.'"\'', true, true]];
+        $patterns = [
+            $spell('javascript:', true),
+            $spell('vbscript:', true),
+            [...$spell('http-equiv'), ...$is, ...$spell('refresh', any: true)],
+            [['&', false, false], ['#', false, false], ['x0123456789', false, true]],
+            [['&', false, false], [$wordChars, false, false], [$wordChars, true, false], [';', false, false]],
+        ];
+        $schemeAt = [];
+        foreach (['href', 'src', 'action'] as $attribute) {
+            $schemeAt[count($patterns)] = strlen($attribute) + count($is);
+            $patterns[] = [...$spell($attribute), ...$is, ...$spell('javascript', true, true), [':', false, false]];
+        }
+        foreach (['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'portal', ...($isAddon ? self::ADDON_ONLY_TAGS : [])] as $tag) {
+            $patterns[] = [...$spell('<'.$tag), [$wordEnd, false, false]];
+        }
+
+        $length = strlen($text);
+        $seen = [];
+        for ($start = 0; $start < $length; $start++) {
+            $queue = [];
+            foreach ($patterns as $p => $steps) {
+                if ($text[$start] === $steps[0][0]) {
+                    $queue[] = [$start, $p, 0];
+                }
+            }
+            while (($state = array_pop($queue)) !== null) {
+                [$pos, $p, $step] = $state;
+                $key = ($p * 64 + $step) * $length + $pos; // one number, as nested lists would use far more memory
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                if (count($seen) > self::MAX_PATHS) {
+                    return true;
+                }
+                foreach ($jumps[$pos] ?? [] as $to) {
+                    $queue[] = [$to, $p, $step];
+                }
+                if (isset($values[$pos])) {
+                    foreach ([$values[$pos]['end'], ...$values[$pos]['texts']] as $to) {
+                        $queue[] = [$to, $p, $step];
+                    }
+                    for ($s = $step; $patterns[$p][$s][2]; $s++) {
+                        if (! isset($patterns[$p][$s + 1])) {
+                            return true;
+                        }
+                        // One value as the whole word before ":" is an ordinary address, as in "{{ site.url }}:8080".
+                        if (! isset($schemeAt[$p]) || $step > $schemeAt[$p] || $s + 3 < count($patterns[$p])) {
+                            $queue[] = [$values[$pos]['end'], $p, $s + 1];
+                        }
+                    }
+
+                    continue;
+                }
+                for ($s = $step; $pos < $length; $s++) {
+                    [$accepts, $optional] = $patterns[$p][$s];
+                    if (str_contains($accepts, $text[$pos])) {
+                        if (! $optional && ! isset($patterns[$p][$s + 1])) {
+                            return true;
+                        }
+                        $queue[] = [$pos + 1, $p, $optional ? $s : $s + 1];
+                    }
+                    if (! $optional || ! isset($patterns[$p][$s + 1])) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The template as the browser could end up seeing it: any
      * {{ value }} may render empty, so "<{{! x }}script>" or "o{{ x }}nerror" must be checked
      * as "<script>" and "onerror".
      */
@@ -585,9 +1010,11 @@ class ExtensionSecurityScanner
         }
 
         if ($ext === 'json') {
-            json_decode($content, true);
+            $decoded = json_decode($content, true);
             if (json_last_error() !== JSON_ERROR_NONE) {
                 $errors[] = "{$relative}: Invalid JSON — ".json_last_error_msg();
+            } elseif ($relative === $kind.'.json' && is_array($decoded)) {
+                array_push($errors, ...self::cleanManifest($kind, $decoded)[1]);
             }
         }
 
@@ -597,11 +1024,7 @@ class ExtensionSecurityScanner
             }
 
             if ($kind === 'addon') {
-                array_push($errors, ...self::zeroJsErrors($relative, $content));
-                // Tags that would reach outside the add-on's own box (redirect, rebase links, restyle the page).
-                if (preg_match('/<\s*(meta|base|link|style|animate|set|foreignobject)\b/i', $content)) {
-                    $errors[] = "{$relative}: <meta>, <base>, <link>, <style> and SVG animation tags are not allowed in Add-ons (put styles in style.css).";
-                }
+                array_push($errors, ...self::zeroJsErrors($relative, $content, true));
             }
         }
 

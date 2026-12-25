@@ -5,6 +5,7 @@ namespace App\Support;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMText;
 
 class HtmlSanitizer
 {
@@ -131,6 +132,7 @@ class HtmlSanitizer
             return '';
         }
 
+        $html = self::withoutPageTags($html);
         $previous = libxml_use_internal_errors(true);
 
         $dom = new DOMDocument('1.0', 'UTF-8');
@@ -145,6 +147,13 @@ class HtmlSanitizer
             return e(strip_tags($html));
         }
 
+        // A closing </div> too many ends the wrapper early: what comes after it belongs to the text too.
+        for ($node = $root; $node !== null; $node = $node->parentNode) {
+            while ($node->nextSibling) {
+                $root->appendChild($node->nextSibling);
+            }
+        }
+
         $clean($root);
 
         $output = '';
@@ -155,6 +164,21 @@ class HtmlSanitizer
         return trim($output);
     }
 
+    /**
+     * Pasted <html> and <body> tags, and a comment that is never closed, would hide the text after them.
+     * The tags inside stay, so nothing a writer typed gets lost.
+     */
+    private static function withoutPageTags(string $html): string
+    {
+        $html = preg_replace('/<(?:!doctype|\/?(?:html|body))(?=[\s\/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*+>/i', '', $html) ?? $html;
+        // Closed comments go first, read from the start: Word and email templates put text between two of them.
+        $html = preg_replace('/<!---?>|<!--.*?-->/s', '', $html) ?? $html;
+        $lastClose = strrpos($html, '-->');
+        $open = $lastClose === false ? 0 : $lastClose + 3;
+
+        return substr($html, 0, $open).str_replace('<!--', ' ', substr($html, $open));
+    }
+
     public static function sanitizePlainText(?string $text): string
     {
         if ($text === null) {
@@ -162,6 +186,17 @@ class HtmlSanitizer
         }
 
         return trim(preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '');
+    }
+
+    /**
+     * What a visitor typed in a form, kept as typed ("under <RM500", line breaks). It is not safe HTML:
+     * always escape it when shown. Only control characters and broken text encoding are removed.
+     */
+    public static function visitorText(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", mb_scrub($text, 'UTF-8'));
+
+        return trim(preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/', '', $text) ?? '');
     }
 
     /**
@@ -219,11 +254,18 @@ class HtmlSanitizer
         }
 
         foreach ($children as $child) {
+            // Comments and the like are never shown, and old servers and browsers disagree on where one ends.
+            if (! $child instanceof DOMElement && ! $child instanceof DOMText) {
+                $node->removeChild($child);
+
+                continue;
+            }
             if ($child instanceof DOMElement) {
                 $tag = strtolower($child->tagName);
 
                 if (in_array($tag, self::DROP_WITH_CONTENT, true)) {
                     $node->removeChild($child);
+
                     continue;
                 }
 
@@ -235,6 +277,7 @@ class HtmlSanitizer
                         $node->insertBefore($child->firstChild, $child);
                     }
                     $node->removeChild($child);
+
                     continue;
                 }
 
@@ -245,6 +288,7 @@ class HtmlSanitizer
                     $attrName = strtolower($attr->name);
                     if (! in_array($attrName, $allowedAttrs, true)) {
                         $attrsToRemove[] = $attr->name;
+
                         continue;
                     }
 
@@ -300,17 +344,18 @@ class HtmlSanitizer
     private static function cleanAddonNode(DOMNode $node): void
     {
         foreach (iterator_to_array($node->childNodes) as $child) {
-            if ($child instanceof \DOMComment) {
-                $node->removeChild($child);
-                continue;
-            }
             if (! $child instanceof DOMElement) {
+                if (! $child instanceof DOMText) {
+                    $node->removeChild($child);
+                }
+
                 continue;
             }
 
             $tag = strtolower($child->localName ?: $child->tagName);
             if (in_array($tag, self::ADDON_DROP_WITH_CONTENT, true)) {
                 $node->removeChild($child);
+
                 continue;
             }
 
@@ -321,6 +366,7 @@ class HtmlSanitizer
                     $node->insertBefore($child->firstChild, $child);
                 }
                 $node->removeChild($child);
+
                 continue;
             }
 

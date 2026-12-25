@@ -16,10 +16,12 @@ permissions:
 jobs:
   package-cpanel:
     runs-on: ubuntu-latest
+    outputs:
+      upgrade_zip_name: ${{ steps.meta.outputs.upgrade_zip_name }}
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
@@ -36,7 +38,7 @@ jobs:
           fi
 
       - name: Setup PHP 8.3
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           extensions: pdo_sqlite, sqlite3, mbstring, gd, zip, fileinfo, xml, dom
@@ -76,11 +78,39 @@ jobs:
           php artisan cms:package-cpanel --output="${{ steps.meta.outputs.zip_name }}"
           php artisan cms:package-cpanel --upgrade --output="${{ steps.meta.outputs.upgrade_zip_name }}"
 
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mudah-cms-cpanel-zips
+          path: |
+            ${{ steps.meta.outputs.zip_name }}
+            ${{ steps.meta.outputs.upgrade_zip_name }}
+          if-no-files-found: error
+
+  # On its own, so the signing key is never on the same machine as Composer packages or build tools.
+  sign:
+    needs: package-cpanel
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout the public key
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: resources/update-key.pem
+          sparse-checkout-cone-mode: false
+
+      - name: Get the new ZIPs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mudah-cms-cpanel-zips
+          path: new
+
       - name: Sign the upgrade ZIP for one-click updates
-        if: github.event_name == 'push'
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          UPGRADE_ZIP: ${{ steps.meta.outputs.upgrade_zip_name }}
+          UPGRADE_ZIP: new/${{ needs.package-cpanel.outputs.upgrade_zip_name }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
             echo "::error::UPDATE_SIGNING_KEY is not set. Sites could not install this release with one click."
@@ -93,19 +123,18 @@ jobs:
           # Sites check against the public key shipped in the code: refuse to publish a mismatch.
           openssl dgst -sha256 -verify resources/update-key.pem -signature "$UPGRADE_ZIP.sig" "$UPGRADE_ZIP"
 
-      - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v7
+      - name: Upload the signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mudah-cms-cpanel-zips
-          path: |
-            ${{ steps.meta.outputs.zip_name }}
-            ${{ steps.meta.outputs.upgrade_zip_name }}
-            ${{ steps.meta.outputs.upgrade_zip_name }}.sig
+          name: mudah-cms-cpanel-signature
+          path: new/*.sig
           if-no-files-found: error
 
   update-test:
     name: Update from ${{ matrix.from }}, then undo
-    needs: package-cpanel
+    needs: [package-cpanel, sign]
+    # A rehearsal skips signing and still tests the update.
+    if: ${{ !cancelled() && needs.package-cpanel.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -116,21 +145,28 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       - name: Setup PHP 8.3
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           extensions: pdo_sqlite, sqlite3, mbstring, gd, zip, fileinfo, xml, dom
           coverage: none
 
       - name: Get the new ZIPs
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mudah-cms-cpanel-zips
+          path: new
+
+      - name: Get the signature
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mudah-cms-cpanel-signature
           path: new
 
       - name: Get the older version
@@ -155,7 +191,7 @@ jobs:
           python3 .github/update-test/run.py --from-zip old.zip --zip "$ZIP" "${SIG[@]}"
 
   publish:
-    needs: [package-cpanel, update-test]
+    needs: [package-cpanel, sign, update-test]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -163,9 +199,14 @@ jobs:
 
     steps:
       - name: Get the tested ZIPs
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mudah-cms-cpanel-zips
+
+      - name: Get the signature
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mudah-cms-cpanel-signature
 
       - name: Publish GitHub Release with Fresh & Upgrade ZIPs
         env:

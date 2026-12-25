@@ -551,6 +551,7 @@ class AddonManager
 
             $targetDir = self::addonsPath().'/'.$slug;
 
+            $lock = ExtensionReplacer::lock('addon', $slug);
             // Keep the files being replaced, so an AI overwrite can be rolled back from Revisions.
             foreach (array_keys($cleanFiles) as $relPath) {
                 if (File::isFile($targetDir.'/'.$relPath)) {
@@ -828,6 +829,7 @@ CSS;
             return ['ok' => false, 'errors' => ['addon.json is missing.']];
         }
 
+        $lock = ExtensionReplacer::lock('addon', $slug);
         $decoded = json_decode((string) File::get($manifestPath), true);
         if (! is_array($decoded)) {
             return ['ok' => false, 'errors' => ['addon.json contains invalid JSON.']];
@@ -841,7 +843,7 @@ CSS;
             return ['ok' => false, 'errors' => $errors];
         }
 
-        File::put($manifestPath, $encoded);
+        ExtensionReplacer::putFile($manifestPath, $encoded);
         self::flushCache();
 
         return ['ok' => true, 'errors' => []];

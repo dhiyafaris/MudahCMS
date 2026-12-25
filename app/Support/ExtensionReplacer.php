@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -33,9 +34,13 @@ class ExtensionReplacer
     /** Moves a checked upload in as a new theme or add-on. Nothing is left behind if that fails. */
     public static function install(string $kind, string $slug, string $stagingDir): void
     {
-        $live = self::livePath($kind, $slug);
-        if (! File::moveDirectory($stagingDir, $live)) {
-            File::deleteDirectory($live);
+        $lock = self::lock($kind, $slug);
+        if (self::exists($kind, $slug)) {
+            // Another upload with the same name got there first: that one stays.
+            File::deleteDirectory($stagingDir);
+            throw new RuntimeException(__('cms.studio.just_installed'));
+        }
+        if (! File::moveDirectory($stagingDir, self::livePath($kind, $slug))) {
             File::deleteDirectory($stagingDir);
             throw new RuntimeException(__('cms.studio.install_failed'));
         }
@@ -43,20 +48,24 @@ class ExtensionReplacer
 
     /**
      * Copies every file of $from over the ones in $to, or changes nothing: all files are written
-     * next to the old ones first, so a full disk is noticed before anything is replaced.
+     * to a waiting folder first, so a full disk is noticed before anything is replaced.
      */
     public static function copyOver(string $from, string $to): bool
     {
         $isNew = ! File::isDirectory($to);
         $written = [];
         $replaced = [];
+        $waiting = self::waitingPath();
 
         try {
             foreach (File::allFiles($from, true) as $file) {
-                $path = $to.'/'.str_replace('\\', '/', $file->getRelativePathname());
+                $relative = str_replace('\\', '/', $file->getRelativePathname());
+                $path = $to.'/'.$relative;
+                $new = $waiting.'/'.$relative;
                 File::ensureDirectoryExists(dirname($path));
-                $written[$path] = $path.'.new';
-                if (! File::copy($file->getPathname(), $path.'.new') || File::hash($path.'.new') !== File::hash($file->getPathname())) {
+                File::ensureDirectoryExists(dirname($new));
+                $written[$path] = $new;
+                if (! File::copy($file->getPathname(), $new) || File::hash($new) !== File::hash($file->getPathname())) {
                     throw new RuntimeException("Could not write {$path}.");
                 }
             }
@@ -70,7 +79,6 @@ class ExtensionReplacer
             return true;
         } catch (Throwable $e) {
             report($e);
-            File::delete(array_values($written));
             foreach ($replaced as $path => $old) {
                 $old === null ? File::delete($path) : rescue(fn () => File::put($path, $old));
             }
@@ -79,6 +87,62 @@ class ExtensionReplacer
             }
 
             return false;
+        } finally {
+            File::deleteDirectory($waiting);
+        }
+    }
+
+    /**
+     * One change at a time per theme or add-on. Keep the result in a variable: the lock ends when the
+     * function that holds it returns, or the request dies. Waits a little for the other change first.
+     *
+     * @return resource
+     */
+    public static function lock(string $kind, string $slug, int $waitSeconds = 10)
+    {
+        $dir = storage_path('app/private/extension-locks');
+        self::makeFolder($dir);
+        $handle = @fopen($dir.'/'.sha1($kind.'/'.$slug).'.lock', 'c');
+        if ($handle === false) {
+            throw ValidationException::withMessages(['file' => __('cms.studio.file_save_failed')]);
+        }
+        $until = microtime(true) + $waitSeconds;
+        while (! flock($handle, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) >= $until) {
+                throw ValidationException::withMessages(['file' => __('cms.studio.busy')]);
+            }
+            usleep(100_000);
+        }
+
+        return $handle;
+    }
+
+    /**
+     * Where files wait until they are complete. Outside the theme or add-on, where an unfinished file
+     * would fail the safety check and switch it off. forgetStale() clears what a dead request left.
+     */
+    private static function waitingPath(): string
+    {
+        self::makeFolder(storage_path('app/private'));
+
+        return storage_path('app/private/staging-files-'.uniqid('', true));
+    }
+
+    /** No error here when storage is read-only: the write that follows fails and tells the user. */
+    private static function makeFolder(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+    }
+
+    /** The whole file or nothing: the new one replaces the old one only when complete. */
+    public static function putFile(string $path, string $content): void
+    {
+        $new = self::waitingPath();
+        if (@file_put_contents($new, $content) !== strlen($content) || ! @rename($new, $path)) {
+            File::delete($new);
+            throw ValidationException::withMessages(['file' => __('cms.studio.file_save_failed')]);
         }
     }
 
@@ -133,8 +197,18 @@ class ExtensionReplacer
         if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
             throw new RuntimeException(__('cms.studio.built_in_read_only'));
         }
+        $lock = self::lock($kind, $slug);
         $live = self::livePath($kind, $slug);
         $backup = self::backupPath($kind, $slug);
+
+        // A double click: the first request has installed this upload while this one waited.
+        if (! File::isDirectory((string) $pending['staging'])) {
+            session()->forget(self::SESSION_KEY.'.'.$kind);
+            if (self::version($kind, $live) === (string) $pending['version']) {
+                return $slug;
+            }
+            throw new RuntimeException(__('cms.studio.replace_expired'));
+        }
 
         File::deleteDirectory($backup);
         File::delete($backup.'.json');
@@ -182,6 +256,7 @@ class ExtensionReplacer
         if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
             throw new RuntimeException(__('cms.studio.built_in_read_only'));
         }
+        $lock = self::lock($kind, $slug);
         $backup = self::backupPath($kind, $slug);
         if (! File::isDirectory($backup)) {
             throw new RuntimeException(__('cms.studio.restore_none'));
@@ -223,7 +298,7 @@ class ExtensionReplacer
     {
         $manifest = json_decode((string) @file_get_contents($dir.'/'.($kind === 'theme' ? 'theme.json' : 'addon.json')), true);
 
-        return is_array($manifest) ? (string) ($manifest['version'] ?? '') : '';
+        return is_scalar($manifest['version'] ?? null) ? (string) $manifest['version'] : '';
     }
 
     private static function isVersion(string $version): bool
@@ -233,9 +308,9 @@ class ExtensionReplacer
 
     private static function forgetStale(): void
     {
-        foreach (glob(storage_path('app/private/staging-*'), GLOB_ONLYDIR) ?: [] as $dir) {
-            if (now()->getTimestamp() - (int) @filemtime($dir) > self::STALE_SECONDS) {
-                File::deleteDirectory($dir);
+        foreach (glob(storage_path('app/private/staging-*')) ?: [] as $path) {
+            if (now()->getTimestamp() - (int) @filemtime($path) > self::STALE_SECONDS) {
+                is_dir($path) ? File::deleteDirectory($path) : File::delete($path);
             }
         }
     }

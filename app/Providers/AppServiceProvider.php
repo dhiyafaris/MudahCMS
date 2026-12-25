@@ -3,26 +3,24 @@
 namespace App\Providers;
 
 use App\Support\Cms;
-use App\Support\Security\SteadyRateLimiter;
-use Illuminate\Cache\RateLimiter as RateLimiterStore;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use PDOException;
 use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->extend(RateLimiterStore::class, fn ($limiter, $app) => new SteadyRateLimiter(
-            $app->make('cache')->driver($app['config']->get('cache.limiter'))
-        ));
         //
     }
 
@@ -43,6 +41,24 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::defaultView('cms.pagination');
         Paginator::defaultSimpleView('cms.pagination');
+
+        // SQLite makes a save wait for another one (busy_timeout below), but not inside a transaction that has
+        // already read something: that fails at once with "database is locked". So every transaction takes its
+        // turn first. The update matches nothing; it only waits for the lock.
+        Event::listen(function (TransactionBeginning $event): void {
+            if ($event->connection->getDriverName() !== 'sqlite' || $event->connection->transactionLevel() !== 1) {
+                return;
+            }
+            try {
+                $event->connection->getPdo()->exec('update "settings" set "value" = "value" where 0');
+            } catch (PDOException $e) {
+                // Before the first migration there is no such table, and nothing to wait for either.
+                if (! str_contains($e->getMessage(), 'no such table')) {
+                    $event->connection->rollBack();
+                    throw $e;
+                }
+            }
+        });
 
         // Configure SQLite pragmas for concurrency and relational integrity
         try {

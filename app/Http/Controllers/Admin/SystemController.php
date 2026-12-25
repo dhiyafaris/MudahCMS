@@ -9,6 +9,8 @@ use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
 use App\Support\ImageVariants;
+use App\Support\LongTask;
+use App\Support\Security\PasswordCheck;
 use App\Support\Security\SecurityService;
 use App\Support\Update\UpdateChecker;
 use App\Support\Update\Updater;
@@ -19,11 +21,10 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class SystemController extends Controller
@@ -140,7 +141,7 @@ class SystemController extends Controller
         }
     }
 
-    public function backupDatabase(Request $request): BinaryFileResponse|RedirectResponse
+    public function backupDatabase(Request $request): StreamedResponse|RedirectResponse
     {
         if ($failed = $this->requirePassword($request)) {
             return $failed;
@@ -150,20 +151,14 @@ class SystemController extends Controller
             return back()->withErrors(['backup' => __('cms.system.db_missing')]);
         }
 
-        $backupDir = storage_path('app/private/backups');
+        $backupDir = BackupManager::workFolder();
         File::ensureDirectoryExists($backupDir, 0755);
 
         $downloadName = 'cms-backup-'.Cms::localNow()->format('Y-m-d-His').'.sqlite';
         // Unique temp name: two backups in the same second must not share (or delete) one file.
         $tempFile = $backupDir.'/'.Str::random(16).'-'.$downloadName;
 
-        // Clean up stale temporary downloads older than 1 hour (saved backups live in a subfolder).
-        foreach (File::files($backupDir) as $oldFile) {
-            if (time() - $oldFile->getMTime() > 3600) {
-                @File::delete($oldFile->getPathname());
-            }
-        }
-
+        BackupManager::clearLeftovers();
         try {
             BackupManager::snapshotTo($tempFile);
         } catch (\RuntimeException $e) {
@@ -172,11 +167,7 @@ class SystemController extends Controller
 
         SecurityLog::record('backup_downloaded', 'warning', $request->user(), $request->user()?->email, 'Downloaded a full SQLite database backup.');
 
-        return response()
-            ->download($tempFile, $downloadName, [
-                'Content-Type' => 'application/x-sqlite3',
-            ])
-            ->deleteFileAfterSend(true);
+        return LongTask::sendAndDelete($tempFile, $downloadName, 'application/x-sqlite3');
     }
 
     /** "Save backup now": a copy kept on the server, listed under Saved backups. */
@@ -237,7 +228,7 @@ class SystemController extends Controller
 
         $upload = null;
         if ($request->hasFile('backup_file')) {
-            $upload = storage_path('app/private/backups/upload-'.Str::random(16).'.sqlite');
+            $upload = BackupManager::workFolder().'/upload-'.Str::random(16).'.sqlite';
             File::ensureDirectoryExists(dirname($upload), 0755);
             File::copy($request->file('backup_file')->getRealPath(), $upload);
             $source = $upload;
@@ -285,12 +276,9 @@ class SystemController extends Controller
 
     private function requirePassword(Request $request): ?RedirectResponse
     {
-        $password = (string) $request->input('current_password', '');
-        if ($password !== '' && Hash::check($password, (string) $request->user()->password)) {
-            return null;
-        }
+        $error = PasswordCheck::error($request->user(), (string) $request->input('current_password', ''));
 
-        return back()->withErrors(['current_password' => __('cms.auth.invalid_credentials')]);
+        return $error === null ? null : back()->withErrors(['current_password' => $error]);
     }
 
     public function clearCache(): RedirectResponse

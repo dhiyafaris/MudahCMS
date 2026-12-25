@@ -874,7 +874,7 @@ class SectionRenderer
         }
         $limit = max(1, min(12, (int) ($d['limit'] ?? 3)));
         $showCategories = (bool) ($d['show_categories'] ?? false);
-        $activeCat = trim((string) request()->query('category', ''));
+        $activeCat = cms_query('category');
 
         $posts = Post::query()
             ->published()

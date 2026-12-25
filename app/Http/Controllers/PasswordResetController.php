@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiApiToken;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Cms;
@@ -9,6 +10,7 @@ use App\Support\NotificationService;
 use App\Support\Security\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -23,14 +25,14 @@ class PasswordResetController extends Controller
 {
     public function showRequest(): View
     {
-        abort_unless(NotificationService::emailEnabled(), 404);
+        abort_unless(NotificationService::passwordResetAvailable(), 404);
 
         return view('admin.auth.forgot-password');
     }
 
     public function sendLink(Request $request): RedirectResponse
     {
-        abort_unless(NotificationService::emailEnabled(), 404);
+        abort_unless(NotificationService::passwordResetAvailable(), 404);
 
         $email = strtolower(trim((string) $request->validate(['email' => ['required', 'email', 'max:150']])['email']));
         $user = User::query()->where('email', $email)->first();
@@ -54,7 +56,7 @@ class PasswordResetController extends Controller
 
         return view('admin.auth.reset-password', [
             'token' => $token,
-            'email' => (string) $request->query('email', ''),
+            'email' => cms_query('email'),
         ]);
     }
 
@@ -79,7 +81,10 @@ class PasswordResetController extends Controller
             function (User $user, string $password) use (&$resetUser) {
                 // A new password (and remember token) signs out every other session and "remember me" cookie.
                 $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
-                $user->save();
+                DB::transaction(function () use ($user): void {
+                    $user->save();
+                    AiApiToken::revokeAllFor($user);
+                });
                 $resetUser = $user;
             }
         );

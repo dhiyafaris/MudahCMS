@@ -4,7 +4,9 @@ namespace App\Support\Update;
 
 use App\Support\Backup\BackupManager;
 use App\Support\Cms;
+use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSlug;
+use App\Support\LongTask;
 use App\Support\ThemeManager;
 use Closure;
 use FilesystemIterator;
@@ -409,8 +411,7 @@ class Updater
 
     private function swap(array $state): array
     {
-        @set_time_limit(300);
-        ignore_user_abort(true);
+        LongTask::allowToFinish(300);
         $this->preload();
 
         $state['secret'] = (string) ($state['secret'] ?? '') ?: Str::random(40);
@@ -489,15 +490,15 @@ class Updater
     /** Runs on the new version: database updates, then a last look at the home page. */
     private function finish(array $state): array
     {
-        @set_time_limit(300);
-        ignore_user_abort(true);
+        LongTask::allowToFinish(300);
+        $this->preload();
         // A time-out or out-of-memory error is not an exception: without this the site would stay
         // on the "Updating" page with half-run database updates.
         register_shutdown_function(function () {
             $error = error_get_last();
             if ($error !== null && in_array($error['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR], true)
                 && ($this->state()['status'] ?? '') === 'swapped') {
-                @set_time_limit(120);
+                LongTask::allow(120);
                 $this->fail(__('cms.update.check_failed_after', ['version' => $this->state()['to'] ?? '']).' '.$error['message']);
             }
         });
@@ -553,8 +554,7 @@ class Updater
             if (! $this->canUndo()) {
                 throw new RuntimeException(__('cms.update.nothing_to_undo'));
             }
-            @set_time_limit(300);
-            ignore_user_abort(true);
+            LongTask::allowToFinish(300);
             $this->preload();
             $state = $this->state();
             $secret = $this->undoSecret();
@@ -826,7 +826,7 @@ class Updater
      */
     private function preload(): void
     {
-        foreach ([BackupManager::class, Cms::class, ExtensionSlug::class, ThemeManager::class, UpdateJournal::class, MaintenanceModeBypassCookie::class,
+        foreach ([BackupManager::class, Cms::class, ExtensionReplacer::class, ExtensionSlug::class, LongTask::class, ThemeManager::class, UpdateJournal::class, MaintenanceModeBypassCookie::class,
             UpCommand::class, DownCommand::class,
             JsonResponse::class, Cookie::class] as $class) {
             class_exists($class);

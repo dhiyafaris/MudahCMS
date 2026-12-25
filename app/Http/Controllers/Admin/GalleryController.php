@@ -15,7 +15,7 @@ class GalleryController extends Controller
 {
     public function index(Request $request): View
     {
-        $category = trim((string) $request->query('category', ''));
+        $category = cms_query('category');
 
         $items = GalleryItem::query()
             ->when($category !== '', fn ($q) => $q->where('category', $category))

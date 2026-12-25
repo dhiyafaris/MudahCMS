@@ -69,6 +69,8 @@
                                     <form method="POST" action="{{ route('admin.orders.update-status', $order) }}" style="display:flex;flex-direction:column;gap:6px;min-width:170px;">
                                         @csrf
                                         @method('PATCH')
+                                        <input type="hidden" name="payment_status_was" value="{{ $order->payment_status }}">
+                                        <input type="hidden" name="order_status_was" value="{{ $order->order_status }}">
                                         <select name="payment_status" class="form-select" style="padding:4px 8px;font-size:0.84rem;">
                                             @foreach(['unpaid', 'pending_verification', 'paid', 'failed', 'refunded'] as $ps)
                                                 <option value="{{ $ps }}" {{ $order->payment_status === $ps ? 'selected' : '' }}>

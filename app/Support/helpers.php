@@ -63,6 +63,16 @@ if (! function_exists('cms_ticked')) {
     }
 }
 
+if (! function_exists('cms_query')) {
+    /** Text from the web address. A list (?q[]=x) counts as empty instead of breaking the page. */
+    function cms_query(string $name): string
+    {
+        $value = request()->query($name);
+
+        return is_scalar($value) ? trim((string) $value) : '';
+    }
+}
+
 if (! function_exists('cms_csp_nonce')) {
     /** Nonce for inline <script> blocks in Blade views (see App\Support\Security\Csp). */
     function cms_csp_nonce(): string

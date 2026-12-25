@@ -3,10 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Http\Controllers\AuthController;
+use App\Models\AiApiToken;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Security\PasswordPolicy;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -47,11 +49,14 @@ class ResetPasswordCommand extends Command
         }
 
         $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
-        $user->save();
+        DB::transaction(function () use ($user): void {
+            $user->save();
+            AiApiToken::revokeAllFor($user);
+        });
         AuthController::clearAccountLock($user->email);
         SecurityLog::record('password_reset', 'warning', $user, $user->email, 'Password changed with php artisan cms:reset-password.');
 
-        $this->info("Password changed for {$user->email}. Other sessions are signed out; 2FA (if on) is still required.");
+        $this->info("Password changed for {$user->email}. Other sessions are signed out and AI access tokens cancelled; 2FA (if on) is still required.");
         if ($shown !== null) {
             $this->line("New password: {$shown}");
             $this->warn('Sign in and change it from My Account.');

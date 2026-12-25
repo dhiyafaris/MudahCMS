@@ -8,8 +8,10 @@ use App\Support\Security\SecurityService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class Page extends Model
 {
@@ -45,6 +47,38 @@ class Page extends Model
             'hide_footer' => 'boolean',
             'nav_order' => 'integer',
         ];
+    }
+
+    /** The site's home page. Older sites can have more than one by accident: visitors get the first. */
+    public static function home(): ?self
+    {
+        return self::query()->where('is_home', true)->orderBy('id')->first();
+    }
+
+    /** False for an extra home page, which visitors never see and which can be deleted. */
+    public function isTheHome(): bool
+    {
+        return $this->is_home && self::home()?->id === $this->id;
+    }
+
+    /**
+     * The home page, made from $attributes when there is none. Checked and added in one statement, so
+     * opening the builder twice at the same moment makes one page.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function homeOrCreate(array $attributes): self
+    {
+        $page = (new self)->forceFill($attributes + ['created_at' => now(), 'updated_at' => now()]);
+        $page->is_home = true;
+        $values = $page->getAttributes();
+        $row = DB::query()->fromRaw('(select 1 as one) as one_row')
+            ->selectRaw(implode(', ', array_fill(0, count($values), '?')), array_values($values))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('pages')->where('is_home', true));
+        // Two at once can deadlock on MySQL, which stops one of them: it tries again and finds the page.
+        DB::transaction(fn () => DB::table('pages')->insertUsing(array_keys($values), $row), 3);
+
+        return self::home() ?? throw new RuntimeException('The home page could not be created.');
     }
 
     public function author(): BelongsTo
@@ -168,6 +202,8 @@ class Page extends Model
             'nav_order' => $this->nav_order,
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,
+            'hide_header' => $this->hide_header,
+            'hide_footer' => $this->hide_footer,
         ];
     }
 }

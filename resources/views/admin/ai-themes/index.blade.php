@@ -364,7 +364,7 @@
                 @csrf
                 <div style="flex:1;min-width:220px;">
                     <label class="form-label" for="token_name">{{ __('cms.ai.token_name_label') }}</label>
-                    <input id="token_name" type="text" name="token_name" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'Claude Desktop / Cursor AI']) }}" required>
+                    <input id="token_name" type="text" name="token_name" value="{{ old('token_name') }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => 'Claude Desktop / Cursor AI']) }}" required>
                 </div>
                 <div style="min-width:200px;">
                     <label class="form-label" for="theme_slugs">{{ __('cms.ai.token_slugs_label') }}</label>
@@ -374,15 +374,19 @@
                     <label class="form-label" for="expires_in">{{ __('cms.ai.token_expiry_label') }}</label>
                     <select id="expires_in" name="expires_in" class="form-control">
                         @foreach(\App\Models\AiApiToken::EXPIRY_CHOICES as $choice)
-                            <option value="{{ $choice }}" @selected($choice === \App\Models\AiApiToken::DEFAULT_EXPIRY)>{{ __('cms.ai.token_expiry_'.$choice) }}</option>
+                            <option value="{{ $choice }}" @selected($choice === old('expires_in', \App\Models\AiApiToken::DEFAULT_EXPIRY))>{{ __('cms.ai.token_expiry_'.$choice) }}</option>
                         @endforeach
                     </select>
                 </div>
                 <label style="display:flex;align-items:center;gap:6px;padding-bottom:10px;cursor:pointer;">
                     <input type="hidden" name="allow_publish" value="0">
-                    <input type="checkbox" name="allow_publish" value="1">
+                    <input type="checkbox" name="allow_publish" value="1" @checked(old('allow_publish'))>
                     <span>{{ __('cms.ai.allow_publish_label') }}</span>
                 </label>
+                <div style="min-width:220px;">
+                    <label class="form-label" for="current_password">{{ __('cms.security.confirm_password_label') }}</label>
+                    <input id="current_password" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                </div>
                 <button type="submit" class="btn btn-primary">{{ __('cms.ai.create_token_btn') }}</button>
             </form>
 

@@ -8,26 +8,42 @@ use App\Models\Order;
 use App\Models\Page;
 use App\Models\Product;
 use App\Models\SecurityLog;
+use App\Models\User;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\HtmlSanitizer;
 use App\Support\NotificationService;
+use App\Support\Payments\PaymentManager;
 use App\Support\Security\SecurityService;
+use App\Support\SettingsVersion;
+use App\Support\TelegramConnect;
 use App\Support\ThemeManager;
 use App\Support\ThemeTemplateCheck;
+use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 class SettingController extends Controller
 {
-    /** Settings that decide where customers send money or orders: every change is logged and alerted. */
-    private const PAYMENT_KEYS = [
-        'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
-        'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+    /** Settings that decide where customers send money or orders, and where alerts go: every change is logged and alerted. */
+    private const WATCHED_KEYS = [
+        'payment_details_changed' => [
+            'email', 'whatsapp', 'shop_enable_whatsapp', 'shop_enable_duitnow',
+            'shop_duitnow_qr', 'shop_bank_name', 'shop_bank_account', 'shop_bank_holder',
+        ],
+        'alert_settings_changed' => [
+            'notify_email_mode', 'notify_email_to', 'notify_email_from',
+            'notify_smtp_host', 'notify_smtp_port', 'notify_smtp_encryption', 'notify_smtp_username', 'notify_smtp_password_enc',
+            'notify_telegram_enabled', 'notify_telegram_chat_id', 'notify_telegram_token_enc',
+            'notify_on_contact', 'notify_on_order', 'notify_on_update', 'security_alert_bruteforce',
+        ],
     ];
 
     public function edit(): View
@@ -114,7 +130,11 @@ class SettingController extends Controller
                 $rules['notify_smtp_password'] = ['nullable', 'string', 'max:300'];
                 $rules['notify_clear_smtp_password'] = ['nullable', 'boolean'];
                 $rules['notify_telegram_enabled'] = ['nullable', 'boolean'];
-                $rules['notify_telegram_token'] = ['nullable', 'string', 'max:300'];
+                $rules['notify_telegram_token'] = ['nullable', 'string', 'max:1000', function (string $field, mixed $value, Closure $fail): void {
+                    if (is_string($value) && ! TelegramConnect::looksLikeToken(TelegramConnect::cleanToken($value))) {
+                        $fail(__('cms.notifications.err_telegram_token'));
+                    }
+                }];
                 $rules['notify_clear_telegram_token'] = ['nullable', 'boolean'];
                 $rules['notify_telegram_chat_id'] = ['nullable', 'string', 'max:80'];
             }
@@ -128,6 +148,8 @@ class SettingController extends Controller
         }
 
         $validated = $request->validate($rules);
+        // What a refused form gets back. Passwords stay out of the session.
+        $typed = $request->except(['notify_smtp_password', 'notify_telegram_token']);
 
         // Switching theme here gets the same checks as Activate in Themes: a theme that fails the
         // security scan or would show empty pages is sent there, where its problems are listed.
@@ -135,8 +157,16 @@ class SettingController extends Controller
         if ($isSuperAdmin && $newTheme !== '' && $newTheme !== Cms::activeTheme()) {
             $dir = ExtensionSlug::directory(ThemeManager::themesPath(), $newTheme);
             if ($dir === null || ! ExtensionSecurityScanner::validateThemeDirectory($dir)['valid'] || ThemeTemplateCheck::forTheme($newTheme) !== []) {
-                return back()->withInput()->withErrors(['active_theme' => __('cms.settings.active_theme_use_themes')]);
+                return back()->withInput($typed)->withErrors(['active_theme' => __('cms.settings.active_theme_use_themes')]);
             }
+        }
+
+        if ($isSuperAdmin && $request->has('notifications_settings_present') && $lockedOut = $this->accountsLosingLoginCodes($request)) {
+            return back()->withInput($typed)->withErrors(['notify_email_mode' => __('cms.notifications.still_used_for_2fa', ['accounts' => implode(', ', $lockedOut)])]);
+        }
+
+        if ($isSuperAdmin && $request->has('notifications_settings_present') && NotificationService::needsSmtpPasswordAgain($request->all())) {
+            return back()->withInput($typed)->withErrors(['notify_smtp_password' => __('cms.notifications.smtp_password_again')]);
         }
 
         $newAdminPath = null;
@@ -148,7 +178,7 @@ class SettingController extends Controller
                 && ($sanitizedPath === Cms::blogSlug() || Page::query()->where('slug', $sanitizedPath)->exists());
             if ($sanitizedPath === null || $takenBySite) {
                 return back()
-                    ->withInput()
+                    ->withInput($typed)
                     ->withErrors(['security_admin_path' => __('cms.security.invalid_admin_path')]);
             }
             $newAdminPath = $sanitizedPath;
@@ -214,12 +244,16 @@ class SettingController extends Controller
             unset($validated[$nk]);
         }
 
-        $paymentBefore = $this->paymentSnapshot();
+        $watchedBefore = $this->watchedSettings();
+        $routeBefore = NotificationService::alertRoute();
 
         $oldAdminPath = SecurityService::resolveAdminPrefix();
 
         // All or nothing: an error half-way must not leave some settings saved and others not.
-        DB::transaction(function () use ($request, $validated, $cleanSocials, $groupMap, $isSuperAdmin, $newAdminPath) {
+        $saved = DB::transaction(function () use ($request, $validated, $cleanSocials, $groupMap, $isSuperAdmin, $newAdminPath) {
+            if (SettingsVersion::changedSinceOpened(SettingsVersion::SETTINGS, $request)) {
+                return false;
+            }
             if ($cleanSocials !== null) {
                 Cms::setSetting('social_links', json_encode($cleanSocials), 'social');
             }
@@ -288,10 +322,16 @@ class SettingController extends Controller
             if ($isSuperAdmin && $request->has('technical_settings_present')) {
                 Cms::setSetting('lock_section_structure', $request->boolean('lock_section_structure') ? '1' : '0', 'technical');
             }
+
+            return true;
         }, 3);
         Cms::flushMemoryCache();
+        if (! $saved) {
+            return back()->withInput($typed)
+                ->withErrors(['edit_version' => __('cms.common.edit_clash_no_history')]);
+        }
 
-        $this->reportPaymentChanges($request, $paymentBefore);
+        $this->reportWatchedChanges($request, $watchedBefore, $routeBefore);
 
         if ($isSuperAdmin && $request->has('security_settings_present')) {
             FormSubmission::pruneExpired(force: true);
@@ -321,29 +361,79 @@ class SettingController extends Controller
             ->with('success', __('cms.settings.updated'));
     }
 
+    /**
+     * Accounts that get their sign-in codes by a channel this save would switch off. They could no
+     * longer sign in, so the save is refused until they use another method.
+     *
+     * @return list<string>
+     */
+    private function accountsLosingLoginCodes(Request $request): array
+    {
+        $now = NotificationService::configSummary();
+        $losing = [];
+        if ($now['email_mode'] !== NotificationService::EMAIL_MODE_OFF
+            && $request->input('notify_email_mode', NotificationService::EMAIL_MODE_OFF) === NotificationService::EMAIL_MODE_OFF) {
+            $losing[] = 'email';
+        }
+        if ($now['has_telegram_token'] && trim($now['telegram_chat_id']) !== ''
+            && ($request->boolean('notify_clear_telegram_token') || trim((string) $request->input('notify_telegram_chat_id')) === '')) {
+            $losing[] = 'telegram';
+        }
+
+        return $losing === [] || ! SecurityService::hasTwoFactorSchema() ? [] : User::query()
+            ->whereIn('two_factor_method', $losing)->whereNotNull('two_factor_confirmed_at')
+            ->orderBy('email')->pluck('email')->all();
+    }
+
     /** @return array<string, string> */
-    private function paymentSnapshot(): array
+    private function watchedSettings(): array
     {
         Cms::flushMemoryCache();
 
-        return collect(self::PAYMENT_KEYS)->mapWithKeys(fn ($k) => [$k => (string) Cms::setting($k, '')])->all();
+        // Never saved counts as what the site does without it, so the first save of an untouched form is not a change.
+        $unsaved = [
+            'notify_email_mode' => NotificationService::EMAIL_MODE_OFF, 'notify_telegram_enabled' => '0',
+            'notify_smtp_port' => '465', 'notify_smtp_encryption' => 'ssl',
+            'notify_on_contact' => '1', 'notify_on_order' => '1', 'notify_on_update' => '1', 'security_alert_bruteforce' => '1',
+            'shop_enable_whatsapp' => '1', 'shop_enable_duitnow' => PaymentManager::duitnowTicked() ? '1' : '0',
+        ];
+
+        return collect(array_merge(...array_values(self::WATCHED_KEYS)))->mapWithKeys(function (string $k) use ($unsaved): array {
+            $value = (string) Cms::setting($k, $unsaved[$k] ?? '');
+            // The same password typed again is encrypted differently, so compare what is inside.
+            if ($value !== '' && str_ends_with($k, '_enc')) {
+                $value = (string) rescue(fn () => Crypt::decryptString($value), $value, false);
+            }
+
+            return [$k => $value];
+        })->all();
     }
 
-    /** @param  array<string, string>  $before */
-    private function reportPaymentChanges(Request $request, array $before): void
+    /**
+     * Log and report changes to where buyers pay and where alerts go.
+     *
+     * @param  array<string, string>  $before
+     * @param  array<string, mixed>  $routeBefore
+     */
+    private function reportWatchedChanges(Request $request, array $before, array $routeBefore): void
     {
-        $after = $this->paymentSnapshot();
-        $changed = array_keys(array_diff_assoc($after, $before));
-        if ($changed === []) {
-            return;
-        }
-
+        $after = $this->watchedSettings();
         $user = $request->user();
-        $lines = array_map(fn ($k) => "{$k}: \"{$before[$k]}\" -> \"{$after[$k]}\"", $changed);
-        $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
+        foreach (self::WATCHED_KEYS as $event => $keys) {
+            $changed = array_filter($keys, fn ($k) => $after[$k] !== $before[$k]);
+            if ($changed === []) {
+                continue;
+            }
 
-        SecurityLog::record('payment_details_changed', 'warning', $user, $user->email, mb_substr($details, 0, 1000));
-        NotificationService::notifySecurityAlert(__('cms.mail.alert_payment_changed'), $details);
+            // Saved passwords and tokens ("_enc") are named, never shown.
+            $lines = array_map(fn ($k) => $k.': '.(str_ends_with($k, '_enc') ? '***' : "\"{$before[$k]}\" -> \"{$after[$k]}\""), $changed);
+            $details = __('cms.mail.changed_by', ['email' => $user->email, 'role' => $user->role])."\n".implode("\n", $lines);
+
+            SecurityLog::record($event, 'warning', $user, $user->email, mb_substr($details, 0, 1000));
+            // First the way alerts went before this save: whoever changed the account may have sent the
+            // alerts elsewhere, or turned them off, at the same time.
+            NotificationService::notifySecurityAlert(__('cms.mail.alert_'.$event), $details, [$routeBefore, NotificationService::alertRoute()]);
+        }
     }
 
     public function testEmail(): RedirectResponse
@@ -353,6 +443,65 @@ class SettingController extends Controller
         return redirect()
             ->to(route('admin.settings.edit').'#notifications-section')
             ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    /** Step one of connecting Telegram: checks the token and gives the link that opens the bot. */
+    public function connectTelegram(Request $request): JsonResponse
+    {
+        $typed = $request->validate(['token' => ['nullable', 'string', 'max:1000']])['token'] ?? '';
+        $token = TelegramConnect::cleanToken((string) $typed);
+
+        try {
+            return response()->json(TelegramConnect::begin($request->user(), $token !== '' ? $token : NotificationService::decryptedTelegramToken()));
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** Step two, asked every few seconds while the owner taps Start: saves the chat once the code arrives. */
+    public function checkTelegram(Request $request): JsonResponse
+    {
+        try {
+            $found = TelegramConnect::find($request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        if ($found === null) {
+            return response()->json(['connected' => false]);
+        }
+
+        if (! isset($found['done'])) {
+            $watchedBefore = $this->watchedSettings();
+            $routeBefore = NotificationService::alertRoute();
+            // The settings form is still open. It gets the new version only if nobody else saved meanwhile, and
+            // the version is read right here: a save that comes a moment later must still give a warning.
+            $newVersion = DB::transaction(function () use ($request, $found): ?string {
+                $pageIsCurrent = ! SettingsVersion::changedSinceOpened(SettingsVersion::SETTINGS, $request);
+                NotificationService::saveTelegram($found['token'], $found['chat_id']);
+
+                return $pageIsCurrent ? SettingsVersion::current(SettingsVersion::SETTINGS) : null;
+            }, 3);
+            $done = [
+                'connected' => true,
+                'chat_id' => $found['chat_id'],
+                'message' => __('cms.notifications.connect_done', ['name' => $found['name']]),
+                'edit_version' => $newVersion,
+            ];
+            TelegramConnect::finish($request->user(), $done + ['opened' => $request->input('edit_version')]);
+            $this->reportWatchedChanges($request, $watchedBefore, $routeBefore);
+            NotificationService::sendTelegramConnected();
+
+            return response()->json($done);
+        }
+
+        $done = $found['done'];
+        // Another page of the same admin may be asking: the new version is only for the one that connected.
+        if ($done['opened'] !== $request->input('edit_version')) {
+            $done['edit_version'] = null;
+        }
+        unset($done['opened']);
+
+        return response()->json($done);
     }
 
     public function testTelegram(): RedirectResponse

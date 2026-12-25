@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\SiteMode;
@@ -42,12 +43,50 @@ class AuditSecurityFixesTest extends TestCase
             '<frameset><frame src="/x"></frameset>',
             '<{{! x }}iframe src="/x"></iframe>',
             '<{{ site.title }}script src="/cms-assets/sections.js"></script>',
+            '{{ <script src="/x.js">{{#if site.title}}{{/if}}</script>',
+            '{{ <{{#if site.title}}{{/if}}script src="/x.js"></script>',
+            '{{{! x }}{ <{{#if site.title}}{{/if}}script src="/x.js"></script>',
+            '{{ "<img onerror=x>" }}',
         ];
         foreach ($tricks as $html) {
             $this->assertNotSame([], ExtensionSecurityScanner::zeroJsErrors('t.html', $html), $html);
         }
 
         $this->assertSame([], ExtensionSecurityScanner::zeroJsErrors('t.html', '<a href="{{ url }}">{{ title }}</a>{{! note }}'));
+        $this->assertSame([], ExtensionSecurityScanner::zeroJsErrors('t.html', '{{! no <script> here }}{{#if a}}{{{ a }}}{{else}}{{ b }}{{/if}}'));
+    }
+
+    public function test_an_odd_manifest_is_refused_and_cannot_take_the_site_down(): void
+    {
+        $this->seed();
+        $dir = AddonManager::addonsPath().'/audit-odd';
+        $this->cleanupDirs[] = $dir;
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $odd = [
+            ['author' => ['name' => 'Sam']], ['description' => ['x']], ['settings' => 'text'],
+            ['settings' => ['a' => ['label' => ['x']]]], ['form' => ['fields' => 'x']], ['form' => ['fields' => ['a' => ['type' => ['x']]]]],
+        ];
+        foreach ($odd as $extra) {
+            $json = (string) json_encode($extra + ['name' => 'Odd', 'version' => '1.0.0', 'slots' => ['shortcode']]);
+            $this->assertNotSame([], ExtensionSecurityScanner::validateSingleFile('addon', 'addon.json', $json), $json);
+
+            // Already on disk, from FTP or an older version.
+            File::ensureDirectoryExists($dir);
+            File::put($dir.'/template.html', '<p>Hi</p>');
+            File::put($dir.'/addon.json', $json);
+            AddonManager::flushCache();
+            $this->get('/')->assertOk();
+            $this->actingAs($admin)->get('/admin/addons')->assertOk()->assertSee('audit-odd');
+            $this->actingAs($admin)->get('/admin/addons/audit-odd/settings')->assertOk();
+        }
+
+        $theme = ['name' => 'Odd', 'version' => '1.0.0'];
+        foreach ([['author' => ['x']], ['tokens' => 'x'], ['tokens' => ['a' => ['label' => ['x'], 'css_var' => '--a']]], ['presets' => [['name' => ['x'], 'tokens' => []]]]] as $extra) {
+            $this->assertNotSame([], ExtensionSecurityScanner::validateSingleFile('theme', 'theme.json', (string) json_encode($theme + $extra)), (string) json_encode($extra));
+        }
+        foreach (['starter', 'editorial', 'storefront', 'showcase'] as $slug) {
+            $this->assertTrue(ExtensionSecurityScanner::validateThemeDirectory(base_path('themes/'.$slug))['valid'], $slug);
+        }
     }
 
     public function test_ai_bundle_cannot_place_pages_in_assets_and_pages_are_never_published(): void

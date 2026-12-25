@@ -9,11 +9,13 @@ use App\Models\Post;
 use App\Models\Revision;
 use App\Support\AddonManager;
 use App\Support\Cms;
+use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
 use App\Support\HtmlSanitizer;
 use App\Support\PageBuilder\BuilderPolicy;
 use App\Support\ThemeManager;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -23,7 +25,7 @@ class RevisionController extends Controller
 {
     public function index(Request $request): View
     {
-        $type = (string) $request->query('type', '');
+        $type = cms_query('type');
         $isSuperAdmin = $request->user()->isSuperAdmin();
 
         $query = Revision::query()
@@ -54,6 +56,10 @@ class RevisionController extends Controller
             abort(403, __('cms.auth.forbidden'));
         }
 
+        // An empty field was saved as null and comes back empty. A field the saved version does not
+        // have at all (kept by an older release) stays as it is now.
+        $was = fn (string $field, Model $now): mixed => array_key_exists($field, $payload) ? $payload[$field] : $now->{$field};
+
         // Each case saves what is there now just before overwriting it (once its checks pass),
         // so a restore can itself be undone.
         switch ($revision->resource_type) {
@@ -82,14 +88,14 @@ class RevisionController extends Controller
                 $this->keepCurrentVersion($revision, $user->id);
                 $post->update([
                     'title' => $payload['title'] ?? $post->title,
-                    'excerpt' => $payload['excerpt'] ?? $post->excerpt,
-                    'category' => array_key_exists('category', $payload) ? $payload['category'] : $post->category,
-                    'published_at' => array_key_exists('published_at', $payload) ? $payload['published_at'] : $post->published_at,
-                    'body' => HtmlSanitizer::sanitize((string) ($payload['body'] ?? $post->body)),
-                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) ($payload['featured_image'] ?? $post->featured_image)) ?: null,
+                    'excerpt' => $was('excerpt', $post),
+                    'category' => $was('category', $post),
+                    'published_at' => $was('published_at', $post),
+                    'body' => HtmlSanitizer::sanitize((string) $was('body', $post)),
+                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) $was('featured_image', $post)) ?: null,
                     'status' => $payload['status'] ?? $post->status,
-                    'meta_title' => $payload['meta_title'] ?? $post->meta_title,
-                    'meta_description' => $payload['meta_description'] ?? $post->meta_description,
+                    'meta_title' => $was('meta_title', $post),
+                    'meta_description' => $was('meta_description', $post),
                 ]);
                 break;
 
@@ -102,11 +108,11 @@ class RevisionController extends Controller
                 $locked = BuilderPolicy::isStructureLockedFor($user);
                 $updates = [
                     'title' => $payload['title'] ?? $page->title,
-                    'body' => HtmlSanitizer::sanitize((string) ($payload['body'] ?? $page->body)),
-                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) ($payload['featured_image'] ?? $page->featured_image)) ?: null,
+                    'body' => HtmlSanitizer::sanitize((string) $was('body', $page)),
+                    'featured_image' => HtmlSanitizer::sanitizeImageUrl((string) $was('featured_image', $page)) ?: null,
                     'status' => $payload['status'] ?? $page->status,
-                    'meta_title' => $payload['meta_title'] ?? $page->meta_title,
-                    'meta_description' => $payload['meta_description'] ?? $page->meta_description,
+                    'meta_title' => $was('meta_title', $page),
+                    'meta_description' => $was('meta_description', $page),
                 ];
 
                 // Sections follow the same rules as a builder save: cleaned, and under the
@@ -116,12 +122,20 @@ class RevisionController extends Controller
                     $sections = BuilderPolicy::prepareSections($user, $restored, $page->hasSections() ? $page->sections() : []);
                     $updates['sections_json'] = json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                     BuilderPolicy::enableModulesFor($user, $sections);
+                } elseif (! $locked && array_key_exists('sections_json', $payload) && $payload['sections_json'] === null) {
+                    // An ordinary page at the time: its text only shows again without sections.
+                    $updates['sections_json'] = null;
                 }
 
                 // Menu placement is part of the site structure.
                 if (! $locked) {
                     $updates['show_in_nav'] = $payload['show_in_nav'] ?? $page->show_in_nav;
                     $updates['nav_order'] = $payload['nav_order'] ?? $page->nav_order;
+                    foreach (['hide_header', 'hide_footer'] as $column) {
+                        if (isset($payload[$column]) && array_key_exists($column, $page->getAttributes())) {
+                            $updates[$column] = (bool) $payload[$column];
+                        }
+                    }
                 }
 
                 $page->update($updates);
@@ -150,8 +164,9 @@ class RevisionController extends Controller
                 if (! File::isDirectory(dirname($targetPath))) {
                     return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
                 }
+                $lock = ExtensionReplacer::lock('theme', $slug);
                 $this->keepCurrentVersion($revision, $user->id);
-                File::put($targetPath, $content);
+                ExtensionReplacer::putFile($targetPath, $content);
                 if (str_starts_with($file, 'assets/')) {
                     ThemeManager::syncAssetsToPublic($slug);
                 }
@@ -169,8 +184,9 @@ class RevisionController extends Controller
                 if ($errors !== []) {
                     return back()->withErrors(['revision' => $errors]);
                 }
+                $lock = ExtensionReplacer::lock('addon', $slug);
                 $this->keepCurrentVersion($revision, $user->id);
-                File::put($targetDir.'/'.$file, $content);
+                ExtensionReplacer::putFile($targetDir.'/'.$file, $content);
                 AddonManager::flushCache();
                 break;
         }

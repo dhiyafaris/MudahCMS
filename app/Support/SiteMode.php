@@ -218,7 +218,7 @@ class SiteMode
             $sections = SectionCatalog::blueprint($mode);
             $hideChrome = $mode === self::MODE_LINK_IN_BIO;
             $hasChromeCols = Schema::hasColumn('pages', 'hide_header') && Schema::hasColumn('pages', 'hide_footer');
-            $homePage = Page::query()->where('is_home', true)->first();
+            $homePage = Page::home();
             if ($homePage) {
                 $attrs = [
                     'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -237,7 +237,6 @@ class SiteMode
                     'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                     'status' => Page::STATUS_PUBLISHED,
                     'show_in_nav' => false,
-                    'is_home' => true,
                     'nav_order' => 0,
                     'author_id' => User::query()->value('id'),
                 ];
@@ -245,7 +244,7 @@ class SiteMode
                     $attrs['hide_header'] = $hideChrome;
                     $attrs['hide_footer'] = $hideChrome;
                 }
-                Page::create($attrs);
+                Page::homeOrCreate($attrs);
             }
         }
 

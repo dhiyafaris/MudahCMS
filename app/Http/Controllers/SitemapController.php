@@ -16,15 +16,16 @@ class SitemapController extends Controller
     public function sitemap(): Response
     {
         $entries = [];
-        $homePage = Page::query()->published()->where('is_home', true)->first();
+        // Only what an address and its date need: whole articles would fill the memory on a big site.
+        $homePage = Page::query()->published()->where('is_home', true)->orderBy('id')->first(['id', 'updated_at']);
         $entries[] = [route('home'), $homePage?->updated_at];
 
-        foreach (Page::query()->published()->where('is_home', false)->orderBy('id')->get() as $page) {
+        foreach (Page::query()->published()->where('is_home', false)->orderBy('id')->get(['id', 'slug', 'is_home', 'updated_at']) as $page) {
             $entries[] = [$page->publicUrl(), $page->updated_at];
         }
 
         if (Cms::moduleEnabled('blog')) {
-            $posts = Post::query()->published()->latest('published_at')->limit(5000)->get();
+            $posts = Post::query()->published()->latest('published_at')->limit(5000)->get(['id', 'slug', 'updated_at']);
             $entries[] = [route('news.index'), $posts->first()?->updated_at];
             foreach ($posts as $post) {
                 $entries[] = [$post->publicUrl(), $post->updated_at];

@@ -37,6 +37,9 @@
                     <div class="form-group">
                         <label class="form-label" for="password">{{ __('cms.profile.new_password') }}</label>
                         <input id="password" type="password" name="password" class="form-control" autocomplete="new-password">
+                        @if($hasAiTokens)
+                            <span class="form-help">{{ __('cms.security.ai_tokens_will_end') }}</span>
+                        @endif
                     </div>
 
                     <div class="form-group">
@@ -235,6 +238,9 @@
                         </tbody>
                     </table>
                 </div>
+            @endif
+            @if($hasAiTokens)
+                <p class="form-help">{{ __('cms.security.ai_tokens_will_end') }}</p>
             @endif
             <form method="POST" action="{{ route('admin.profile.logout-other-devices') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                 @csrf

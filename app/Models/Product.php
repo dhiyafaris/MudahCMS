@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEditVersion;
 use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,8 @@ use Illuminate\Support\Str;
 
 class Product extends Model
 {
+    use HasEditVersion;
+
     public const STOCK_IN_STOCK = 'in_stock';
 
     public const STOCK_LOW_STOCK = 'low_stock';
@@ -33,6 +36,12 @@ class Product extends Model
         'is_active',
         'sort_order',
     ];
+
+    /** Orders change the stock on their own; the product form handles that by itself. */
+    protected function notPartOfEditVersion(): array
+    {
+        return ['stock_qty', 'stock_status'];
+    }
 
     protected function casts(): array
     {

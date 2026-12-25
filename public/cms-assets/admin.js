@@ -60,7 +60,8 @@
             note.setAttribute('role', 'alert');
             note.textContent = names.map((n) => errors[n]).filter(Boolean).join(' ');
             if (note.textContent !== '') sent.appendChild(note);
-            sent.scrollIntoView({ block: 'center' });
+            // To the message, not the middle of the form: Settings and Design are many screens long.
+            (note.isConnected ? note : sent).scrollIntoView({ block: 'center' });
         }
         if (first && typeof first.focus === 'function') first.focus({ preventScroll: true });
     })();
@@ -691,7 +692,7 @@
             return el.name + '=' + el.value;
         }).filter(Boolean).join('\n');
 
-        const saved = snapshot();
+        let saved = snapshot();
         // A save the server turned back still holds unsaved changes (its fields were marked above).
         const cameBackWithErrors = Array.from(watched.elements).some((el) => el.getAttribute('aria-invalid') === 'true');
         let leaving = false;
@@ -725,6 +726,15 @@
         const barText = bar.querySelector('.admin-save-bar-text');
 
         const isDirty = () => cameBackWithErrors || snapshot() !== saved;
+        // A button in the form saved some of its fields by itself (connecting Telegram): those count as
+        // saved now, unsaved changes to the other fields still don't.
+        watched.addEventListener('mudah:saved-part', (e) => {
+            const others = (text) => text.split('\n').filter((line) => !e.detail.names.some((name) => line.startsWith(name + '='))).join('\n');
+            const otherChanges = others(snapshot()) !== others(saved);
+            e.detail.apply();
+            if (!otherChanges) saved = snapshot();
+            refresh();
+        });
         let queued = false;
         const refresh = () => {
             if (queued) return;

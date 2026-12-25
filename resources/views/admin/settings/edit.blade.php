@@ -13,6 +13,7 @@
     <form method="POST" action="{{ route('admin.settings.update') }}" data-save-bar>
         @csrf
         @method('PUT')
+        <input type="hidden" name="edit_version" value="{{ \App\Support\SettingsVersion::forForm('settings', $errors) }}">
 
         <div class="card">
             <div class="card-header">
@@ -91,6 +92,7 @@
                 <div class="form-group">
                     <label class="form-label" for="email">{{ __('cms.settings.email') }}</label>
                     <input id="email" type="email" name="email" value="{{ old('email', $settings['email'] ?? '') }}" class="form-control" placeholder="hello@example.com">
+                    <span class="form-help">{{ __('cms.settings.email_help') }}</span>
                 </div>
 
                 <div class="form-group" style="margin-bottom:0;">
@@ -111,7 +113,8 @@
                 </p>
 
                 @php
-                    $socialRows = old('social_links', $socialLinks ?? []);
+                    // The form came back (someone else saved, for example): show the rows it had, even when that is none.
+                    $socialRows = old('social_links_present') ? array_values((array) old('social_links', [])) : ($socialLinks ?? []);
                     if (empty($socialRows)) {
                         $socialRows = [['url' => '', 'label' => '']];
                     }
@@ -324,6 +327,10 @@
                             $emailMode = old('notify_email_mode', $notifications['email_mode']);
                         @endphp
 
+                        @if($notifications['email_mode'] !== 'off' && ! \App\Support\NotificationService::passwordResetAvailable())
+                            <div class="alert alert-warning">{{ __('cms.notifications.reset_needs_site_address', ['line' => 'APP_URL='.url('/')]) }}</div>
+                        @endif
+
                         <div class="form-grid">
                             <div class="form-group">
                                 <label class="form-label" for="notify_email_mode">{{ __('cms.notifications.email_mode') }}</label>
@@ -404,24 +411,45 @@
                             <span>{{ __('cms.notifications.telegram_enable') }}</span>
                         </label>
 
-                        <p style="margin:0 0 12px;font-size:0.86rem;color:var(--text-muted);">{{ __('cms.notifications.telegram_help') }}</p>
+                        @if($notifications['telegram_enabled'] && $notifications['has_telegram_token'] && $notifications['telegram_chat_id'] !== '')
+                            <p id="telegram-current" style="margin:0 0 12px;">{!! cms_icon('bell', 15) !!} {{ __('cms.notifications.connected_to', ['id' => $notifications['telegram_chat_id']]) }}</p>
+                        @endif
 
-                        <div class="form-grid">
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label class="form-label" for="notify_telegram_token">{{ __('cms.notifications.telegram_token') }}</label>
-                                <input id="notify_telegram_token" type="password" name="notify_telegram_token" class="form-control" autocomplete="new-password" placeholder="{{ $notifications['has_telegram_token'] ? '•••••••• ('.__('cms.notifications.telegram_token_saved').')' : '123456789:ABCdef...' }}">
-                                @if($notifications['has_telegram_token'])
-                                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:#b91c1c;font-size:0.86rem;cursor:pointer;">
-                                        <input type="checkbox" name="notify_clear_telegram_token" value="1">
-                                        <span>{{ __('cms.notifications.clear_telegram_token') }}</span>
-                                    </label>
-                                @endif
+                        <ol style="margin:0 0 14px;padding-left:20px;line-height:1.7;">
+                            <li>{!! __('cms.notifications.telegram_step1', ['botfather' => '<a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a>']) !!}</li>
+                            <li>{{ __('cms.notifications.telegram_step2') }}</li>
+                            <li>{{ __('cms.notifications.telegram_step3') }}</li>
+                        </ol>
+
+                        <div class="form-group">
+                            <label class="form-label" for="notify_telegram_token">{{ __('cms.notifications.telegram_token') }}</label>
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                <input id="notify_telegram_token" type="password" name="notify_telegram_token" class="form-control" style="flex:1 1 220px;min-width:0;" autocomplete="new-password" placeholder="{{ $notifications['has_telegram_token'] ? '•••••••• ('.__('cms.notifications.telegram_token_saved').')' : '123456789:ABCdef...' }}">
+                                <button type="button" id="telegram-connect-btn" class="btn btn-primary" data-connect-url="{{ route('admin.settings.telegram.connect') }}" data-check-url="{{ route('admin.settings.telegram.check') }}">{{ __('cms.notifications.connect_btn') }}</button>
                             </div>
-                            <div class="form-group" style="margin-bottom:0;">
+                            @if($notifications['has_telegram_token'])
+                                <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:#b91c1c;font-size:0.86rem;cursor:pointer;">
+                                    <input type="checkbox" name="notify_clear_telegram_token" value="1">
+                                    <span>{{ __('cms.notifications.clear_telegram_token') }}</span>
+                                </label>
+                            @endif
+                        </div>
+
+                        <div id="telegram-open" hidden style="margin-bottom:12px;">
+                            <a id="telegram-open-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer"></a>
+                            <p style="margin:12px 0 4px;font-size:0.86rem;color:var(--text-muted);">{{ __('cms.notifications.connect_other') }}</p>
+                            <code id="telegram-command" style="display:inline-block;overflow-wrap:anywhere;user-select:all;font-size:1rem;"></code>
+                        </div>
+                        <p id="telegram-status" role="status" style="margin:0 0 12px;font-weight:600;"></p>
+
+                        <details @if($errors->has('notify_telegram_chat_id')) open @endif>
+                            <summary style="cursor:pointer;font-size:0.9rem;font-weight:700;color:var(--primary);">{{ __('cms.notifications.telegram_manual') }}</summary>
+                            <div class="form-group" style="margin:10px 0 0;">
                                 <label class="form-label" for="notify_telegram_chat_id">{{ __('cms.notifications.telegram_chat_id') }}</label>
                                 <input id="notify_telegram_chat_id" type="text" name="notify_telegram_chat_id" value="{{ old('notify_telegram_chat_id', $notifications['telegram_chat_id']) }}" class="form-control" placeholder="{{ __('cms.common.eg', ['example' => '123456789, -1001234567890']) }}">
+                                <span class="form-help">{{ __('cms.notifications.telegram_manual_help') }}</span>
                             </div>
-                        </div>
+                        </details>
                     </div>
 
                     <p style="margin:10px 0 0;font-size:0.84rem;color:var(--text-muted);">{{ __('cms.notifications.save_before_test') }}</p>
@@ -541,6 +569,95 @@
         <form id="mudah-test-email-form" method="POST" action="{{ route('admin.settings.test-email') }}" style="display:none;">@csrf</form>
         <form id="mudah-test-telegram-form" method="POST" action="{{ route('admin.settings.test-telegram') }}" style="display:none;">@csrf</form>
         <script nonce="{{ cms_csp_nonce() }}">
+            (function () {
+                const btn = document.getElementById('telegram-connect-btn');
+                if (!btn) return;
+                const form = btn.form;
+                const token = form.elements.notify_telegram_token;
+                const openBox = document.getElementById('telegram-open');
+                const status = document.getElementById('telegram-status');
+                let run = 0; // Goes up with each click, so an answer to an older click is ignored.
+                let timer = null;
+                let asking = false;
+
+                const ask = async function (url, fields) {
+                    let data = {};
+                    let res = null;
+                    try {
+                        const body = new FormData();
+                        Object.keys(fields).forEach((name) => body.append(name, fields[name]));
+                        res = await fetch(url, { method: 'POST', body: body, signal: AbortSignal.timeout(30000), headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': form.elements._token.value } });
+                        data = await res.json();
+                    } catch (_) { /* no connection, or not our answer: handled below */ }
+                    const signedOut = res && (res.status === 401 || res.status === 419);
+                    return { ok: !!(res && res.ok), retry: !res || res.status === 429 || res.status >= 500, data: data, message: signedOut ? @json(__('cms.notifications.connect_signed_out')) : res && res.status === 422 && data.message ? data.message : @json(__('cms.notifications.connect_failed')) };
+                };
+                const stop = function (message) {
+                    run++;
+                    clearTimeout(timer);
+                    openBox.hidden = true;
+                    btn.disabled = false;
+                    status.textContent = message;
+                };
+                const check = async function (mine) {
+                    if (mine !== run) return;
+                    clearTimeout(timer);
+                    if (asking) {
+                        timer = setTimeout(() => check(mine), 1000);
+                        return;
+                    }
+                    asking = true;
+                    const answer = await ask(btn.dataset.checkUrl, { edit_version: form.elements.edit_version.value });
+                    asking = false;
+                    if (mine !== run) return;
+                    if (answer.ok && answer.data.connected) {
+                        const current = document.getElementById('telegram-current');
+                        if (current) current.remove();
+                        form.dispatchEvent(new CustomEvent('mudah:saved-part', { detail: {
+                            names: ['edit_version', 'notify_telegram_token', 'notify_clear_telegram_token', 'notify_telegram_enabled', 'notify_telegram_chat_id'],
+                            apply: function () {
+                                token.value = '';
+                                token.placeholder = @json('•••••••• ('.__('cms.notifications.telegram_token_saved').')');
+                                if (form.elements.notify_clear_telegram_token) form.elements.notify_clear_telegram_token.checked = false;
+                                form.elements.notify_telegram_enabled.checked = true;
+                                form.elements.notify_telegram_chat_id.value = answer.data.chat_id;
+                                if (answer.data.edit_version) form.elements.edit_version.value = answer.data.edit_version;
+                            },
+                        } }));
+                        stop(answer.data.message);
+                    } else if (answer.ok || answer.retry) {
+                        timer = setTimeout(() => check(mine), 3000);
+                    } else {
+                        stop(answer.message);
+                    }
+                };
+
+                btn.addEventListener('click', async function () {
+                    stop(@json(__('cms.notifications.connect_checking')));
+                    const mine = run;
+                    btn.disabled = true;
+                    const answer = await ask(btn.dataset.connectUrl, { token: token.value });
+                    if (mine !== run) return;
+                    if (!answer.ok) {
+                        stop(answer.message);
+                        return;
+                    }
+                    const link = document.getElementById('telegram-open-link');
+                    link.href = answer.data.url;
+                    link.textContent = @json(__('cms.notifications.connect_open')).replace(':bot', () => answer.data.bot);
+                    document.getElementById('telegram-command').textContent = answer.data.command;
+                    openBox.hidden = false;
+                    btn.disabled = false;
+                    status.textContent = @json(__('cms.notifications.connect_waiting'));
+                    timer = setTimeout(() => check(mine), 3000);
+                });
+                // It keeps asking while Telegram is in front. Phones may pause it, so it also asks on coming back.
+                document.addEventListener('visibilitychange', function () {
+                    if (document.hidden || openBox.hidden) return;
+                    clearTimeout(timer);
+                    timer = setTimeout(() => check(run), 300);
+                });
+            })();
             (function () {
                 const modeSelect = document.getElementById('notify_email_mode');
                 const commonBox = document.getElementById('notify-email-common-fields');

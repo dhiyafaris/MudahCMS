@@ -176,6 +176,7 @@ class SessionAndTwoFactorHardeningTest extends TestCase
             'is_active' => '1',
             'password' => 'Fresh-Passw0rd',
             'password_confirmation' => 'Fresh-Passw0rd',
+            'current_password' => 'password',
         ])->assertRedirect(route('admin.users.index'));
 
         $log = SecurityLog::where('event', 'user_updated')->latest('id')->firstOrFail();

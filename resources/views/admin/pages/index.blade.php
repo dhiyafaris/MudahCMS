@@ -133,7 +133,7 @@
                                             <a href="{{ $page->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.view') }}
                                             </a>
-                                            @if(!$page->is_home && !$structureLocked)
+                                            @if(!$structureLocked && !$page->isTheHome())
                                                 <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                                     @csrf
                                                     @method('DELETE')

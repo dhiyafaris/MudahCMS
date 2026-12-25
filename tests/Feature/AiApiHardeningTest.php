@@ -62,7 +62,7 @@ class AiApiHardeningTest extends TestCase
     public function test_unticked_allow_publish_gives_no_publish_ability(): void
     {
         $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), [
-            'token_name' => 'Cursor', 'allow_publish' => '0',
+            'token_name' => 'Cursor', 'current_password' => 'password', 'allow_publish' => '0',
         ])->assertRedirect();
 
         $this->assertFalse(AiApiToken::latest('id')->firstOrFail()->hasAbility('themes:publish'));
@@ -70,14 +70,14 @@ class AiApiHardeningTest extends TestCase
 
     public function test_tokens_expire_after_the_chosen_period(): void
     {
-        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Default'])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Default', 'current_password' => 'password'])->assertRedirect();
         $default = AiApiToken::latest('id')->firstOrFail();
         $this->assertSame(90, (int) round(now()->diffInDays($default->expires_at)));
 
-        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Forever', 'expires_in' => 'never'])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Forever', 'current_password' => 'password', 'expires_in' => 'never'])->assertRedirect();
         $this->assertNull(AiApiToken::latest('id')->firstOrFail()->expires_at);
 
-        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Bad', 'expires_in' => '9999'])
+        $this->actingAs($this->admin)->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Bad', 'current_password' => 'password', 'expires_in' => '9999'])
             ->assertSessionHasErrors('expires_in');
 
         $plain = AiApiToken::issue($this->admin, 'Short', AiApiToken::DEFAULT_ABILITIES, now()->addDays(30))['plain_text'];

@@ -160,10 +160,17 @@
         newPageBtn.addEventListener('click', () => { newPageModal.hidden = false; });
     }
 
+    // The server refuses a page above these limits, so stop before work is typed into it.
+    function pageIsFull() {
+        if (sections.length < cfg.maxSections) return false;
+        showToast(i18n.tooManySections, true);
+        return true;
+    }
+
     // Add Section Catalog click
     document.querySelectorAll('[data-add-section]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (structureLocked) return;
+            if (structureLocked || pageIsFull()) return;
             const type = btn.dataset.addSection;
             const def = catalog[type];
             if (!def) return;
@@ -188,6 +195,9 @@
             schedulePreview(true);
         });
     });
+
+    // The starter blueprint whose sample items the next save adds.
+    let starterBlueprint = cfg.starter || '';
 
     // Apply Blueprint
     document.querySelectorAll('[data-apply-blueprint]').forEach((btn) => {
@@ -219,7 +229,8 @@
                 renderOutline();
                 renderInspector();
                 schedulePreview(true);
-                showToast(T('Blueprint loaded! Click Save to publish.'));
+                starterBlueprint = btn.dataset.applyBlueprint;
+                showToast(data.message);
             } catch (err) {
                 showToast(err.message || T('Could not load blueprint.'), true);
             }
@@ -297,6 +308,21 @@
     // Save Page via PUT JSON
     saveBtn.addEventListener('click', () => savePage());
 
+    function copyInto(target, source) {
+        Object.keys(target).forEach((key) => { if (!(key in source)) delete target[key]; });
+        if (Array.isArray(target)) target.length = source.length;
+        Object.keys(source).forEach((key) => {
+            const old = target[key];
+            const fresh = source[key];
+            const bothFilled = old && fresh && typeof old === 'object' && typeof fresh === 'object';
+            if (bothFilled && Array.isArray(old) === Array.isArray(fresh)) {
+                copyInto(old, fresh);
+            } else {
+                target[key] = fresh;
+            }
+        });
+    }
+
     async function savePage() {
         // An emptied title used to be saved as "Page"; ask for one instead of renaming the page.
         if (!String(pageMeta.title || '').trim()) {
@@ -305,6 +331,9 @@
         }
         saveBtn.disabled = true;
         saveStatusEl.textContent = i18n.saving || 'Saving...';
+        const pageState = () => JSON.stringify([pageMeta, sections]);
+        const sentState = pageState();
+        const sentBlueprint = starterBlueprint;
 
         try {
             const res = await send(routes.save, {
@@ -324,6 +353,7 @@
                     meta_title: pageMeta.meta_title || '',
                     meta_description: pageMeta.meta_description || '',
                     sections: sections,
+                    blueprint: sentBlueprint,
                     edit_version: cfg.editVersion || '',
                 }),
             });
@@ -341,13 +371,26 @@
                 throw new Error(data.message || T('Save failed'));
             }
             cfg.editVersion = data.edit_version;
-            if (Array.isArray(data.sections)) {
-                sections = data.sections;
+            // A draft gets no sample items yet: they are added by the first save as Live.
+            if (sentBlueprint && starterBlueprint === sentBlueprint && data.page.status === 'published') {
+                starterBlueprint = '';
+                // Reloading must not bring sample items back once the owner has deleted them.
+                window.history.replaceState(null, '', window.location.pathname);
+            }
+            // Typed while the save was on its way: keep it, and it still needs saving.
+            const editedMeanwhile = pageState() !== sentState;
+            const cleaned = Array.isArray(data.sections) && JSON.stringify(data.sections) !== JSON.stringify(sections);
+            if (!editedMeanwhile && cleaned) {
+                // The open fields and the picture window write into these same objects, so fill them
+                // with the cleaned text instead of replacing them.
+                copyInto(sections, data.sections);
+                renderOutline();
+                if (mediaModal.hidden && !inspectorEl.contains(document.activeElement)) renderInspector();
             }
             if (data.public_url && viewLink) {
                 viewLink.href = data.public_url;
             }
-            setDirty(false);
+            setDirty(editedMeanwhile);
             showToast(data.message || i18n.savedToast || T('Saved!'));
             schedulePreview(false);
         } catch (err) {
@@ -485,7 +528,7 @@
     }
 
     function duplicateSection(idx) {
-        if (structureLocked) return;
+        if (structureLocked || pageIsFull()) return;
         const copy = JSON.parse(JSON.stringify(sections[idx]));
         copy.id = uid();
         sections.splice(idx + 1, 0, copy);
@@ -869,10 +912,15 @@
             const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'b-btn b-btn-sm'; dn.textContent = '↓'; dn.title = T('Move Down');
             const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'b-btn b-btn-sm'; dup.innerHTML = SVG_ICO.copy; dup.title = T('Duplicate');
             const del = document.createElement('button'); del.type = 'button'; del.className = 'b-btn b-btn-sm b-btn-danger'; del.innerHTML = SVG_ICO.trash; del.title = T('Delete');
-            up.addEventListener('click', () => moveSection(idx, -1));
-            dn.addEventListener('click', () => moveSection(idx, 1));
-            dup.addEventListener('click', () => duplicateSection(idx));
-            del.addEventListener('click', () => deleteSection(idx));
+            // The section may have moved since this panel was drawn, so look up where it is now.
+            const onClick = (btn, action) => btn.addEventListener('click', () => {
+                const at = sections.findIndex((s) => s.id === sec.id);
+                if (at !== -1) action(at);
+            });
+            onClick(up, (at) => moveSection(at, -1));
+            onClick(dn, (at) => moveSection(at, 1));
+            onClick(dup, duplicateSection);
+            onClick(del, deleteSection);
             btnBox.append(up, dn, dup, del);
         }
         inspectorEl.appendChild(head);
@@ -1179,6 +1227,10 @@
             addBtn.style.marginBottom = '12px';
             addBtn.textContent = '+ ' + T('Add Item');
             addBtn.addEventListener('click', () => {
+                if (list.length >= cfg.maxItems) {
+                    showToast(i18n.tooManyItems, true);
+                    return;
+                }
                 list.push(createBlank());
                 pushHistory();
                 setDirty(true);

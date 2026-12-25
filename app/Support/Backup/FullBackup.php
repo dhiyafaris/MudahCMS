@@ -3,6 +3,7 @@
 namespace App\Support\Backup;
 
 use App\Support\Cms;
+use App\Support\LongTask;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
@@ -32,12 +33,22 @@ class FullBackup
             throw new RuntimeException('Full backups need the PHP zip extension and the SQLite database file.');
         }
 
-        @set_time_limit(300);
-        $dir = storage_path('app/private/backups');
+        LongTask::allow(300);
+        $dir = BackupManager::workFolder();
         File::ensureDirectoryExists($dir, 0755);
         $token = Str::random(16);
         $zipPath = $dir.'/full-'.$token.'.zip';
         $dbCopy = $dir.'/full-'.$token.'.sqlite';
+
+        BackupManager::clearLeftovers();
+        // The database is there twice while the ZIP is made: as a copy, and inside it.
+        $bytes = 2 * File::size((string) BackupManager::databasePath());
+        foreach (self::FOLDERS as $folder) {
+            foreach (self::files($folder) as $path) {
+                $bytes += (int) @filesize($path);
+            }
+        }
+        BackupManager::requireSpace($bytes);
 
         try {
             BackupManager::snapshotTo($dbCopy);
@@ -69,6 +80,18 @@ class FullBackup
 
     private static function addFolder(ZipArchive $zip, string $folder): void
     {
+        foreach (self::files($folder) as $name => $path) {
+            $zip->addFile($path, $name);
+            // Photos are already compressed: storing them as they are keeps big backups fast.
+            if (preg_match('/\.(jpe?g|png|gif|webp|avif|mp4|webm|zip|pdf)$/i', $name)) {
+                $zip->setCompressionName($name, ZipArchive::CM_STORE);
+            }
+        }
+    }
+
+    /** @return iterable<string, string> name inside the ZIP => path on disk */
+    private static function files(string $folder): iterable
+    {
         $root = base_path($folder);
         if (! File::isDirectory($root)) {
             return;
@@ -79,12 +102,7 @@ class FullBackup
             if (! $file->isFile() || $file->isLink()) {
                 continue;
             }
-            $name = $folder.'/'.ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($root))), '/');
-            $zip->addFile($file->getPathname(), $name);
-            // Photos are already compressed: storing them as they are keeps big backups fast.
-            if (preg_match('/\.(jpe?g|png|gif|webp|avif|mp4|webm|zip|pdf)$/i', $name)) {
-                $zip->setCompressionName($name, ZipArchive::CM_STORE);
-            }
+            yield $folder.'/'.ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($root))), '/') => $file->getPathname();
         }
     }
 

@@ -47,7 +47,7 @@ $blogSlug = Cms::resolveBlogSlugForRoutes();
 |--------------------------------------------------------------------------
 */
 Route::get('/install', [InstallController::class, 'show'])->name('install.show');
-Route::post('/install', [InstallController::class, 'store'])->middleware('throttle:10,1')->name('install.store');
+Route::post('/install', [InstallController::class, 'store'])->middleware('throttle:10,1,install')->name('install.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -64,12 +64,12 @@ Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->where('slug', ExtensionSlug::PATTERN)
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:10,1,forms')
     ->name('cms.forms.submit');
 
 // A fresh form token for pages left open longer than the session (cart, Page Builder)
 Route::get('/cms-session/token', fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'))
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:30,1,session-token')
     ->name('cms.session.token');
 
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
@@ -78,7 +78,7 @@ Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
     ->name('cms.shop.checkout');
 Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
     ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:30,1,order-status')
     ->name('shop.order-status');
 
 /*
@@ -99,9 +99,9 @@ Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath)
 
     // Forgot password (only when site email is on; otherwise 404 and the CLI command cms:reset-password)
     Route::get($authLoginPath.'/forgot', [PasswordResetController::class, 'showRequest'])->name('password.request');
-    Route::post($authLoginPath.'/forgot', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::post($authLoginPath.'/forgot', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,reset-link')->name('password.email');
     Route::get($authLoginPath.'/reset/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
-    Route::post($authLoginPath.'/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
+    Route::post($authLoginPath.'/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1,reset-password')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -156,7 +156,7 @@ Route::prefix($adminPrefix)
         Route::patch('products/{product}/toggle', [ProductController::class, 'toggle'])->name('products.toggle');
 
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
-        Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:10,1')->name('orders.export');
+        Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:10,1,orders-export')->name('orders.export');
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
         Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
@@ -182,7 +182,7 @@ Route::prefix($adminPrefix)
 
         // Form Inbox & Cookie-Free Privacy Analytics (Client/Editor & Super Admin)
         Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
-        Route::get('submissions/export', [SubmissionController::class, 'export'])->middleware('throttle:10,1')->name('submissions.export');
+        Route::get('submissions/export', [SubmissionController::class, 'export'])->middleware('throttle:10,1,submissions-export')->name('submissions.export');
         Route::patch('submissions/{submission}/toggle-read', [SubmissionController::class, 'toggleRead'])->name('submissions.toggle-read');
         Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 
@@ -215,7 +215,7 @@ Route::prefix($adminPrefix)
             // AI Studio (Tab 1: AI Theme Studio + Tab 2: AI Add-on Studio)
             Route::get('ai-studio', [AiThemeStudioController::class, 'index'])->name('ai-themes.index');
             Route::put('ai-studio/provider', [AiThemeStudioController::class, 'saveProvider'])->name('ai-themes.provider');
-            Route::post('ai-studio/models', [AiThemeStudioController::class, 'models'])->middleware('throttle:20,1')->name('ai-themes.models');
+            Route::post('ai-studio/models', [AiThemeStudioController::class, 'models'])->middleware('throttle:20,1,ai-models')->name('ai-themes.models');
             Route::post('ai-studio/generate', [AiThemeStudioController::class, 'generate'])->name('ai-themes.generate');
             Route::post('ai-studio/import-json', [AiThemeStudioController::class, 'importJson'])->name('ai-themes.import-json');
             Route::post('ai-studio/addons/generate', [AiThemeStudioController::class, 'generateAddon'])->name('ai-addons.generate');
@@ -254,14 +254,14 @@ Route::prefix($adminPrefix)
             Route::delete('blocks/{block}', [ContentBlockController::class, 'destroy'])->name('blocks.destroy');
 
             Route::resource('users', UserController::class)->except(['show']);
-            Route::post('users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->middleware('throttle:5,1')->name('users.reset-2fa');
+            Route::post('users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->middleware('throttle:5,1,user-2fa')->name('users.reset-2fa');
 
             Route::get('system', [SystemController::class, 'index'])->name('system.index');
-            Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1')->name('system.backup');
-            Route::post('system/backups', [SystemController::class, 'saveBackup'])->middleware('throttle:5,1')->name('system.backups.save');
+            Route::post('system/backup', [SystemController::class, 'backupDatabase'])->middleware('throttle:5,1,backup')->name('system.backup');
+            Route::post('system/backups', [SystemController::class, 'saveBackup'])->middleware('throttle:5,1,backup-save')->name('system.backups.save');
             Route::post('system/backups/auto', [SystemController::class, 'toggleAutoBackup'])->name('system.backups.auto');
-            Route::post('system/backups/restore', [SystemController::class, 'restoreBackup'])->middleware('throttle:3,1')->name('system.backups.restore');
-            Route::post('system/images', [SystemController::class, 'createImageCopies'])->middleware('throttle:10,1')->name('system.images');
+            Route::post('system/backups/restore', [SystemController::class, 'restoreBackup'])->middleware('throttle:3,1,backup-restore')->name('system.backups.restore');
+            Route::post('system/images', [SystemController::class, 'createImageCopies'])->middleware('throttle:10,1,images')->name('system.images');
             Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[A-Za-z0-9._-]{1,80}')->name('system.backups.delete');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
@@ -274,6 +274,8 @@ Route::prefix($adminPrefix)
 
             // Notification Test Endpoints (Super Admin ONLY)
             Route::post('settings/test-email', [SettingController::class, 'testEmail'])->name('settings.test-email');
+            Route::post('settings/telegram/connect', [SettingController::class, 'connectTelegram'])->middleware('throttle:10,1,telegram-connect')->name('settings.telegram.connect');
+            Route::post('settings/telegram/check', [SettingController::class, 'checkTelegram'])->middleware('throttle:40,1,telegram-check')->name('settings.telegram.check');
             Route::post('settings/test-telegram', [SettingController::class, 'testTelegram'])->name('settings.test-telegram');
         });
     });

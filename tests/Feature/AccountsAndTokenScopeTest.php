@@ -144,11 +144,11 @@ class AccountsAndTokenScopeTest extends TestCase
     public function test_token_form_saves_slug_list_and_rejects_bad_slugs(): void
     {
         $this->actingAs($this->admin)
-            ->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Bad', 'theme_slugs' => '../vendor'])
+            ->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Bad', 'current_password' => 'password', 'theme_slugs' => '../vendor'])
             ->assertSessionHasErrors('theme_slugs');
 
         $this->actingAs($this->admin)
-            ->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Good', 'theme_slugs' => 'client-acme, client-b client-acme'])
+            ->post(route('admin.ai-themes.tokens.create'), ['token_name' => 'Good', 'current_password' => 'password', 'theme_slugs' => 'client-acme, client-b client-acme'])
             ->assertSessionHasNoErrors();
 
         $token = AiApiToken::where('name', 'Good')->firstOrFail();

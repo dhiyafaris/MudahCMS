@@ -103,7 +103,7 @@ class InstallController extends Controller
         Cms::setSetting('site_tagline', (string) ($validated['site_tagline'] ?? ''), 'general');
         Cms::setSetting('footer_text', '© '.$validated['site_title'], 'general');
         Cms::setSetting('whatsapp', (string) ($validated['whatsapp'] ?? ''), 'contact');
-        Cms::setSetting('email', (string) ($validated['email'] ?? $validated['admin_email']), 'contact');
+        Installer::saveContactEmail((string) ($validated['email'] ?? ''), strtolower(trim($validated['admin_email'])));
         Cms::setSetting('default_meta_title', $validated['site_title'], 'seo');
         Cms::setSetting('default_meta_description', (string) ($validated['site_tagline'] ?? ''), 'seo');
         Cms::setSetting('shop_currency', 'RM', 'shop');
