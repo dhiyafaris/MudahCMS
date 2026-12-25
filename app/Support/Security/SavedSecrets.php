@@ -10,7 +10,7 @@ use Throwable;
 final class SavedSecrets
 {
     /** Settings rows whose value is encrypted with APP_KEY. */
-    public const SETTINGS = ['ai_api_key_enc', 'notify_smtp_password_enc', 'notify_telegram_token_enc', 'offsite_code_enc'];
+    public const SETTINGS = ['ai_api_key_enc', 'notify_smtp_password_enc', 'notify_telegram_token_enc', 'offsite_code_enc', 'offsite_dropbox_token_enc'];
 
     /** users columns encrypted with APP_KEY. */
     public const USER_COLUMNS = ['two_factor_secret', 'two_factor_recovery_codes'];

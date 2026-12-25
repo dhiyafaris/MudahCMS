@@ -18,6 +18,7 @@
                     {{ $place }}
                     <span class="badge {{ $backup->isOn() ? 'badge-success' : 'badge-neutral' }}">{{ $backup->isOn() ? __('cms.status.active') : __('cms.status.inactive') }}</span>
                 </h3>
+                <p style="margin:0 0 12px;color:var(--text-muted);">{{ __('cms.offsite.about_'.$key) }}</p>
 
                 @if($problem = $backup->problem())
                     <div class="alert alert-warning" role="status">{{ $problem }}</div>
@@ -28,6 +29,9 @@
                         {{ $state['sent'] > 0
                             ? __('cms.offsite.last_sent', ['time' => \App\Support\Cms::localTimestamp($state['sent'])->format('d M Y, H:i')])
                             : __('cms.offsite.none_sent') }}
+                        @if($key === 'dropbox' && ($photos = \App\Support\Backup\OffsitePhotos::state())['at'] > 0)
+                            <br>{{ $photos['left'] > 0 ? __('cms.offsite.photos_going', $photos) : __('cms.offsite.photos_all', $photos) }}
+                        @endif
                     </p>
                     <div style="display:flex;flex-wrap:wrap;gap:10px;">
                         <form method="POST" action="{{ route('admin.system.offsite.send', $key) }}">
@@ -42,7 +46,7 @@
                 @elseif(! $backup->place->connected())
                     <p style="margin:0;">
                         {{ __('cms.offsite.connect_first', ['place' => $place]) }}
-                        <a href="{{ route('admin.settings.edit') }}#notifications-section" style="font-weight:700;">{{ __('cms.offsite.connect_link', ['place' => $place]) }}</a>
+                        <a href="{{ $key === 'dropbox' ? route('admin.system.dropbox.connect') : route('admin.settings.edit').'#notifications-section' }}" style="font-weight:700;">{{ __('cms.offsite.connect_link', ['place' => $place]) }}</a>
                     </p>
                 @else
                     <form method="POST" action="{{ route('admin.system.offsite.code') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
@@ -54,6 +58,16 @@
                         </div>
                         <button type="submit" class="btn btn-primary">{{ __('cms.offsite.turn_on', ['place' => $place]) }}</button>
                     </form>
+                @endif
+
+                @if($key === 'dropbox' && $backup->place->connected())
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                        <a href="{{ route('admin.system.dropbox.copies') }}" class="btn btn-secondary btn-sm">{!! cms_icon('download', 14) !!} {{ __('cms.offsite.dropbox_get_back') }}</a>
+                        <form method="POST" action="{{ route('admin.system.dropbox.disconnect') }}" data-confirm="{{ __('cms.offsite.dropbox_confirm_off') }}">
+                            @csrf
+                            <button type="submit" class="btn btn-secondary btn-sm">{{ __('cms.offsite.dropbox_disconnect') }}</button>
+                        </form>
+                    </div>
                 @endif
             </section>
         @endforeach

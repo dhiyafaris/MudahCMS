@@ -131,7 +131,7 @@
                     <p style="color:var(--text-muted);">{{ __('cms.system.saved_empty') }}</p>
                 @endif
 
-                <h3 style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
+                <h3 id="restore" style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
                 <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }} {{ __('cms.system.restore_max', ['size' => $maxUpload]) }}</p>
                 <form method="POST" action="{{ route('admin.system.backups.restore') }}" enctype="multipart/form-data" data-confirm="{{ __('cms.system.restore_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                     @csrf

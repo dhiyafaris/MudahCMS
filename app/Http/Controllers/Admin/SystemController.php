@@ -263,8 +263,7 @@ class SystemController extends Controller
             }
 
             $email = (string) $request->user()?->email;
-            $safety = BackupManager::restore($source);
-            OffsiteBackup::forgetUnfinished();
+            $safety = OffsiteBackup::whileRestoring(fn () => BackupManager::restore($source));
             $missing = $opened?->installExtensions() ?? [];
         } catch (\RuntimeException $e) {
             return back()->withErrors(['restore' => $e->getMessage()]);

@@ -41,10 +41,10 @@ final class BackupManager
     private const REQUIRED_TABLES = ['users', 'settings', 'pages', 'migrations'];
 
     /** Ending of a copy still being written. */
-    private const PART = '.part';
+    public const PART = '.part';
 
     /** Locked copies the owner put in the folder, for hosts that don't take large uploads. */
-    private const LOCKED_PATTERN = '/^[a-z0-9][a-z0-9 ._()-]{0,150}\.locked$/i';
+    private const LOCKED_PATTERN = '/^[a-z0-9][a-z0-9 ._()-]{0,150}\.locked$/iD';
 
     private const NAME_PATTERN = '/^cms-(auto|manual|safety)-\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?\.sqlite$/';
 
@@ -176,7 +176,7 @@ final class BackupManager
         $items = [];
         foreach (File::files(self::directory()) as $file) {
             $name = $file->getFilename();
-            $kind = preg_match(self::NAME_PATTERN, $name, $m) === 1 ? $m[1] : (preg_match(self::LOCKED_PATTERN, $name) === 1 ? 'locked' : null);
+            $kind = preg_match(self::NAME_PATTERN, $name, $m) === 1 ? $m[1] : (self::isLockedName($name) ? 'locked' : null);
             if ($kind !== null) {
                 $items[] = ['name' => $name, 'kind' => $kind, 'size' => (int) $file->getSize(), 'time' => (int) $file->getMTime()];
             }
@@ -189,12 +189,17 @@ final class BackupManager
     /** Full path of a saved backup, or null for anything that isn't one (no paths from requests). */
     public static function path(string $name): ?string
     {
-        if (preg_match(self::NAME_PATTERN, $name) !== 1 && preg_match(self::LOCKED_PATTERN, $name) !== 1) {
+        if (preg_match(self::NAME_PATTERN, $name) !== 1 && ! self::isLockedName($name)) {
             return null;
         }
         $path = self::directory().'/'.$name;
 
         return File::isFile($path) ? $path : null;
+    }
+
+    public static function isLockedName(string $name): bool
+    {
+        return preg_match(self::LOCKED_PATTERN, $name) === 1;
     }
 
     public static function autoEnabled(): bool

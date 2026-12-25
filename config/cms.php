@@ -23,6 +23,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Backups to Dropbox
+    |--------------------------------------------------------------------------
+    | The public App key of the Mudah CMS Dropbox app, the same on every site. It is not a secret:
+    | owners still allow access in their own Dropbox. Use your own app with CMS_DROPBOX_APP_KEY
+    | (type App folder, permissions files.metadata.read, files.content.read and files.content.write),
+    | or leave that empty to hide Dropbox.
+    */
+    'dropbox_app_key' => env('CMS_DROPBOX_APP_KEY', '7j5umcn4awte9l9'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Default Active Theme
     |--------------------------------------------------------------------------
     | Matches a folder name inside /themes (e.g., themes/starter).

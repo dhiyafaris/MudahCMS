@@ -37,7 +37,7 @@ final class OffsiteBackup
     /** @return array<string, self> */
     public static function all(): array
     {
-        return ['telegram' => new self(new TelegramPlace)];
+        return ['telegram' => new self(new TelegramPlace)] + (DropboxClient::available() ? ['dropbox' => new self(new DropboxPlace)] : []);
     }
 
     /** Called after a page was sent and by the scheduler. Never disturbs the visitor. */
@@ -45,6 +45,9 @@ final class OffsiteBackup
     {
         foreach (self::all() as $backup) {
             rescue(fn () => $backup->runIfDue());
+            if ($backup->place instanceof DropboxPlace && $backup->isOn() && $backup->place->connected()) {
+                rescue(fn () => (new OffsitePhotos($backup->place))->runIfDue());
+            }
         }
     }
 
@@ -77,25 +80,68 @@ final class OffsiteBackup
     public function turn(bool $on): void
     {
         Cms::setSetting('offsite_'.$this->place->key(), $on ? '1' : '0', 'technical');
-        $this->save(['started' => 0, 'error' => '', 'failures' => 0]);
-    }
-
-    /** A backup is a picture of the site while it was being sent, so a restored site would think that send never ended. */
-    public static function forgetUnfinished(): void
-    {
-        foreach (self::all() as $backup) {
-            if ($backup->state()['started'] > 0) {
-                $backup->save(['started' => 0]);
-            }
+        Cms::setSetting($this->addressSetting(), $on ? self::address() : '', 'technical');
+        $this->save(['started' => 0, 'error' => '', 'failures' => 0, 'moved' => false]);
+        if ($this->place instanceof DropboxPlace) {
+            OffsitePhotos::startOver();
         }
     }
 
-    /** @return array{sent: int, started: int, error: string, failed: int, failures: int, reminded: string} */
+    private function addressSetting(): string
+    {
+        return 'offsite_'.$this->place->key().'_address';
+    }
+
+    /** Where this site is opened now, such as "example.com" or "example.com/shop". */
+    private static function address(): string
+    {
+        return (string) preg_replace('/^www\./', '', strtolower(request()->getHttpHost().request()->getBasePath()));
+    }
+
+    /**
+     * Runs $restore. A backup is a picture of the site while it was being sent, so the restored site would
+     * think that send never ended. The Dropbox connected now stays: the one in the backup may be gone.
+     *
+     * A site restored at another address, such as a test site, stops sending until the owner turns it on
+     * there. Otherwise its copies would push the real site's out of the last ones kept.
+     */
+    public static function whileRestoring(callable $restore): mixed
+    {
+        $dropbox = (string) Cms::setting(DropboxPlace::TOKEN, '');
+        $result = $restore();
+        if ($dropbox !== '') {
+            Cms::setSetting(DropboxPlace::TOKEN, $dropbox, 'technical');
+        }
+        foreach (self::all() as $backup) {
+            if ($backup->isOn() && Cms::setting($backup->addressSetting(), '') !== self::address()) {
+                $backup->turn(false);
+                $backup->save(['moved' => true]);
+                if ($backup->place instanceof DropboxPlace) {
+                    DropboxPlace::startNewFolder();
+                }
+            } elseif ($backup->state()['started'] > 0) {
+                $backup->save(['started' => 0]);
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return array{sent: int, started: int, error: string, failed: int, failures: int, reminded: string, moved: bool} */
     public function state(): array
     {
-        $saved = json_decode((string) Cms::setting('offsite_'.$this->place->key().'_state', ''), true);
+        return self::readState('offsite_'.$this->place->key().'_state', ['sent' => 0, 'started' => 0, 'error' => '', 'failed' => 0, 'failures' => 0, 'reminded' => '', 'moved' => false]);
+    }
 
-        $state = ['sent' => 0, 'started' => 0, 'error' => '', 'failed' => 0, 'failures' => 0, 'reminded' => ''];
+    /**
+     * @template T of array<string, mixed>
+     *
+     * @param  T  $state  every value there can be, with its default
+     * @return T
+     */
+    public static function readState(string $setting, array $state): array
+    {
+        $saved = json_decode((string) Cms::setting($setting, ''), true);
         foreach ($state as $key => $default) {
             // A saved value of another type was not written by us.
             if (is_array($saved) && get_debug_type($saved[$key] ?? null) === get_debug_type($default)) {
@@ -109,16 +155,17 @@ final class OffsiteBackup
     /** What the owner should fix, or null when all is well. */
     public function problem(): ?string
     {
-        if (! $this->isOn()) {
-            return null;
-        }
         $state = $this->state();
+        if (! $this->isOn()) {
+            return $state['moved'] ? __('cms.offsite.moved', ['place' => $this->place->label()]) : null;
+        }
 
         return match (true) {
             ! $this->place->connected() => __('cms.offsite.not_connected', ['place' => $this->place->label()]),
             self::code() === null => __('cms.offsite.no_code'),
             $state['error'] !== '' => $state['error'],
             $state['started'] > 0 && $state['started'] < now()->getTimestamp() - self::STUCK => __('cms.offsite.stopped'),
+            $this->place instanceof DropboxPlace && OffsitePhotos::state()['error'] !== '' => __('cms.offsite.photos_problem').' '.OffsitePhotos::state()['error'],
             default => null,
         };
     }
