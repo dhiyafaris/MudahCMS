@@ -1535,6 +1535,7 @@ return [
         'smtp_password' => 'Kata Laluan SMTP',
         'smtp_password_saved' => 'Disimpan tersulit — biarkan kosong untuk kekalkan',
         'smtp_password_again' => 'Anda menukar hos, port atau penyulitan SMTP. Taip semula kata laluan SMTP, atau tandakan Padam kata laluan SMTP yang disimpan. Kata laluan yang disimpan hanya dihantar kepada pelayan asalnya.',
+        'err_host_mail' => 'Hosting ini tidak membenarkan laman web menghantar emel dengan cara ini. Pilih SMTP Tersuai dan isikan salah satu akaun emel cPanel anda.',
         'smtp_no_starttls' => 'Pelayan mel tidak menawarkan penyulitan (STARTTLS), jadi tiada apa yang dihantar. Tetapkan Penyulitan kepada SSL (biasanya port 465), atau Tiada jika hos anda memintanya.',
         'clear_smtp_password' => 'Padam kata laluan SMTP yang disimpan',
         'test_email_btn' => 'Hantar Emel Ujian',

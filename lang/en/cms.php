@@ -1535,6 +1535,7 @@ return [
         'smtp_password' => 'SMTP Password',
         'smtp_password_saved' => 'Saved encrypted — leave blank to keep',
         'smtp_password_again' => 'You changed the SMTP host, port or encryption. Type the SMTP password again, or tick Remove saved SMTP password. The saved one is only ever sent to the server it was saved for.',
+        'err_host_mail' => 'This hosting does not let websites send email this way. Choose Custom SMTP and fill in one of your cPanel email accounts.',
         'smtp_no_starttls' => 'The mail server did not offer encryption (STARTTLS), so nothing was sent. Set Encryption to SSL (usually port 465), or to None if your host tells you to.',
         'clear_smtp_password' => 'Remove saved SMTP password',
         'test_email_btn' => 'Send Test Email',

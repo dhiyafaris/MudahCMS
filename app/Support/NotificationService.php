@@ -701,10 +701,12 @@ class NotificationService
                     ],
                 ]);
             } else {
-                // cPanel built-in sendmail transport (zero SMTP credentials required)
+                // The server's own mail program (zero SMTP credentials required). Some hosts turn off
+                // proc_open(), which the sendmail transport can't do without.
+                Mail::extend('php-mail', fn () => new PhpMailTransport);
                 config([
                     'mail.mailers.mudah_dynamic' => [
-                        'transport' => 'sendmail',
+                        'transport' => function_exists('proc_open') ? 'sendmail' : 'php-mail',
                         'path' => (string) config('mail.mailers.sendmail.path', '/usr/sbin/sendmail -bs -i'),
                     ],
                 ]);
