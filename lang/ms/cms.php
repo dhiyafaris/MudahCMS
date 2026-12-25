@@ -1551,6 +1551,7 @@ return [
         'connect_checking' => 'Sedang menyemak token...',
         'connect_open' => 'Buka :bot dalam Telegram',
         'connect_waiting' => 'Menunggu anda menekan Start dalam Telegram. Kembali ke sini selepas itu.',
+        'connect_no_code' => 'Bot anda menerima mesej, tetapi tanpa kod. Hantar keseluruhan baris di atas kepadanya, atau klik "Buka :bot dalam Telegram" dan tekan Start.',
         'connect_other' => 'Telegram di peranti lain? Hantar mesej ini kepada bot anda di sana. Untuk group, masukkan bot ke dalamnya dan hantar mesej ini dalam group itu. Semua ahli group akan nampak notifikasi, termasuk kod log masuk anda jika anda menerimanya melalui Telegram.',
         'connect_done' => 'Sudah bersambung dan disimpan. Notifikasi kini dihantar kepada :name dalam Telegram.',
         'connect_message' => 'Sudah bersambung! Notifikasi daripada :site akan sampai di sini. Bot ini hanya menghantar notifikasi, jadi ia tidak membalas mesej.',

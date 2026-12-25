@@ -1551,6 +1551,7 @@ return [
         'connect_checking' => 'Checking the token...',
         'connect_open' => 'Open :bot in Telegram',
         'connect_waiting' => 'Waiting for you to tap Start in Telegram. Come back here afterwards.',
+        'connect_no_code' => 'Your bot got a message, but without the code. Send it the whole line above, or click "Open :bot in Telegram" and tap Start.',
         'connect_other' => 'Telegram on another device? Send this message to your bot there. For a group, add the bot to it and send the message in the group. Everyone in a group sees the alerts, and your sign-in codes if you get those by Telegram.',
         'connect_done' => 'Connected and saved. Alerts now go to :name in Telegram.',
         'connect_message' => 'Connected! Alerts from :site will arrive here. This bot only sends alerts, so it won\'t reply to messages.',

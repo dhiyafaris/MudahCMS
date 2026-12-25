@@ -135,6 +135,28 @@ class TelegramConnectTest extends TestCase
         $this->assertSame('', $this->config()['telegram_chat_id']);
     }
 
+    public function test_a_message_without_the_code_is_mentioned_only_when_it_came_after_the_click(): void
+    {
+        $now = now()->startOfSecond();
+        $this->travelTo($now);
+        $code = $this->code($this->connect(self::TOKEN));
+        $sent = function (string $text, int $seconds) use ($now): array {
+            $update = $this->message(42, $text);
+            $update['message']['date'] = $now->timestamp + $seconds;
+
+            return $update;
+        };
+
+        $this->updates = [$sent('/start', -5)];
+        $this->check()->assertExactJson(['connected' => false]);
+        $this->updates[] = $sent('/start', 5);
+        $this->check()->assertExactJson(['connected' => false, 'other_message' => true]);
+        $this->assertSame('', $this->config()['telegram_chat_id']);
+
+        $this->updates[] = $sent("/start {$code}", 20);
+        $this->check()->assertJsonPath('connected', true)->assertJsonPath('chat_id', '42')->assertJsonMissingPath('other_message');
+    }
+
     public function test_an_old_code_stops_working(): void
     {
         $old = $this->code($this->connect(self::TOKEN));

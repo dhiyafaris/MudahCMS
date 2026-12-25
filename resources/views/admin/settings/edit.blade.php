@@ -579,6 +579,7 @@
                 let run = 0; // Goes up with each click, so an answer to an older click is ignored.
                 let timer = null;
                 let asking = false;
+                let botName = '';
 
                 const ask = async function (url, fields) {
                     let data = {};
@@ -626,6 +627,8 @@
                         } }));
                         stop(answer.data.message);
                     } else if (answer.ok || answer.retry) {
+                        const hint = @json(__('cms.notifications.connect_no_code')).replace(':bot', () => botName);
+                        if (answer.data.other_message && status.textContent !== hint) status.textContent = hint;
                         timer = setTimeout(() => check(mine), 3000);
                     } else {
                         stop(answer.message);
@@ -642,9 +645,10 @@
                         stop(answer.message);
                         return;
                     }
+                    botName = answer.data.bot;
                     const link = document.getElementById('telegram-open-link');
                     link.href = answer.data.url;
-                    link.textContent = @json(__('cms.notifications.connect_open')).replace(':bot', () => answer.data.bot);
+                    link.textContent = @json(__('cms.notifications.connect_open')).replace(':bot', () => botName);
                     document.getElementById('telegram-command').textContent = answer.data.command;
                     openBox.hidden = false;
                     btn.disabled = false;
