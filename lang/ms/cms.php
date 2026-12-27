@@ -206,7 +206,6 @@ return [
         'move_to_draft' => 'Jadikan Draf',
         'created' => 'Artikel berjaya dicipta.',
         'updated' => 'Artikel berjaya dikemas kini.',
-        'deleted' => 'Artikel berjaya dipadam.',
         'status_updated' => 'Status artikel telah dikemas kini.',
         'search_placeholder' => 'Cari tajuk artikel...',
         'blog_settings_title' => 'Nama Seksyen & Slug URL',
@@ -255,7 +254,6 @@ return [
         'whatsapp_not_set_note' => 'Tetapkan nombor WhatsApp di Tetapan Laman terlebih dahulu',
         'created' => 'Halaman berjaya dicipta.',
         'updated' => 'Halaman berjaya dikemas kini.',
-        'deleted' => 'Halaman berjaya dipadam.',
         'search_placeholder' => 'Cari tajuk halaman...',
     ],
 
@@ -272,6 +270,7 @@ return [
         'used_post' => 'Artikel: :name',
         'used_product' => 'Produk: :name',
         'used_gallery' => 'Galeri: :name',
+        'used_in_trash' => ':place (dalam Tong Sampah)',
         'used_block' => 'Blok kandungan: :name',
         'used_setting' => 'Tetapan laman (:name)',
         'load_more' => 'Muat lagi',
@@ -1037,6 +1036,7 @@ return [
         'confirm_restore' => 'Pulihkan versi terdahulu ini? Kandungan semasa akan digantikan dengan salinan ini.',
         'restored' => 'Versi dipulihkan untuk: :label',
         'target_missing' => 'Item asal sudah tiada dan tidak dapat dipulihkan.',
+        'target_in_trash' => 'Item ini berada dalam Tong Sampah. Kembalikan item itu dahulu, kemudian pulihkan versi ini.',
         'empty' => 'Belum ada sejarah versi direkodkan lagi.',
     ],
 
@@ -1264,7 +1264,6 @@ return [
 
     'products' => [
         'badge_example' => 'Paling Laris',
-        'confirm_delete' => 'Padam produk ini?',
         'title' => 'Katalog Produk',
         'subtitle' => 'Urus produk, harga dan status stok untuk kedai E-Commerce Basic anda.',
         'new_product' => 'Tambah Produk',
@@ -1283,7 +1282,6 @@ return [
         'stock_out_of_stock' => 'Habis Stok',
         'created' => 'Produk berjaya dicipta.',
         'updated' => 'Produk dikemas kini.',
-        'deleted' => 'Produk dipadam.',
         'empty' => 'Belum ada produk. Tambah produk pertama anda untuk mula menjual.',
     ],
 
@@ -1741,6 +1739,29 @@ return [
     ],
 
     // Short names for the jump buttons on long admin pages
+    'trash' => [
+        'title' => 'Tong Sampah',
+        'subtitle' => 'Item disimpan di sini selama :days hari, kemudian dipadam terus.',
+        'back_to' => 'Kembali ke :list',
+        'empty' => 'Tong Sampah kosong.',
+        'col_name' => 'Nama',
+        'col_moved' => 'Dialihkan ke Tong Sampah',
+        'col_left' => 'Masa tinggal',
+        'days_left' => '{1} 1 hari|[2,*] :count hari',
+        'move' => 'Alih ke Tong Sampah',
+        'confirm_move' => 'Alihkan item ini ke Tong Sampah? Pelawat tidak akan melihatnya lagi. Anda masih boleh mengembalikannya.',
+        'moved' => 'Dialihkan ke Tong Sampah. Anda boleh mengembalikannya dalam masa :days hari.',
+        'put_back' => 'Kembalikan',
+        'put_back_pages' => '":name" sudah kembali ke Halaman sebagai draf. Alamatnya /:address. Terbitkan apabila anda bersedia.',
+        'put_back_posts' => '":name" sudah kembali ke senarai artikel sebagai draf. Terbitkan apabila anda bersedia.',
+        'put_back_products' => '":name" sudah kembali ke Produk dan masih tersembunyi. Sunting produk itu dan tandakan Aktif untuk menjualnya semula.',
+        'delete_forever' => 'Padam terus',
+        'confirm_forever' => 'Padam item ini terus? Tindakan ini tidak boleh dibatalkan.',
+        'deleted' => 'Item telah dipadam terus.',
+        'gone' => 'Item itu tiada lagi dalam Tong Sampah.',
+        'needs_update' => 'Tong Sampah memerlukan kemas kini pangkalan data dahulu. Minta Super Admin klik "Jalankan Kemas Kini Pangkalan Data" di Sistem & Sandaran. Tiada apa-apa yang dipadam.',
+    ],
+
     'jump' => [
         'label' => 'Pergi ke bahagian',
         'general' => 'Umum',
@@ -1799,13 +1820,13 @@ return [
         'ch2_s1' => 'Pergi ke **Halaman -> Tambah Halaman Baru**, masukkan **Tajuk**, dan format teks menggunakan **editor WYSIWYG lengkap** (*tajuk, warna teks/sorotan, jajaran, jadual, pautan, gambar, dan sumber HTML*).',
         'ch2_s2' => 'Pada senarai **Halaman**, klik terus lencana menu (**Dalam Menu** / **Tersembunyi**) untuk papar atau sembunyikan halaman daripada menu laman web dengan *1 klik*.',
         'ch2_s3' => 'Gunakan kad **Kawalan Menu Header Laman Web** di bahagian atas skrin **Halaman** untuk papar atau sembunyikan **pautan Blog** dan **butang WhatsApp** di header.',
-        'ch2_s4' => 'Klik **Visual Page Builder** pada mana-mana baris halaman jika anda mahu mereka bentuk halaman tersebut menggunakan *seksyen visual modular*.',
+        'ch2_s4' => 'Klik **Visual Page Builder** pada mana-mana baris halaman jika anda mahu mereka bentuk halaman tersebut menggunakan *seksyen visual modular*. Tersilap padam halaman? Buka **Tong Sampah** di skrin **Halaman** dan klik **Kembalikan** (*disimpan 30 hari; halaman itu kembali sebagai draf*).',
 
         'ch3_short' => 'Berita & URL',
         'ch3_title' => 'Menulis Artikel & Tukar Nama / URL Blog',
         'ch3_intro' => 'Terbitkan berita, pengumuman, atau artikel blog dan ubah **nama seksyen** serta **slug URL** mengikut kesesuaian jenama anda.',
         'ch3_s1' => 'Buka menu **Berita** di sidebar dan klik **Tambah Artikel Baru** untuk menulis dengan *gambar utama, kategori, ringkasan*, dan **editor WYSIWYG lengkap**.',
-        'ch3_s2' => 'Gunakan suis **Draf / Diterbitkan** pada bila-bila masa untuk menyiapkan artikel lebih awal *tanpa memaparkannya kepada pelawat awam*.',
+        'ch3_s2' => 'Gunakan suis **Draf / Diterbitkan** pada bila-bila masa untuk menyiapkan artikel lebih awal *tanpa memaparkannya kepada pelawat awam*. Artikel yang dibuang disimpan dalam **Tong Sampah** selama 30 hari, jadi anda boleh mengembalikannya.',
         'ch3_s3' => '**Super Admin** boleh menukar nama seksyen (*contoh: Blog, Berita, Artikel, Kemas Kini*) dan URL (`/blog`, `/news`, `/artikel`) melalui kad **Nama Seksyen & Slug URL**.',
         'ch3_s4' => 'Untuk menyembunyikan pautan blog di menu atas sambil mengekalkan akses melalui pautan terus, nyahtanda pilihan tersebut di **Halaman -> Kawalan Menu Header**.',
 
@@ -1813,7 +1834,7 @@ return [
         'ch4_title' => 'Produk, Kedai E-Dagang & Pembayaran',
         'ch4_intro' => 'Jual produk secara dalam talian dengan **Checkout WhatsApp** dan **DuitNow QR / Pindahan Bank** terbina — *tanpa plugin berat*.',
         'ch4_s1' => 'Pastikan modul **Kedai / Produk & Pesanan** diaktifkan di **Tetapan Laman -> Modul Laman Web Aktif** (*Super Admin*).',
-        'ch4_s2' => 'Pergi ke **Produk -> Tambah Produk** untuk masukkan nama produk, harga, kategori, gambar dan **jumlah stok** (pilihan). Setiap pesanan mengurangkan jumlah itu, dan anda menerima amaran apabila ia mencapai nombor **Stok rendah pada** di **Tetapan Laman** (*lalai 3*).',
+        'ch4_s2' => 'Pergi ke **Produk -> Tambah Produk** untuk masukkan nama produk, harga, kategori, gambar dan **jumlah stok** (pilihan). Setiap pesanan mengurangkan jumlah itu, dan anda menerima amaran apabila ia mencapai nombor **Stok rendah pada** di **Tetapan Laman** (*lalai 3*). Produk yang dibuang disimpan dalam **Tong Sampah** selama 30 hari. Selepas **Kembalikan**, tandakan **Aktif** untuk menjualnya semula.',
         'ch4_s3' => 'Tetapkan mata wang (*contoh: RM*), **nombor WhatsApp**, **gambar DuitNow QR**, dan maklumat akaun bank di **Tetapan Laman**.',
         'ch4_s4' => 'Tambah seksyen **Katalog Kedai** dalam **Visual Page Builder** dan pantau setiap pesanan di menu **Pesanan** (guna **Eksport CSV** untuk hamparan). Pembeli mendapat **pautan status pesanan** peribadi, dan resit e-mel apabila e-mel laman dihidupkan.',
 

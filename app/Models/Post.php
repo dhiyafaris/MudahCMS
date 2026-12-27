@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GoesToTrash;
 use App\Models\Concerns\HasEditVersion;
 use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,7 +12,9 @@ use Illuminate\Support\Str;
 
 class Post extends Model
 {
-    use HasEditVersion;
+    use GoesToTrash, HasEditVersion;
+
+    public const REVISION_TYPE = Revision::TYPE_POST;
 
     public const STATUS_DRAFT = 'draft';
 
@@ -36,6 +39,11 @@ class Post extends Model
         return [
             'published_at' => 'datetime',
         ];
+    }
+
+    protected function hiddenValues(): array
+    {
+        return ['status' => self::STATUS_DRAFT];
     }
 
     public function author(): BelongsTo

@@ -206,7 +206,6 @@ return [
         'move_to_draft' => 'Set as Draft',
         'created' => 'Article created successfully.',
         'updated' => 'Article updated successfully.',
-        'deleted' => 'Article deleted successfully.',
         'status_updated' => 'Article status updated.',
         'search_placeholder' => 'Search article title...',
         'blog_settings_title' => 'Section Name & URL Slug',
@@ -255,7 +254,6 @@ return [
         'whatsapp_not_set_note' => 'Set your WhatsApp number in Site Settings first',
         'created' => 'Page created successfully.',
         'updated' => 'Page updated successfully.',
-        'deleted' => 'Page deleted successfully.',
         'search_placeholder' => 'Search page title...',
     ],
 
@@ -272,6 +270,7 @@ return [
         'used_post' => 'Article: :name',
         'used_product' => 'Product: :name',
         'used_gallery' => 'Gallery: :name',
+        'used_in_trash' => ':place (in the Trash)',
         'used_block' => 'Content block: :name',
         'used_setting' => 'Site setting (:name)',
         'load_more' => 'Load more',
@@ -1037,6 +1036,7 @@ return [
         'confirm_restore' => 'Restore this previous version? Current content will be replaced with this snapshot.',
         'restored' => 'Restored snapshot for: :label',
         'target_missing' => 'The original item no longer exists and cannot be restored.',
+        'target_in_trash' => 'This item is in the Trash. Put it back first, then restore this version.',
         'empty' => 'No version snapshots recorded yet. Edit any post, page, inline text, design color, or template to create one automatically.',
     ],
 
@@ -1264,7 +1264,6 @@ return [
 
     'products' => [
         'badge_example' => 'Bestseller',
-        'confirm_delete' => 'Delete this product?',
         'title' => 'Products Catalog',
         'subtitle' => 'Manage items, prices, and stock availability for your Basic E-Commerce store.',
         'new_product' => 'Add Product',
@@ -1283,7 +1282,6 @@ return [
         'stock_out_of_stock' => 'Out of Stock',
         'created' => 'Product created.',
         'updated' => 'Product updated.',
-        'deleted' => 'Product deleted.',
         'empty' => 'No products yet. Add your first product to start selling.',
     ],
 
@@ -1741,6 +1739,29 @@ return [
     ],
 
     // Short names for the jump buttons on long admin pages
+    'trash' => [
+        'title' => 'Trash',
+        'subtitle' => 'Items stay here for :days days, then they are deleted for good.',
+        'back_to' => 'Back to :list',
+        'empty' => 'The Trash is empty.',
+        'col_name' => 'Name',
+        'col_moved' => 'Moved to Trash',
+        'col_left' => 'Time left',
+        'days_left' => '{1} 1 day|[2,*] :count days',
+        'move' => 'Move to Trash',
+        'confirm_move' => 'Move this to the Trash? Visitors will no longer see it. You can still put it back.',
+        'moved' => 'Moved to the Trash. You can put it back within :days days.',
+        'put_back' => 'Put back',
+        'put_back_pages' => '":name" is back in Pages as a draft. Its address is /:address. Publish it when you are ready.',
+        'put_back_posts' => '":name" is back in your articles as a draft. Publish it when you are ready.',
+        'put_back_products' => '":name" is back in Products and still hidden. Edit it and tick Active to sell it again.',
+        'delete_forever' => 'Delete forever',
+        'confirm_forever' => 'Delete this forever? You can\'t undo this.',
+        'deleted' => 'Deleted forever.',
+        'gone' => 'That item is no longer in the Trash.',
+        'needs_update' => 'The Trash needs a database update first. Ask your Super Admin to click "Run Database Updates" in System & Backup. Nothing was deleted.',
+    ],
+
     'jump' => [
         'label' => 'Jump to a section',
         'general' => 'General',
@@ -1799,13 +1820,13 @@ return [
         'ch2_s1' => 'Go to **Pages -> Add New Page**, enter a **Title**, and format rich content using the full **WYSIWYG toolbar** (*headings, text/highlight colors, alignment, tables, links, images, and HTML source*).',
         'ch2_s2' => 'On the **Pages** list, click any page menu badge (**In Menu** / **Hidden**) to show or hide that page from your website navigation in *1 click*.',
         'ch2_s3' => 'Use the **Website Header Menu Controls** card at the top of the **Pages** screen to show or hide the **Blog link** and **WhatsApp CTA button** in your header.',
-        'ch2_s4' => 'Click **Visual Page Builder** on any page row if you prefer designing that page with *modular visual sections* instead of a standard text document.',
+        'ch2_s4' => 'Click **Visual Page Builder** on any page row if you prefer designing that page with *modular visual sections* instead of a standard text document. Deleted a page by mistake? Open **Trash** on the **Pages** screen and click **Put back** (*kept for 30 days; it comes back as a draft*).',
 
         'ch3_short' => 'News & URL',
         'ch3_title' => 'Writing Articles & Customizing Blog Name / URL',
         'ch3_intro' => 'Publish news, company updates, or blog articles and customize the **section name** and **URL slug** to fit your brand.',
         'ch3_s1' => 'Open the **News** menu in the sidebar and click **Add New Article** to write posts with a *featured image, category, excerpt*, and the full **WYSIWYG editor**.',
-        'ch3_s2' => 'Use the **Draft / Published** toggle anytime to prepare articles in advance *without showing them to public visitors*.',
+        'ch3_s2' => 'Use the **Draft / Published** toggle anytime to prepare articles in advance *without showing them to public visitors*. Articles you remove wait in the **Trash** for 30 days, so you can put them back.',
         'ch3_s3' => '**Super Admins** can rename the section (*e.g. Blog, News, Articles, Updates*) and change its URL (` /blog `, ` /news `, ` /articles `) in the **Section Name & URL Slug** card.',
         'ch3_s4' => 'To hide the blog link from your website menu while keeping articles accessible via direct link, uncheck it under **Pages -> Website Header Menu Controls**.',
 
@@ -1813,7 +1834,7 @@ return [
         'ch4_title' => 'Products, E-Commerce Shop & Payments',
         'ch4_intro' => 'Sell products online with built-in **WhatsApp Checkout** and **DuitNow QR / Bank Transfer** — *no heavy payment plugins required*.',
         'ch4_s1' => 'Make sure the **Shop / Products & Orders** module is enabled under **Site Settings -> Active Website Modules** (*Super Admin*).',
-        'ch4_s2' => 'Go to **Products -> Add Product** to enter product name, price, category, photo and an optional **stock count**. Each order reduces the count, and you get an alert when it reaches the **Low stock at** number in **Site Settings** (*default 3*).',
+        'ch4_s2' => 'Go to **Products -> Add Product** to enter product name, price, category, photo and an optional **stock count**. Each order reduces the count, and you get an alert when it reaches the **Low stock at** number in **Site Settings** (*default 3*). A product you remove waits in the **Trash** for 30 days. After **Put back**, tick **Active** to sell it again.',
         'ch4_s3' => 'Configure your currency (*e.g. RM*), **WhatsApp number**, **DuitNow QR image**, and bank transfer details under **Site Settings**.',
         'ch4_s4' => 'Add a **Shop Catalog** section in **Visual Page Builder** and track every checkout under **Orders** (use **Export CSV** for spreadsheets). Buyers get a private **order status link**, and an email receipt when site email is on.',
 

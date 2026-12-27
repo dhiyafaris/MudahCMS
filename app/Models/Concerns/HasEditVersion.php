@@ -15,7 +15,7 @@ trait HasEditVersion
 {
     public function editVersion(): string
     {
-        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at', ...$this->notPartOfEditVersion()])));
+        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at', 'trashed_at', ...$this->notPartOfEditVersion()])));
     }
 
     /** @return list<string> columns that change without anyone editing */

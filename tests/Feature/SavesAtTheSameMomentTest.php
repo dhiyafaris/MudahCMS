@@ -71,6 +71,39 @@ class SavesAtTheSameMomentTest extends TestCase
         $this->assertNull($order->fresh());
     }
 
+    public function test_trash_buttons_pressed_at_the_same_moment(): void
+    {
+        $make = fn (string $slug): Page => Page::create(['title' => 'Info', 'slug' => $slug, 'body' => 'x', 'status' => 'published']);
+        $live = $make('live');
+        $first = $make('info');
+        $first->moveToTrash();
+        $second = $make('info');
+        $second->moveToTrash();
+        $gone = $make('gone');
+        $gone->moveToTrash();
+
+        $answers = $this->sendTogether([
+            ['DELETE', route('admin.pages.destroy', $live), []],
+            ['DELETE', route('admin.pages.destroy', $live), []],
+            ['PATCH', route('admin.pages.trash.put-back', $first->id), []],
+            ['PATCH', route('admin.pages.trash.put-back', $second->id), []],
+            ['PATCH', route('admin.pages.trash.put-back', $gone->id), []],
+            ['DELETE', route('admin.pages.trash.destroy', $gone->id), []],
+        ]);
+
+        // The second click on "Move to Trash" may find the page already gone.
+        $this->assertContains($answers[0][0], [302, 404]);
+        $this->assertContains($answers[1][0], [302, 404]);
+        $this->assertSame('live~'.$live->id, $live->fresh()->slug);
+        // Two pages that had the same address both come back, each with its own.
+        $this->assertSame([[302, [], null], [302, [], null]], [$answers[2], $answers[3]]);
+        $this->assertEqualsCanonicalizing(['info', 'info-2'], [$first->fresh()->slug, $second->fresh()->slug]);
+        // Of "Put back" and "Delete forever", one wins and the other is told the item is no longer there.
+        $kept = $gone->fresh() !== null;
+        $this->assertSame([302, $kept ? [] : ['trash'], null], $answers[4]);
+        $this->assertSame([302, $kept ? ['trash'] : [], null], $answers[5]);
+    }
+
     public function test_of_two_saves_from_the_same_page_one_is_kept_and_the_other_gets_the_warning(): void
     {
         $answers = $this->sendTogether([

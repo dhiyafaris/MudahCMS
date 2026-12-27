@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
+use App\Http\Controllers\Admin\TrashController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\SitemapController;
 use App\Support\Cms;
 use App\Support\ExtensionSlug;
 use App\Support\Security\SecurityService;
+use App\Support\Trash;
 use Illuminate\Support\Facades\Route;
 
 $adminPrefix = SecurityService::resolveAdminPrefix();
@@ -118,6 +120,13 @@ Route::prefix($adminPrefix)
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('guide', [GuideController::class, 'index'])->name('guide.index');
+
+        // Trash for pages, articles and products (before their own routes, which would take "trash" as an id)
+        foreach (array_keys(Trash::TYPES) as $type) {
+            Route::get($type.'/trash', [TrashController::class, 'index'])->defaults('type', $type)->name($type.'.trash');
+            Route::patch($type.'/trash/{id}', [TrashController::class, 'putBack'])->whereNumber('id')->defaults('type', $type)->name($type.'.trash.put-back');
+            Route::delete($type.'/trash/{id}', [TrashController::class, 'destroy'])->whereNumber('id')->defaults('type', $type)->middleware('role:super_admin')->name($type.'.trash.destroy');
+        }
 
         // News & Blog
         Route::put('posts/blog-settings', [PostController::class, 'updateBlogSettings'])

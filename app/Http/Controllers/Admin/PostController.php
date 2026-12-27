@@ -178,11 +178,14 @@ class PostController extends Controller
 
     public function destroy(Post $post): RedirectResponse
     {
-        $post->delete();
+        if (! Post::trashReady()) {
+            return back()->withErrors(['trash' => __('cms.trash.needs_update')]);
+        }
+        $post->moveToTrash();
 
         return redirect()
             ->route('admin.posts.index')
-            ->with('success', __('cms.posts.deleted'));
+            ->with('success', __('cms.trash.moved', ['days' => Post::TRASH_DAYS]));
     }
 
     /**

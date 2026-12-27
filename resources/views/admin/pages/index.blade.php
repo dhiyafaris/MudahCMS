@@ -10,9 +10,12 @@
         </div>
         @php($structureLocked = \App\Support\PageBuilder\BuilderPolicy::isStructureLockedFor(auth()->user()))
         @unless($structureLocked)
-            <a href="{{ route('admin.pages.create') }}" class="btn btn-primary">
-                + {{ __('cms.pages.new_page') }}
-            </a>
+            <div class="btn-group">
+                @include('admin.trash._link', ['type' => 'pages'])
+                <a href="{{ route('admin.pages.create') }}" class="btn btn-primary">
+                    + {{ __('cms.pages.new_page') }}
+                </a>
+            </div>
         @endunless
     </div>
 
@@ -134,11 +137,11 @@
                                                 {{ __('cms.common.view') }}
                                             </a>
                                             @if(!$structureLocked && !$page->isTheHome())
-                                                <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
+                                                <form method="POST" action="{{ route('admin.pages.destroy', $page) }}" data-confirm="{{ __('cms.trash.confirm_move') }}">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-danger-outline btn-sm">
-                                                        {{ __('cms.common.delete') }}
+                                                        {{ __('cms.trash.move') }}
                                                     </button>
                                                 </form>
                                             @endif

@@ -11,6 +11,7 @@
         </div>
         <div class="btn-group">
             <a href="{{ route('admin.orders.index') }}" class="btn btn-secondary">{{ __('cms.nav.orders') }}</a>
+            @include('admin.trash._link', ['type' => 'products'])
             <a href="{{ route('admin.products.create') }}" class="btn btn-primary">+ {{ __('cms.products.new_product') }}</a>
         </div>
     </div>
@@ -74,10 +75,10 @@
                                 <td>
                                     <div class="btn-group">
                                         <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-secondary btn-sm">{{ __('cms.common.edit') }}</a>
-                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="{{ __('cms.products.confirm_delete') }}">
+                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="{{ __('cms.trash.confirm_move') }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.common.delete') }}</button>
+                                            <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.trash.move') }}</button>
                                         </form>
                                     </div>
                                 </td>

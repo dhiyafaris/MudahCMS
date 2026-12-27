@@ -134,11 +134,14 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        $product->delete();
+        if (! Product::trashReady()) {
+            return back()->withErrors(['trash' => __('cms.trash.needs_update')]);
+        }
+        $product->moveToTrash();
 
         return redirect()
             ->route('admin.products.index')
-            ->with('success', __('cms.products.deleted'));
+            ->with('success', __('cms.trash.moved', ['days' => Product::TRASH_DAYS]));
     }
 
     /**

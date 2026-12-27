@@ -8,9 +8,12 @@
             <h1 class="page-title">{{ $blogLabel }}</h1>
             <p class="page-subtitle">{{ __('cms.posts.subtitle') }} (<code>/{{ $blogSlug }}</code>)</p>
         </div>
-        <a href="{{ route('admin.posts.create') }}" class="btn btn-primary">
-            + {{ __('cms.posts.new_post') }}
-        </a>
+        <div class="btn-group">
+            @include('admin.trash._link', ['type' => 'posts'])
+            <a href="{{ route('admin.posts.create') }}" class="btn btn-primary">
+                + {{ __('cms.posts.new_post') }}
+            </a>
+        </div>
     </div>
 
     @if(auth()->user()->isSuperAdmin())
@@ -142,11 +145,11 @@
                                             <a href="{{ $post->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
                                                 {{ __('cms.common.view') }}
                                             </a>
-                                            <form method="POST" action="{{ route('admin.posts.destroy', $post) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
+                                            <form method="POST" action="{{ route('admin.posts.destroy', $post) }}" data-confirm="{{ __('cms.trash.confirm_move') }}">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger-outline btn-sm">
-                                                    {{ __('cms.common.delete') }}
+                                                    {{ __('cms.trash.move') }}
                                                 </button>
                                             </form>
                                         </div>

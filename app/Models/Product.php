@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GoesToTrash;
 use App\Models\Concerns\HasEditVersion;
 use App\Support\Cms;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class Product extends Model
 {
-    use HasEditVersion;
+    use GoesToTrash, HasEditVersion;
 
     public const STOCK_IN_STOCK = 'in_stock';
 
@@ -53,6 +54,11 @@ class Product extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    protected function hiddenValues(): array
+    {
+        return ['is_active' => false];
     }
 
     public function scopeActive(Builder $query): Builder

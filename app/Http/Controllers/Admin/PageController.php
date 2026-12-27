@@ -169,17 +169,18 @@ class PageController extends Controller
     public function destroy(Request $request, Page $page): RedirectResponse
     {
         $this->abortIfStructureLocked($request);
-        if ($page->isTheHome()) {
+        if (! Page::trashReady()) {
+            return back()->withErrors(['trash' => __('cms.trash.needs_update')]);
+        }
+        if (! $page->moveToTrash() && $page->isTheHome()) {
             return redirect()
                 ->route('admin.pages.index')
                 ->withErrors(['page' => __('cms.pages.home_cannot_delete')]);
         }
 
-        $page->delete();
-
         return redirect()
             ->route('admin.pages.index')
-            ->with('success', __('cms.pages.deleted'));
+            ->with('success', __('cms.trash.moved', ['days' => Page::TRASH_DAYS]));
     }
 
     /**

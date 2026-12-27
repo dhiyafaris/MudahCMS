@@ -3,6 +3,7 @@
 namespace App\Support\Shop;
 
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,13 +20,13 @@ final class StockKeeper
     public static function take(array $lines): ?Product
     {
         foreach (self::quantities($lines) as $productId => $qty) {
-            $product = Product::query()->find($productId);
+            $product = self::products()->find($productId);
             if (! $product || $product->stock_qty === null) {
                 continue;
             }
 
             // One conditional UPDATE, so two buyers can never both take the last item.
-            $taken = Product::query()
+            $taken = self::products()
                 ->whereKey($productId)
                 ->where('stock_qty', '>=', $qty)
                 ->update(['stock_qty' => DB::raw('stock_qty - '.$qty)]);
@@ -53,10 +54,10 @@ final class StockKeeper
         foreach ($lines as &$line) {
             unset($line['taken']);
             foreach (self::quantities([$line]) as $productId => $qty) {
-                $product = Product::query()->lockForUpdate()->find($productId);
+                $product = self::products()->lockForUpdate()->find($productId);
                 $line['taken'] = $product?->stock_qty === null ? 0 : max(0, min($qty, $product->stock_qty));
                 if ($line['taken'] > 0) {
-                    Product::query()->whereKey($productId)->decrement('stock_qty', $line['taken']);
+                    self::products()->whereKey($productId)->decrement('stock_qty', $line['taken']);
                     self::markSoldOut($productId);
                 }
                 if ($product?->stock_qty !== null && $line['taken'] < $qty) {
@@ -68,9 +69,15 @@ final class StockKeeper
         return $short;
     }
 
+    /** Orders count for a product in the Trash too, so its stock is right if it is put back. */
+    private static function products(): Builder
+    {
+        return Product::withTrash();
+    }
+
     private static function markSoldOut(int $productId): void
     {
-        Product::query()->whereKey($productId)->where('stock_qty', 0)
+        self::products()->whereKey($productId)->where('stock_qty', 0)
             ->update(['stock_status' => Product::STOCK_OUT_OF_STOCK]);
     }
 
@@ -83,14 +90,14 @@ final class StockKeeper
     public static function giveBack(array $lines): void
     {
         foreach (self::quantities($lines) as $productId => $qty) {
-            $soldOut = Product::query()->whereKey($productId)
+            $soldOut = self::products()->whereKey($productId)
                 ->where('stock_status', Product::STOCK_OUT_OF_STOCK)
                 ->where('stock_qty', '<=', 0)
                 ->update(['stock_qty' => DB::raw('stock_qty + '.$qty), 'stock_status' => Product::STOCK_LOW_STOCK]);
             if ($soldOut === 0) {
-                Product::query()->whereKey($productId)->whereNotNull('stock_qty')->increment('stock_qty', $qty);
+                self::products()->whereKey($productId)->whereNotNull('stock_qty')->increment('stock_qty', $qty);
             }
-            Product::query()->whereKey($productId)
+            self::products()->whereKey($productId)
                 ->where('stock_status', Product::STOCK_LOW_STOCK)
                 ->where('stock_qty', '>', Product::lowStockThreshold())
                 ->update(['stock_status' => Product::STOCK_IN_STOCK]);
