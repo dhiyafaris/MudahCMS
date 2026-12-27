@@ -1748,6 +1748,8 @@ return [
         'dashboard_hint' => 'Need step-by-step instructions for Visual Page Builder, Shop, Footer, AI Studio, SMTP, or Backups?',
         'search_placeholder' => 'Search tutorials (e.g. SMTP, footer, shop, backup, menu, AI)...',
         'no_match' => 'No tutorial chapters matched your search keyword.',
+        'wiki_btn' => 'Open the full wiki',
+        'wiki_more' => 'Read more in the wiki',
 
         'ch1_short' => 'Page Builder',
         'ch1_title' => 'Visual Page Builder & Starter Blueprints',
@@ -1821,14 +1823,21 @@ return [
         'ch9_s3' => 'Failed logins automatically trigger **brute-force lockouts** (*5 attempts = 15-minute cooldown*) and are recorded in **System & Backup -> Security Audit Log**.',
         'ch9_s4' => 'Forgot your password? Use **Forgot password?** on the sign-in page (*needs site email*). Lost a 2FA phone? A **Super Admin** can click **Reset 2FA** under **Users -> Edit**. In *cPanel Terminal*: `php artisan cms:reset-password user@email.com`, `cms:reset-2fa user@email.com`, or `cms:reset-admin-path`.',
 
-        'ch10_short' => 'Backup & cPanel',
-        'ch10_title' => 'SQLite Backup, Restore & Safe cPanel Upgrades',
-        'ch10_intro' => 'Because Mudah CMS stores your entire database in *one SQLite file*, backing up, restoring, and upgrading on cPanel takes seconds.',
-        'ch10_s1' => 'Go to **System & Backup** and tick **Make a backup automatically every day** (*no cron needed; the last 7 are kept on the server*), click **Save backup now** before big changes, and use **Download SQLite Backup** now and then to keep a copy on your computer. **Copies Outside Your Hosting** sends a locked copy to your *Telegram* or *Dropbox* every day; Dropbox keeps your photos too.',
-        'ch10_s2' => 'To restore, open **Restore a Backup** in **System & Backup**, pick a saved backup or upload a `.sqlite` file, and enter your password. A `.locked` file from *Telegram* or *Dropbox* also needs its **recovery code**. *A safety copy of the current data is saved first*, and everyone signs in again.',
-        'ch10_s3' => "**To get your site back from Dropbox:**\n1. *New hosting?* Install Mudah CMS first, then click **Connect Dropbox** in **Copies Outside Your Hosting**.\n2. Click **Restore from Dropbox**. The newest copy is already chosen.\n3. Enter your **recovery code** and password, then click **Restore this site**.\n4. Wait until you're signed out, then sign in again.",
-        'ch10_s4' => 'To update Mudah CMS *without losing data*, open **Software updates** in **System & Backup**, download a full backup and click the update button. If your host doesn\'t allow that, extract the **Upgrade ZIP** (`mudah-cms-X.Y.Z-upgrade.zip`) into your site folder and click **Run Database Updates**.',
-        'ch10_s5' => '*Accidentally overwrote a page, post, or theme file?* Open **Version History** to restore any of the last **20 automatic snapshots** in 1 click.',
+        'ch10_short' => 'Backups & Restore',
+        'ch10_title' => 'SQLite Backups, Copies Outside Your Hosting & Restore',
+        'ch10_intro' => 'Your pages, posts, orders and settings are in *one SQLite file*, so a backup takes seconds. Photos are separate files: **Dropbox copies** and a **full backup** include them.',
+        'ch10_s1' => 'In **System & Backup**, tick **Make a backup automatically every day** (*no cron needed; the last 7 are kept on the server*). Click **Save backup now** before big changes, and use **Download SQLite Backup** now and then to keep a copy on your computer.',
+        'ch10_s2' => "**To send a locked copy to Dropbox every day:**\n1. In **Copies Outside Your Hosting**, click **Connect Dropbox**, then **Open Dropbox**. Sign in and click **Allow**.\n2. Copy the code Dropbox shows, paste it back here and click **Connect Dropbox**.\n3. Enter your password and click **Send copies to Dropbox**.\n4. Save the **recovery code** outside the website, tick the box and click **Turn on and send the first copy**.\n*Telegram works the same way once your bot is connected, but it doesn't include photos.*",
+        'ch10_s3' => 'To restore, open **Restore a Backup** in **System & Backup**, pick a saved backup or upload a `.sqlite` file, and enter your password. A `.locked` file from *Telegram* or *Dropbox* also needs its **recovery code**. *A safety copy of the current data is saved first*, and everyone signs in again.',
+        'ch10_s4' => "**To get your site back from Dropbox:**\n1. *New hosting?* Install Mudah CMS first, then click **Connect Dropbox** in **Copies Outside Your Hosting**.\n2. Click **Restore from Dropbox**. The newest copy is already chosen.\n3. Enter your **recovery code** and password, then click **Restore this site**.\n4. Wait until you're signed out, then sign in again.",
+
+        'ch11_short' => 'Updates & Undo',
+        'ch11_title' => 'Updating Mudah CMS & Undoing Mistakes',
+        'ch11_intro' => 'Updates fix bugs and security problems. Your content, photos, settings, and your own themes and add-ons are kept.',
+        'ch11_s1' => 'To update, open **Software updates** in **System & Backup**. Click **Download full backup** and save the file on your computer. Then tick the box, enter your password and click the update button. *Keep the page open until it finishes.*',
+        'ch11_s2' => '*If your host doesn\'t allow one-click updates,* extract the **Upgrade ZIP** (`mudah-cms-X.Y.Z-upgrade.zip`) into your site folder and click **Run Database Updates**.',
+        'ch11_s3' => '*Something wrong after an update?* Use **Undo last update** in the same place. Anything added or changed since the update is lost, including new orders.',
+        'ch11_s4' => '*Accidentally overwrote a page, post, or theme file?* Open **Version History** to restore any of the last **20 automatic snapshots** in 1 click.',
     ],
 
     'offsite' => [

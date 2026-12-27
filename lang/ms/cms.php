@@ -1748,6 +1748,8 @@ return [
         'dashboard_hint' => 'Perlukan tutorial lengkap cara guna Visual Page Builder, Kedai, Footer, Studio AI, SMTP, atau Backup?',
         'search_placeholder' => 'Cari tutorial (cth: SMTP, footer, kedai, backup, menu, AI)...',
         'no_match' => 'Tiada bab panduan yang sepadan dengan kata kunci carian anda.',
+        'wiki_btn' => 'Buka wiki penuh',
+        'wiki_more' => 'Baca lagi di wiki',
 
         'ch1_short' => 'Page Builder',
         'ch1_title' => 'Visual Page Builder & Starter Blueprints',
@@ -1821,14 +1823,21 @@ return [
         'ch9_s3' => 'Cubaan log masuk gagal akan mencetuskan **sekatan automatik** (*5 cubaan = kunci 15 minit*) dan direkodkan dalam **Sistem & Sandaran -> Log Audit Keselamatan**.',
         'ch9_s4' => 'Lupa kata laluan? Guna **Lupa kata laluan?** di halaman log masuk (*perlukan e-mel laman*). Hilang telefon 2FA? **Super Admin** boleh klik **Tetap Semula 2FA** di **Pengguna -> Sunting**. Di *Terminal cPanel*: `php artisan cms:reset-password emel@anda.com`, `cms:reset-2fa emel@anda.com`, atau `cms:reset-admin-path`.',
 
-        'ch10_short' => 'Sandaran & cPanel',
-        'ch10_title' => 'Sandaran SQLite, Pulih Semula & Naik Taraf cPanel',
-        'ch10_intro' => 'Kerana Mudah CMS menyimpan seluruh pangkalan data dalam *satu fail SQLite*, proses sandaran, pemulihan, dan naik taraf di cPanel sangat pantas.',
-        'ch10_s1' => 'Pergi ke **Sistem & Sandaran** dan tandakan **Buat sandaran secara automatik setiap hari** (*tanpa cron; 7 terakhir disimpan di pelayan*), klik **Simpan sandaran sekarang** sebelum perubahan besar, dan guna **Muat Turun Sandaran SQLite** sekali-sekala untuk menyimpan salinan di komputer anda. **Salinan di Luar Hosting** menghantar salinan berkunci ke *Telegram* atau *Dropbox* anda setiap hari; Dropbox juga menyimpan gambar anda.',
-        'ch10_s2' => 'Untuk memulihkan, buka **Pulihkan Sandaran** di **Sistem & Sandaran**, pilih sandaran tersimpan atau muat naik fail `.sqlite`, dan masukkan kata laluan anda. Fail `.locked` daripada *Telegram* atau *Dropbox* juga memerlukan **kod pemulihan**. *Salinan keselamatan data semasa disimpan dahulu*, dan semua pengguna log masuk semula.',
-        'ch10_s3' => "**Untuk mendapatkan semula laman daripada Dropbox:**\n1. *Hosting baharu?* Pasang Mudah CMS dahulu, kemudian klik **Sambungkan Dropbox** di **Salinan di Luar Hosting**.\n2. Klik **Pulihkan daripada Dropbox**. Salinan terbaharu sudah dipilih.\n3. Masukkan **kod pemulihan** dan kata laluan anda, kemudian klik **Pulihkan laman ini**.\n4. Tunggu sehingga anda dilog keluar, kemudian log masuk semula.",
-        'ch10_s4' => 'Untuk mengemas kini Mudah CMS *tanpa kehilangan data*, buka **Kemas kini perisian** di **Sistem & Sandaran**, muat turun sandaran penuh dan klik butang kemas kini. Jika hos anda tidak membenarkannya, ekstrak **ZIP Naik Taraf** (`mudah-cms-X.Y.Z-upgrade.zip`) ke folder laman dan klik **Jalankan Kemas Kini Pangkalan Data**.',
-        'ch10_s5' => '*Tersilap ubah halaman, artikel, atau fail tema?* Buka **Sejarah Versi** untuk pulihkan mana-mana daripada **20 salinan automatik terakhir** dengan 1 klik.',
+        'ch10_short' => 'Sandaran & Pemulihan',
+        'ch10_title' => 'Sandaran SQLite, Salinan di Luar Hosting & Pemulihan',
+        'ch10_intro' => 'Halaman, artikel, pesanan dan tetapan anda berada dalam *satu fail SQLite*, jadi sandaran siap dalam beberapa saat. Gambar ialah fail berasingan: **salinan Dropbox** dan **sandaran penuh** mengandunginya.',
+        'ch10_s1' => 'Dalam **Sistem & Sandaran**, tandakan **Buat sandaran secara automatik setiap hari** (*tanpa cron; 7 terakhir disimpan di pelayan*). Klik **Simpan sandaran sekarang** sebelum perubahan besar, dan guna **Muat Turun Sandaran SQLite** sekali-sekala untuk menyimpan salinan di komputer anda.',
+        'ch10_s2' => "**Untuk menghantar salinan berkunci ke Dropbox setiap hari:**\n1. Di **Salinan di Luar Hosting**, klik **Sambungkan Dropbox**, kemudian **Buka Dropbox**. Log masuk dan klik **Allow**.\n2. Salin kod yang dipaparkan Dropbox, tampal di sini dan klik **Sambungkan Dropbox**.\n3. Masukkan kata laluan anda dan klik **Hantar salinan ke Dropbox**.\n4. Simpan **kod pemulihan** di luar laman web, tandakan kotak dan klik **Hidupkan dan hantar salinan pertama**.\n*Caranya sama untuk Telegram selepas bot anda disambungkan, tetapi gambar tidak disertakan.*",
+        'ch10_s3' => 'Untuk memulihkan, buka **Pulihkan Sandaran** di **Sistem & Sandaran**, pilih sandaran tersimpan atau muat naik fail `.sqlite`, dan masukkan kata laluan anda. Fail `.locked` daripada *Telegram* atau *Dropbox* juga memerlukan **kod pemulihan**. *Salinan keselamatan data semasa disimpan dahulu*, dan semua pengguna log masuk semula.',
+        'ch10_s4' => "**Untuk mendapatkan semula laman daripada Dropbox:**\n1. *Hosting baharu?* Pasang Mudah CMS dahulu, kemudian klik **Sambungkan Dropbox** di **Salinan di Luar Hosting**.\n2. Klik **Pulihkan daripada Dropbox**. Salinan terbaharu sudah dipilih.\n3. Masukkan **kod pemulihan** dan kata laluan anda, kemudian klik **Pulihkan laman ini**.\n4. Tunggu sehingga anda dilog keluar, kemudian log masuk semula.",
+
+        'ch11_short' => 'Kemas Kini & Undur',
+        'ch11_title' => 'Mengemas Kini Mudah CMS & Membetulkan Kesilapan',
+        'ch11_intro' => 'Kemas kini membaiki pepijat dan masalah keselamatan. Kandungan, gambar, tetapan, serta tema dan add-on anda sendiri dikekalkan.',
+        'ch11_s1' => 'Untuk mengemas kini, buka **Kemas kini perisian** di **Sistem & Sandaran**. Klik **Muat turun sandaran penuh** dan simpan fail itu di komputer anda. Kemudian tandakan kotak, masukkan kata laluan dan klik butang kemas kini. *Biarkan halaman terbuka sehingga selesai.*',
+        'ch11_s2' => '*Jika hos anda tidak membenarkan kemas kini satu klik,* ekstrak **ZIP Naik Taraf** (`mudah-cms-X.Y.Z-upgrade.zip`) ke folder laman dan klik **Jalankan Kemas Kini Pangkalan Data**.',
+        'ch11_s3' => '*Ada yang tidak kena selepas kemas kini?* Guna **Batalkan kemas kini terakhir** di tempat yang sama. Apa sahaja yang ditambah atau diubah selepas kemas kini akan hilang, termasuk pesanan baharu.',
+        'ch11_s4' => '*Tersilap ubah halaman, artikel, atau fail tema?* Buka **Sejarah Versi** untuk pulihkan mana-mana daripada **20 salinan automatik terakhir** dengan 1 klik.',
     ],
 
     'offsite' => [

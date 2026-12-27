@@ -1338,6 +1338,47 @@ code {
 }
 
 /* Built-in CMS Guide Styling */
+/* Guide chapters open and close with a click */
+.guide-chapter {
+    margin: 0;
+    scroll-margin-top: 80px;
+}
+
+@media (max-width: 768px) {
+    .guide-chapter {
+        scroll-margin-top: 180px; /* the top bar is taller on phones */
+    }
+}
+
+.guide-chapter > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.guide-chapter > summary .card-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.guide-chapter > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border: solid var(--text-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.guide-chapter[open] > summary::after {
+    transform: rotate(-135deg);
+}
+
+.guide-chapter-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+}
+
 .guide-intro {
     margin: 0 0 16px;
     padding: 12px 14px;

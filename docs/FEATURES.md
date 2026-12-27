@@ -24,7 +24,7 @@ Jump to language / Pilih bahasa:
 | **Admin Hardening & 2FA** | Requires multiple external security plugins | **Built-in 2FA** (local-SVG QR TOTP + Email/Telegram 6-Digit OTP + 8 Recovery Codes), **5-Attempt Brute-Force Lockout + Alerts**, **Custom Admin Login URL**, **Security Audit Log**, **HTTP Security Headers**, and **Log Out All Other Devices** |
 | **Crash Protection** | Fatal PHP error = White Screen of Death | Fault-isolated add-ons; broken custom themes auto-fallback to `starter`; stale `bootstrap/cache` manifests auto-heal after cPanel upgrades |
 | **Database & Hosting** | MySQL setup + SSH/external tools | **Single-file SQLite** (`database.sqlite`) + **Single-folder cPanel `public_html`** deployment via ZIP (zero `npm`, zero terminal) |
-| **Notifications & Guide** | External SMTP plugins & external manuals | **Built-in Email (cPanel Auto Mail or Custom SMTP) & Telegram Bot Alerts** + **Built-in 10-Chapter Bilingual CMS User Guide (`/admin/guide`)** |
+| **Notifications & Guide** | External SMTP plugins & external manuals | **Built-in Email (cPanel Auto Mail or Custom SMTP) & Telegram Bot Alerts** + **Built-in 11-Chapter Bilingual CMS User Guide (`/admin/guide`)** |
 | **Recovery & Analytics** | External backup plugins + cookie banners | **Auto Version History** (20 snapshots, 1-Click Rollback) + **One-Click SQLite Backup, Daily Auto-Backup (no cron) & Safe Restore** + **Cookie-Free Privacy Analytics** + **Zero-Emoji Minimal SVG UI** |
 
 ### Visual Page Builder, Modules & Content Tools
@@ -82,7 +82,7 @@ Jump to language / Pilih bahasa:
 | **Keselamatan Admin & 2FA** | Perlu pasang pelbagai plugin keselamatan luar | **2FA Terbina** (TOTP QR SVG tempatan + OTP 6-Digit Emel/Telegram + 8 Kod Pemulihan), **Sekatan Brute-Force 5 Cubaan + Amaran**, **URL Admin Tersuai**, **Log Audit Keselamatan**, **HTTP Security Headers**, dan **Log Keluar Peranti Lain** |
 | **Perlindungan Kerosakan** | Ralat PHP = Skrin Putih | Add-on terasing (*fault-isolated*); tema rosak automatik kembali ke `starter`; cache `bootstrap/cache` lapuk dibaiki automatik selepas naik taraf cPanel |
 | **Pangkalan Data & Hosting** | Perlu setup MySQL + SSH / alat luar | **SQLite Satu Fail** (`database.sqlite`) + pemasangan **satu folder `public_html` cPanel** melalui ZIP (sifar `npm`, sifar terminal) |
-| **Notifikasi & Panduan** | Plugin SMTP luar & manual luar | **Notifikasi Emel (cPanel Auto Mail / SMTP Tersuai) & Bot Telegram Terbina** + **Panduan Pengguna CMS 10-Bab Dwibahasa Terbina (`/admin/guide`)** |
+| **Notifikasi & Panduan** | Plugin SMTP luar & manual luar | **Notifikasi Emel (cPanel Auto Mail / SMTP Tersuai) & Bot Telegram Terbina** + **Panduan Pengguna CMS 11-Bab Dwibahasa Terbina (`/admin/guide`)** |
 | **Pemulihan & Analitik** | Plugin sandaran luar + banner cookie | **Sejarah Versi Automatik** (20 salinan, Pulih 1-Klik) + **Sandaran SQLite 1-Klik, Sandaran Automatik Harian (tanpa cron) & Pemulihan Selamat** + **Analitik Privasi Tanpa Cookie** + **UI Ikon SVG Sifar Emoji** |
 
 ### Pembina Halaman Visual, Modul & Peranan Dual Login

@@ -217,7 +217,7 @@ class PhaseOneUxEnhancementsTest extends TestCase
         $superAdmin = $this->makeUser(User::ROLE_SUPER_ADMIN);
         $editor = $this->makeUser(User::ROLE_EDITOR);
 
-        // Super Admin sees all 10 chapters including SMTP & Backup, with formatted bold/italic/code and zero raw translation keys
+        // Super Admin sees all 11 chapters including SMTP & Backup, with formatted bold/italic/code and zero raw translation keys
         $this->actingAs($superAdmin)
             ->get(route('admin.guide.index'))
             ->assertOk()
@@ -226,7 +226,8 @@ class PhaseOneUxEnhancementsTest extends TestCase
             ->assertSee('guide-ch-7')
             ->assertSee('AI Studio (Zero-PHP Themes &amp; Zero-JS Add-ons)', false)
             ->assertSee('guide-ch-8')
-            ->assertSee('guide-ch-10')
+            ->assertSee('guide-ch-11')
+            ->assertSee('https://github.com/dhiyafaris/MudahCMS/wiki/Backups-and-Restore')
             ->assertSee('Notifications (Email &amp; Telegram Bot)', false)
             ->assertSee('<strong>Visual Page Builder</strong>', false)
             ->assertSee('<em>', false)
@@ -243,6 +244,7 @@ class PhaseOneUxEnhancementsTest extends TestCase
             ->assertSee('guide-ch-6')
             ->assertDontSee('guide-ch-7')
             ->assertDontSee('guide-ch-10')
+            ->assertDontSee('/wiki')
             ->assertSee('Mudah CMS');
 
         // Super Admin can configure custom White-Label Client Panel Brand Name
