@@ -177,7 +177,7 @@
                 'Manage Gallery Photos' => __('cms.builder.ui_manage_gallery_photos'),
                 'Manage Bio Links' => __('cms.builder.ui_manage_bio_links'),
                 'Manage Shop Products' => __('cms.builder.ui_manage_shop_products'),
-                'Manage Blog & News' => __('cms.builder.ui_manage_blog_news'),
+                'Manage News' => __('cms.builder.ui_manage_blog_news'),
                 'Edit' => __('cms.builder.ui_edit'),
                 'Preview' => __('cms.builder.ui_preview'),
                 'You have unsaved changes. Switch page anyway?' => __('cms.builder.ui_you_have_unsaved_changes_switch_page_anyway'),

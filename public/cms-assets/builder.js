@@ -1148,7 +1148,7 @@
                 if (routes.posts) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Blog & News')) + ' &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage News')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });

@@ -369,7 +369,7 @@ class SectionCatalog
             ],
             'latest_news' => [
                 'label' => 'Latest News',
-                'desc' => 'Your newest Blog & News posts',
+                'desc' => 'Your newest articles',
                 'category' => 'business',
                 'defaults' => [
                     'eyebrow' => 'UPDATES',
