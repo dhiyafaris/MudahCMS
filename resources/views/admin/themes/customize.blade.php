@@ -19,8 +19,10 @@
         </div>
     </div>
 
+    @include('admin.partials.jump-nav')
+
     @if(!empty($theme['presets']))
-        <div class="card">
+        <div class="card" id="presets" data-jump="{{ __('cms.jump.presets') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.studio.presets_title') }}</h2>
             </div>
@@ -56,7 +58,7 @@
         <input type="hidden" name="typo_layout_present" value="1">
 
         @if(!empty($theme['tokens_schema']))
-            <div class="card">
+            <div class="card" id="theme-colors" data-jump="{{ __('cms.jump.colors') }}">
                 <div class="card-header">
                     <h2 class="card-title">{{ $theme['name'] ?? __('cms.studio.active_badge') }} (<code>themes/{{ $theme['slug'] ?? 'starter' }}</code>)</h2>
                     <span class="badge badge-success">{{ __('cms.studio.safe_badge') }}</span>
@@ -117,7 +119,7 @@
             $fixedLayout = (array) ($theme['manifest']['fixed_layout'] ?? []);
         @endphp
 
-        <div class="card">
+        <div class="card" id="typography" data-jump="{{ __('cms.jump.fonts') }}">
             <div class="card-header">
                 <h2 class="card-title">{!! cms_icon('type', 16) !!} {{ __('cms.design.typography_title') }}</h2>
                 <span class="badge badge-neutral">Google Fonts</span>
@@ -177,7 +179,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="page-layout" data-jump="{{ __('cms.jump.layout') }}">
             <div class="card-header">
                 <h2 class="card-title">{!! cms_icon('layout', 16) !!} {{ __('cms.design.layout_title') }}</h2>
             </div>
@@ -269,7 +271,7 @@
             }
         @endphp
 
-        <div class="card" id="footer-customizer">
+        <div class="card" id="footer-customizer" data-jump="{{ __('cms.jump.footer') }}">
             <div class="card-header">
                 <h2 class="card-title">{!! cms_icon('layout', 16) !!} {{ __('cms.footer.title') }}</h2>
                 <span class="badge badge-neutral">{{ __('cms.footer.badge') }}</span>
@@ -482,7 +484,7 @@
     </script>
 
     @if($revisions->isNotEmpty())
-        <div class="card">
+        <div class="card" id="design-history" data-jump="{{ __('cms.jump.history') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.nav.revisions') }}</h2>
             </div>

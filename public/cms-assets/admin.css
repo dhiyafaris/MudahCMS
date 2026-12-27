@@ -512,6 +512,49 @@ details.card:not([open]) > summary.card-header {
 }
 
 /* Forms */
+/* Buttons to the sections of a long page (admin.js, [data-jump-nav]). They stay under the top bar. */
+.jump-nav {
+    position: sticky;
+    top: var(--jump-top, 66px);
+    z-index: 31;
+    display: flex;
+    gap: 6px;
+    margin: 0 -28px 18px;
+    padding: 8px 28px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border-soft);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.jump-nav[hidden] {
+    display: none;
+}
+
+.jump-nav a {
+    flex-shrink: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.jump-nav a:focus-visible {
+    outline-offset: -2px;
+}
+
+.jump-nav a[aria-current] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
 .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1272,6 +1315,11 @@ code {
         padding: 18px 14px 40px;
     }
 
+    .jump-nav {
+        margin: 0 -14px 14px;
+        padding: 8px 14px;
+    }
+
     .admin-topbar {
         padding: 10px 14px;
         flex-wrap: wrap;
@@ -1311,6 +1359,27 @@ code {
 
     .topbar-actions {
         width: 100%;
+    }
+
+    /* With jump buttons on the page, only the menu row stays at the top: both bars whole would
+       fill a third of a phone screen. */
+    body:has(.jump-nav:not([hidden])) .admin-topbar {
+        display: contents;
+    }
+
+    body:has(.jump-nav:not([hidden])) .topbar-left {
+        position: sticky;
+        top: 0;
+        z-index: 32;
+        padding: 10px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    body:has(.jump-nav:not([hidden])) .topbar-actions {
+        padding: 10px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border-soft);
     }
 
     .topbar-actions .btn {

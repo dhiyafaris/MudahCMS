@@ -5,6 +5,7 @@
  * - Reusable Media Library Picker & Upload Modal
  * - Copy URL helper
  * - Unsaved changes bar and leave-page warning (form[data-save-bar])
+ * - Jump buttons on long pages ([data-jump-nav], [data-jump])
  */
 (function () {
     'use strict';
@@ -813,5 +814,85 @@
             }
             location.replace(location.href.split('#')[0]);
         });
+    }
+
+    // 7. Jump buttons on long pages: one for each section ([id][data-jump]) that is on show.
+    const jumpNav = document.querySelector('[data-jump-nav]');
+    if (jumpNav) {
+        const topbar = document.querySelector('.admin-topbar');
+        const menuRow = topbar.querySelector('.topbar-left');
+        const jumps = Array.from(document.querySelectorAll('[id][data-jump]')).map((section) => {
+            const link = document.createElement('a');
+            link.href = '#' + section.id;
+            link.textContent = section.dataset.jump;
+            jumpNav.append(link);
+            return { section, link };
+        });
+        let line = 0; // where a section starts, just under the two bars
+        let picked = null; // the button just clicked, until the page is scrolled again
+        let pickedAt = 0;
+        let current = null;
+
+        const mark = () => {
+            if (picked && Math.abs(window.scrollY - pickedAt) > 2) picked = null;
+            const shown = jumps.filter((jump) => !jump.link.hidden);
+            let next = picked || shown[0];
+            let nextTop = -Infinity;
+            if (!picked) {
+                shown.forEach((jump) => {
+                    const top = jump.section.getBoundingClientRect().top;
+                    // Of two sections side by side, the first one counts.
+                    if (top <= line + 4 && top > nextTop + 2) { next = jump; nextTop = top; }
+                });
+                // The last section can be too short to ever reach the top.
+                if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) next = shown[shown.length - 1];
+            }
+            if (!next || next === current) return;
+            if (current) current.link.removeAttribute('aria-current');
+            next.link.setAttribute('aria-current', 'true');
+            current = next;
+            // Keep the marked button in view in the swipe row, without moving the page.
+            jumpNav.scrollLeft = next.link.offsetLeft - (jumpNav.clientWidth - next.link.offsetWidth) / 2;
+        };
+
+        const measure = () => {
+            jumps.forEach(({ section, link }) => { link.hidden = section.getClientRects().length === 0; });
+            jumpNav.hidden = jumps.filter(({ link }) => !link.hidden).length < 3;
+            // On phones only the menu row stays at the top (admin.css).
+            const top = getComputedStyle(topbar).display === 'contents' ? menuRow.offsetHeight : topbar.offsetHeight;
+            jumpNav.style.setProperty('--jump-top', top + 'px');
+            line = top + jumpNav.offsetHeight + 12;
+            document.documentElement.style.scrollPaddingTop = line + 'px';
+            mark();
+        };
+
+        const jumpTo = (jump) => {
+            if (jump.section.tagName === 'DETAILS') jump.section.open = true;
+            jump.section.scrollIntoView();
+            picked = jump;
+            pickedAt = window.scrollY;
+            mark();
+        };
+
+        jumpNav.addEventListener('click', (e) => {
+            const jump = jumps.find(({ link }) => link === e.target);
+            if (!jump || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            // Replaced, not added: Back leaves the page instead of going through every jump.
+            history.replaceState(history.state, '', jump.link.hash);
+            jumpTo(jump);
+            jump.section.tabIndex = -1;
+            jump.section.focus({ preventScroll: true });
+        });
+
+        // Sections come and go (AI Studio's tabs) and bars change height with the screen.
+        const sizes = new ResizeObserver(measure);
+        [topbar, menuRow, document.querySelector('.admin-content')].forEach((el) => sizes.observe(el));
+        window.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+        measure();
+        // The browser went to a linked section before these buttons were there: go again.
+        const visit = performance.getEntriesByType('navigation')[0];
+        const linked = jumps.find(({ link }) => link.hash === location.hash);
+        if (linked && visit && visit.type === 'navigate') jumpTo(linked);
     }
 })();

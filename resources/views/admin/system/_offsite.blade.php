@@ -1,4 +1,4 @@
-<div class="card" id="offsite">
+<div class="card" id="offsite" data-jump="{{ __('cms.jump.offsite') }}">
     <div class="card-header">
         <h2 class="card-title">{!! cms_icon('shield', 16) !!} {{ __('cms.offsite.title') }}</h2>
     </div>
