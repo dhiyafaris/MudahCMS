@@ -850,12 +850,56 @@ details.card:not([open]) > summary.card-header {
 }
 
 .media-item-thumb {
+    position: relative;
     height: 160px;
     background: #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+
+.media-item-tick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 10px;
+    cursor: pointer;
+}
+
+.media-item-tick input {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.media-item-card:has(.media-item-tick input:checked) {
+    outline: 3px solid var(--primary);
+}
+
+.media-select-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 18px 0;
+    padding: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+}
+
+.media-select-bar .btn:disabled {
+    opacity: .5;
+    cursor: default;
 }
 
 .media-item-thumb img {

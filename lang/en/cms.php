@@ -260,8 +260,14 @@ return [
     ],
 
     'media' => [
-        'in_use' => '":name" is still shown in these places. Deleting it leaves a broken picture there:',
+        'in_use' => 'Nothing was deleted yet. These photos are still in use, and deleting them leaves broken pictures there:',
         'delete_anyway' => 'Delete anyway',
+        'delete_all_anyway' => 'Delete all :count anyway',
+        'delete_unused' => 'Delete only the ones not in use (:count)',
+        'select_one' => 'Select :name',
+        'select_page' => 'Select all on this page',
+        'delete_selected' => 'Delete selected (:count)',
+        'confirm_selected' => 'Delete the selected photos (:count)? This can’t be undone.',
         'used_page' => 'Page: :name',
         'used_post' => 'Article: :name',
         'used_product' => 'Product: :name',
@@ -284,7 +290,7 @@ return [
         'upload_btn' => 'Upload Now',
         'uploaded' => ':count image(s) uploaded successfully.',
         'alt_updated' => 'Image description updated.',
-        'deleted' => 'Image deleted from library.',
+        'deleted' => '{0} Those photos were already deleted.|{1} Image deleted from library.|[2,*] :count images deleted from library.',
         'alt_label' => 'Alt Text / Description',
         'alt_missing' => 'Alt text missing',
         'modal_title' => 'Select or Upload an Image',
@@ -1748,7 +1754,7 @@ return [
         'ch1_intro' => 'Build any website — *Business, Landing Page, Link-in-Bio, Gallery, Shop, or Blog* — visually in one place without writing code.',
         'ch1_s1' => 'Open **Visual Page Builder** from the top button or sidebar to edit your **Homepage**, or switch to *any other page* using the top page selector.',
         'ch1_s2' => 'Pick a **1-click Starter Blueprint** (*Business, Landing Page, Link-in-Bio, Gallery, or Shop*) to load a complete ready-made layout instantly.',
-        'ch1_s3' => 'Click any section on the left to edit text, buttons, links (using the **Page/Section Link Picker**), or upload photos via the **Media Library** (give each photo **Alt text** there so screen readers and Google can describe it).',
+        'ch1_s3' => 'Click any section on the left to edit text, buttons, links (using the **Page/Section Link Picker**), or upload photos via the **Media Library** (give each photo **Alt text** there so screen readers and Google can describe it). To delete several photos at once, tick them there and click **Delete selected**.',
         'ch1_s4' => 'Toggle **Hide Header** or **Hide Footer** per page (*ideal for Link-in-Bio or promo pages*), then tick **Live** and click **Save** so visitors can see the page.',
 
         'ch2_short' => 'Pages & Menu',

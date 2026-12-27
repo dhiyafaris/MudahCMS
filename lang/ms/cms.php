@@ -260,8 +260,14 @@ return [
     ],
 
     'media' => [
-        'in_use' => '":name" masih dipaparkan di tempat-tempat ini. Memadamnya meninggalkan gambar rosak di situ:',
+        'in_use' => 'Belum ada yang dipadam. Gambar ini masih digunakan, dan memadamnya meninggalkan gambar rosak di situ:',
         'delete_anyway' => 'Padam juga',
+        'delete_all_anyway' => 'Padam kesemua :count juga',
+        'delete_unused' => 'Padam yang tidak digunakan sahaja (:count)',
+        'select_one' => 'Pilih :name',
+        'select_page' => 'Pilih semua di halaman ini',
+        'delete_selected' => 'Padam yang dipilih (:count)',
+        'confirm_selected' => 'Padam gambar yang dipilih (:count)? Tindakan ini tidak boleh dibatalkan.',
         'used_page' => 'Halaman: :name',
         'used_post' => 'Artikel: :name',
         'used_product' => 'Produk: :name',
@@ -284,7 +290,7 @@ return [
         'upload_btn' => 'Muat Naik Sekarang',
         'uploaded' => ':count gambar berjaya dimuat naik.',
         'alt_updated' => 'Penerangan gambar dikemas kini.',
-        'deleted' => 'Gambar dipadam daripada pustaka.',
+        'deleted' => '{0} Gambar itu sudah dipadam sebelum ini.|{1} Gambar dipadam daripada pustaka.|[2,*] :count gambar dipadam daripada pustaka.',
         'alt_label' => 'Teks Alt / Penerangan',
         'alt_missing' => 'Teks alt tiada',
         'modal_title' => 'Pilih atau Muat Naik Gambar',
@@ -1748,7 +1754,7 @@ return [
         'ch1_intro' => 'Bina apa sahaja jenis laman web — *Bisnes, Landing Page, Link-in-Bio, Galeri, Kedai, atau Blog* — secara visual di satu tempat tanpa menulis kod.',
         'ch1_s1' => 'Buka **Visual Page Builder** daripada butang atas atau sidebar untuk sunting **Laman Utama**, atau tukar ke *mana-mana halaman lain* melalui pemilih halaman di bahagian atas.',
         'ch1_s2' => 'Pilih **Starter Blueprint 1-klik** (*Bisnes, Landing Page, Link-in-Bio, Galeri, atau Kedai*) untuk memuatkan susun atur lengkap serta-merta.',
-        'ch1_s3' => 'Klik mana-mana seksyen di sebelah kiri untuk ubah teks, butang, pautan (guna **Pemilih Pautan Halaman/Seksyen**), atau muat naik gambar melalui **Pustaka Media** (beri setiap gambar **Teks alt** di situ supaya pembaca skrin dan Google boleh menerangkannya).',
+        'ch1_s3' => 'Klik mana-mana seksyen di sebelah kiri untuk ubah teks, butang, pautan (guna **Pemilih Pautan Halaman/Seksyen**), atau muat naik gambar melalui **Pustaka Media** (beri setiap gambar **Teks alt** di situ supaya pembaca skrin dan Google boleh menerangkannya). Untuk memadam beberapa gambar sekali gus, tandakan gambar itu di situ dan klik **Padam yang dipilih**.',
         'ch1_s4' => 'Aktifkan suis **Sembunyi Header** atau **Sembunyi Footer** bagi setiap halaman (*sesuai untuk Link-in-Bio atau halaman promosi*), kemudian tandakan **Aktif** dan klik **Simpan** supaya pelawat boleh melihat halaman itu.',
 
         'ch2_short' => 'Halaman & Menu',

@@ -166,6 +166,7 @@ Route::prefix($adminPrefix)
         Route::get('media', [MediaController::class, 'index'])->name('media.index');
         Route::post('media', [MediaController::class, 'store'])->name('media.store');
         Route::patch('media/{medium}', [MediaController::class, 'update'])->name('media.update');
+        Route::delete('media', [MediaController::class, 'destroySelected'])->name('media.destroy-selected');
         Route::delete('media/{medium}', [MediaController::class, 'destroy'])->name('media.destroy');
         Route::get('media-json', [MediaController::class, 'listJson'])->name('media.json');
         Route::post('media-upload-json', [MediaController::class, 'uploadJson'])->name('media.upload-json');
