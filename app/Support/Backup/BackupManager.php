@@ -335,6 +335,10 @@ final class BackupManager
                 DB::table('sessions')->delete();
             }
             DB::table('users')->update(['remember_token' => null]);
+            // Nor may "busy" marks: a copy sent to Dropbox was made while its own sending was going on.
+            if (DB::getSchemaBuilder()->hasTable('cache_locks')) {
+                DB::table('cache_locks')->delete();
+            }
             Cms::flushMemoryCache();
             Cache::flush();
         } catch (Throwable $e) {

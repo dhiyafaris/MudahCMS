@@ -290,6 +290,19 @@ class DropboxBackupTest extends TestCase
         $this->assertSame(['new.gif'], $this->stored('Photos'));
     }
 
+    public function test_a_copy_can_be_sent_right_after_a_restore(): void
+    {
+        config(['cache.default' => 'database']);
+        $code = $this->turnOn();
+        // The copy is made while the site is marked as busy sending it, so the mark is in the copy.
+        OffsiteBackup::all()['dropbox']->sendNow();
+        $form = ['site' => DropboxPlace::folder(), 'saved_backup' => $this->stored('Backups')[0], 'recovery_code' => $code, 'current_password' => 'password'];
+        $this->actingAs($this->admin)->postJson(route('admin.system.dropbox.fetch'), $form)->assertOk();
+        $this->post(route('admin.system.backups.restore'), $form)->assertRedirect(route('login'));
+        Cms::flushMemoryCache();
+        $this->actingAs($this->admin->fresh())->post(route('admin.system.offsite.send', 'dropbox'))->assertSessionHasNoErrors()->assertSessionHas('success');
+    }
+
     public function test_the_restore_page_starts_with_this_sites_newest_copy(): void
     {
         $this->turnOn();
