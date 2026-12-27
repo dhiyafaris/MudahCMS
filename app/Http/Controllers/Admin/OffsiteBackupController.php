@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
+use App\Support\Backup\DropboxPlace;
 use App\Support\Backup\OffsiteBackup;
+use App\Support\Backup\OffsitePhotos;
 use App\Support\Security\PasswordCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +72,13 @@ class OffsiteBackupController extends Controller
             return $this->back()->withErrors(['offsite' => $e->getMessage()]);
         }
 
-        return $this->back()->with('success', __('cms.offsite.sent', ['place' => $backup->place->label()]));
+        $message = __('cms.offsite.sent', ['place' => $backup->place->label()]);
+        if ($backup->place instanceof DropboxPlace) {
+            OffsitePhotos::startOver();
+            $message .= ' '.__('cms.offsite.sent_photos');
+        }
+
+        return $this->back()->with('success', $message);
     }
 
     private function find(string $place): OffsiteBackup

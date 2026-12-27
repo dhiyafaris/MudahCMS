@@ -278,6 +278,35 @@ class DropboxBackupTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.system.index'))->assertSee(__('cms.offsite.photos_all', ['total' => 2]));
     }
 
+    public function test_send_a_copy_now_also_sends_new_photos(): void
+    {
+        $this->turnOn();
+        $this->visit();
+        $this->photo('new.gif');
+        $this->visit();
+        $this->assertSame([], $this->stored('Photos'));
+        $this->actingAs($this->admin)->post(route('admin.system.offsite.send', 'dropbox'))->assertSessionHas('success', __('cms.offsite.sent', ['place' => 'Dropbox']).' '.__('cms.offsite.sent_photos'));
+        $this->visit();
+        $this->assertSame(['new.gif'], $this->stored('Photos'));
+    }
+
+    public function test_the_restore_page_starts_with_this_sites_newest_copy(): void
+    {
+        $this->turnOn();
+        $own = DropboxPlace::folder();
+        foreach (['another-site' => 5, $own => 50] as $site => $age) {
+            foreach ([$age, $age + 10] as $minutes) {
+                $path = "/{$site}/Backups/{$site}-{$minutes}.locked";
+                $this->files[strtolower($path)] = ['path' => $path, 'body' => 'x', 'time' => now()->getTimestamp() - $minutes * 60];
+            }
+        }
+        $this->actingAs($this->admin)->get(route('admin.system.dropbox.copies'))->assertOk()
+            ->assertSeeInOrder(["value=\"{$own}-50.locked\"", __('cms.offsite.dropbox_latest'), "value=\"{$own}-60.locked\""], false)
+            ->assertDontSee('another-site-5.locked');
+        $this->get(route('admin.system.dropbox.copies', ['site' => 'another-site']))->assertSee('another-site-5.locked')->assertDontSee("{$own}-50.locked");
+        $this->get(route('admin.system.dropbox.copies').'?site[]=x')->assertOk();
+    }
+
     public function test_one_photo_dropbox_refuses_does_not_hold_up_the_others(): void
     {
         $this->turnOn();
@@ -376,14 +405,28 @@ class DropboxBackupTest extends TestCase
 
         $this->actingAs($this->admin);
         $this->get(route('admin.system.dropbox.copies'))->assertOk()->assertSee($name);
-        $this->post(route('admin.system.dropbox.fetch'), ['site' => $site, 'name' => 'other.locked'])->assertSessionHasErrors(['offsite' => __('cms.offsite.copy_gone')]);
-        $this->post(route('admin.system.dropbox.fetch'), ['site' => '../x', 'name' => $name])->assertSessionHasErrors('offsite');
-        $this->post(route('admin.system.dropbox.fetch'), ['site' => $site, 'name' => $name])->assertSessionHas('success');
+        $form = ['site' => $site, 'saved_backup' => $name, 'recovery_code' => $code, 'current_password' => 'password'];
+        $check = fn (array $changes = []) => $this->postJson(route('admin.system.dropbox.fetch'), $changes + $form);
+        $before = count($this->calls);
+        $check(['current_password' => 'wrong'])->assertStatus(422)->assertJson(['error' => __('cms.auth.invalid_credentials')]);
+        $check(['recovery_code' => ''])->assertStatus(422);
+        $check(['site' => ['x']])->assertStatus(422);
+        $this->assertCount($before, $this->calls);
+        $check(['saved_backup' => 'other.locked'])->assertStatus(422)->assertJson(['error' => __('cms.offsite.copy_gone')]);
+        $check(['saved_backup' => '../'.$name])->assertStatus(422)->assertJson(['error' => __('cms.offsite.copy_gone')]);
+        $check(['site' => '../x'])->assertStatus(422)->assertJson(['error' => __('cms.offsite.copy_gone')]);
+        $check(['recovery_code' => 'AAAA-BBBB'])->assertStatus(422)->assertJson(['error' => __('cms.offsite.wrong_code')]);
+        $this->broken['files/download'] = 'down';
+        $check()->assertStatus(422)->assertJson(['error' => __('cms.offsite.dropbox_unreachable')]);
+        $this->broken = [];
+        $this->assertSame(0, Post::query()->where('title', 'Only in the backup')->count());
+        $check()->assertOk()->assertExactJson(['ok' => true]);
         $this->assertSame([$name], array_column(BackupManager::list(), 'name'));
+        $this->assertSame([], glob(BackupManager::workFolder().'/open-*'));
 
         // The token in the backup may have been revoked: the one connected now is kept.
         Cms::setSetting(DropboxPlace::TOKEN, Crypt::encryptString('newer'), 'technical');
-        $this->post(route('admin.system.backups.restore'), ['saved_backup' => $name, 'recovery_code' => $code, 'current_password' => 'password'])->assertRedirect(route('login'));
+        $this->post(route('admin.system.backups.restore'), $form)->assertRedirect(route('login'));
         Cms::flushMemoryCache();
         $this->assertSame('newer', Crypt::decryptString(Cms::setting(DropboxPlace::TOKEN)));
         $this->assertSame($site, DropboxPlace::folder());

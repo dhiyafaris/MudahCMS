@@ -1,10 +1,10 @@
 @extends('admin.layouts.app')
 
-@section('title', __('cms.offsite.dropbox_copies'))
+@section('title', __('cms.offsite.dropbox_get_back'))
 
 @section('content')
     <div class="page-header">
-        <h1 class="page-title">{{ __('cms.offsite.dropbox_copies') }}</h1>
+        <h1 class="page-title">{{ __('cms.offsite.dropbox_get_back') }}</h1>
         <a href="{{ route('admin.system.index') }}#offsite" class="btn btn-secondary">{{ __('cms.common.back') }}</a>
     </div>
 
@@ -30,80 +30,123 @@
 
     @if($copies !== null)
         <div class="card">
-            <div class="card-header"><h2 class="card-title">{{ __('cms.offsite.dropbox_step_data') }}</h2></div>
             <div class="card-body">
-                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.offsite.dropbox_data_help') }}</p>
                 @if($copies === [])
-                    <p>{{ __('cms.offsite.none_sent') }}</p>
+                    <p style="margin:0;">{{ __('cms.offsite.none_sent') }}</p>
                 @else
-                    <ul style="list-style:none;margin:0;padding:0;">
-                        @foreach($copies as $copy)
-                            <li style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:12px 0;">
-                                <div style="flex:1 1 220px;min-width:0;overflow-wrap:anywhere;">
-                                    <strong>{{ \App\Support\Cms::localTimestamp($copy['time'])->format('d M Y, H:i') }}</strong>
-                                    <br><span style="color:var(--text-muted);font-size:.9rem;">{{ $copy['name'] }} ({{ number_format($copy['size'] / 1048576, 2) }} MB)</span>
-                                </div>
-                                <form method="POST" action="{{ route('admin.system.dropbox.fetch') }}">
-                                    @csrf
-                                    <input type="hidden" name="site" value="{{ $site }}">
-                                    <input type="hidden" name="name" value="{{ $copy['name'] }}">
-                                    <button type="submit" class="btn btn-secondary btn-sm">{!! cms_icon('download', 14) !!} {{ __('cms.offsite.fetch') }}</button>
-                                </form>
-                            </li>
-                        @endforeach
-                    </ul>
+                    {{-- The script first downloads and checks the copy, then the photos, and then posts this form. --}}
+                    <form id="dropbox-restore" method="POST" action="{{ route('admin.system.backups.restore') }}" data-check="{{ route('admin.system.dropbox.fetch') }}" data-confirm="{{ __('cms.system.restore_confirm') }}" style="display:grid;gap:16px;max-width:520px;">
+                        @csrf
+                        <input type="hidden" name="site" value="{{ $site }}">
+                        <p style="margin:0;color:var(--text-muted);">{{ __('cms.offsite.dropbox_restore_help') }}</p>
+                        <div>
+                            <label class="form-label" for="copy">{{ __('cms.offsite.dropbox_which') }}</label>
+                            <select id="copy" name="saved_backup" class="form-select">
+                                @foreach($copies as $copy)
+                                    <option value="{{ $copy['name'] }}">{{ \App\Support\Cms::localTimestamp($copy['time'])->format('d M Y, H:i') }}{{ $loop->first ? ' ('.__('cms.offsite.dropbox_latest').')' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="recovery_code">{{ __('cms.offsite.dropbox_code') }}</label>
+                            <input id="recovery_code" type="text" name="recovery_code" class="form-control" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" aria-describedby="recovery-code-help" required>
+                            <span id="recovery-code-help" class="form-help">{{ __('cms.offsite.dropbox_code_help') }}</span>
+                        </div>
+                        <div>
+                            <label class="form-label" for="restore_pw">{{ __('cms.security.confirm_password_label') }}</label>
+                            <input id="restore_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
+                        </div>
+                        <label class="form-check" style="margin:0;">
+                            <input type="checkbox" id="with-photos" checked>
+                            <span>{{ __('cms.offsite.dropbox_with_photos') }}</span>
+                        </label>
+                        <button type="submit" class="btn btn-primary" style="justify-self:start;">{{ __('cms.offsite.dropbox_restore') }}</button>
+                    </form>
                 @endif
+                <p id="dropbox-status" role="status" style="margin:12px 0 0;font-weight:600;overflow-wrap:anywhere;"></p>
+
+                <details style="border-top:1px solid var(--border);margin-top:16px;padding-top:16px;">
+                    <summary style="cursor:pointer;font-weight:700;">{{ __('cms.offsite.dropbox_photos_only') }}</summary>
+                    <p style="color:var(--text-muted);">{{ __('cms.offsite.photos_help') }}</p>
+                    <button type="button" id="fetch-photos" class="btn btn-secondary">{{ __('cms.offsite.fetch_photos') }}</button>
+                </details>
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-header"><h2 class="card-title">{{ __('cms.offsite.dropbox_step_photos') }}</h2></div>
-            <div class="card-body">
-                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.offsite.photos_help') }}</p>
-                <button type="button" id="fetch-photos" class="btn btn-secondary" data-url="{{ route('admin.system.dropbox.photos') }}" data-site="{{ $site }}">{{ __('cms.offsite.fetch_photos') }}</button>
-                <p id="fetch-photos-status" role="status" style="margin:12px 0 0;font-weight:600;"></p>
-            </div>
-        </div>
-    @endif
+        @php
+            $texts = [
+                'checking' => __('cms.offsite.dropbox_checking'), 'restoring' => __('cms.offsite.dropbox_restoring'), 'photosFailed' => __('cms.offsite.dropbox_photos_failed'),
+                'busy' => __('cms.offsite.photos_busy'), 'left' => __('cms.offsite.photos_left'), 'done' => __('cms.offsite.photos_done'), 'stuck' => __('cms.offsite.photos_stuck'), 'failed' => __('cms.offsite.dropbox_unreachable'),
+            ];
+        @endphp
+        <script nonce="{{ cms_csp_nonce() }}">
+            (function () {
+                const form = document.getElementById('dropbox-restore');
+                const photosButton = document.getElementById('fetch-photos');
+                const status = document.getElementById('dropbox-status');
+                const text = @json($texts);
+                const buttons = [photosButton, form?.querySelector('button')].filter(Boolean);
+                // Inert keeps the fields as they were checked, and unlike disabled ones they are still sent.
+                const busy = (on) => { buttons.forEach((button) => { button.disabled = on; }); if (form) { form.inert = on; } };
 
-    @php
-        $texts = ['busy' => __('cms.offsite.photos_busy'), 'left' => __('cms.offsite.photos_left'), 'done' => __('cms.offsite.photos_done'), 'stuck' => __('cms.offsite.photos_stuck'), 'failed' => __('cms.offsite.dropbox_unreachable')];
-    @endphp
-    <script nonce="{{ cms_csp_nonce() }}">
-        (function () {
-            const button = document.getElementById('fetch-photos');
-            if (!button) { return; }
-            const status = document.getElementById('fetch-photos-status');
-            const text = @json($texts);
-
-            button.addEventListener('click', async () => {
-                button.disabled = true;
-                status.textContent = text.busy;
-                let before = Infinity;
-                let failures = 0;
-                while (true) {
-                    let data = {};
+                async function post(url, body) {
                     try {
-                        const body = new FormData();
-                        body.append('site', button.dataset.site);
-                        const answer = await fetch(button.dataset.url, { method: 'POST', body, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) } });
-                        data = await answer.json();
-                    } catch (e) { data = {}; }
-
-                    if (typeof data.left !== 'number') {
-                        // One dropped request is normal on a busy host. Photos that arrived stay.
-                        if (!data.error && ++failures < 4) { await new Promise((r) => setTimeout(r, 3000)); continue; }
-                        status.textContent = data.error || text.failed;
-                        break;
-                    }
-                    failures = 0;
-                    if (data.left === 0) { status.textContent = text.done.replace(':total', data.total); break; }
-                    if (data.left >= before) { status.textContent = text.stuck.replace(':left', data.left); break; }
-                    before = data.left;
-                    status.textContent = text.left.replace(':left', data.left).replace(':total', data.total);
+                        const answer = await fetch(url, { method: 'POST', body, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) } });
+                        const data = await answer.json();
+                        return answer.ok ? data : { error: data.error || data.message || text.failed };
+                    } catch (e) { return {}; }
                 }
-                button.disabled = false;
-            });
-        })();
-    </script>
+
+                // Asks for some photos at a time until none are left. Returns the total, or throws a message.
+                async function bringPhotos() {
+                    status.textContent = text.busy;
+                    let before = Infinity;
+                    let failures = 0;
+                    while (true) {
+                        const body = new FormData();
+                        body.append('site', @json($site));
+                        const data = await post(@json(route('admin.system.dropbox.photos')), body);
+                        if (typeof data.left !== 'number') {
+                            // One dropped request is normal on a busy host. Photos that arrived stay.
+                            if (!data.error && ++failures < 4) { await new Promise((r) => setTimeout(r, 3000)); continue; }
+                            throw new Error(data.error || text.failed);
+                        }
+                        failures = 0;
+                        if (data.left === 0) { return data.total; }
+                        if (data.left >= before) { throw new Error(text.stuck.replace(':left', data.left)); }
+                        before = data.left;
+                        status.textContent = text.left.replace(':left', data.left).replace(':total', data.total);
+                    }
+                }
+
+                photosButton.addEventListener('click', async () => {
+                    busy(true);
+                    try { status.textContent = text.done.replace(':total', await bringPhotos()); } catch (e) { status.textContent = e.message; }
+                    busy(false);
+                });
+
+                form?.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    busy(true);
+                    status.textContent = text.checking;
+                    const checked = await post(form.dataset.check, new FormData(form));
+                    if (!checked.ok) {
+                        status.textContent = checked.error || text.failed;
+                        busy(false);
+                        return;
+                    }
+                    if (document.getElementById('with-photos').checked) {
+                        try { await bringPhotos(); } catch (e) {
+                            status.textContent = e.message + ' ' + text.photosFailed;
+                            busy(false);
+                            return;
+                        }
+                    }
+                    status.textContent = text.restoring;
+                    // The copy is one of the saved backups now, so the normal restore takes over.
+                    form.submit();
+                });
+            })();
+        </script>
+    @endif
 @endsection

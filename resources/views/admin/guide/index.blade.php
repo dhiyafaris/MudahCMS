@@ -124,6 +124,7 @@
                 'role' => 'super_admin',
                 'cta_url' => route('admin.system.index'),
                 'cta_label' => __('cms.nav.system'),
+                'steps' => 5,
             ],
         ];
     @endphp
@@ -151,7 +152,7 @@
                 <div class="card-body">
                     <p class="guide-intro">{!! $formatGuide(__('cms.guide.ch'.$num.'_intro')) !!}</p>
                     <ol class="guide-steps">
-                        @for($s = 1; $s <= 4; $s++)
+                        @for($s = 1; $s <= ($meta['steps'] ?? 4); $s++)
                             <li class="guide-step">
                                 <span class="guide-step-num" aria-hidden="true">{{ $s }}</span>
                                 <div class="guide-step-text">{!! $formatGuide(__('cms.guide.ch'.$num.'_s'.$s)) !!}</div>
