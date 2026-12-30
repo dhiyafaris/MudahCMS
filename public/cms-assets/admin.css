@@ -264,6 +264,11 @@ a {
     overflow: hidden;
 }
 
+/* Not hidden around a text editor: that would stop its photo bar from staying on screen. */
+.card:has(.wysiwyg-wrap) {
+    overflow: clip;
+}
+
 .card-header {
     padding: 18px 22px;
     border-bottom: 1px solid var(--border-soft);
@@ -477,6 +482,22 @@ details.card:not([open]) > summary.card-header {
     padding-left: 20px;
 }
 
+.products-notice p,
+.products-notice ol {
+    margin: 6px 0 12px;
+    font-weight: 500;
+}
+
+.products-notice ol {
+    padding-left: 20px;
+}
+
+.products-shown-on {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
 /* Badges */
 .badge {
     display: inline-flex;
@@ -635,7 +656,7 @@ details.card:not([open]) > summary.card-header {
 .wysiwyg-wrap {
     border: 1.5px solid var(--border);
     border-radius: 10px;
-    overflow: hidden;
+    overflow: clip;
     background: #ffffff;
 }
 

@@ -28,12 +28,15 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Photos don't go to the Trash, and things deleted before this version can't be brought back.
 
 **Easier to use**
+- **Photos in your text:** click a photo in the editor to make it small, medium or full width, and to put it on the left, in the centre or on the right. It works in articles, pages and the Page Builder.
+- **Products:** if visitors can't see your products on any page yet, the Products screen tells you and lists the steps. Once they can, it links to the page.
 - **Media Library:** tick several photos, or the whole page, and delete them together. If any are still used somewhere, you see where before anything is deleted.
 - **News:** the articles section is now called **News** instead of "News & Blog". If you chose your own name for it, that stays.
 - **CMS guide:** chapters open one at a time, and searching opens the ones that match. Super Admins also get links to the wiki.
 - Site Settings, System & Backup, Design & Colors and AI Studio have a row of buttons at the top that jump to each part of the page.
 
 **Fixes**
+- Photos inside articles and pages now load a smaller copy where that is enough. Phones used to get the full-size file.
 - Photos taken upright on a phone no longer appear on their side in the smaller copies made for phones. The update removes the wrong copies. Click **Create smaller copies** in System & Backup to make them again.
 - Two items with the same title saved at the same moment each get their own address. One of them used to end in an error.
 - If the first setup was cut off half-way, opening the site again finishes it. If it can't, the page tells you what to do.
@@ -391,12 +394,15 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Gambar tidak masuk ke Tong Sampah, dan item yang dipadam sebelum versi ini tidak boleh dikembalikan.
 
 **Lebih mudah digunakan**
+- **Gambar dalam teks:** klik gambar dalam editor untuk menjadikannya kecil, sederhana atau lebar penuh, dan untuk meletakkannya di kiri, tengah atau kanan. Boleh digunakan dalam artikel, halaman dan Pembina Halaman.
+- **Produk:** jika pelawat belum boleh melihat produk anda di mana-mana halaman, skrin Produk akan memberitahu anda dan menyenaraikan langkahnya. Selepas itu, ia memaparkan pautan ke halaman tersebut.
 - **Pustaka Media:** tandakan beberapa gambar, atau semua di halaman itu, dan padamkannya sekali gus. Jika ada yang masih digunakan, anda akan nampak di mana sebelum apa-apa dipadam.
 - **Berita:** bahagian artikel kini bernama **Berita**, bukan lagi "Berita & Blog". Jika anda memilih nama sendiri, nama itu kekal.
 - **Panduan CMS:** bab dibuka satu demi satu, dan carian membuka bab yang sepadan. Super Admin turut mendapat pautan ke wiki.
 - Tetapan Laman, Sistem & Sandaran, Reka Bentuk & Warna dan Studio AI kini ada sebaris butang di atas untuk terus ke setiap bahagian halaman.
 
 **Pembaikan**
+- Gambar di dalam artikel dan halaman kini memuatkan salinan yang lebih kecil jika itu sudah memadai. Dahulu telefon menerima fail saiz penuh.
 - Gambar yang diambil secara menegak dengan telefon tidak lagi terbaring dalam salinan kecil untuk telefon. Kemas kini ini membuang salinan yang salah. Klik **Cipta salinan lebih kecil** di Sistem & Sandaran untuk membuatnya semula.
 - Dua item dengan tajuk yang sama yang disimpan pada saat yang sama kini mendapat alamat masing-masing. Dahulu salah satunya berakhir dengan ralat.
 - Jika persediaan pertama terhenti separuh jalan, buka semula laman untuk menyiapkannya. Jika tidak dapat disiapkan, halaman itu memberitahu apa yang perlu dibuat.

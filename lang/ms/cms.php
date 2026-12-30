@@ -1284,6 +1284,18 @@ return [
         'created' => 'Produk berjaya dicipta.',
         'updated' => 'Produk dikemas kini.',
         'empty' => 'Belum ada produk. Tambah produk pertama anda untuk mula menjual.',
+        'shown_on' => 'Pelawat boleh melihat produk anda di:',
+        'theme_home' => 'Halaman utama',
+        'not_shown' => 'Pelawat belum boleh melihat produk anda',
+        'not_shown_steps' => [
+            'Buka Pembina Halaman Visual. Ia bermula pada halaman utama anda. Untuk halaman kedai yang berasingan, klik + Halaman Baru dahulu.',
+            'Dalam tab Tambah, pilih Kedai Produk.',
+            'Tandakan kotak di atas supaya ia bertulis Aktif, kemudian klik Simpan Perubahan.',
+        ],
+        'not_shown_draft' => 'Produk anda ada di halaman ":page", tetapi halaman itu masih draf. Buka halaman itu, tandakan kotak di atas supaya ia bertulis Aktif, kemudian klik Simpan Perubahan.',
+        'not_shown_locked' => 'Tiada halaman awam yang mempunyai seksyen Kedai Produk. Minta Super Admin menambahnya dalam Pembina Halaman Visual.',
+        'open_builder' => 'Buka Pembina Halaman Visual',
+        'open_page' => 'Buka halaman ini',
     ],
 
     'orders' => [
@@ -1764,6 +1776,19 @@ return [
         'cannot_save' => 'Orang lain telah mengalihkan item ini ke Tong Sampah semasa anda membukanya. Apa yang anda taip masih ada di sini, tetapi belum disimpan. Buka Tong Sampah di tab lain, klik Kembalikan, kemudian simpan semula di sini.',
     ],
 
+    // For photo-tools.js, keyed by the English wording it uses.
+    'photo_tools' => [
+        'Photo' => 'Gambar',
+        'Size' => 'Saiz',
+        'Small' => 'Kecil',
+        'Medium' => 'Sederhana',
+        'Full width' => 'Lebar penuh',
+        'Position' => 'Kedudukan',
+        'Left' => 'Kiri',
+        'Center' => 'Tengah',
+        'Right' => 'Kanan',
+    ],
+
     'jump' => [
         'label' => 'Pergi ke bahagian',
         'general' => 'Umum',
@@ -1827,7 +1852,7 @@ return [
         'ch3_short' => 'Berita & URL',
         'ch3_title' => 'Menulis Artikel & Tukar Nama / URL Blog',
         'ch3_intro' => 'Terbitkan berita, pengumuman, atau artikel blog dan ubah **nama seksyen** serta **slug URL** mengikut kesesuaian jenama anda.',
-        'ch3_s1' => 'Buka menu **Berita** di sidebar dan klik **Tambah Artikel Baru** untuk menulis dengan *gambar utama, kategori, ringkasan*, dan **editor WYSIWYG lengkap**.',
+        'ch3_s1' => 'Buka menu **Berita** di sidebar dan klik **Tambah Artikel Baru** untuk menulis dengan *gambar utama, kategori, ringkasan*, dan **editor WYSIWYG lengkap**. Klik gambar dalam teks untuk menukar **saiz** dan **kedudukannya**.',
         'ch3_s2' => 'Gunakan suis **Draf / Diterbitkan** pada bila-bila masa untuk menyiapkan artikel lebih awal *tanpa memaparkannya kepada pelawat awam*. Artikel yang dibuang disimpan dalam **Tong Sampah** selama 30 hari, jadi anda boleh mengembalikannya.',
         'ch3_s3' => '**Super Admin** boleh menukar nama seksyen (*contoh: Blog, Berita, Artikel, Kemas Kini*) dan URL (`/blog`, `/news`, `/artikel`) melalui kad **Nama Seksyen & Slug URL**.',
         'ch3_s4' => 'Untuk menyembunyikan pautan blog di menu atas sambil mengekalkan akses melalui pautan terus, nyahtanda pilihan tersebut di **Halaman -> Kawalan Menu Header**.',
@@ -1838,7 +1863,7 @@ return [
         'ch4_s1' => 'Pastikan modul **Kedai / Produk & Pesanan** diaktifkan di **Tetapan Laman -> Modul Laman Web Aktif** (*Super Admin*).',
         'ch4_s2' => 'Pergi ke **Produk -> Tambah Produk** untuk masukkan nama produk, harga, kategori, gambar dan **jumlah stok** (pilihan). Setiap pesanan mengurangkan jumlah itu, dan anda menerima amaran apabila ia mencapai nombor **Stok rendah pada** di **Tetapan Laman** (*lalai 3*). Produk yang dibuang disimpan dalam **Tong Sampah** selama 30 hari. Selepas **Kembalikan**, tandakan **Aktif** untuk menjualnya semula.',
         'ch4_s3' => 'Tetapkan mata wang (*contoh: RM*), **nombor WhatsApp**, **gambar DuitNow QR**, dan maklumat akaun bank di **Tetapan Laman**.',
-        'ch4_s4' => 'Tambah seksyen **Katalog Kedai** dalam **Visual Page Builder** dan pantau setiap pesanan di menu **Pesanan** (guna **Eksport CSV** untuk hamparan). Pembeli mendapat **pautan status pesanan** peribadi, dan resit e-mel apabila e-mel laman dihidupkan.',
+        'ch4_s4' => 'Tambah seksyen **Kedai Produk** dalam **Visual Page Builder** dan pantau setiap pesanan di menu **Pesanan** (guna **Eksport CSV** untuk hamparan). Pembeli mendapat **pautan status pesanan** peribadi, dan resit e-mel apabila e-mel laman dihidupkan.',
 
         'ch5_short' => 'Galeri & Bio',
         'ch5_title' => 'Galeri / Portfolio & Pautan Bio',

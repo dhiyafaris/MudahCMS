@@ -173,8 +173,7 @@ final class ImageVariants
             return '';
         }
 
-        $size = @getimagesize($source);
-        $width = is_array($size) ? $size[self::orientation($source) >= 5 ? 1 : 0] : 0;
+        $width = self::uprightWidth($source);
         if ($width > $widest) {
             // Wider than every copy (say 1200px, with copies up to 960): the original is still the
             // sharpest choice for wide and retina screens.
@@ -182,6 +181,42 @@ final class ImageVariants
         }
 
         return ' srcset="'.implode(', ', $candidates).'" sizes="'.e($sizes).'"';
+    }
+
+    /**
+     * The same for photos in text from an editor. The sizes never say more than the photo's own width:
+     * a browser would stretch a smaller photo to it.
+     *
+     * @param  string  $html  already cleaned by HtmlSanitizer
+     */
+    public static function inText(string $html): string
+    {
+        return preg_replace_callback('/<img(?: [a-z]+(?:="[^"]*"|=\'[^\']*\')?)+>/', function (array $tag): string {
+            preg_match_all('/ ([a-z]+)=(["\'])(.*?)\2/s', $tag[0], $found);
+            $has = array_combine($found[1], $found[3]);
+            $url = html_entity_decode($has['src'] ?? '', ENT_QUOTES | ENT_HTML5);
+            // A full address can be a photo on another site.
+            $path = str_starts_with($url, '/') ? Cms::uploadPath($url) : null;
+            $width = $path === null ? 0 : self::uprightWidth(public_path($path));
+            if ($width === 0) {
+                return $tag[0];
+            }
+            $classes = explode(' ', $has['class'] ?? '');
+            $width = min($width, match (true) {
+                in_array('cms-photo-small', $classes, true) => 320,
+                in_array('cms-photo-medium', $classes, true) => 520,
+                default => $width,
+            });
+
+            return substr($tag[0], 0, -1).self::attributes($url, "min(100vw, {$width}px)").'>';
+        }, $html) ?? $html;
+    }
+
+    private static function uprightWidth(string $source): int
+    {
+        $size = @getimagesize($source);
+
+        return is_array($size) ? $size[self::orientation($source) >= 5 ? 1 : 0] : 0;
     }
 
     /** Library images that are wide enough for copies but have none yet (for the System button). */

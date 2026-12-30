@@ -591,13 +591,17 @@
             }
         });
 
+        const photoTools = window.MudahPhotoTools(editor, T, syncToTextarea);
         addBtn(escHtml(T('Image')), 'Insert Image from Media Library', () => {
             if (isSourceMode) return;
             openMediaPicker((url, item) => {
                 restoreSelection();
                 const alt = (item && item.alt_text) ? item.alt_text.replace(/"/g, '&quot;') : '';
+                const before = Array.from(editor.querySelectorAll('img'));
                 document.execCommand('insertHTML', false, `<p><img src="${url}" alt="${alt}"></p>`);
                 syncToTextarea();
+                const added = Array.from(editor.querySelectorAll('img')).find((img) => !before.includes(img));
+                if (added) photoTools.select(added);
             });
         });
 
@@ -623,6 +627,7 @@
                 sourceArea.value = editor.innerHTML.trim();
                 editor.hidden = true;
                 linkBar.hidden = true;
+                photoTools.close();
                 sourceArea.hidden = false;
                 sourceBtn.classList.add('is-active');
                 sourceArea.focus();
@@ -645,6 +650,7 @@
         textarea.parentNode.insertBefore(wrap, textarea);
         wrap.appendChild(toolbar);
         wrap.appendChild(linkBar);
+        wrap.appendChild(photoTools.bar);
         wrap.appendChild(editor);
         wrap.appendChild(sourceArea);
         wrap.appendChild(textarea);

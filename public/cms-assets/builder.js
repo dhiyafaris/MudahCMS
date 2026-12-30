@@ -834,6 +834,12 @@
             schedulePreview(false);
         }
 
+        const photoTools = window.MudahPhotoTools(editor, T, () => {
+            sync();
+            pushHistory();
+        });
+        editor.before(photoTools.bar);
+
         editor.addEventListener('focus', () => {
             try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
         });
@@ -862,6 +868,7 @@
                     editor.appendChild(p);
                     sync();
                     pushHistory();
+                    photoTools.select(img);
                 });
                 return;
             } else if (cmd === 'align' && val) {

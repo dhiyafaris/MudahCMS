@@ -39,6 +39,7 @@ Jump to language / Pilih bahasa:
 - **Copies Outside Your Hosting:** A locked copy of the site’s data goes to your Telegram chat or your own Dropbox every day. Dropbox also gets the photos and keeps the last 30 copies. Only the recovery code opens a copy, and it can be restored on another hosting account. Restoring a site from Dropbox takes one page.
 - **White-Label Touches:** Each site uses its own logo or initial as the browser tab icon, new sites don't say "Powered by", emails never name the CMS, and error pages (404, 500, ...) show the site's name in its language.
 - **SEO & Sharing:** Automatic `/sitemap.xml` and `/robots.txt`, canonical links, **Open Graph / Twitter share tags**, and **Article JSON-LD** for blog posts.
+- **Photo Size & Position:** Click a photo in any text editor to make it small, medium or full width, and to place it left, centre or right.
 - **Fast, Accessible Images:** Uploads get **WebP copies (480 / 960 / 1600 px)** used through `srcset`; alt text written in the Media Library is used on every section; the cart and lightbox are keyboard-friendly (focus trap + Escape).
 
 ### AI Studio — Themes & Add-ons (`/admin/ai-studio`)
@@ -98,6 +99,7 @@ Jump to language / Pilih bahasa:
 - **Salinan di Luar Hosting:** Salinan berkunci data laman dihantar ke chat Telegram atau Dropbox anda sendiri setiap hari. Dropbox turut menerima gambar dan menyimpan 30 salinan terakhir. Hanya kod pemulihan boleh membuka salinan itu, dan ia boleh dipulihkan di hosting lain. Memulihkan laman dari Dropbox hanya memerlukan satu halaman.
 - **Sentuhan White-Label:** Setiap laman menggunakan logo atau huruf awalnya sendiri sebagai ikon tab pelayar, laman baharu tidak menulis "Powered by", e-mel tidak menyebut nama CMS, dan halaman ralat (404, 500, ...) memaparkan nama laman dalam bahasanya.
 - **SEO & Perkongsian:** `/sitemap.xml` dan `/robots.txt` automatik, pautan kanonik, **tag perkongsian Open Graph / Twitter**, dan **Article JSON-LD** untuk artikel blog.
+- **Saiz & Kedudukan Gambar:** Klik gambar dalam mana-mana editor teks untuk menjadikannya kecil, sederhana atau lebar penuh, dan untuk meletakkannya di kiri, tengah atau kanan.
 - **Gambar Pantas & Mesra Akses:** Muat naik mendapat **salinan WebP (480 / 960 / 1600 px)** melalui `srcset`; teks alt dari Pustaka Media digunakan di setiap seksyen; bakul dan lightbox mesra papan kekunci (fokus terkunci + Escape).
 
 ### Studio AI — Tema & Add-on (`/admin/ai-studio`)

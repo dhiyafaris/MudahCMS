@@ -1284,6 +1284,18 @@ return [
         'created' => 'Product created.',
         'updated' => 'Product updated.',
         'empty' => 'No products yet. Add your first product to start selling.',
+        'shown_on' => 'Visitors can see your products on:',
+        'theme_home' => 'Homepage',
+        'not_shown' => 'Visitors can\'t see your products yet',
+        'not_shown_steps' => [
+            'Open the Visual Page Builder. It starts on your homepage. For a separate shop page, click + New Page first.',
+            'In the Add tab, choose Products Shop.',
+            'Tick the box at the top so it says Live, then click Save Changes.',
+        ],
+        'not_shown_draft' => 'Your products are on the page ":page", but that page is still a draft. Open it, tick the box at the top so it says Live, then click Save Changes.',
+        'not_shown_locked' => 'No public page has a Products Shop section. Ask your Super Admin to add one in the Visual Page Builder.',
+        'open_builder' => 'Open Visual Page Builder',
+        'open_page' => 'Open this page',
     ],
 
     'orders' => [
@@ -1764,6 +1776,19 @@ return [
         'cannot_save' => 'Someone moved this to the Trash while you had it open. What you typed is still here, but not saved. Open the Trash in another tab, click Put back, then save here again.',
     ],
 
+    // For photo-tools.js, keyed by the English wording it uses.
+    'photo_tools' => [
+        'Photo' => 'Photo',
+        'Size' => 'Size',
+        'Small' => 'Small',
+        'Medium' => 'Medium',
+        'Full width' => 'Full width',
+        'Position' => 'Position',
+        'Left' => 'Left',
+        'Center' => 'Center',
+        'Right' => 'Right',
+    ],
+
     'jump' => [
         'label' => 'Jump to a section',
         'general' => 'General',
@@ -1827,7 +1852,7 @@ return [
         'ch3_short' => 'News & URL',
         'ch3_title' => 'Writing Articles & Customizing Blog Name / URL',
         'ch3_intro' => 'Publish news, company updates, or blog articles and customize the **section name** and **URL slug** to fit your brand.',
-        'ch3_s1' => 'Open the **News** menu in the sidebar and click **Add New Article** to write posts with a *featured image, category, excerpt*, and the full **WYSIWYG editor**.',
+        'ch3_s1' => 'Open the **News** menu in the sidebar and click **Add New Article** to write posts with a *featured image, category, excerpt*, and the full **WYSIWYG editor**. Click a photo in the text to change its **size** and **position**.',
         'ch3_s2' => 'Use the **Draft / Published** toggle anytime to prepare articles in advance *without showing them to public visitors*. Articles you remove wait in the **Trash** for 30 days, so you can put them back.',
         'ch3_s3' => '**Super Admins** can rename the section (*e.g. Blog, News, Articles, Updates*) and change its URL (` /blog `, ` /news `, ` /articles `) in the **Section Name & URL Slug** card.',
         'ch3_s4' => 'To hide the blog link from your website menu while keeping articles accessible via direct link, uncheck it under **Pages -> Website Header Menu Controls**.',
@@ -1838,7 +1863,7 @@ return [
         'ch4_s1' => 'Make sure the **Shop / Products & Orders** module is enabled under **Site Settings -> Active Website Modules** (*Super Admin*).',
         'ch4_s2' => 'Go to **Products -> Add Product** to enter product name, price, category, photo and an optional **stock count**. Each order reduces the count, and you get an alert when it reaches the **Low stock at** number in **Site Settings** (*default 3*). A product you remove waits in the **Trash** for 30 days. After **Put back**, tick **Active** to sell it again.',
         'ch4_s3' => 'Configure your currency (*e.g. RM*), **WhatsApp number**, **DuitNow QR image**, and bank transfer details under **Site Settings**.',
-        'ch4_s4' => 'Add a **Shop Catalog** section in **Visual Page Builder** and track every checkout under **Orders** (use **Export CSV** for spreadsheets). Buyers get a private **order status link**, and an email receipt when site email is on.',
+        'ch4_s4' => 'Add a **Products Shop** section in **Visual Page Builder** and track every checkout under **Orders** (use **Export CSV** for spreadsheets). Buyers get a private **order status link**, and an email receipt when site email is on.',
 
         'ch5_short' => 'Gallery & Bio',
         'ch5_title' => 'Gallery / Portfolio & Link-in-Bio',

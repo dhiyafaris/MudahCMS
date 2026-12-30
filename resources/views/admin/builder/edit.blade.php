@@ -7,6 +7,8 @@
     <title>{{ $page->title }} — {{ __('cms.builder.title') }}</title>
     <link rel="icon" href="{{ \App\Support\Cms::faviconHref(\App\Support\Cms::clientBrandName()) }}">
     <link rel="stylesheet" href="{{ cms_asset('cms-assets/builder.css') }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/photo-tools.css') }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/photos.css') }}">
 </head>
 <body>
 @php
@@ -213,6 +215,7 @@
                 'Align Right' => __('cms.builder.ui_align_right'),
                 'Link' => __('cms.builder.ui_link'),
                 'Insert Image' => __('cms.builder.ui_insert_image'),
+                ...__('cms.photo_tools'),
                 'Enter URL (https://... or /page):' => __('cms.builder.ui_enter_url_https_or_page'),
                 'New Feature' => __('cms.builder.ui_new_feature'),
                 'Describe this benefit.' => __('cms.builder.ui_describe_this_benefit'),
@@ -460,6 +463,7 @@
 <div id="builder-toast" class="b-toast" hidden></div>
 
 <script id="builder-bootstrap-json" type="application/json">{!! json_encode($builderConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+<script src="{{ cms_asset('cms-assets/photo-tools.js') }}" defer></script>
 <script src="{{ cms_asset('cms-assets/builder.js') }}" defer></script>
 </body>
 </html>

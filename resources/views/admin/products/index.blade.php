@@ -16,6 +16,10 @@
         </div>
     </div>
 
+    @if($shownOn !== null)
+        @include('admin.products._shown-on')
+    @endif
+
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.products.title') }} ({{ $products->total() }})</h2>

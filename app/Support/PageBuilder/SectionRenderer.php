@@ -454,7 +454,7 @@ class SectionRenderer
 
         return '<div class="mc-container mc-narrow">'
             .($title !== '' ? '<h2 class="mc-title" style="margin-bottom:14px;">'.e($title).'</h2>' : '')
-            .'<div class="mc-prose mc-rich-block">'.AddonManager::expandShortcodes($body).'</div>'
+            .'<div class="mc-prose mc-rich-block">'.AddonManager::expandShortcodes(ImageVariants::inText($body)).'</div>'
             .'</div>';
     }
 

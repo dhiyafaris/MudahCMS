@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\ImageVariants;
 use App\Support\PageBuilder\SectionRenderer;
 use App\Support\Payments\PaymentManager;
 use App\Support\PrivacyAnalytics;
@@ -308,7 +309,7 @@ class FrontController extends Controller
             PrivacyAnalytics::record($request, $post->title);
         }
 
-        $safeBody = AddonManager::expandShortcodes(HtmlSanitizer::sanitize($post->body));
+        $safeBody = AddonManager::expandShortcodes(ImageVariants::inText(HtmlSanitizer::sanitize($post->body)));
 
         $html = ThemeManager::renderPage('post-show', [
             'post' => [
@@ -381,7 +382,7 @@ class FrontController extends Controller
             return response($html);
         }
 
-        $safeBody = AddonManager::expandShortcodes(HtmlSanitizer::sanitize($page->body));
+        $safeBody = AddonManager::expandShortcodes(ImageVariants::inText(HtmlSanitizer::sanitize($page->body)));
 
         $html = ThemeManager::renderPage('page-show', [
             'page' => [

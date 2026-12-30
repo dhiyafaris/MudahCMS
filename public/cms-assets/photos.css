@@ -1,0 +1,8 @@
+/* Size and position picked for a photo in a text editor, on the site and in the editors.
+   !important because they have to win over any theme's own photo rules. */
+.cms-photo-small { max-width: min(100%, 320px) !important; }
+.cms-photo-medium { max-width: min(100%, 520px) !important; }
+.cms-photo-left, .cms-photo-center, .cms-photo-right { display: block !important; float: none !important; }
+.cms-photo-left { margin-left: 0 !important; margin-right: auto !important; }
+.cms-photo-center { margin-left: auto !important; margin-right: auto !important; }
+.cms-photo-right { margin-left: auto !important; margin-right: 0 !important; }

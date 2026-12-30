@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Page;
 use App\Models\Product;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\PageBuilder\BuilderPolicy;
+use App\Support\ThemeManager;
 use App\Support\Trash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -42,7 +46,42 @@ class ProductController extends Controller
             'search' => $search,
             'selectedCategory' => $category,
             'currency' => (string) Cms::setting('shop_currency', 'RM'),
+            'shownOn' => $this->whereProductsShow(),
+            'structureLocked' => BuilderPolicy::isStructureLockedFor($request->user()),
         ]);
+    }
+
+    /**
+     * The pages that show the products, public ones first. Null when there is nothing to say: the shop
+     * is off, or no product is active.
+     *
+     * @return list<array{title: string, url: string, live: bool}>|null
+     */
+    private function whereProductsShow(): ?array
+    {
+        if (! Cms::moduleEnabled('shop') || ! Schema::hasColumn('pages', 'is_home') || ! Product::query()->active()->exists()) {
+            return null;
+        }
+
+        $pages = Page::query()
+            ->where('sections_json', 'like', '%products%')
+            ->orderByDesc('is_home')
+            ->orderBy('title')
+            ->get(['id', 'title', 'slug', 'status', 'is_home', 'sections_json'])
+            ->filter(fn (Page $page) => in_array('products', array_column($page->sections(), 'type'), true))
+            ->map(fn (Page $page) => [
+                'title' => $page->title,
+                'url' => $page->isPublished() ? $page->publicUrl() : route('admin.builder.edit', $page),
+                'live' => $page->isPublished(),
+            ]);
+
+        // Without a public homepage from the Page Builder, visitors get the theme's own, which may list the products.
+        $home = Page::home();
+        if (! ($home?->isPublished() && $home->hasSections()) && ThemeManager::homeListsProducts()) {
+            $pages->prepend(['title' => __('cms.products.theme_home'), 'url' => route('home'), 'live' => true]);
+        }
+
+        return $pages->sortByDesc('live')->values()->all();
     }
 
     public function create(): View

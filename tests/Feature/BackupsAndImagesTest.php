@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Page;
 use App\Models\Media;
+use App\Models\Page;
+use App\Models\Post;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Backup\BackupManager;
@@ -260,6 +261,47 @@ class BackupsAndImagesTest extends TestCase
             File::put($dir.'/cut.jpg', str_replace(pack('nN', 42, 8), pack('nN', 42, 0xFFFFFFFF), $whole));
             $this->assertSame(1, ImageVariants::orientation($dir.'/cut.jpg'));
             $this->assertSame(1, ImageVariants::orientation($dir.'/missing.jpg'));
+        } finally {
+            File::deleteDirectory($dir);
+        }
+    }
+
+    public function test_photos_in_articles_use_the_smaller_copies_and_keep_their_size(): void
+    {
+        $dir = public_path('uploads/text-test');
+        File::ensureDirectoryExists($dir);
+        try {
+            foreach (['big' => 2000, 'mid' => 600, 'tiny' => 200] as $name => $width) {
+                $image = imagecreatetruecolor($width, 100);
+                imagejpeg($image, "{$dir}/{$name}.jpg");
+                foreach (array_filter(ImageVariants::WIDTHS, fn ($w) => $w < $width) as $w) {
+                    File::put("{$dir}/{$name}-{$w}w.webp", 'x');
+                }
+            }
+            $img = fn (string $name, string $more = ''): string => '<img src="/uploads/text-test/'.$name.'.jpg" '.$more.'>';
+            $body = '<p>'.$img('big', 'alt="A &quot;red&quot; > blue&#10;cup" class="cms-photo-small cms-photo-center" onerror="x()"').'</p>'
+                .$img('big', 'class="cms-photo-medium"').$img('mid').$img('tiny').$img('missing')
+                .'<img src="https://other.example/uploads/text-test/big.jpg"><img src="/uploads/../.env"><p>src="/uploads/text-test/big.jpg"</p>';
+
+            $values = ['title' => 'Photos', 'slug' => 'photo-test', 'body' => $body, 'status' => 'published'];
+            Post::query()->create($values + ['published_at' => now()->subDay()]);
+            Page::query()->create($values);
+            foreach (['/news/photo-test', '/photo-test'] as $url) {
+                $html = $this->get($url)->assertOk()->getContent();
+                $this->assertStringContainsString('class="cms-photo-small cms-photo-center" srcset="/uploads/text-test/big-480w.webp 480w', $html);
+                $this->assertStringContainsString('sizes="min(100vw, 320px)"', $html);
+                $this->assertStringContainsString('sizes="min(100vw, 520px)"', $html);
+                // Never wider than the photo itself, or browsers would stretch it.
+                $this->assertStringContainsString('mid.jpg 600w" sizes="min(100vw, 600px)"', $html);
+                $this->assertStringContainsString('<img src="/uploads/text-test/tiny.jpg">', $html);
+                $this->assertStringContainsString('<img src="/uploads/text-test/missing.jpg">', $html);
+                $this->assertStringContainsString('<img src="https://other.example/uploads/text-test/big.jpg">', $html);
+                $this->assertStringContainsString('cms-assets/photos.css', $html);
+                $this->assertStringNotContainsString('onerror', $html);
+                $this->assertSame(3, substr_count($html, 'srcset="/uploads/text-test/'));
+            }
+            Post::query()->where('slug', 'photo-test')->update(['body' => '<p>No photos</p>']);
+            $this->assertStringNotContainsString('photos.css', $this->get('/news/photo-test')->getContent());
         } finally {
             File::deleteDirectory($dir);
         }
