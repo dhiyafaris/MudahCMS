@@ -3,7 +3,7 @@
 The older site is installed from its published ZIP and runs its own, unchanged code. Only GitHub
 is replaced: a stand-in on this computer offers the new build before it is published.
 
-  Release:    python run.py --from-zip mudah-cms-1.1.7.zip --zip mudah-cms-1.1.8-upgrade.zip --sig mudah-cms-1.1.8-upgrade.zip.sig
+  Release:    python run.py --from-zip mudah-cms-1.1.8.zip --zip mudah-cms-1.1.9-upgrade.zip --sig mudah-cms-1.1.9-upgrade.zip.sig
   Rehearsal:  python run.py --from-zip mudah-cms-1.1.7.zip --zip any-upgrade.zip
 
 Without --sig the build is offered as version 99.0.0, signed with a key made for this run only.
