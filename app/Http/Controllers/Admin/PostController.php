@@ -8,10 +8,12 @@ use App\Models\Post;
 use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\Trash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -100,10 +102,6 @@ class PostController extends Controller
     {
         $data = $this->validatePost($request);
 
-        $data['slug'] = $data['slug'] !== ''
-            ? Post::generateUniqueSlug($data['slug'])
-            : Post::generateUniqueSlug($data['title']);
-
         $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
         $data['author_id'] = $request->user()->id;
@@ -112,7 +110,8 @@ class PostController extends Controller
             $data['published_at'] = now();
         }
 
-        $post = Post::create($data);
+        // The address is chosen and used in one go, so two articles saved at once can't get the same one.
+        $post = DB::transaction(fn (): Post => Post::create(['slug' => Post::generateUniqueSlug($data['slug'] ?: $data['title'])] + $data), 3);
 
         return redirect()
             ->route('admin.posts.edit', $post)
@@ -129,11 +128,10 @@ class PostController extends Controller
 
     public function update(Request $request, Post $post): RedirectResponse
     {
+        if ($post->trashed_at) {
+            Trash::refuseSave($request, $post);
+        }
         $data = $this->validatePost($request, $post);
-        $data['slug'] = $data['slug'] !== ''
-            ? Post::generateUniqueSlug($data['slug'], $post->id)
-            : Post::generateUniqueSlug($data['title'], $post->id);
-
         $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
 
@@ -150,7 +148,7 @@ class PostController extends Controller
                 $request->user()?->id,
                 (int) config('cms.max_revisions', 20)
             );
-            $current->update($data);
+            $current->update(['slug' => Post::generateUniqueSlug($data['slug'] ?: $data['title'], $current->id)] + $data);
         });
         if (! $saved) {
             // The form comes back with what was typed and the new version, so saving again goes through.
@@ -178,11 +176,14 @@ class PostController extends Controller
 
     public function destroy(Post $post): RedirectResponse
     {
-        $post->delete();
+        if (! Post::trashReady()) {
+            return back()->withErrors(['trash' => __('cms.trash.needs_update')]);
+        }
+        $post->moveToTrash();
 
         return redirect()
             ->route('admin.posts.index')
-            ->with('success', __('cms.posts.deleted'));
+            ->with('success', __('cms.trash.moved', ['days' => Post::TRASH_DAYS]));
     }
 
     /**

@@ -7,6 +7,9 @@ use App\Models\ContentBlock;
 use App\Models\Media;
 use App\Models\SecurityLog;
 use App\Support\Backup\BackupManager;
+use App\Support\Backup\LockedFile;
+use App\Support\Backup\OffsiteBackup;
+use App\Support\Backup\OffsiteRestore;
 use App\Support\Cms;
 use App\Support\ImageVariants;
 use App\Support\LongTask;
@@ -17,6 +20,7 @@ use App\Support\Update\Updater;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
@@ -55,6 +59,9 @@ class SystemController extends Controller
             'imageCopies' => ImageVariants::supported() ? ['missing' => ImageVariants::missingCount()] : null,
             'autoBackup' => BackupManager::autoEnabled(),
             'autoBackupFailedAt' => (string) Cms::setting('backup_auto_failed_at', ''),
+            'offsite' => OffsiteBackup::all(),
+            'offsiteHasCode' => OffsiteBackup::code() !== null,
+            'maxUpload' => $this->formatBytes((int) min(UploadedFile::getMaxFilesize(), BackupManager::MAX_RESTORE_BYTES)),
             'pendingMigrations' => $this->pendingMigrations(),
             'securityLogs' => $securityLogs,
             'update' => $this->updateInfo(),
@@ -216,7 +223,8 @@ class SystemController extends Controller
     public function restoreBackup(Request $request): RedirectResponse
     {
         $request->validate([
-            'saved_backup' => ['nullable', 'string', 'max:80'],
+            'saved_backup' => ['nullable', 'string', 'max:200'],
+            'recovery_code' => ['nullable', 'string', 'max:100'],
             'backup_file' => ['nullable', 'file', 'max:'.(BackupManager::MAX_RESTORE_BYTES / 1024)],
         ]);
         if ($failed = $this->requirePassword($request)) {
@@ -227,6 +235,7 @@ class SystemController extends Controller
         }
 
         $upload = null;
+        $opened = null;
         if ($request->hasFile('backup_file')) {
             $upload = BackupManager::workFolder().'/upload-'.Str::random(16).'.sqlite';
             File::ensureDirectoryExists(dirname($upload), 0755);
@@ -242,15 +251,24 @@ class SystemController extends Controller
             if ($source === null) {
                 return back()->withErrors(['restore' => __('cms.system.restore_pick')]);
             }
-            if ($problem = BackupManager::inspect($source, $upload !== null)) {
+            if (LockedFile::isLocked($source)) {
+                if (trim((string) $request->input('recovery_code')) === '') {
+                    return back()->withErrors(['restore' => __('cms.offsite.enter_code')]);
+                }
+                $opened = OffsiteRestore::open($source, (string) $request->input('recovery_code'));
+                $source = $opened->database;
+            }
+            if ($problem = BackupManager::inspect($source, $upload !== null && $opened === null)) {
                 return back()->withErrors(['restore' => $problem]);
             }
 
             $email = (string) $request->user()?->email;
-            $safety = BackupManager::restore($source);
+            $safety = OffsiteBackup::whileRestoring(fn () => BackupManager::restore($source));
+            $missing = $opened?->installExtensions() ?? [];
         } catch (\RuntimeException $e) {
             return back()->withErrors(['restore' => $e->getMessage()]);
         } finally {
+            $opened?->close();
             if ($upload !== null) {
                 File::delete($upload);
             }
@@ -262,7 +280,12 @@ class SystemController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', __('cms.system.restore_done'));
+        $done = __('cms.system.restore_done');
+        if ($missing !== []) {
+            $done .= ' '.__('cms.offsite.extensions_missing', ['names' => implode(', ', $missing)]);
+        }
+
+        return redirect()->route('login')->with('status', $done);
     }
 
     /** Creates smaller WebP copies for older uploads, a few per click so shared hosting never times out. */

@@ -31,7 +31,7 @@ Deploy **Mudah CMS** to any shared cPanel hosting (`public_html`) **without SSH,
 
 #### Step 1: Download the Ready-to-Upload ZIP
 1. Open **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Under the latest release (e.g. `v1.1.8`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
+2. Under the latest release (e.g. `v1.1.9`), click **`mudah-cms-x.y.z.zip`** under **Assets** to download it to your computer.
 
 #### Step 2: Upload & Extract in cPanel File Manager
 1. Open **cPanel → File Manager** and navigate into **`public_html`** (or your subdomain / addon domain folder).
@@ -112,6 +112,7 @@ v1.1.3 closes many security holes, so a few things now work differently. Go thro
 9. **Forgot password** appears on the sign-in page only when site email is on (Site Settings > Notifications). Without email, a Super Admin can run `php artisan cms:reset-password user@example.com` in Terminal.
 10. **Worth doing once:**
     - **System & Backup > Saved Backups:** tick the daily automatic backup.
+    - **System & Backup > Copies Outside Your Hosting** (from v1.1.9): send a locked daily copy to your Telegram or Dropbox, and save the recovery code outside your website.
     - **System & Backup > Smaller images for phones:** click **Create smaller copies** until it reaches 0.
     - **Media:** add alt text to images marked *Alt text missing*.
     - **Site Settings > E-Commerce & Checkout:** check the **Low stock at** number (default 3).
@@ -173,7 +174,7 @@ Pasang **Mudah CMS** di mana-mana shared hosting cPanel (`public_html`) **tanpa 
 
 #### Langkah 1: Muat Turun Fail ZIP Siap Pasang
 1. Buka halaman **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**.
-2. Pada keluaran terkini (cth: `v1.1.8`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
+2. Pada keluaran terkini (cth: `v1.1.9`), klik **`mudah-cms-x.y.z.zip`** di bawah bahagian **Assets** untuk muat turun ke komputer anda.
 
 #### Langkah 2: Muat Naik & Ekstrak dalam File Manager cPanel
 1. Buka **cPanel → File Manager** dan masuk ke folder **`public_html`** (atau folder subdomain / addon domain anda).
@@ -252,6 +253,7 @@ v1.1.3 menutup banyak lubang keselamatan, jadi beberapa perkara kini berfungsi s
 9. **Lupa kata laluan** hanya dipaparkan di halaman log masuk apabila e-mel laman dihidupkan (Tetapan Laman > Notifikasi). Tanpa e-mel, Super Admin boleh menjalankan `php artisan cms:reset-password pengguna@contoh.com` dalam Terminal.
 10. **Elok dibuat sekali:**
     - **Sistem & Sandaran > Sandaran Tersimpan:** tandakan sandaran automatik harian.
+    - **Sistem & Sandaran > Salinan di Luar Hosting** (mulai v1.1.9): hantar salinan harian berkunci ke Telegram atau Dropbox anda, dan simpan kod pemulihan di luar laman web.
     - **Sistem & Sandaran > Gambar lebih kecil untuk telefon:** klik **Cipta salinan lebih kecil** sehingga berbaki 0.
     - **Media:** tambah teks alt pada gambar bertanda *Teks alt tiada*.
     - **Tetapan Laman > E-Commerce & Checkout:** semak nombor **Stok rendah pada** (lalai 3).

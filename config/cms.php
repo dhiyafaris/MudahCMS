@@ -6,7 +6,7 @@ return [
     | Mudah CMS Version & Repository Metadata
     |--------------------------------------------------------------------------
     */
-    'version' => '1.1.8',
+    'version' => '1.1.9',
     'github_url' => 'https://github.com/dhiyafaris/MudahCMS',
 
     /*
@@ -20,6 +20,17 @@ return [
     'update_public_key' => resource_path('update-key.pem'),
     // The daily check for a new version. Site owners have their own switch in Settings > Notifications.
     'update_alerts' => (bool) env('CMS_UPDATE_ALERTS', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Backups to Dropbox
+    |--------------------------------------------------------------------------
+    | The public App key of the Mudah CMS Dropbox app, the same on every site. It is not a secret:
+    | owners still allow access in their own Dropbox. Use your own app with CMS_DROPBOX_APP_KEY
+    | (type App folder, permissions files.metadata.read, files.content.read and files.content.write),
+    | or leave that empty to hide Dropbox.
+    */
+    'dropbox_app_key' => env('CMS_DROPBOX_APP_KEY', '7j5umcn4awte9l9'),
 
     /*
     |--------------------------------------------------------------------------

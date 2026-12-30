@@ -47,6 +47,14 @@ class RevisionController extends Controller
         ]);
     }
 
+    /** @param  class-string<Page|Post>  $model */
+    private function whyMissing(string $model, Revision $revision): string
+    {
+        $inTrash = $model::trashReady() && $model::inTrash()->whereKey((int) $revision->resource_key)->exists();
+
+        return __($inTrash ? 'cms.revisions.target_in_trash' : 'cms.revisions.target_missing');
+    }
+
     public function restore(Request $request, Revision $revision): RedirectResponse
     {
         $user = $request->user();
@@ -83,7 +91,7 @@ class RevisionController extends Controller
             case Revision::TYPE_POST:
                 $post = Post::find((int) $revision->resource_key);
                 if (! $post) {
-                    return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
+                    return back()->withErrors(['revision' => $this->whyMissing(Post::class, $revision)]);
                 }
                 $this->keepCurrentVersion($revision, $user->id);
                 $post->update([
@@ -102,7 +110,7 @@ class RevisionController extends Controller
             case Revision::TYPE_PAGE:
                 $page = Page::find((int) $revision->resource_key);
                 if (! $page) {
-                    return back()->withErrors(['revision' => __('cms.revisions.target_missing')]);
+                    return back()->withErrors(['revision' => $this->whyMissing(Page::class, $revision)]);
                 }
                 $this->keepCurrentVersion($revision, $user->id);
                 $locked = BuilderPolicy::isStructureLockedFor($user);

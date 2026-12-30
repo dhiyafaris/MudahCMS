@@ -27,7 +27,8 @@ class AddonFormController extends Controller
         $successMessage = (string) ($addon['config']['success_message'] ?? __('cms.forms.submitted_success'));
 
         // Honeypot anti-spam check: silently accept without saving if bot filled hidden field
-        if (trim((string) $request->input('_hp_website', '')) !== '') {
+        $trap = $request->input('_hp_website', '');
+        if (is_array($trap) || trim((string) $trap) !== '') {
             return redirect()
                 ->to(url()->previous().$anchor)
                 ->with('addon_form_success_'.$slug, $successMessage);
@@ -75,7 +76,8 @@ class AddonFormController extends Controller
         if ($validator->fails()) {
             return redirect()
                 ->to(url()->previous().$anchor)
-                ->withInput()
+                // Only this form's own fields: anything else sent along must not end up in the session.
+                ->withInput(array_filter($request->only(array_keys($fieldsSchema)), is_scalar(...)))
                 ->withErrors($validator, 'addon_form_'.$slug);
         }
 

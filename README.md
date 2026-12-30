@@ -23,7 +23,7 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 - **AI Studio (`/admin/ai-studio`):** 2-tab **AI Theme Studio** & **AI Add-on Studio** with shared encrypted BYOK API keys (Gemini, OpenAI, Claude, OpenRouter, custom endpoints), Free Copy-Paste AI Mode, and REST / MCP JSON-RPC 2.0 connector.
 - **Built-in Security, 2FA & Alerts:** Pure-PHP RFC 6238 TOTP (local SVG QR), Email/Telegram 6-Digit OTP, 8 Recovery Codes, 5-attempt Brute-Force Lockout, Custom Admin URL, strict nonce-based Content Security Policy, Forgot Password by email, signed-in devices list, Security Audit Log, plus Email (cPanel Auto Mail / SMTP) & Telegram Bot notifications.
 - **Shop, Orders & SEO:** WhatsApp Checkout and DuitNow QR / Bank Transfer, stock counts with low-stock alerts, a private order status page and email receipts for buyers, CSV export of Orders and Form Inbox, automatic `sitemap.xml` / `robots.txt`, and Open Graph share tags.
-- **Single-File SQLite & cPanel Ready:** Zero-terminal ZIP deployment, 1-click SQLite Backup plus optional daily auto-backup (no cron) and safe Restore, 1-click Database Updates, smaller WebP copies of uploads for phones, Cookie-Free Privacy Analytics, Bilingual UI (**English** & **Bahasa Melayu**), and Built-in 10-Chapter User Guide (`/admin/guide`).
+- **Single-File SQLite & cPanel Ready:** Zero-terminal ZIP deployment, 1-click SQLite Backup plus optional daily auto-backup (no cron), locked daily copies to your own Telegram or Dropbox, and safe Restore, a 30-day Trash for pages, articles and products, 1-click Database Updates, smaller WebP copies of uploads for phones, Cookie-Free Privacy Analytics, Bilingual UI (**English** & **Bahasa Melayu**), and Built-in 11-Chapter User Guide (`/admin/guide`).
 
 ## Built for Freelancers & Agencies (Dual Login)
 
@@ -36,8 +36,8 @@ Built as a simpler, lighter alternative to traditional PHP CMS platforms — kee
 
 ### Shared cPanel Hosting (Zero Terminal)
 Download from **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.8.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
-- **`mudah-cms-1.1.8-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
+- **`mudah-cms-1.1.9.zip`** — **Fresh New Install** (`--no-dev`, ready to extract into `public_html` and launch `/install`).
+- **`mudah-cms-1.1.9-upgrade.zip`** — **Upgrade Existing Site** (preserves `.env`, `database/database.sqlite`, and `public/uploads/`).
 
 ### Local Development (PHP 8.3+)
 ```bash

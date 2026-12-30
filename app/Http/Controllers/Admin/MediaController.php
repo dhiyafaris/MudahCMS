@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Media;
 use App\Support\MediaUploader;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,12 +13,14 @@ use Illuminate\View\View;
 
 class MediaController extends Controller
 {
+    private const PER_PAGE = 24;
+
     public function index(): View
     {
         $media = Media::query()
             ->with('uploader:id,name')
             ->latest('id')
-            ->paginate(24);
+            ->paginate(self::PER_PAGE);
 
         return view('admin.media.index', [
             'media' => $media,
@@ -58,21 +61,48 @@ class MediaController extends Controller
 
     public function destroy(Request $request, Media $medium): RedirectResponse
     {
+        return $this->deleteOrAsk($request, new Collection([$medium]));
+    }
+
+    /** The photos ticked in the library. */
+    public function destroySelected(Request $request): RedirectResponse
+    {
+        $ids = $request->validate([
+            'ids' => ['required', 'array', 'max:'.self::PER_PAGE],
+            'ids.*' => ['required', 'integer'],
+        ])['ids'];
+
+        return $this->deleteOrAsk($request, Media::query()->whereKey($ids)->latest('id')->get());
+    }
+
+    /** @param Collection<int, Media> $photos fewer than asked for when someone else just deleted some */
+    private function deleteOrAsk(Request $request, Collection $photos): RedirectResponse
+    {
         // Deleting an image still shown somewhere leaves a broken picture there: say where first.
         if (! $request->boolean('confirm_in_use')) {
-            $places = $medium->usedIn();
-            if ($places !== []) {
-                return redirect()
-                    ->route('admin.media.index')
-                    ->with('media_in_use', ['id' => $medium->id, 'name' => $medium->original_name, 'places' => $places]);
+            $inUse = $photos->map(fn (Media $photo) => ['id' => $photo->id, 'name' => $photo->original_name, 'places' => $photo->usedIn()])
+                ->filter(fn (array $photo) => $photo['places'] !== [])->values();
+            if ($inUse->isNotEmpty()) {
+                return $this->backToLibrary($request)->with('media_in_use', [
+                    'photos' => $inUse->all(),
+                    'all' => $photos->modelKeys(),
+                    'others' => array_values(array_diff($photos->modelKeys(), $inUse->pluck('id')->all())),
+                ]);
             }
         }
 
-        MediaUploader::deleteMedia($medium);
+        $photos->each(fn (Media $photo) => MediaUploader::deleteMedia($photo));
 
-        return redirect()
-            ->route('admin.media.index')
-            ->with('success', __('cms.media.deleted'));
+        return $this->backToLibrary($request)->with('success', trans_choice('cms.media.deleted', $photos->count()));
+    }
+
+    /** The same page of the library, or the last one when that page is empty now. */
+    private function backToLibrary(Request $request): RedirectResponse
+    {
+        $last = max(1, (int) ceil(Media::query()->count() / self::PER_PAGE));
+        $page = min(max(1, $request->integer('page')), $last);
+
+        return redirect()->route('admin.media.index', $page > 1 ? ['page' => $page] : []);
     }
 
     public function listJson(Request $request): JsonResponse

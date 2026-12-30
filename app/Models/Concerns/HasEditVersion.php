@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Trash;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ trait HasEditVersion
 {
     public function editVersion(): string
     {
-        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at', ...$this->notPartOfEditVersion()])));
+        return sha1((string) json_encode(Arr::except($this->getRawOriginal(), ['created_at', 'updated_at', 'trashed_at', ...$this->notPartOfEditVersion()])));
     }
 
     /** @return list<string> columns that change without anyone editing */
@@ -50,7 +51,7 @@ trait HasEditVersion
     public function saveUnlessChanged(Request $request, callable $save): bool
     {
         $saved = DB::transaction(function () use ($request, $save): bool {
-            $current = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $current = static::query()->lockForUpdate()->find($this->getKey()) ?? Trash::refuseSave($request, $this);
             if ($current->changedSinceOpened($request)) {
                 return false;
             }

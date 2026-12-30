@@ -8,8 +8,10 @@ use App\Models\Revision;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
 use App\Support\PageBuilder\BuilderPolicy;
+use App\Support\Trash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -94,17 +96,14 @@ class PageController extends Controller
         $this->abortIfStructureLocked($request);
         $data = $this->validatePage($request);
 
-        $data['slug'] = $data['slug'] !== ''
-            ? Page::generateUniqueSlug($data['slug'])
-            : Page::generateUniqueSlug($data['title']);
-
         $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
         $data['show_in_nav'] = $request->boolean('show_in_nav');
         $data['nav_order'] = (int) ($data['nav_order'] ?? 0);
         $data['author_id'] = $request->user()->id;
 
-        $page = Page::create($data);
+        // The address is chosen and used in one go, so two pages saved at once can't get the same one.
+        $page = DB::transaction(fn (): Page => Page::create(['slug' => Page::generateUniqueSlug($data['slug'] ?: $data['title'])] + $data), 3);
 
         return redirect()
             ->route('admin.pages.edit', $page)
@@ -121,15 +120,14 @@ class PageController extends Controller
 
     public function update(Request $request, Page $page): RedirectResponse
     {
+        if ($page->trashed_at) {
+            Trash::refuseSave($request, $page);
+        }
         $locked = BuilderPolicy::isStructureLockedFor($request->user());
         if ($locked) {
             $request->merge(['slug' => $page->slug]);
         }
         $data = $this->validatePage($request, $page);
-        $data['slug'] = $data['slug'] !== ''
-            ? Page::generateUniqueSlug($data['slug'], $page->id)
-            : Page::generateUniqueSlug($data['title'], $page->id);
-
         $data['body'] = HtmlSanitizer::sanitize($data['body'] ?? '');
         $data['featured_image'] = HtmlSanitizer::sanitizeImageUrl($data['featured_image'] ?? '') ?: null;
         $data['show_in_nav'] = $request->boolean('show_in_nav');
@@ -140,7 +138,7 @@ class PageController extends Controller
         }
         if ($locked) {
             // The address and menu place are part of the site's structure: they stay as they are.
-            $data['slug'] = $page->slug;
+            unset($data['slug']);
             $data['show_in_nav'] = $page->show_in_nav;
             $data['nav_order'] = $page->nav_order;
         }
@@ -154,6 +152,9 @@ class PageController extends Controller
                 $request->user()?->id,
                 (int) config('cms.max_revisions', 20)
             );
+            if (isset($data['slug'])) {
+                $data['slug'] = Page::generateUniqueSlug($data['slug'] ?: $data['title'], $current->id);
+            }
             $current->update($data);
         });
         if (! $saved) {
@@ -169,17 +170,18 @@ class PageController extends Controller
     public function destroy(Request $request, Page $page): RedirectResponse
     {
         $this->abortIfStructureLocked($request);
-        if ($page->isTheHome()) {
+        if (! Page::trashReady()) {
+            return back()->withErrors(['trash' => __('cms.trash.needs_update')]);
+        }
+        if (! $page->moveToTrash() && $page->isTheHome()) {
             return redirect()
                 ->route('admin.pages.index')
                 ->withErrors(['page' => __('cms.pages.home_cannot_delete')]);
         }
 
-        $page->delete();
-
         return redirect()
             ->route('admin.pages.index')
-            ->with('success', __('cms.pages.deleted'));
+            ->with('success', __('cms.trash.moved', ['days' => Page::TRASH_DAYS]));
     }
 
     /**

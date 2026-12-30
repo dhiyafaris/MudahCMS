@@ -147,9 +147,10 @@ class Media extends Model
                     }
                 })
                 ->limit(5)
-                ->pluck($labelColumn);
-            foreach ($rows as $label) {
-                $places[] = __($key, ['name' => (string) $label]);
+                ->get(Schema::hasColumn($table, 'trashed_at') ? [$labelColumn, 'trashed_at'] : [$labelColumn]);
+            foreach ($rows as $row) {
+                $place = __($key, ['name' => (string) $row->{$labelColumn}]);
+                $places[] = ($row->trashed_at ?? null) === null ? $place : __('cms.media.used_in_trash', ['place' => $place]);
             }
         }
 

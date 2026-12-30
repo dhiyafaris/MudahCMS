@@ -834,6 +834,12 @@
             schedulePreview(false);
         }
 
+        const photoTools = window.MudahPhotoTools(editor, T, () => {
+            sync();
+            pushHistory();
+        });
+        editor.before(photoTools.bar);
+
         editor.addEventListener('focus', () => {
             try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
         });
@@ -862,6 +868,7 @@
                     editor.appendChild(p);
                     sync();
                     pushHistory();
+                    photoTools.select(img);
                 });
                 return;
             } else if (cmd === 'align' && val) {
@@ -1148,7 +1155,7 @@
                 if (routes.posts) {
                     const linkBox = document.createElement('div');
                     linkBox.style.marginBottom = '12px';
-                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage Blog & News')) + ' &rarr;</a>';
+                    linkBox.innerHTML = '<a href="' + routes.posts + '" target="_blank" rel="noopener" class="b-btn b-btn-sm" style="width:100%;">' + escHtml(T('Manage News')) + ' &rarr;</a>';
                     inspectorEl.appendChild(linkBox);
                 }
                 addTextField(inspectorEl, 'Eyebrow', d.eyebrow, (v) => { d.eyebrow = v; });

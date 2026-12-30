@@ -12,18 +12,29 @@
 
     @if($inUse = session('media_in_use'))
         <div class="alert alert-warning" role="alert">
-            <p style="margin:0 0 8px;">{{ __('cms.media.in_use', ['name' => $inUse['name']]) }}</p>
-            <ul style="margin:0 0 12px;padding-left:20px;">
-                @foreach($inUse['places'] as $place)
-                    <li>{{ $place }}</li>
+            <p style="margin:0 0 8px;">{{ __('cms.media.in_use') }}</p>
+            <ul style="margin:0 0 12px;padding-left:20px;overflow-wrap:anywhere;">
+                @foreach($inUse['photos'] as $photo)
+                    <li><strong>{{ $photo['name'] }}</strong>: {{ implode(', ', $photo['places']) }}</li>
                 @endforeach
             </ul>
-            <form method="POST" action="{{ route('admin.media.destroy', $inUse['id']) }}">
-                @csrf
-                @method('DELETE')
-                <input type="hidden" name="confirm_in_use" value="1">
-                <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.media.delete_anyway') }}</button>
-            </form>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                @foreach(['others' => __('cms.media.delete_unused', ['count' => count($inUse['others'])]), 'all' => count($inUse['all']) > 1 ? __('cms.media.delete_all_anyway', ['count' => count($inUse['all'])]) : __('cms.media.delete_anyway')] as $which => $label)
+                    @continue($inUse[$which] === [])
+                    <form method="POST" action="{{ route('admin.media.destroy-selected') }}">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="page" value="{{ $media->currentPage() }}">
+                        @foreach($inUse[$which] as $id)
+                            <input type="hidden" name="ids[]" value="{{ $id }}">
+                        @endforeach
+                        @if($which === 'all')
+                            <input type="hidden" name="confirm_in_use" value="1">
+                        @endif
+                        <button type="submit" class="btn {{ $which === 'all' ? 'btn-danger-outline' : 'btn-secondary' }} btn-sm">{{ $label }}</button>
+                    </form>
+                @endforeach
+            </div>
         </div>
     @endif
 
@@ -63,6 +74,9 @@
             @foreach($media as $item)
                 <div class="media-item-card">
                     <div class="media-item-thumb">
+                        <label class="media-item-tick">
+                            <input type="checkbox" name="ids[]" value="{{ $item->id }}" form="delete-selected" autocomplete="off" aria-label="{{ __('cms.media.select_one', ['name' => $item->original_name]) }}">
+                        </label>
                         <a href="{{ $item->url() }}" target="_blank" rel="noopener">
                             <img src="{{ $item->relativeUrl() }}" alt="{{ $item->alt_text }}">
                         </a>
@@ -109,6 +123,7 @@
                             <form method="POST" action="{{ route('admin.media.destroy', $item) }}" data-confirm="{{ __('cms.common.confirm_delete') }}">
                                 @csrf
                                 @method('DELETE')
+                                <input type="hidden" name="page" value="{{ $media->currentPage() }}">
                                 <button type="submit" class="btn btn-danger-outline btn-sm">
                                     {{ __('cms.common.delete') }}
                                 </button>
@@ -119,6 +134,43 @@
             @endforeach
         </div>
 
+        {{-- After the grid, so it can stay at the bottom of the screen while scrolling. The ticks above belong to it. --}}
+        <form id="delete-selected" class="media-select-bar" method="POST" action="{{ route('admin.media.destroy-selected') }}">
+            @csrf
+            @method('DELETE')
+            <input type="hidden" name="page" value="{{ $media->currentPage() }}">
+            <label class="form-check">
+                <input type="checkbox" id="select-page" autocomplete="off">
+                <span>{{ __('cms.media.select_page') }}</span>
+            </label>
+            <button type="submit" class="btn btn-danger-outline btn-sm">{{ __('cms.media.delete_selected', ['count' => 0]) }}</button>
+        </form>
+
         {{ $media->links() }}
+
+        <script nonce="{{ cms_csp_nonce() }}">
+            (function () {
+                const form = document.getElementById('delete-selected');
+                const all = document.getElementById('select-page');
+                const button = form.querySelector('button');
+                const ticks = [...document.querySelectorAll('.media-item-tick input')];
+                const text = @json(['button' => __('cms.media.delete_selected'), 'confirm' => __('cms.media.confirm_selected')]);
+
+                function update() {
+                    const count = ticks.filter((tick) => tick.checked).length;
+                    all.checked = count === ticks.length;
+                    all.indeterminate = count > 0 && count < ticks.length;
+                    button.disabled = count === 0;
+                    button.textContent = text.button.replace(':count', count);
+                    form.dataset.confirm = text.confirm.replace(':count', count);
+                }
+
+                all.addEventListener('change', () => { ticks.forEach((tick) => { tick.checked = all.checked; }); update(); });
+                ticks.forEach((tick) => tick.addEventListener('change', update));
+                // Back can show the page as it was left, ticks included. Otherwise autocomplete="off" keeps old ticks off new photos.
+                window.addEventListener('pageshow', update);
+                update();
+            })();
+        </script>
     @endif
 @endsection

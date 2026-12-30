@@ -3,7 +3,7 @@
     $status = $state['status'] ?? 'idle';
     $recentlyFinished = isset($state['finished_at']) && time() - (int) $state['finished_at'] < 1800;
 @endphp
-<div class="card" id="updates">
+<div class="card" id="updates" data-jump="{{ __('cms.jump.updates') }}">
     <div class="card-header">
         <h2 class="card-title">{!! cms_icon('refresh', 16) !!} {{ __('cms.update.title') }}</h2>
         <form method="POST" action="{{ route('admin.system.update.check') }}">

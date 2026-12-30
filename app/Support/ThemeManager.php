@@ -1190,6 +1190,7 @@ class ThemeManager
         $headSlot = implode("\n", array_filter([
             $builderPreview || $isPreview ? '' : self::seoHeadTags($pageContext),
             $sectionsCssLink,
+            self::photoStyles($sectionsHtml),
             self::renderTokenStyles($slug),
             $chromeHideCss,
             AddonManager::renderEnabledStyles(),
@@ -1426,6 +1427,20 @@ HTML;
         return $files;
     }
 
+    /** Whether the active theme's own homepage goes through the products. */
+    public static function homeListsProducts(): bool
+    {
+        $file = self::themesPath().'/'.Cms::activeTheme().'/templates/home.html';
+
+        return File::isFile($file) && preg_match('/{{\s*#each\s+products\s*}}/', (string) File::get($file)) === 1;
+    }
+
+    /** The sizes and positions of photos in text, only for pages that have such a photo. */
+    private static function photoStyles(string $html): string
+    {
+        return str_contains($html, 'cms-photo-') ? '<link rel="stylesheet" href="'.e(cms_asset('cms-assets/photos.css')).'">' : '';
+    }
+
     /**
      * @param  array<string, mixed>  $pageContext
      */
@@ -1459,6 +1474,7 @@ HTML;
 
         $headSlot = implode("\n", array_filter([
             $isPreview ? '' : self::seoHeadTags($pageContext),
+            self::photoStyles($contentHtml),
             self::renderTokenStyles($slug),
             AddonManager::renderEnabledStyles(),
             AddonManager::renderSlot('head_end'),

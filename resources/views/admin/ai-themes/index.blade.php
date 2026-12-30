@@ -30,8 +30,10 @@
         </div>
     </div>
 
+    @include('admin.partials.jump-nav')
+
     {{-- Shared BYOK AI Provider Configuration (Accessible in both AI Theme Studio & AI Add-on Studio) --}}
-    <details class="card" id="ai-provider-card" {{ ! $aiConfig['has_key'] ? 'open' : '' }}>
+    <details class="card" id="ai-provider-card" {{ ! $aiConfig['has_key'] ? 'open' : '' }} data-jump="{{ __('cms.jump.ai_key') }}">
         <summary class="card-header" style="cursor:pointer;list-style:none;user-select:none;">
             <div style="display:flex;flex-direction:column;gap:2px;">
                 <h2 class="card-title" style="display:flex;align-items:center;gap:8px;">
@@ -172,7 +174,7 @@
     @endif
 
     {{-- Section 1: BYOK AI Theme Designer & Iterative Refiner --}}
-    <div class="card">
+    <div class="card" id="theme-ai" data-jump="{{ __('cms.jump.ai_own') }}">
         <div class="card-header">
             <h2 class="card-title">1. {{ __('cms.ai.byok_heading') }}</h2>
             <span class="badge {{ $aiConfig['has_key'] ? 'badge-success' : 'badge-warning' }}">
@@ -239,7 +241,7 @@
     </div>
 
     {{-- Section 2: Free Copy-Paste Mode (No API Key Needed) --}}
-    <div class="card">
+    <div class="card" id="theme-paste" data-jump="{{ __('cms.jump.ai_paste') }}">
         <div class="card-header">
             <h2 class="card-title">2. {{ __('cms.ai.copypaste_heading') }}</h2>
             <span class="badge badge-success">{{ __('cms.ai.badge_free_no_key') }}</span>
@@ -346,7 +348,7 @@
     </script>
 
     {{-- Section 3: External AI Connector (Scoped Bearer Tokens + REST / MCP Endpoints) --}}
-    <div class="card">
+    <div class="card" id="ai-agents" data-jump="{{ __('cms.jump.ai_agents') }}">
         <div class="card-header">
             <h2 class="card-title">3. {{ __('cms.ai.external_heading') }}</h2>
             <span class="badge badge-neutral">REST + MCP JSON-RPC 2.0</span>
@@ -445,7 +447,7 @@
     </div>
 
     {{-- Section 5: Installed Themes Quick Draft Preview & Publish --}}
-    <div class="card">
+    <div class="card" id="installed-themes" data-jump="{{ __('cms.jump.ai_themes') }}">
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.ai.preview_list_heading') }}</h2>
         </div>
@@ -517,7 +519,7 @@
         @endif
 
         {{-- Section A: BYOK AI Add-on Generator --}}
-        <div class="card">
+        <div class="card" id="addon-ai" data-jump="{{ __('cms.jump.ai_own') }}">
             <div class="card-header">
                 <h2 class="card-title">1. {{ __('cms.ai.addon_byok_heading') }}</h2>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
@@ -573,7 +575,7 @@
         </div>
 
         {{-- Section B: Free Copy-Paste AI Add-on Mode --}}
-        <div class="card">
+        <div class="card" id="addon-paste" data-jump="{{ __('cms.jump.ai_paste') }}">
             <div class="card-header">
                 <h2 class="card-title">2. {{ __('cms.ai.addon_copypaste_heading') }}</h2>
                 <span class="badge badge-success">{{ __('cms.ai.badge_free_no_key') }}</span>
@@ -634,7 +636,7 @@
         </div>
 
         {{-- Section C: Installed Add-ons Quick Overview --}}
-        <div class="card">
+        <div class="card" id="installed-addons" data-jump="{{ __('cms.jump.ai_addons') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.ai.addon_list_heading') }}</h2>
                 <a href="{{ route('admin.addons.index') }}" class="btn btn-secondary btn-sm">{{ __('cms.nav.addons') }} &rarr;</a>

@@ -454,7 +454,7 @@ class SectionRenderer
 
         return '<div class="mc-container mc-narrow">'
             .($title !== '' ? '<h2 class="mc-title" style="margin-bottom:14px;">'.e($title).'</h2>' : '')
-            .'<div class="mc-prose mc-rich-block">'.AddonManager::expandShortcodes($body).'</div>'
+            .'<div class="mc-prose mc-rich-block">'.AddonManager::expandShortcodes(ImageVariants::inText($body)).'</div>'
             .'</div>';
     }
 
@@ -913,7 +913,7 @@ class SectionRenderer
         foreach ($posts as $post) {
             $img = $post->featuredImageUrl();
             $date = Cms::localTime($post->published_at ?? $post->created_at)->translatedFormat('d M Y');
-            $initial = strtoupper(substr($post->title, 0, 1) ?: 'N');
+            $initial = mb_strtoupper(mb_substr($post->title, 0, 1) ?: 'N');
             $cards .= '<article class="mc-news-card">'
                 .'<a href="'.e($post->publicUrl()).'" class="mc-news-thumb">'
                 .($img ? '<img src="'.e($img).'"'.ImageVariants::attributes($img, '(min-width: 900px) 33vw, 100vw').' alt="'.e($post->title).'" loading="lazy">' : '<div class="mc-news-fallback">'.e($initial).'</div>')

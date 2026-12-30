@@ -4,6 +4,7 @@ namespace App\Support\Backup;
 
 use App\Support\Cms;
 use App\Support\LongTask;
+use App\Support\ThemeManager;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
@@ -29,6 +30,36 @@ class FullBackup
     /** Builds the ZIP in a private folder and returns its path. The caller deletes it after sending. */
     public static function build(): string
     {
+        return self::pack(self::FOLDERS, [
+            '.env' => File::isFile(base_path('.env')) ? File::get(base_path('.env')) : null,
+            'RESTORE.txt' => self::instructions(),
+        ]);
+    }
+
+    /**
+     * The same without photos, for copies kept outside the hosting. Restored by OffsiteRestore on a site
+     * that has its own .env, so of that file only the key comes along. Built-in themes come with the CMS.
+     */
+    public static function essentials(): string
+    {
+        $themes = array_filter(File::directories(base_path('themes')), fn ($dir) => ! ThemeManager::isBuiltIn(basename($dir)));
+
+        return self::pack([...array_map(fn ($dir) => 'themes/'.basename($dir), array_values($themes)), 'addons'], [
+            OffsiteRestore::DETAILS => json_encode([
+                'format' => 1,
+                'version' => (string) config('cms.version'),
+                'made_at' => now()->toIso8601String(),
+                'app_key' => (string) config('app.key'),
+            ]),
+        ]);
+    }
+
+    /**
+     * @param  list<string>  $folders
+     * @param  array<string, string|null>  $texts  name inside the ZIP => contents
+     */
+    private static function pack(array $folders, array $texts): string
+    {
         if (! self::available()) {
             throw new RuntimeException('Full backups need the PHP zip extension and the SQLite database file.');
         }
@@ -43,7 +74,7 @@ class FullBackup
         BackupManager::clearLeftovers();
         // The database is there twice while the ZIP is made: as a copy, and inside it.
         $bytes = 2 * File::size((string) BackupManager::databasePath());
-        foreach (self::FOLDERS as $folder) {
+        foreach ($folders as $folder) {
             foreach (self::files($folder) as $path) {
                 $bytes += (int) @filesize($path);
             }
@@ -58,13 +89,12 @@ class FullBackup
                 throw new RuntimeException('Could not create the backup ZIP.');
             }
             $zip->addFile($dbCopy, 'database/database.sqlite');
-            if (File::isFile(base_path('.env'))) {
-                $zip->addFile(base_path('.env'), '.env');
+            foreach (array_filter($texts, 'is_string') as $name => $text) {
+                $zip->addFromString($name, $text);
             }
-            foreach (self::FOLDERS as $folder) {
+            foreach ($folders as $folder) {
                 self::addFolder($zip, $folder);
             }
-            $zip->addFromString('RESTORE.txt', self::instructions());
             if (! $zip->close()) {
                 throw new RuntimeException('Could not finish the backup ZIP.');
             }

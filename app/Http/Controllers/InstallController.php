@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\AddonManager;
 use App\Support\Cms;
 use App\Support\Installer;
+use App\Support\LongTask;
 use App\Support\Security\PasswordPolicy;
 use App\Support\SiteMode;
 use Illuminate\Http\RedirectResponse;
@@ -14,8 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,7 +34,9 @@ class InstallController extends Controller
         if (($missing = Installer::missingRequirements()) !== []) {
             return Installer::requirementsResponse($missing);
         }
-        $this->ensureDatabaseReady();
+        if (! $this->ensureDatabaseReady()) {
+            return Installer::requirementsResponse([__('cms.install.req_database')]);
+        }
 
         if (SiteMode::isSetupCompleted()) {
             abort(404);
@@ -67,7 +70,9 @@ class InstallController extends Controller
         if (($missing = Installer::missingRequirements()) !== []) {
             return Installer::requirementsResponse($missing);
         }
-        $this->ensureDatabaseReady();
+        if (! $this->ensureDatabaseReady()) {
+            return Installer::requirementsResponse([__('cms.install.req_database')]);
+        }
 
         if (SiteMode::isSetupCompleted()) {
             abort(404);
@@ -148,12 +153,22 @@ class InstallController extends Controller
     }
 
     /**
-     * Auto-create database/database.sqlite and run migrations if a fresh cPanel install
-     * has not been migrated yet.
+     * Creates database/database.sqlite and its tables, also when an earlier try was cut off part-way.
+     * False when that didn't work, so the wizard never opens on half a database.
      */
-    private function ensureDatabaseReady(): void
+    private function ensureDatabaseReady(): bool
     {
+        if (SiteMode::isSetupCompleted()) {
+            return true;
+        }
+
+        LongTask::allow(300);
+        // Two visits at once must not both create the tables. The database can't hold this lock yet.
+        $lock = @fopen(storage_path('app/install.lock'), 'c');
         try {
+            if ($lock) {
+                flock($lock, LOCK_EX);
+            }
             if (config('database.default') === 'sqlite') {
                 $dbPath = (string) config('database.connections.sqlite.database', '');
                 if ($dbPath !== '' && $dbPath !== ':memory:' && ! File::isFile($dbPath)) {
@@ -162,11 +177,18 @@ class InstallController extends Controller
                 }
             }
 
-            if (! Schema::hasTable('settings') || ! Schema::hasTable('users')) {
-                Artisan::call('migrate', ['--force' => true]);
+            // All tables or none: a host that stops this part-way leaves nothing half done.
+            DB::transaction(fn () => Artisan::call('migrate', ['--force' => true]));
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        } finally {
+            if ($lock) {
+                fclose($lock);
             }
-        } catch (Throwable) {
-            // Surface naturally if filesystem permissions block SQLite creation
         }
     }
 }

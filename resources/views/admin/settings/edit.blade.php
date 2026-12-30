@@ -10,12 +10,14 @@
         </div>
     </div>
 
+    @include('admin.partials.jump-nav')
+
     <form method="POST" action="{{ route('admin.settings.update') }}" data-save-bar>
         @csrf
         @method('PUT')
         <input type="hidden" name="edit_version" value="{{ \App\Support\SettingsVersion::forForm('settings', $errors) }}">
 
-        <div class="card">
+        <div class="card" id="general-section" data-jump="{{ __('cms.jump.general') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.settings.section_general') }}</h2>
             </div>
@@ -72,7 +74,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="contact-section" data-jump="{{ __('cms.jump.contact') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.settings.section_contact') }}</h2>
             </div>
@@ -102,7 +104,7 @@
             </div>
         </div>
 
-        <div class="card" id="social-settings">
+        <div class="card" id="social-settings" data-jump="{{ __('cms.jump.social') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.settings.section_social') }}</h2>
             </div>
@@ -159,7 +161,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="seo-section" data-jump="{{ __('cms.jump.seo') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.settings.section_seo') }}</h2>
             </div>
@@ -175,7 +177,7 @@
             </div>
         </div>
 
-        <div class="card" id="shop-settings">
+        <div class="card" id="shop-settings" data-jump="{{ __('cms.jump.shop') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.shop.section_title') }}</h2>
             </div>
@@ -244,7 +246,7 @@
         </div>
 
         @if(auth()->user()->isSuperAdmin())
-            <div class="card" id="modules-section">
+            <div class="card" id="modules-section" data-jump="{{ __('cms.jump.modules') }}">
                 <div class="card-header">
                     <h2 class="card-title">{{ __('cms.modules.section_title') }}</h2>
                     <span class="badge badge-neutral">Super Admin</span>
@@ -286,7 +288,7 @@
                 </div>
             </div>
 
-            <div class="card" id="notifications-section">
+            <div class="card" id="notifications-section" data-jump="{{ __('cms.jump.alerts') }}">
                 <div class="card-header">
                     <h2 class="card-title">{!! cms_icon('bell', 17) !!} {{ __('cms.notifications.section_title') }}</h2>
                     <span class="badge badge-neutral">Super Admin</span>
@@ -456,7 +458,7 @@
                 </div>
             </div>
 
-            <div class="card" id="security-section">
+            <div class="card" id="security-section" data-jump="{{ __('cms.jump.security') }}">
                 <div class="card-header">
                     <h2 class="card-title">{!! cms_icon('shield', 17) !!} {{ __('cms.security.settings_title') }}</h2>
                     <span class="badge badge-neutral">Super Admin</span>
@@ -512,7 +514,7 @@
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card" id="technical-section" data-jump="{{ __('cms.jump.technical') }}">
                 <div class="card-header">
                     <h2 class="card-title">{{ __('cms.settings.section_technical') }}</h2>
                 </div>
@@ -579,6 +581,7 @@
                 let run = 0; // Goes up with each click, so an answer to an older click is ignored.
                 let timer = null;
                 let asking = false;
+                let botName = '';
 
                 const ask = async function (url, fields) {
                     let data = {};
@@ -626,6 +629,8 @@
                         } }));
                         stop(answer.data.message);
                     } else if (answer.ok || answer.retry) {
+                        const hint = @json(__('cms.notifications.connect_no_code')).replace(':bot', () => botName);
+                        if (answer.data.other_message && status.textContent !== hint) status.textContent = hint;
                         timer = setTimeout(() => check(mine), 3000);
                     } else {
                         stop(answer.message);
@@ -642,9 +647,10 @@
                         stop(answer.message);
                         return;
                     }
+                    botName = answer.data.bot;
                     const link = document.getElementById('telegram-open-link');
                     link.href = answer.data.url;
-                    link.textContent = @json(__('cms.notifications.connect_open')).replace(':bot', () => answer.data.bot);
+                    link.textContent = @json(__('cms.notifications.connect_open')).replace(':bot', () => botName);
                     document.getElementById('telegram-command').textContent = answer.data.command;
                     openBox.hidden = false;
                     btn.disabled = false;

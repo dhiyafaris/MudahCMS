@@ -7,10 +7,12 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BioLinkController;
 use App\Http\Controllers\Admin\ContentBlockController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DropboxController;
 use App\Http\Controllers\Admin\ExtensionReplaceController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\OffsiteBackupController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PageBuilderController;
 use App\Http\Controllers\Admin\PageController;
@@ -22,6 +24,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\ThemeStudioController;
+use App\Http\Controllers\Admin\TrashController;
 use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
@@ -35,6 +38,7 @@ use App\Http\Controllers\SitemapController;
 use App\Support\Cms;
 use App\Support\ExtensionSlug;
 use App\Support\Security\SecurityService;
+use App\Support\Trash;
 use Illuminate\Support\Facades\Route;
 
 $adminPrefix = SecurityService::resolveAdminPrefix();
@@ -64,7 +68,7 @@ Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->where('slug', ExtensionSlug::PATTERN)
-    ->middleware('throttle:10,1,forms')
+    ->middleware(['throttle:10,1,forms', 'guest.input:128'])
     ->name('cms.forms.submit');
 
 // A fresh form token for pages left open longer than the session (cart, Page Builder)
@@ -74,7 +78,7 @@ Route::get('/cms-session/token', fn () => response()->json(['token' => csrf_toke
 
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
-    ->middleware('throttle:shop-checkout')
+    ->middleware(['throttle:shop-checkout', 'guest.input:64'])
     ->name('cms.shop.checkout');
 Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
     ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])
@@ -90,12 +94,12 @@ Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
 $authLoginPath = $isCustomAdminPath ? '/'.$adminPrefix.'/login' : '/login';
 $auth2faPath = $isCustomAdminPath ? '/'.$adminPrefix.'/2fa' : '/2fa';
 
-Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath) {
+Route::middleware(['guest', 'guest.input:16,text'])->group(function () use ($authLoginPath, $auth2faPath) {
     Route::get($authLoginPath, [AuthController::class, 'showLogin'])->name('login');
-    Route::post($authLoginPath, [AuthController::class, 'login'])->name('login.attempt');
+    Route::post($authLoginPath, [AuthController::class, 'login'])->middleware('throttle:30,1,login')->name('login.attempt');
     Route::get($auth2faPath, [AuthController::class, 'showTwoFactorChallenge'])->name('2fa.challenge');
-    Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->name('2fa.verify');
-    Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->name('2fa.resend');
+    Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->middleware('throttle:30,1,2fa')->name('2fa.verify');
+    Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->middleware('throttle:10,1,2fa-resend')->name('2fa.resend');
 
     // Forgot password (only when site email is on; otherwise 404 and the CLI command cms:reset-password)
     Route::get($authLoginPath.'/forgot', [PasswordResetController::class, 'showRequest'])->name('password.request');
@@ -116,6 +120,13 @@ Route::prefix($adminPrefix)
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('guide', [GuideController::class, 'index'])->name('guide.index');
+
+        // Trash for pages, articles and products (before their own routes, which would take "trash" as an id)
+        foreach (array_keys(Trash::TYPES) as $type) {
+            Route::get($type.'/trash', [TrashController::class, 'index'])->defaults('type', $type)->name($type.'.trash');
+            Route::patch($type.'/trash/{id}', [TrashController::class, 'putBack'])->whereNumber('id')->defaults('type', $type)->name($type.'.trash.put-back');
+            Route::delete($type.'/trash/{id}', [TrashController::class, 'destroy'])->whereNumber('id')->defaults('type', $type)->middleware('role:super_admin')->name($type.'.trash.destroy');
+        }
 
         // News & Blog
         Route::put('posts/blog-settings', [PostController::class, 'updateBlogSettings'])
@@ -164,6 +175,7 @@ Route::prefix($adminPrefix)
         Route::get('media', [MediaController::class, 'index'])->name('media.index');
         Route::post('media', [MediaController::class, 'store'])->name('media.store');
         Route::patch('media/{medium}', [MediaController::class, 'update'])->name('media.update');
+        Route::delete('media', [MediaController::class, 'destroySelected'])->name('media.destroy-selected');
         Route::delete('media/{medium}', [MediaController::class, 'destroy'])->name('media.destroy');
         Route::get('media-json', [MediaController::class, 'listJson'])->name('media.json');
         Route::post('media-upload-json', [MediaController::class, 'uploadJson'])->name('media.upload-json');
@@ -261,8 +273,18 @@ Route::prefix($adminPrefix)
             Route::post('system/backups', [SystemController::class, 'saveBackup'])->middleware('throttle:5,1,backup-save')->name('system.backups.save');
             Route::post('system/backups/auto', [SystemController::class, 'toggleAutoBackup'])->name('system.backups.auto');
             Route::post('system/backups/restore', [SystemController::class, 'restoreBackup'])->middleware('throttle:3,1,backup-restore')->name('system.backups.restore');
+            Route::post('system/offsite/code', [OffsiteBackupController::class, 'code'])->middleware('throttle:10,1,offsite-code')->name('system.offsite.code');
+            Route::post('system/offsite/{place}/on', [OffsiteBackupController::class, 'turnOn'])->middleware('throttle:5,1,offsite-on')->name('system.offsite.on');
+            Route::post('system/offsite/{place}/off', [OffsiteBackupController::class, 'turnOff'])->name('system.offsite.off');
+            Route::post('system/offsite/{place}/send', [OffsiteBackupController::class, 'send'])->middleware('throttle:5,1,offsite-send')->name('system.offsite.send');
+            Route::get('system/dropbox', [DropboxController::class, 'connectForm'])->name('system.dropbox.connect');
+            Route::post('system/dropbox', [DropboxController::class, 'connect'])->middleware('throttle:10,1,dropbox-connect')->name('system.dropbox.connect.save');
+            Route::post('system/dropbox/disconnect', [DropboxController::class, 'disconnect'])->name('system.dropbox.disconnect');
+            Route::get('system/dropbox/copies', [DropboxController::class, 'copies'])->middleware('throttle:20,1,dropbox-copies')->name('system.dropbox.copies');
+            Route::post('system/dropbox/fetch', [DropboxController::class, 'fetch'])->middleware('throttle:10,1,dropbox-fetch')->name('system.dropbox.fetch');
+            Route::post('system/dropbox/photos', [DropboxController::class, 'fetchPhotos'])->middleware('throttle:60,1,dropbox-photos')->name('system.dropbox.photos');
             Route::post('system/images', [SystemController::class, 'createImageCopies'])->middleware('throttle:10,1,images')->name('system.images');
-            Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[A-Za-z0-9._-]{1,80}')->name('system.backups.delete');
+            Route::delete('system/backups/{backup}', [SystemController::class, 'deleteSavedBackup'])->where('backup', '[^/]{1,200}')->name('system.backups.delete');
             Route::post('system/clear-cache', [SystemController::class, 'clearCache'])->name('system.clear-cache');
             Route::post('system/migrate', [SystemController::class, 'runMigrations'])->name('system.migrate');
             Route::post('system/update/check', [UpdateController::class, 'check'])->middleware('throttle:6,1,update-check')->name('system.update.check');

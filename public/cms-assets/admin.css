@@ -264,6 +264,11 @@ a {
     overflow: hidden;
 }
 
+/* Not hidden around a text editor: that would stop its photo bar from staying on screen. */
+.card:has(.wysiwyg-wrap) {
+    overflow: clip;
+}
+
 .card-header {
     padding: 18px 22px;
     border-bottom: 1px solid var(--border-soft);
@@ -477,6 +482,22 @@ details.card:not([open]) > summary.card-header {
     padding-left: 20px;
 }
 
+.products-notice p,
+.products-notice ol {
+    margin: 6px 0 12px;
+    font-weight: 500;
+}
+
+.products-notice ol {
+    padding-left: 20px;
+}
+
+.products-shown-on {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
 /* Badges */
 .badge {
     display: inline-flex;
@@ -512,6 +533,49 @@ details.card:not([open]) > summary.card-header {
 }
 
 /* Forms */
+/* Buttons to the sections of a long page (admin.js, [data-jump-nav]). They stay under the top bar. */
+.jump-nav {
+    position: sticky;
+    top: var(--jump-top, 66px);
+    z-index: 31;
+    display: flex;
+    gap: 6px;
+    margin: 0 -28px 18px;
+    padding: 8px 28px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border-soft);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.jump-nav[hidden] {
+    display: none;
+}
+
+.jump-nav a {
+    flex-shrink: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.jump-nav a:focus-visible {
+    outline-offset: -2px;
+}
+
+.jump-nav a[aria-current] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
 .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -592,7 +656,7 @@ details.card:not([open]) > summary.card-header {
 .wysiwyg-wrap {
     border: 1.5px solid var(--border);
     border-radius: 10px;
-    overflow: hidden;
+    overflow: clip;
     background: #ffffff;
 }
 
@@ -850,12 +914,56 @@ details.card:not([open]) > summary.card-header {
 }
 
 .media-item-thumb {
+    position: relative;
     height: 160px;
     background: #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+
+.media-item-tick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 10px;
+    cursor: pointer;
+}
+
+.media-item-tick input {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.media-item-card:has(.media-item-tick input:checked) {
+    outline: 3px solid var(--primary);
+}
+
+.media-select-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 18px 0;
+    padding: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+}
+
+.media-select-bar .btn:disabled {
+    opacity: .5;
+    cursor: default;
 }
 
 .media-item-thumb img {
@@ -1228,6 +1336,11 @@ code {
         padding: 18px 14px 40px;
     }
 
+    .jump-nav {
+        margin: 0 -14px 14px;
+        padding: 8px 14px;
+    }
+
     .admin-topbar {
         padding: 10px 14px;
         flex-wrap: wrap;
@@ -1269,6 +1382,27 @@ code {
         width: 100%;
     }
 
+    /* With jump buttons on the page, only the menu row stays at the top: both bars whole would
+       fill a third of a phone screen. */
+    body:has(.jump-nav:not([hidden])) .admin-topbar {
+        display: contents;
+    }
+
+    body:has(.jump-nav:not([hidden])) .topbar-left {
+        position: sticky;
+        top: 0;
+        z-index: 32;
+        padding: 10px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    body:has(.jump-nav:not([hidden])) .topbar-actions {
+        padding: 10px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border-soft);
+    }
+
     .topbar-actions .btn {
         flex: 1;
         font-size: 13px;
@@ -1294,6 +1428,47 @@ code {
 }
 
 /* Built-in CMS Guide Styling */
+/* Guide chapters open and close with a click */
+.guide-chapter {
+    margin: 0;
+    scroll-margin-top: 80px;
+}
+
+@media (max-width: 768px) {
+    .guide-chapter {
+        scroll-margin-top: 180px; /* the top bar is taller on phones */
+    }
+}
+
+.guide-chapter > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.guide-chapter > summary .card-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.guide-chapter > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border: solid var(--text-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.guide-chapter[open] > summary::after {
+    transform: rotate(-135deg);
+}
+
+.guide-chapter-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+}
+
 .guide-intro {
     margin: 0 0 16px;
     padding: 12px 14px;

@@ -10,6 +10,8 @@
     <title>@yield('title', __('cms.nav.dashboard')) — {{ cms_setting('site_title', $panelBrand) }}</title>
     <link rel="icon" href="{{ \App\Support\Cms::faviconHref(\App\Support\Cms::clientBrandName()) }}">
     <link rel="stylesheet" href="{{ cms_asset('cms-assets/admin.css') }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/photo-tools.css') }}">
+    <link rel="stylesheet" href="{{ cms_asset('cms-assets/photos.css') }}">
 </head>
 <body>
 <div class="admin-shell">
@@ -265,6 +267,7 @@
         'Insert / Edit Link' => __('cms.common.wysiwyg_link_title'),
         'Image' => __('cms.common.wysiwyg_image'),
         'Insert Image from Media Library' => __('cms.common.wysiwyg_image_title'),
+        ...__('cms.photo_tools'),
         'Shortcode' => __('cms.common.wysiwyg_shortcode'),
         'Insert Add-on Shortcode' => __('cms.common.wysiwyg_shortcode_title'),
         'Enter Add-on slug (e.g. contact-form):' => __('cms.common.wysiwyg_shortcode_prompt'),
@@ -281,6 +284,7 @@
 @endphp
 <script id="admin-error-fields" type="application/json">{!! json_encode(array_map(fn ($m) => $m[0] ?? '', $errors->getMessages()) ?: new stdClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script id="admin-i18n-json" type="application/json">{!! json_encode($adminUiText, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+<script src="{{ cms_asset('cms-assets/photo-tools.js') }}" defer></script>
 <script src="{{ cms_asset('cms-assets/admin.js') }}" defer></script>
 </body>
 </html>

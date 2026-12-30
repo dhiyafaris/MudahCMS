@@ -20,4 +20,11 @@ abstract class TestCase extends BaseTestCase
 
         return parent::be($user, $guard);
     }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // A limit one test set for its own work must not stop a later, slower one.
+        set_time_limit(0);
+    }
 }

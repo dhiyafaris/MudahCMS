@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Support\Backup\BackupManager;
+use App\Support\Backup\OffsiteBackup;
 use App\Support\Cms;
 use App\Support\Update\NewVersionAlert;
 use Illuminate\Foundation\Inspiring;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Schedule;
 // Sites with a cron job (php artisan schedule:run) clean up on time; others clean up when an admin opens the dashboard or inbox.
 Schedule::call(fn () => FormSubmission::pruneExpired(force: true))->daily()->name('cms-form-retention');
 Schedule::call(fn () => BackupManager::runDailyIfDue())->hourly()->name('cms-auto-backup');
+Schedule::call(fn () => OffsiteBackup::runDue(anyAddress: true))->hourly()->name('cms-offsite-backup');
 Schedule::call(fn () => Order::releaseExpiredHolds())->hourly()->name('cms-shop-holds');
 Schedule::call(fn () => Cms::clearExpiredCache())->daily()->name('cms-cache-cleanup');
 Schedule::call(fn () => NewVersionAlert::runIfDue())->hourly()->name('cms-new-version');

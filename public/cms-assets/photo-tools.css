@@ -1,0 +1,59 @@
+/* Bar for a clicked photo in the text editors (photo-tools.js) */
+.photo-tools {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 8px 10px;
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+    color: #1e293b;
+    font-size: 13px;
+}
+
+.photo-tools[hidden] { display: none; }
+
+.photo-tools-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.photo-tools-group span {
+    margin-right: 4px;
+    font-weight: 700;
+}
+
+.photo-tools button {
+    min-height: 34px;
+    padding: 4px 10px;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    background: #ffffff;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.photo-tools button[aria-pressed="true"] {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+    color: #ffffff;
+}
+
+.photo-tools button:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+    .photo-tools button { min-height: 44px; }
+}
+
+[contenteditable] img { cursor: pointer; }
+[contenteditable] img::selection { background: rgb(29 78 216 / 0.25); }

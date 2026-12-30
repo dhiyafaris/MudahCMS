@@ -10,6 +10,8 @@
         </div>
     </div>
 
+    @include('admin.partials.jump-nav')
+
     @include('admin.system._updates')
 
     @if($hasSavedBlocks)
@@ -20,7 +22,7 @@
     @endif
 
     <div class="form-grid">
-        <div class="card">
+        <div class="card" id="backup" data-jump="{{ __('cms.jump.backup') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.system.backup_title') }}</h2>
             </div>
@@ -43,7 +45,7 @@
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="cache" data-jump="{{ __('cms.jump.cache') }}">
             <div class="card-header">
                 <h2 class="card-title">{{ __('cms.system.cache_title') }}</h2>
             </div>
@@ -73,7 +75,7 @@
     </div>
 
     @if($canBackupSqlite)
-        <div class="card" id="saved-backups">
+        <div class="card" id="saved-backups" data-jump="{{ __('cms.jump.saved') }}">
             <div class="card-header">
                 <h2 class="card-title">{!! cms_icon('database', 16) !!} {{ __('cms.system.saved_title') }}</h2>
                 <form method="POST" action="{{ route('admin.system.backups.save') }}">
@@ -112,7 +114,7 @@
                             <tbody>
                                 @foreach($savedBackups as $backup)
                                     <tr>
-                                        <td>{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }}</td>
+                                        <td style="overflow-wrap:anywhere;">{{ $backup['kind'] === 'locked' ? $backup['name'] : \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }}</td>
                                         <td><span class="badge badge-neutral">{{ __('cms.system.kind_'.$backup['kind']) }}</span></td>
                                         <td>{{ number_format($backup['size'] / 1048576, 2) }} MB</td>
                                         <td>
@@ -131,8 +133,8 @@
                     <p style="color:var(--text-muted);">{{ __('cms.system.saved_empty') }}</p>
                 @endif
 
-                <h3 style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
-                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }}</p>
+                <h3 id="restore" data-jump="{{ __('cms.jump.restore') }}" style="margin:20px 0 6px;font-size:1rem;">{{ __('cms.system.restore_title') }}</h3>
+                <p style="margin-top:0;color:var(--text-muted);">{{ __('cms.system.restore_desc') }} {{ __('cms.system.restore_max', ['size' => $maxUpload]) }}</p>
                 <form method="POST" action="{{ route('admin.system.backups.restore') }}" enctype="multipart/form-data" data-confirm="{{ __('cms.system.restore_confirm') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
                     @csrf
                     <div style="flex:1;min-width:200px;">
@@ -140,13 +142,17 @@
                         <select id="saved_backup" name="saved_backup" class="form-select">
                             <option value="">-</option>
                             @foreach($savedBackups as $backup)
-                                <option value="{{ $backup['name'] }}">{{ \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
+                                <option value="{{ $backup['name'] }}">{{ $backup['kind'] === 'locked' ? $backup['name'] : \App\Support\Cms::localTimestamp($backup['time'])->format('Y-m-d H:i') }} ({{ __('cms.system.kind_'.$backup['kind']) }})</option>
                             @endforeach
                         </select>
                     </div>
                     <div style="flex:1;min-width:200px;">
                         <label class="form-label" for="backup_file">{{ __('cms.system.restore_from_file') }}</label>
-                        <input id="backup_file" type="file" name="backup_file" accept=".sqlite,application/x-sqlite3,application/octet-stream" class="form-control">
+                        <input id="backup_file" type="file" name="backup_file" accept=".sqlite,.locked,application/x-sqlite3,application/octet-stream" class="form-control">
+                    </div>
+                    <div style="flex:1;min-width:200px;">
+                        <label class="form-label" for="recovery_code">{{ __('cms.offsite.code_field') }}</label>
+                        <input id="recovery_code" type="text" name="recovery_code" class="form-control" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100">
                     </div>
                     <div style="flex:1;min-width:200px;">
                         <label class="form-label" for="restore_pw">{{ __('cms.security.confirm_password_label') }}</label>
@@ -158,7 +164,11 @@
         </div>
     @endif
 
-    <div class="card">
+    @if($canBackupSqlite)
+        @include('admin.system._offsite')
+    @endif
+
+    <div class="card" id="database-updates" data-jump="{{ __('cms.jump.database') }}">
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.system.migrations_title') }}</h2>
             @if(count($pendingMigrations ?? []) > 0)
@@ -178,7 +188,7 @@
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="environment" data-jump="{{ __('cms.jump.server') }}">
         <div class="card-header">
             <h2 class="card-title">{{ __('cms.system.info_title') }}</h2>
         </div>
@@ -222,7 +232,7 @@
         </div>
     </div>
 
-    <div class="card" id="security-audit-log">
+    <div class="card" id="security-audit-log" data-jump="{{ __('cms.jump.log') }}">
         <div class="card-header">
             <h2 class="card-title">{!! cms_icon('shield', 17) !!} {{ __('cms.security.audit_log_title') }}</h2>
             @if(($securityLogs ?? collect())->isNotEmpty())

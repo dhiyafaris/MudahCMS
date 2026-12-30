@@ -3,7 +3,7 @@
 The older site is installed from its published ZIP and runs its own, unchanged code. Only GitHub
 is replaced: a stand-in on this computer offers the new build before it is published.
 
-  Release:    python run.py --from-zip mudah-cms-1.1.7.zip --zip mudah-cms-1.1.8-upgrade.zip --sig mudah-cms-1.1.8-upgrade.zip.sig
+  Release:    python run.py --from-zip mudah-cms-1.1.8.zip --zip mudah-cms-1.1.9-upgrade.zip --sig mudah-cms-1.1.9-upgrade.zip.sig
   Rehearsal:  python run.py --from-zip mudah-cms-1.1.7.zip --zip any-upgrade.zip
 
 Without --sig the build is offered as version 99.0.0, signed with a key made for this run only.
@@ -416,13 +416,14 @@ def check_content_kept(before, after):
 
 def check_files(site, before, zip_path):
     after = site.files()
-    own = [f for f in before if f == '.env' or f.startswith(('public/uploads/', 'themes/my-own-theme/'))]
+    # The rules file in uploads comes with the CMS. The last check here looks at it.
+    own = [f for f in before if f != 'public/uploads/.htaccess' and (f == '.env' or f.startswith(('public/uploads/', 'themes/my-own-theme/')))]
     check(len(own) > 5, 'the test site has too few files of its own')
     changed = [f for f in own if after.get(f) != before[f]]
     check(not changed, f'the update changed the owner\'s files: {changed[:8]}')
     check((site.root / '.htaccess').read_text(encoding='utf-8').count(HOST_BLOCK) == 1, 'what the host added to .htaccess is gone or there twice')
     with zipfile.ZipFile(zip_path) as z:
-        wrong = [n for n in z.namelist() if not n.endswith(('/', '.htaccess')) and not n.startswith(('storage/', 'bootstrap/cache/'))
+        wrong = [n for n in z.namelist() if not n.endswith('/') and n not in ('.htaccess', 'public/.htaccess') and not n.startswith(('storage/', 'bootstrap/cache/'))
                  and after.get(n) != hashlib.sha256(z.read(n)).hexdigest()]
     check(not wrong, f'{len(wrong)} files of the new version were not installed: {wrong[:8]}')
 

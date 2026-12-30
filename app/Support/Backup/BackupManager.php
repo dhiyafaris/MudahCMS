@@ -4,6 +4,9 @@ namespace App\Support\Backup;
 
 use App\Models\SecurityLog;
 use App\Support\Cms;
+use App\Support\LongTask;
+use App\Support\TimedJob;
+use App\Support\Trash;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -39,7 +42,10 @@ final class BackupManager
     private const REQUIRED_TABLES = ['users', 'settings', 'pages', 'migrations'];
 
     /** Ending of a copy still being written. */
-    private const PART = '.part';
+    public const PART = '.part';
+
+    /** Locked copies the owner put in the folder, for hosts that don't take large uploads. */
+    private const LOCKED_PATTERN = '/^[a-z0-9][a-z0-9 ._()-]{0,150}\.locked$/iD';
 
     private const NAME_PATTERN = '/^cms-(auto|manual|safety)-\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?\.sqlite$/';
 
@@ -163,15 +169,17 @@ final class BackupManager
      */
     public static function list(): array
     {
-        if (! File::isDirectory(self::directory())) {
+        // Made here so the owner finds the folder in cPanel, also on a new site.
+        if (! File::isDirectory(self::directory()) && ! File::makeDirectory(self::directory(), 0755, true, true)) {
             return [];
         }
 
         $items = [];
         foreach (File::files(self::directory()) as $file) {
             $name = $file->getFilename();
-            if (preg_match(self::NAME_PATTERN, $name, $m) === 1) {
-                $items[] = ['name' => $name, 'kind' => $m[1], 'size' => (int) $file->getSize(), 'time' => (int) $file->getMTime()];
+            $kind = preg_match(self::NAME_PATTERN, $name, $m) === 1 ? $m[1] : (self::isLockedName($name) ? 'locked' : null);
+            if ($kind !== null) {
+                $items[] = ['name' => $name, 'kind' => $kind, 'size' => (int) $file->getSize(), 'time' => (int) $file->getMTime()];
             }
         }
         usort($items, fn ($a, $b) => [$b['time'], $b['name']] <=> [$a['time'], $a['name']]);
@@ -182,7 +190,7 @@ final class BackupManager
     /** Full path of a saved backup, or null for anything that isn't one (no paths from requests). */
     public static function path(string $name): ?string
     {
-        if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+        if (preg_match(self::NAME_PATTERN, $name) !== 1 && ! self::isLockedName($name)) {
             return null;
         }
         $path = self::directory().'/'.$name;
@@ -190,16 +198,29 @@ final class BackupManager
         return File::isFile($path) ? $path : null;
     }
 
+    public static function isLockedName(string $name): bool
+    {
+        return preg_match(self::LOCKED_PATTERN, $name) === 1;
+    }
+
     public static function autoEnabled(): bool
     {
         return Cms::setting('backup_auto', '0') === '1';
     }
 
+    /** From ordinary page views, after the page was sent: a site nobody signs in to still gets its backups. */
+    public static function runFromVisit(): void
+    {
+        if (self::autoEnabled() && LongTask::canRunAfterPage() && TimedJob::claim('backup_auto_next_look', 3600)) {
+            self::runDailyIfDue(afterPage: false);
+        }
+    }
+
     /**
      * The daily automatic backup without cron: called on admin visits (and by the scheduler when a
-     * cPanel cron runs it). Runs after the response, at most once a day.
+     * cPanel cron runs it). Waits until the page was sent unless that already happened. At most once a day.
      */
-    public static function runDailyIfDue(): void
+    public static function runDailyIfDue(bool $afterPage = true): void
     {
         if (! self::autoEnabled() || ! self::available()) {
             return;
@@ -214,7 +235,7 @@ final class BackupManager
             return;
         }
 
-        defer(function () {
+        $backup = function () {
             try {
                 $name = self::create('auto');
                 SecurityLog::record('backup_auto', 'info', null, null, "Automatic backup saved ({$name}).");
@@ -225,7 +246,8 @@ final class BackupManager
             } finally {
                 Cache::forget('cms:auto-backup-running');
             }
-        });
+        };
+        $afterPage ? defer($backup) : $backup();
     }
 
     /**
@@ -300,7 +322,7 @@ final class BackupManager
         // The backup being restored can be the oldest one, which this new copy would push out.
         $safety = self::create('safety', basename($source));
         try {
-            self::replaceLiveDatabase($source);
+            self::replaceLiveDatabase($source, Trash::startOver(...));
         } catch (RuntimeException $e) {
             report($e);
             throw new RuntimeException(__('cms.system.restore_failed'), 0, $e);
@@ -314,6 +336,10 @@ final class BackupManager
                 DB::table('sessions')->delete();
             }
             DB::table('users')->update(['remember_token' => null]);
+            // Nor may "busy" marks: a copy sent to Dropbox was made while its own sending was going on.
+            if (DB::getSchemaBuilder()->hasTable('cache_locks')) {
+                DB::table('cache_locks')->delete();
+            }
             Cms::flushMemoryCache();
             Cache::flush();
         } catch (Throwable $e) {
@@ -328,8 +354,10 @@ final class BackupManager
     /**
      * Puts a copy of $source in place of the live database file with one atomic rename, so the
      * live file is never half written. Throws (and changes nothing) when the file is in use.
+     *
+     * @param  (callable(string): void)|null  $prepare  changes the copy before it goes live
      */
-    public static function replaceLiveDatabase(string $source): void
+    public static function replaceLiveDatabase(string $source, ?callable $prepare = null): void
     {
         $target = self::databasePath();
         if ($target === null || ! File::isFile($target)) {
@@ -342,6 +370,14 @@ final class BackupManager
             // A full disk leaves half a copy, which must never become the live database.
             File::delete($staging);
             throw new RuntimeException('The database could not be copied. Check the free disk space. Nothing was changed.');
+        }
+        if ($prepare) {
+            try {
+                $prepare($staging);
+            } catch (Throwable $e) {
+                File::delete($staging);
+                throw new RuntimeException('The backup could not be prepared. Nothing was changed.', 0, $e);
+            }
         }
 
         DB::disconnect();

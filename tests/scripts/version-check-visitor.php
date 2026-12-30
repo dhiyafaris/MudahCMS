@@ -1,7 +1,8 @@
 <?php
 
 // One visitor, in a PHP process of its own: loads the app, waits for the start signal, then runs
-// the daily version check. Prints one line per Telegram message it sent. Used by NewVersionAlertTest.
+// the daily jobs. Prints one line per Telegram message it sent. Used by NewVersionAlertTest and OffsiteBackupTest.
+use App\Support\Backup\OffsiteBackup;
 use App\Support\Cms;
 use App\Support\Update\NewVersionAlert;
 use Illuminate\Contracts\Console\Kernel;
@@ -26,3 +27,4 @@ Cms::allSettings();
 echo "ready\n";
 fgets(STDIN);
 NewVersionAlert::runIfDue();
+OffsiteBackup::runDue();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GoesToTrash;
 use App\Models\Concerns\HasEditVersion;
 use App\Support\Cms;
 use App\Support\Security\SecurityService;
@@ -15,7 +16,9 @@ use RuntimeException;
 
 class Page extends Model
 {
-    use HasEditVersion;
+    use GoesToTrash, HasEditVersion;
+
+    public const REVISION_TYPE = Revision::TYPE_PAGE;
 
     public const STATUS_DRAFT = 'draft';
 
@@ -59,6 +62,18 @@ class Page extends Model
     public function isTheHome(): bool
     {
         return $this->is_home && self::home()?->id === $this->id;
+    }
+
+    /** An extra home page comes back as an ordinary page. */
+    protected function hiddenValues(): array
+    {
+        return ['status' => self::STATUS_DRAFT, 'is_home' => false];
+    }
+
+    protected function onlyTrashable(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('is_home', false)
+            ->orWhere('id', '!=', fn ($home) => $home->selectRaw('min(id)')->from('pages')->where('is_home', true)));
     }
 
     /**

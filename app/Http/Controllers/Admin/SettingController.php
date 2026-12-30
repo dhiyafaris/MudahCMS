@@ -466,8 +466,8 @@ class SettingController extends Controller
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
-        if ($found === null) {
-            return response()->json(['connected' => false]);
+        if ($found === null || isset($found['other_message'])) {
+            return response()->json(['connected' => false] + ($found ?? []));
         }
 
         if (! isset($found['done'])) {

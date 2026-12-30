@@ -23,7 +23,7 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 - **Studio AI (`/admin/ai-studio`):** 2 tab (**Studio Tema AI** & **Studio Add-on AI**) dengan kunci API BYOK berkongsi tersulit (Gemini, OpenAI, Claude, OpenRouter, endpoint tersuai), Mod Salin-Tampal AI Percuma, serta penyambung REST / MCP JSON-RPC 2.0.
 - **Keselamatan, 2FA & Notifikasi Terbina:** TOTP RFC 6238 (QR SVG tempatan), OTP 6-Digit Emel/Telegram, 8 Kod Pemulihan, Sekatan Brute-Force 5 cubaan, URL Admin Tersuai, Content Security Policy ketat berasaskan nonce, Lupa Kata Laluan melalui e-mel, senarai peranti log masuk, Log Audit Keselamatan, serta notifikasi Emel (cPanel Auto Mail / SMTP) & Bot Telegram.
 - **Kedai, Pesanan & SEO:** Checkout WhatsApp dan DuitNow QR / Pindahan Bank, kiraan stok dengan amaran stok rendah, halaman status pesanan peribadi dan resit e-mel untuk pembeli, eksport CSV Pesanan dan Peti Borang, `sitemap.xml` / `robots.txt` automatik, dan tag perkongsian Open Graph.
-- **SQLite Satu Fail & Sedia cPanel:** Pemasangan ZIP tanpa terminal, Sandaran SQLite 1-Klik serta sandaran automatik harian (tanpa cron) dan Pemulihan selamat, Kemas Kini Pangkalan Data 1-Klik, salinan WebP lebih kecil untuk telefon, Analitik Privasi Tanpa Cookie, UI Dwibahasa (**English** & **Bahasa Melayu**), dan Panduan CMS 10-Bab terbina (`/admin/guide`).
+- **SQLite Satu Fail & Sedia cPanel:** Pemasangan ZIP tanpa terminal, Sandaran SQLite 1-Klik serta sandaran automatik harian (tanpa cron), salinan harian berkunci ke Telegram atau Dropbox anda sendiri dan Pemulihan selamat, Tong Sampah 30 hari untuk halaman, artikel dan produk, Kemas Kini Pangkalan Data 1-Klik, salinan WebP lebih kecil untuk telefon, Analitik Privasi Tanpa Cookie, UI Dwibahasa (**English** & **Bahasa Melayu**), dan Panduan CMS 11-Bab terbina (`/admin/guide`).
 
 ## Sesuai untuk Freelancer & Agensi (Dual Login)
 
@@ -36,8 +36,8 @@ Dibina sebagai alternatif yang lebih ringkas dan ringan berbanding platform CMS 
 
 ### Hosting cPanel (Tanpa Terminal)
 Muat turun di **[GitHub Releases](https://github.com/dhiyafaris/MudahCMS/releases)**:
-- **`mudah-cms-1.1.8.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
-- **`mudah-cms-1.1.8-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
+- **`mudah-cms-1.1.9.zip`** — **Pemasangan Baharu** (`--no-dev`, ekstrak terus ke `public_html` dan buka `/install`).
+- **`mudah-cms-1.1.9-upgrade.zip`** — **Naik Taraf Laman Sedia Ada** (mengekalkan `.env`, `database/database.sqlite`, dan `public/uploads/`).
 
 ### Pembangunan Tempatan / Local (PHP 8.3+)
 ```bash

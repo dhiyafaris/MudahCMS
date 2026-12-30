@@ -46,7 +46,7 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'email', 'max:150'],
             'password' => ['required', 'string'],
         ]);
 
@@ -60,14 +60,13 @@ class AuthController extends Controller
         // keep the owner out: a browser that has signed in to this account before skips it
         // (the cookie is encrypted, so it cannot be forged). Its own per-address limits still apply.
         $knownDevice = hash_equals(sha1($email), (string) $request->cookie(self::DEVICE_COOKIE, ''));
-        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)
-            || RateLimiter::tooManyAttempts($ipKey, self::MAX_LOGIN_ATTEMPTS * 3)
-            || (! $knownDevice && RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS))) {
-            $seconds = max(
-                RateLimiter::availableIn($throttleKey),
-                RateLimiter::availableIn($ipKey),
-                RateLimiter::availableIn($accountKey)
-            );
+        $limits = [
+            $throttleKey => self::MAX_LOGIN_ATTEMPTS,
+            $ipKey => self::MAX_LOGIN_ATTEMPTS * 3,
+            $accountKey => $knownDevice ? PHP_INT_MAX : self::MAX_ACCOUNT_ATTEMPTS,
+        ];
+        if (! self::countTry($limits)) {
+            $seconds = max(array_map(RateLimiter::availableIn(...), array_keys($limits)));
             $minutes = max(1, (int) ceil($seconds / 60));
 
             return back()
@@ -82,10 +81,6 @@ class AuthController extends Controller
         // Hash something even for unknown emails, so response time doesn't reveal which accounts exist.
         $passwordOk = Hash::check($credentials['password'], $user?->password ?? self::dummyHash());
         if (! $user || ! $passwordOk) {
-            RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
-            RateLimiter::hit($ipKey, self::LOCKOUT_SECONDS);
-            RateLimiter::hit($accountKey, self::LOCKOUT_SECONDS);
-
             $attempts = RateLimiter::attempts($throttleKey);
             if ($attempts >= self::MAX_LOGIN_ATTEMPTS) {
                 SecurityLog::record(
@@ -115,6 +110,11 @@ class AuthController extends Controller
             return back()
                 ->withInput($request->only('email', 'remember'))
                 ->withErrors(['email' => __('cms.auth.invalid_credentials')]);
+        }
+
+        // The password was right, so this try doesn't count as a wrong guess.
+        foreach (array_keys($limits) as $key) {
+            RateLimiter::decrement($key, self::LOCKOUT_SECONDS);
         }
 
         if (! $user->is_active) {
@@ -190,7 +190,7 @@ class AuthController extends Controller
         // Keyed by account only: switching IP addresses doesn't buy more guesses.
         $otpThrottleKey = 'mudah-2fa:'.sha1((string) $pending['user_id']);
 
-        if (RateLimiter::tooManyAttempts($otpThrottleKey, self::MAX_2FA_ATTEMPTS)) {
+        if (! self::countTry([$otpThrottleKey => self::MAX_2FA_ATTEMPTS], 600)) {
             $minutes = max(1, (int) ceil(RateLimiter::availableIn($otpThrottleKey) / 60));
 
             return back()->withErrors(['code' => __('cms.security.login_locked', ['minutes' => $minutes])]);
@@ -232,7 +232,6 @@ class AuthController extends Controller
         }
 
         if (! $verified) {
-            RateLimiter::hit($otpThrottleKey, 600);
             SecurityLog::record('2fa_failed', 'warning', $user, $user->email, "Invalid 2FA verification code ({$method}).");
 
             return back()->withErrors(['code' => __('cms.security.invalid_2fa_code')]);
@@ -321,6 +320,27 @@ class AuthController extends Controller
         $request->session()->forget(['mudah_2fa_pending', 'mudah_2fa_otp']);
 
         return redirect()->route('login')->withErrors(['email' => __('cms.security.challenge_expired')]);
+    }
+
+    /**
+     * Counts a try before it is checked, so guesses sent at the same moment can't all slip through.
+     * False when there were too many; a refused try is not counted against the other limits.
+     *
+     * @param  array<string, int>  $limits  key => tries allowed
+     */
+    private static function countTry(array $limits, int $seconds = self::LOCKOUT_SECONDS): bool
+    {
+        foreach ($limits as $key => $max) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                return false;
+            }
+        }
+        $allowed = true;
+        foreach ($limits as $key => $max) {
+            $allowed = RateLimiter::hit($key, $seconds) <= $max && $allowed;
+        }
+
+        return $allowed;
     }
 
     private static function dummyHash(): string

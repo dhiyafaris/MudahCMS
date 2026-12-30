@@ -11,6 +11,50 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 <a id="english"></a>
 ## English
 
+### v1.1.9 — Backups Outside Your Hosting and a Trash
+
+**Copies outside your hosting**
+- Your site can send a locked copy of its data to your Telegram chat, your own Dropbox, or both, every day. Turn it on in **System & Backup > Copies Outside Your Hosting**.
+- The copy holds pages, articles, orders, messages, settings, themes and add-ons. Dropbox also gets your photos and keeps the last 30 copies. Telegram doesn't get photos, and its bots can't send files over 50 MB.
+- **Save the recovery code outside your website.** It's the only thing that opens the copies. If you lose both the site and the code, nobody can open them.
+- To bring a site back, install Mudah CMS and use **Restore a Backup** with the `.locked` file and its code, or connect the same Dropbox and click **Restore from Dropbox**, which can bring the photos back too.
+- If your site moves to another address, the copies pause until you turn them on again there. The dashboard tells you. This keeps a test copy of a site from sending its data over the real one's.
+- If you use one Dropbox for several sites, each site gets its own folder. Anyone who can manage Dropbox on one of those sites can also see the copies of the others.
+- The daily backup saved on your hosting now runs after ordinary visits too, so on most hosts it no longer waits for someone to open the admin.
+
+**Trash**
+- Deleted pages, articles and products wait in a **Trash** for 30 days. When you put one back, it returns hidden, so you choose when visitors see it again.
+- Only a Super Admin can delete something forever before the 30 days are over.
+- Photos don't go to the Trash, and things deleted before this version can't be brought back.
+
+**Easier to use**
+- **Photos in your text:** click a photo in the editor to make it small, medium or full width, and to put it on the left, in the centre or on the right. It works in articles, pages and the Page Builder.
+- **Products:** if visitors can't see your products on any page yet, the Products screen tells you and lists the steps. Once they can, it links to the page.
+- **Media Library:** tick several photos, or the whole page, and delete them together. If any are still used somewhere, you see where before anything is deleted.
+- **News:** the articles section is now called **News** instead of "News & Blog". If you chose your own name for it, that stays.
+- **CMS guide:** chapters open one at a time, and searching opens the ones that match. Super Admins also get links to the wiki.
+- Site Settings, System & Backup, Design & Colors and AI Studio have a row of buttons at the top that jump to each part of the page.
+
+**Fixes**
+- Photos inside articles and pages now load a smaller copy where that is enough. Phones used to get the full-size file.
+- Photos taken upright on a phone no longer appear on their side in the smaller copies made for phones. The update removes the wrong copies. Click **Create smaller copies** in System & Backup to make them again.
+- Two items with the same title saved at the same moment each get their own address. One of them used to end in an error.
+- If the first setup was cut off half-way, opening the site again finishes it. If it can't, the page tells you what to do.
+- Articles without a photo show the right first letter in every language, such as Chinese or Arabic.
+- The sign-in, contact, checkout and other visitor forms refuse very large or oddly made input.
+- Tries at the same moment now all count towards the sign-in limit.
+- Laravel and other packages are updated, with security fixes for four of them.
+
+**Upgrading**
+- This version changes the database. The one-click update does that for you. If you update by hand with the ZIP, click **Run Database Updates** in System & Backup afterwards. Until then the Trash stays hidden and nothing can be deleted from those lists.
+
+**Not tested in this release**
+- Every screen on a real phone. Phone layouts were checked in a desktop browser at phone size.
+- AI Studio with a real key from an AI provider, and custom SMTP on a real host.
+- Sending thousands of photos to Dropbox, and copies close to the size limits.
+- The new photo size buttons in Firefox.
+- The admin as a Client / Editor on a real host. The automatic tests cover it.
+
 ### v1.1.8 — New Version Alerts, Easier Telegram Setup and Safer Saving
 
 **New version alerts**
@@ -334,6 +378,50 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 
 <a id="bahasa-melayu"></a>
 ## Bahasa Melayu
+
+### v1.1.9 — Sandaran di Luar Hosting dan Tong Sampah
+
+**Salinan di luar hosting**
+- Laman anda boleh menghantar salinan berkunci datanya ke chat Telegram, Dropbox anda sendiri, atau kedua-duanya, setiap hari. Hidupkannya di **Sistem & Sandaran > Salinan di Luar Hosting**.
+- Salinan itu mengandungi halaman, artikel, pesanan, mesej, tetapan, tema dan add-on. Dropbox turut menerima gambar anda dan menyimpan 30 salinan terakhir. Telegram tidak menerima gambar, dan bot Telegram tidak boleh menghantar fail melebihi 50 MB.
+- **Simpan kod pemulihan di luar laman web anda.** Hanya kod itu yang boleh membuka salinan. Jika anda kehilangan laman dan kod itu, tiada sesiapa boleh membukanya.
+- Untuk memulihkan laman, pasang Mudah CMS dan gunakan **Pulihkan Sandaran** dengan fail `.locked` dan kodnya, atau sambungkan Dropbox yang sama dan klik **Pulihkan daripada Dropbox**, yang boleh mengembalikan gambar juga.
+- Jika laman anda berpindah ke alamat lain, salinan berhenti seketika sehingga anda menghidupkannya semula di sana. Papan pemuka akan memberitahu anda. Dengan cara ini, laman ujian tidak menghantar datanya menggantikan salinan laman sebenar.
+- Jika anda menggunakan satu Dropbox untuk beberapa laman, setiap laman mendapat foldernya sendiri. Sesiapa yang boleh mengurus Dropbox di salah satu laman itu juga boleh melihat salinan laman yang lain.
+- Sandaran harian yang disimpan di hosting kini turut berjalan selepas lawatan biasa, jadi di kebanyakan hosting ia tidak perlu lagi menunggu seseorang membuka admin.
+
+**Tong Sampah**
+- Halaman, artikel dan produk yang dipadam disimpan dalam **Tong Sampah** selama 30 hari. Item yang dikembalikan masih tersembunyi, jadi anda yang memilih bila pelawat boleh melihatnya semula.
+- Hanya Super Admin boleh memadam sesuatu selama-lamanya sebelum 30 hari itu tamat.
+- Gambar tidak masuk ke Tong Sampah, dan item yang dipadam sebelum versi ini tidak boleh dikembalikan.
+
+**Lebih mudah digunakan**
+- **Gambar dalam teks:** klik gambar dalam editor untuk menjadikannya kecil, sederhana atau lebar penuh, dan untuk meletakkannya di kiri, tengah atau kanan. Boleh digunakan dalam artikel, halaman dan Pembina Halaman.
+- **Produk:** jika pelawat belum boleh melihat produk anda di mana-mana halaman, skrin Produk akan memberitahu anda dan menyenaraikan langkahnya. Selepas itu, ia memaparkan pautan ke halaman tersebut.
+- **Pustaka Media:** tandakan beberapa gambar, atau semua di halaman itu, dan padamkannya sekali gus. Jika ada yang masih digunakan, anda akan nampak di mana sebelum apa-apa dipadam.
+- **Berita:** bahagian artikel kini bernama **Berita**, bukan lagi "Berita & Blog". Jika anda memilih nama sendiri, nama itu kekal.
+- **Panduan CMS:** bab dibuka satu demi satu, dan carian membuka bab yang sepadan. Super Admin turut mendapat pautan ke wiki.
+- Tetapan Laman, Sistem & Sandaran, Reka Bentuk & Warna dan Studio AI kini ada sebaris butang di atas untuk terus ke setiap bahagian halaman.
+
+**Pembaikan**
+- Gambar di dalam artikel dan halaman kini memuatkan salinan yang lebih kecil jika itu sudah memadai. Dahulu telefon menerima fail saiz penuh.
+- Gambar yang diambil secara menegak dengan telefon tidak lagi terbaring dalam salinan kecil untuk telefon. Kemas kini ini membuang salinan yang salah. Klik **Cipta salinan lebih kecil** di Sistem & Sandaran untuk membuatnya semula.
+- Dua item dengan tajuk yang sama yang disimpan pada saat yang sama kini mendapat alamat masing-masing. Dahulu salah satunya berakhir dengan ralat.
+- Jika persediaan pertama terhenti separuh jalan, buka semula laman untuk menyiapkannya. Jika tidak dapat disiapkan, halaman itu memberitahu apa yang perlu dibuat.
+- Artikel tanpa gambar menunjukkan huruf pertama yang betul dalam semua bahasa, seperti Cina atau Arab.
+- Borang log masuk, borang hubungi, checkout dan borang pelawat yang lain menolak input yang terlalu besar atau pelik.
+- Cubaan log masuk pada saat yang sama kini semuanya dikira dalam had log masuk.
+- Laravel dan pakej lain dikemas kini, termasuk pembaikan keselamatan untuk empat daripadanya.
+
+**Naik taraf**
+- Versi ini mengubah pangkalan data. Kemas kini satu klik melakukannya untuk anda. Jika anda mengemas kini secara manual dengan ZIP, klik **Jalankan Kemas Kini Pangkalan Data** di Sistem & Sandaran selepas itu. Sebelum itu, Tong Sampah tidak kelihatan dan tiada item boleh dipadam daripada senarai tersebut.
+
+**Belum diuji dalam keluaran ini**
+- Setiap skrin pada telefon sebenar. Susun atur telefon disemak dalam pelayar komputer pada saiz telefon.
+- Studio AI dengan kunci sebenar daripada penyedia AI, dan SMTP sendiri di hos sebenar.
+- Menghantar beribu-ribu gambar ke Dropbox, dan salinan yang hampir dengan had saiz.
+- Butang saiz gambar yang baharu dalam Firefox.
+- Panel admin sebagai Klien / Editor di hos sebenar. Ujian automatik meliputinya.
 
 ### v1.1.8 — Makluman Versi Baharu, Telegram Lebih Mudah dan Simpanan Lebih Selamat
 

@@ -54,15 +54,16 @@ final class TelegramConnect
         for ($i = 0; $i < 8; $i++) {
             $code .= self::CODE_CHARS[random_int(0, strlen(self::CODE_CHARS) - 1)];
         }
-        self::remember($user, ['token' => $token, 'code' => $code]);
+        self::remember($user, ['token' => $token, 'code' => $code, 'since' => now()->timestamp]);
 
         return ['bot' => '@'.$bot, 'url' => "https://t.me/{$bot}?start={$code}", 'command' => "/start@{$bot} {$code}"];
     }
 
     /**
      * The chat that sent the code, or null while nobody has. Once saved, it gives what finish() kept.
+     * other_message means somebody wrote to the bot since the click, but without the code.
      *
-     * @return array{token: string, chat_id: string, name: string}|array{done: array<string, mixed>}|null
+     * @return array{token: string, chat_id: string, name: string}|array{done: array<string, mixed>}|array{other_message: true}|null
      *
      * @throws RuntimeException with a message for the owner
      */
@@ -76,6 +77,7 @@ final class TelegramConnect
             return $waiting;
         }
 
+        $otherMessage = false;
         // The newest 100 messages: without a start point Telegram gives the oldest ones, which could all be from others.
         foreach (self::call($waiting['token'], 'getUpdates', ['offset' => -100, 'limit' => 100]) as $update) {
             $message = $update['message'] ?? null;
@@ -92,9 +94,10 @@ final class TelegramConnect
 
                 return ['token' => $waiting['token'], 'chat_id' => (string) $chat['id'], 'name' => $name !== '' ? $name : (string) $chat['id']];
             }
+            $otherMessage = $otherMessage || (is_string($text) && (int) ($message['date'] ?? 0) >= $waiting['since']);
         }
 
-        return null;
+        return $otherMessage ? ['other_message' => true] : null;
     }
 
     /**
