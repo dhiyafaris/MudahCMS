@@ -190,6 +190,11 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then SIG=(--sig "$ZIP.sig"); fi
           python3 .github/update-test/run.py --from-zip old.zip --zip "$ZIP" "${SIG[@]}"
 
+      # A PHP process that crashes writes nothing itself; the system notes it here.
+      - name: Show crashes the system noted
+        if: failure()
+        run: sudo dmesg --ctime | grep -iE 'segfault|general protection|out of memory|oom-kill|killed process' | tail -n 20 || true
+
   publish:
     needs: [package-cpanel, sign, update-test]
     if: github.event_name == 'push'
