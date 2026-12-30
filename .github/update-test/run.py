@@ -146,15 +146,17 @@ class Site:
         self.loopback_port = free_port() if os.name == 'nt' else self.port
         self.url = f'http://127.0.0.1:{self.loopback_port}'
         self.servers = []
+        self.server_log = root.parent / 'server.log'
 
     def start(self):
         env = dict(os.environ, UPDATE_TEST_PROXY=self.github.address, PHP_CLI_SERVER_WORKERS='4')
         # Hosts keep compiled code in memory for a while; code the updater fails to clear would show.
         settings = {'curl.cainfo': self.github.cert, 'openssl.cafile': self.github.cert, 'opcache.enable_cli': 1, 'opcache.revalidate_freq': 60}
-        for port in {self.port, self.loopback_port}:
-            self.servers.append(subprocess.Popen(
-                ['php', *(part for k, v in settings.items() for part in ('-d', f'{k}={v}')), '-S', f'127.0.0.1:{port}', str(HERE / 'router.php')],
-                cwd=self.root / 'public', env=env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        with self.server_log.open('ab') as log:
+            for port in {self.port, self.loopback_port}:
+                self.servers.append(subprocess.Popen(
+                    ['php', *(part for k, v in settings.items() for part in ('-d', f'{k}={v}')), '-S', f'127.0.0.1:{port}', str(HERE / 'router.php')],
+                    cwd=self.root / 'public', env=env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
         for port in (self.port, self.loopback_port):
             for _ in range(100):
                 try:
@@ -209,6 +211,22 @@ class Site:
         log = self.root / 'storage/logs/laravel.log'
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() else []
         return [line[:400] for line in lines if re.search(r'\.(ERROR|CRITICAL|ALERT|EMERGENCY):', line)]
+
+    def explain(self):
+        """Prints what helps to find out why a run failed. Call it before stop()."""
+        for line in self.errors()[-5:]:
+            say('  log: ' + line)
+        for server in self.servers:
+            code = server.poll()
+            say(f'  server {server.pid}: ' + ('running' if code is None else f'ended with code {code}'))
+            if sys.platform == 'linux':
+                # A worker that crashed stays in this list with state Z.
+                done = subprocess.run(['ps', '-o', 'pid,ppid,stat,etime,comm', '--sid', str(server.pid)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10)
+                for line in done.stdout.splitlines():
+                    say('  process: ' + line)
+        lines = self.server_log.read_text(encoding='utf-8', errors='replace').splitlines() if self.server_log.exists() else []
+        for line in lines[-60:]:
+            say('  server: ' + line[:400])
 
 
 class Forms(html.parser.HTMLParser):
@@ -276,11 +294,15 @@ class Visitor:
     def send(self, method, path, body=None, headers=None):
         for _ in range(6):
             c = http.client.HTTPConnection('127.0.0.1', self.site.port, timeout=300)
-            c.request(method, path, body, {
-                'Host': self.site.url.split('//')[1], 'User-Agent': 'Mozilla/5.0 update test',
-                'Cookie': '; '.join(f'{k}={v}' for k, v in self.cookies.items()), **(headers or {})})
-            reply = Reply(path, c.getresponse())
-            c.close()
+            try:
+                c.request(method, path, body, {
+                    'Host': self.site.url.split('//')[1], 'User-Agent': 'Mozilla/5.0 update test',
+                    'Cookie': '; '.join(f'{k}={v}' for k, v in self.cookies.items()), **(headers or {})})
+                reply = Reply(path, c.getresponse())
+            except (OSError, http.client.HTTPException) as e:
+                raise Failed(f'{method} {path} got no full answer: {type(e).__name__}: {e}') from e
+            finally:
+                c.close()
             for cookie in reply.headers.get_all('Set-Cookie') or []:
                 name, value = cookie.split(';')[0].split('=', 1)
                 self.cookies[name] = value
@@ -479,9 +501,8 @@ def main():
             visitor.sign_in()
             check_pages(site, visitor)
             say(f'  Undo put {old_version} back exactly as it was')
-        except Failed:
-            for line in site.errors()[-5:]:
-                say('  log: ' + line)
+        except Exception:
+            site.explain()
             raise
         finally:
             site.stop()
