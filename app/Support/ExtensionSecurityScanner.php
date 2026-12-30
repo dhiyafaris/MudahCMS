@@ -297,6 +297,12 @@ class ExtensionSecurityScanner
         return self::scanFileContents($kind, $relativePath, $ext, $content);
     }
 
+    /** Also double extensions like evil.php.jpg, which some servers run as PHP. */
+    public static function isScriptName(string $filename): bool
+    {
+        return preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename) === 1;
+    }
+
     /**
      * Why a file name is not allowed in a theme/add-on (hidden file, PHP double extension,
      * banned or unknown extension), or null. Shared by the ZIP listing and the folder scan.
@@ -307,8 +313,7 @@ class ExtensionSecurityScanner
         if (str_starts_with($filename, '.')) {
             return "Hidden file is not allowed: {$relative}";
         }
-        // Double extensions like evil.php.jpg or shell.php.html
-        if (preg_match('/\.(php\d?|phtml|phar)(\.|$)/i', $filename)) {
+        if (self::isScriptName($filename)) {
             return "Forbidden executable/PHP filename detected: {$relative}";
         }
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));

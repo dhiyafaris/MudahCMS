@@ -2,6 +2,7 @@
 
 namespace App\Support\Backup;
 
+use App\Support\AddonManager;
 use App\Support\ExtensionReplacer;
 use App\Support\ExtensionSecurityScanner;
 use App\Support\ExtensionSlug;
@@ -120,7 +121,7 @@ final class OffsiteRestore
         foreach ($found as $kind => $extensions) {
             foreach ($extensions as $slug => $files) {
                 $slug = (string) $slug;
-                if ($kind === 'theme' && ThemeManager::isBuiltIn($slug)) {
+                if ($kind === 'theme' ? ThemeManager::isBuiltIn($slug) : $this->isOlderBuiltInAddon($slug, $files)) {
                     continue;
                 }
                 try {
@@ -133,6 +134,29 @@ final class OffsiteRestore
         }
 
         return $failed;
+    }
+
+    /**
+     * Add-ons that come with the CMS may have been fixed since the backup was made.
+     *
+     * @param  array<string, int>  $files
+     */
+    private function isOlderBuiltInAddon(string $slug, array $files): bool
+    {
+        if (! in_array($slug, AddonManager::BUILT_IN, true) || ! isset($files['addon.json'])) {
+            return false;
+        }
+        $version = function (string|false $json): string {
+            $version = (json_decode((string) $json, true) ?: [])['version'] ?? null;
+
+            return is_string($version) ? $version : '0';
+        };
+
+        return version_compare(
+            $version($this->zip->getFromIndex($files['addon.json'])),
+            $version(@file_get_contents(ExtensionReplacer::livePath('addon', $slug).'/addon.json')),
+            '<',
+        );
     }
 
     /** @param array<string, int> $files name inside the theme or add-on => place in the backup */

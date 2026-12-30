@@ -3,6 +3,7 @@
 namespace App\Support\Backup;
 
 use App\Support\Cms;
+use App\Support\ExtensionSecurityScanner;
 use App\Support\ImageVariants;
 use App\Support\LongTask;
 use App\Support\TimedJob;
@@ -70,14 +71,22 @@ final class OffsitePhotos
 
                 return $copy === null || $copy['size'] !== (int) @filesize($path) || $copy['time'] < (int) @filemtime($path);
             }, ARRAY_FILTER_USE_BOTH);
+            $odd = self::cannotBeSent(array_keys($local));
+            $waiting = array_diff_key($waiting, array_flip($odd));
             // Go on after the photo tried last, so ones Dropbox won't take are not the first every time.
             ksort($waiting, SORT_STRING);
             $next = array_filter($waiting, fn (string $name): bool => strcmp($name, $state['last']) > 0, ARRAY_FILTER_USE_KEY);
             $waiting = $next + $waiting;
-            $state = ['at' => now()->getTimestamp(), 'total' => count($local), 'left' => count($waiting), 'error' => ''] + $state;
+            $state = [
+                'at' => now()->getTimestamp(),
+                'total' => count($local),
+                'left' => count($waiting) + count($odd),
+                'error' => $odd === [] ? '' : __('cms.offsite.photos_names', ['names' => mb_scrub(implode(', ', array_slice($odd, 0, 5)))]),
+            ] + $state;
 
             $until = microtime(true) + $seconds;
-            $failedInARow = $failed = 0;
+            $failedInARow = 0;
+            $failed = count($odd);
             foreach ($waiting as $name => $path) {
                 if (microtime(true) > $until || $failedInARow === 3) {
                     break;
@@ -99,7 +108,7 @@ final class OffsitePhotos
             }
             TimedJob::runAgainIn(self::NEXT, match (true) {
                 $failedInARow < 3 && $state['left'] > $failed => self::MORE_LEFT,
-                $state['left'] > 0 => self::RETRY,
+                $state['left'] > count($odd) => self::RETRY,
                 default => self::DAY,
             });
         } catch (RuntimeException $e) {
@@ -109,6 +118,28 @@ final class OffsitePhotos
             Cms::setSetting(self::STATE, (string) json_encode($state), 'technical');
             $lock->release();
         }
+    }
+
+    /**
+     * Dropbox needs names it can read, and to it Photo.jpg and photo.jpg are the same file: one would
+     * replace the other. Only photos put here by FTP or a ZIP can have such names.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    public static function cannotBeSent(array $names): array
+    {
+        sort($names, SORT_STRING);
+        $odd = $taken = [];
+        foreach ($names as $name) {
+            $small = mb_strtolower($name);
+            if (! mb_check_encoding($name, 'UTF-8') || isset($taken[$small])) {
+                $odd[] = $name;
+            }
+            $taken[$small] = true;
+        }
+
+        return $odd;
     }
 
     /**
@@ -204,6 +235,7 @@ final class OffsitePhotos
     {
         return preg_match('#^[^\\\\:\x00-\x1f]+\.(jpe?g|png|gif|webp)$#iD', $name) === 1
             && ! preg_match('#(^|/)(\.|$|/)#', $name)
+            && ! ExtensionSecurityScanner::isScriptName($name)
             && ! preg_match('/-('.implode('|', ImageVariants::WIDTHS).')w\.webp$/i', $name);
     }
 }

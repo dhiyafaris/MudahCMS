@@ -1981,6 +1981,7 @@ return [
         'photos_left' => ':left of :total photos still to go…',
         'photos_done' => 'Done. All :total photos are on this site. If phones should get smaller copies, click Create smaller copies in System & Backup.',
         'photos_stuck' => 'Stopped. Photos that could not be downloaded: :left. The files in Dropbox may be damaged.',
+        'photos_names' => 'These photos can’t be copied to Dropbox because of their file names: :names. The name has letters it can’t read, or another photo has the same name in capital letters. Upload them again in the Media Library.',
         'photos_folder' => 'The uploads folder can’t be written to. Check its permissions with your host.',
         'photos_problem' => 'Photos are not being sent:',
         'photos_going' => 'Photos: :left of :total still to go. The next visits send the rest.',

@@ -65,7 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Laravel leaves its own three password fields out of the session when a form is refused; these are ours.
         $exceptions->dontFlash([
             'admin_password', 'admin_password_confirmation', 'session_password',
-            'notify_smtp_password', 'notify_telegram_token', 'ai_api_key',
+            'notify_smtp_password', 'notify_telegram_token', 'ai_api_key', 'recovery_code',
         ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('cms-api/*') || $request->is('api/*') || $request->expectsJson(),

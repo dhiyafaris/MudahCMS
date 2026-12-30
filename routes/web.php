@@ -78,7 +78,7 @@ Route::get('/cms-session/token', fn () => response()->json(['token' => csrf_toke
 
 // Basic E-Commerce Checkout API (CSRF + Rate-Limited + Server-Side Pricing)
 Route::post('/cms-shop/checkout', [ShopCheckoutController::class, 'checkout'])
-    ->middleware('throttle:shop-checkout')
+    ->middleware(['throttle:shop-checkout', 'guest.input:64'])
     ->name('cms.shop.checkout');
 Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
     ->where(['number' => 'ORD-[0-9]{8}-[A-Z0-9]{4}', 'token' => '[A-Za-z0-9]{40}'])

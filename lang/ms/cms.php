@@ -1981,6 +1981,7 @@ return [
         'photos_left' => ':left daripada :total gambar lagi…',
         'photos_done' => 'Selesai. Semua :total gambar ada di laman ini. Jika telefon perlu salinan lebih kecil, klik Cipta salinan lebih kecil di Sistem & Sandaran.',
         'photos_stuck' => 'Terhenti. Gambar yang tidak dapat dimuat turun: :left. Fail dalam Dropbox mungkin rosak.',
+        'photos_names' => 'Gambar ini tidak dapat disalin ke Dropbox kerana nama failnya: :names. Namanya ada huruf yang tidak dapat dibaca, atau gambar lain mempunyai nama yang sama dengan huruf besar. Muat naik semula gambar itu di Pustaka Media.',
         'photos_folder' => 'Folder uploads tidak boleh ditulis. Semak kebenarannya dengan hosting anda.',
         'photos_problem' => 'Gambar tidak dihantar:',
         'photos_going' => 'Gambar: :left daripada :total belum dihantar. Lawatan seterusnya menghantar selebihnya.',

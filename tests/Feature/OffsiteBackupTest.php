@@ -483,4 +483,33 @@ class OffsiteBackupTest extends TestCase
         $this->assertDirectoryDoesNotExist(base_path('themes/'.self::THEME));
         $this->assertFileDoesNotExist(dirname(base_path()).'/evil.txt');
     }
+
+    public function test_a_restore_keeps_a_newer_add_on_that_came_with_an_update(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $code = $this->turnOn();
+        $this->visit();
+        $file = $this->sentFile();
+        $info = base_path('addons/announcement-bar/addon.json');
+        $before = File::get($info);
+        try {
+            File::put($info, str_replace('"version": "1.0.0"', '"version": "9.9.9"', $before));
+            $this->restore($file, $code)->assertSessionHasNoErrors()->assertRedirect(route('login'));
+            $this->assertStringContainsString('"version": "9.9.9"', File::get($info));
+
+            // An older one is still replaced by the one in the backup.
+            File::put($info, str_replace('"version": "1.0.0"', '"version": "0.9.0"', $before));
+            $this->restore($file, $code)->assertSessionHasNoErrors()->assertRedirect(route('login'));
+            $this->assertStringContainsString('"version": "1.0.0"', File::get($info));
+        } finally {
+            File::put($info, $before);
+            File::deleteDirectory(storage_path('app/private/replaced/addon/announcement-bar'));
+        }
+    }
+
+    public function test_the_recovery_code_is_not_kept_when_the_form_comes_back(): void
+    {
+        $this->actingAs($this->admin)->post(route('admin.system.backups.restore'), ['recovery_code' => str_repeat('A', 101)])->assertSessionHasErrors('recovery_code');
+        $this->assertArrayNotHasKey('recovery_code', session('_old_input', []));
+    }
 }

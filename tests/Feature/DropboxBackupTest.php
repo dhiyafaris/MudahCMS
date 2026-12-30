@@ -404,7 +404,7 @@ class DropboxBackupTest extends TestCase
         $site = DropboxPlace::folder();
         $name = $this->stored('Backups')[0];
         $photos = '/'.$site.'/Photos/';
-        foreach (['../../evil.gif' => self::PIXEL, 'bad.gif' => base64_encode('<?php'), 'x.php' => self::PIXEL, '.htaccess' => 'eA=='] as $bad => $body) {
+        foreach (['../../evil.gif' => self::PIXEL, 'bad.gif' => base64_encode('<?php'), 'x.php' => self::PIXEL, 'x.php.gif' => self::PIXEL, '.htaccess' => 'eA=='] as $bad => $body) {
             $this->files[strtolower($photos.$bad)] = ['path' => $photos.$bad, 'body' => base64_decode($body), 'time' => 1];
         }
 
@@ -451,6 +451,7 @@ class DropboxBackupTest extends TestCase
         $this->assertStringEndsWith('mine', File::get(public_path('uploads/2026/12/b.gif')));
         $this->assertCount(2, File::allFiles(public_path('uploads'), true));
         $this->assertFileDoesNotExist($this->dir.'/evil.gif');
+        $this->assertSame([], glob(public_path('uploads/*.php*')) ?: []);
         $this->assertSame([], glob(BackupManager::workFolder().'/photo-*'));
         $this->postJson(route('admin.system.dropbox.photos'), ['site' => 'nope'])->assertStatus(422);
         $this->broken['files/list_folder'] = 500;
@@ -605,5 +606,26 @@ class DropboxBackupTest extends TestCase
         $this->assertTrue($dropbox->isOnHere());
         $this->assertNull($dropbox->problem());
         $this->assertSame([$code, $folder, $sent], [OffsiteBackup::code(), DropboxPlace::folder(), $dropbox->state()['sent']]);
+    }
+
+    public function test_photos_with_names_dropbox_cannot_keep_are_left_out(): void
+    {
+        $names = ['a.gif', "caf\xE9.gif", 'Kedai.gif', 'kedai.gif', '新.gif', 'x/KEDAI.gif'];
+        $this->assertSame(["caf\xE9.gif", 'kedai.gif'], OffsitePhotos::cannotBeSent($names));
+        $this->assertSame([], OffsitePhotos::cannotBeSent([]));
+
+        $this->photo('Kedai.gif');
+        $this->photo('kedai.gif');
+        if (count(File::files(public_path('uploads'))) === 1) {
+            $this->markTestSkipped('On this computer the two names are the same file.');
+        }
+        $this->photo("caf\xE9.gif");
+        $this->photo('z.gif');
+        $this->turnOn();
+        $this->visit();
+        $state = OffsitePhotos::state();
+        $this->assertSame([4, 2], [$state['total'], $state['left']]);
+        $this->assertStringContainsString('kedai.gif', $state['error']);
+        $this->assertSame(['Kedai.gif', 'z.gif'], $this->stored('Photos'));
     }
 }

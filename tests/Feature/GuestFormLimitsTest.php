@@ -32,6 +32,7 @@ class GuestFormLimitsTest extends TestCase
     {
         foreach ([route('login.attempt'), route('2fa.verify'), route('2fa.resend'), route('password.email'), route('password.update')] as $url) {
             $this->post($url, ['email' => 'x', 'junk' => str_repeat('a', 20_000)])->assertStatus(413);
+            $this->post($url, ['email' => 'x', str_repeat('a', 20_000) => ''], ['CONTENT_LENGTH' => ''])->assertStatus(413);
             $this->post($url, ['email' => ['x']])->assertStatus(400);
             $this->post($url.'?email[]=x')->assertStatus(400);
             $this->assertNull(session('_old_input'));
@@ -78,5 +79,16 @@ class GuestFormLimitsTest extends TestCase
         $this->post($url, [$fields[0] => str_repeat('a', 140_000)])->assertStatus(413);
         $this->post($url, ['_hp_website' => ['x']])->assertRedirect()->assertSessionHas('addon_form_success_'.$slug);
         $this->assertSame(0, FormSubmission::query()->count());
+    }
+
+    public function test_checkout_refuses_large_input_but_takes_a_full_cart(): void
+    {
+        $url = route('cms.shop.checkout');
+        $this->post($url, ['notes' => str_repeat('a', 70_000)])->assertStatus(413);
+        $this->assertNull(session('_old_input'));
+
+        $cart = array_fill(0, 50, ['product_id' => 123456789, 'qty' => 99]);
+        $long = str_repeat('新', 1000);
+        $this->postJson($url, ['customer_name' => 'Aina', 'customer_address' => $long, 'notes' => $long, 'items' => $cart])->assertStatus(422);
     }
 }
