@@ -52,6 +52,8 @@ Older releases: see [GitHub Releases](https://github.com/dhiyafaris/MudahCMS/rel
 - Every screen on a real phone. Phone layouts were checked in a desktop browser at phone size.
 - AI Studio with a real key from an AI provider, and custom SMTP on a real host.
 - Sending thousands of photos to Dropbox, and copies close to the size limits.
+- The new photo size buttons in Firefox.
+- The admin as a Client / Editor on a real host. The automatic tests cover it.
 
 ### v1.1.8 — New Version Alerts, Easier Telegram Setup and Safer Saving
 
@@ -418,6 +420,8 @@ A large security and bug-fix release, plus tools for accounts, the shop, search 
 - Setiap skrin pada telefon sebenar. Susun atur telefon disemak dalam pelayar komputer pada saiz telefon.
 - Studio AI dengan kunci sebenar daripada penyedia AI, dan SMTP sendiri di hos sebenar.
 - Menghantar beribu-ribu gambar ke Dropbox, dan salinan yang hampir dengan had saiz.
+- Butang saiz gambar yang baharu dalam Firefox.
+- Panel admin sebagai Klien / Editor di hos sebenar. Ujian automatik meliputinya.
 
 ### v1.1.8 — Makluman Versi Baharu, Telegram Lebih Mudah dan Simpanan Lebih Selamat
 
