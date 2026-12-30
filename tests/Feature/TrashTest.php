@@ -12,6 +12,8 @@ use App\Support\Cms;
 use App\Support\Shop\StockKeeper;
 use App\Support\Trash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Once;
 use Tests\TestCase;
@@ -196,5 +198,62 @@ class TrashTest extends TestCase
         $this->delete(route('admin.pages.destroy', $page))->assertSessionHasErrors('trash');
         $this->patch(route('admin.pages.trash.put-back', $page->id))->assertSessionHasErrors('trash');
         $this->assertSame('published', $page->fresh()->status);
+    }
+
+    public function test_saving_something_that_was_just_moved_to_the_trash_keeps_what_was_typed(): void
+    {
+        $page = $this->page();
+        $post = Post::create(['title' => 'News', 'slug' => 'news-1', 'body' => 'Old', 'status' => 'published']);
+        $product = $this->product();
+        $this->actingAs($this->owner);
+        $versions = [$page->fresh()->editVersion(), $post->fresh()->editVersion(), $product->fresh()->editVersion()];
+        array_map(fn ($item) => $item->moveToTrash(), [$page, $post, $product]);
+
+        $typed = ['title' => 'Typed title', 'name' => 'Typed title', 'status' => 'published', 'price' => '9', 'stock_status' => 'in_stock'];
+        foreach ([[$page, 'pages'], [$post, 'posts'], [$product, 'products']] as $i => [$item, $type]) {
+            $this->put(route("admin.{$type}.update", $item->id), $typed + ['edit_version' => $versions[$i]])
+                ->assertStatus(409)->assertSee(__('cms.trash.cannot_save'))->assertSee('Typed title');
+            $this->assertNotNull($item->fresh()->trashed_at);
+            $this->assertStringContainsString('~', $item->fresh()->slug);
+        }
+        $this->putJson(route('admin.builder.save', $page->id), ['title' => 'Typed title', 'status' => 'published', 'sections' => []])
+            ->assertStatus(409)->assertExactJson(['ok' => false, 'message' => __('cms.trash.cannot_save')]);
+        $this->assertSame('About Shop', $page->fresh()->title);
+
+        // Moved to the Trash after the page was found, before it was saved.
+        $late = $this->page('late');
+        $request = Request::create('/x', 'PUT', server: ['HTTP_ACCEPT' => 'application/json']);
+        $late->moveToTrash();
+        try {
+            $late->saveUnlessChanged($request, fn () => $this->fail('Nothing may be saved.'));
+        } catch (HttpResponseException $e) {
+            $this->assertSame(409, $e->getResponse()->getStatusCode());
+        }
+
+        $this->put(route('admin.pages.update', 99999), $typed)->assertNotFound();
+        $this->get(route('admin.pages.edit', $page->id))->assertNotFound();
+        $this->patch(route('admin.pages.trash.put-back', $page->id))->assertSessionHasNoErrors();
+        $this->put(route('admin.pages.update', $page->id), $typed + ['slug' => 'about-shop'])->assertSessionHasNoErrors();
+        $this->assertSame('Typed title', $page->fresh()->title);
+    }
+
+    public function test_what_is_put_back_is_hidden_even_when_a_save_made_it_public_in_the_trash(): void
+    {
+        $page = $this->page();
+        $product = $this->product();
+        $page->moveToTrash();
+        $product->moveToTrash();
+        Page::withTrash()->whereKey($page->id)->update(['status' => 'published']);
+        Product::withTrash()->whereKey($product->id)->update(['is_active' => true]);
+        $this->assertSame('draft', Page::putBack($page->id)->fresh()->status);
+        $this->assertFalse((bool) Product::putBack($product->id)->fresh()->is_active);
+    }
+
+    public function test_the_address_kept_in_the_trash_is_the_newest_one(): void
+    {
+        $page = $this->page();
+        Page::query()->whereKey($page->id)->update(['slug' => 'renamed']);
+        $page->moveToTrash();
+        $this->assertSame('renamed', Page::putBack($page->id)->slug);
     }
 }

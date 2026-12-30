@@ -25,6 +25,9 @@ final class DropboxClient
     /** Bigger files go up in pieces of this size, so one slow request can't take minutes. A multiple of 4 MB, as Dropbox asks. */
     private const PIECE = 8 * 1024 * 1024;
 
+    /** The error code when Dropbox won't take or give this one file, while others are fine. */
+    public const REFUSED = 409;
+
     private ?string $accessToken = null;
 
     public function __construct(private readonly string $refreshToken, private readonly int $pieceBytes = self::PIECE) {}
@@ -234,11 +237,11 @@ final class DropboxClient
         $says = is_array($says) && is_string($says['error_summary'] ?? null) ? $says['error_summary'] : 'HTTP '.$status;
         Log::warning("Dropbox refused a backup request ({$status}): {$says}");
 
-        return new RuntimeException(match (true) {
-            $status === 401 => __('cms.offsite.dropbox_reconnect'),
-            str_contains($says, 'insufficient_space') => __('cms.offsite.dropbox_full'),
-            $status === 429, $status >= 500, str_contains($says, 'too_many_write_operations') => __('cms.offsite.dropbox_busy'),
-            default => __('cms.offsite.dropbox_error', ['error' => $says]),
-        });
+        return match (true) {
+            $status === 401 => new RuntimeException(__('cms.offsite.dropbox_reconnect')),
+            str_contains($says, 'insufficient_space') => new RuntimeException(__('cms.offsite.dropbox_full')),
+            $status === 429, $status >= 500, str_contains($says, 'too_many_write_operations') => new RuntimeException(__('cms.offsite.dropbox_busy')),
+            default => new RuntimeException(__('cms.offsite.dropbox_error', ['error' => $says]), $status === 409 ? self::REFUSED : 0),
+        };
     }
 }

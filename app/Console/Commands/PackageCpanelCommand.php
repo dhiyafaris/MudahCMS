@@ -16,11 +16,14 @@ class PackageCpanelCommand extends Command
     /** Never shipped: local secrets, private agent notes, and this machine's install state. */
     private const ALWAYS_EXCLUDED_FILES = [
         '.env',
-        'database/database.sqlite-wal',
-        'database/database.sqlite-shm',
         'storage/app/mudah-installed.lock',
+        'storage/app/install.lock',
+        'auth.json',
         '.phpunit.result.cache',
     ];
+
+    /** Keys and other databases left in the project folder. vendor/ is skipped: packages may bring such files. */
+    private const PRIVATE_FILES = '#^(?!vendor/)(?!resources/update-key\.pem$)(?!database/database\.sqlite$).*(\.(pem|key|sql|p12|pfx|locked)|\.sqlite[^/]*)$#iD';
 
     /** Agent instruction files are skipped in every folder, vendor packages included. */
     private const EXCLUDED_BASENAMES = ['CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md'];
@@ -66,6 +69,8 @@ class PackageCpanelCommand extends Command
         $basePath = realpath(base_path());
         $excludePrefixes = [
             'docs/',
+            // Photos on this computer belong to no other site.
+            'public/uploads/',
             'node_modules/',
             'tests/',
             'storage/logs/',
@@ -77,15 +82,9 @@ class PackageCpanelCommand extends Command
             'storage/framework/testing/',
         ];
 
-        // Files kept even though their folder is excluded.
-        $keepFiles = ['storage/app/private/.gitignore'];
-
-        if ($isUpgrade) {
-            $excludePrefixes[] = 'public/uploads/';
-            // The site's own uploads stay as they are, but the folder's rules file is updated
-            // (since v1.1.3 it serves images only).
-            $keepFiles[] = 'public/uploads/.htaccess';
-        }
+        // Files kept even though their folder is excluded. The uploads folder's rules file is always
+        // updated: since v1.1.3 it serves images only.
+        $keepFiles = ['storage/app/private/.gitignore', 'public/uploads/.htaccess'];
 
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($basePath, RecursiveDirectoryIterator::SKIP_DOTS),
@@ -116,6 +115,7 @@ class PackageCpanelCommand extends Command
             }
 
             if (in_array($relative, self::ALWAYS_EXCLUDED_FILES, true)
+                || preg_match(self::PRIVATE_FILES, $relative) === 1
                 || in_array(basename($relative), self::EXCLUDED_BASENAMES, true)
                 || (str_starts_with($relative, '.env.') && $relative !== '.env.example')
                 || ($isUpgrade && $relative === 'database/database.sqlite')) {

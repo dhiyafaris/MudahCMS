@@ -16,7 +16,10 @@ final class DropboxPlace implements OffsitePlace
 {
     public const TOKEN = 'offsite_dropbox_token_enc';
 
-    private const FOLDER = 'offsite_dropbox_folder';
+    public const FOLDER = 'offsite_dropbox_folder';
+
+    /** "1" when the site this one was copied from may still use the same connection. */
+    public const SHARED = 'offsite_dropbox_shared';
 
     private const KEEP = 30;
 
@@ -64,6 +67,7 @@ final class DropboxPlace implements OffsitePlace
     {
         OffsiteBackup::all()['dropbox']->turn(false);
         Cms::setSetting(self::TOKEN, Crypt::encryptString($refreshToken), 'technical');
+        Cms::setSetting(self::SHARED, '0', 'technical');
         Cms::flushMemoryCache();
         // Named before the first copy is packed, so every copy knows its folder.
         self::folder();
@@ -72,8 +76,11 @@ final class DropboxPlace implements OffsitePlace
     public function disconnect(): void
     {
         OffsiteBackup::all()['dropbox']->turn(false);
-        // If Dropbox can't be reached, the owner can still remove the app in their Dropbox settings.
-        rescue(fn () => $this->client()->revoke(), report: false);
+        // Ending a shared connection would stop the other site's copies too. If Dropbox can't be reached,
+        // the owner can still remove the app in their Dropbox settings.
+        if (Cms::setting(self::SHARED, '0') !== '1') {
+            rescue(fn () => $this->client()->revoke(), report: false);
+        }
         Cms::setSetting(self::TOKEN, '', 'technical');
         Cms::flushMemoryCache();
     }
@@ -81,6 +88,7 @@ final class DropboxPlace implements OffsitePlace
     /** For a copy of a site at another address, so it can't touch what the first one sent. */
     public static function startNewFolder(): void
     {
+        Cms::setSetting(self::SHARED, '1', 'technical');
         Cms::setSetting(self::FOLDER, '', 'technical');
         self::folder();
     }

@@ -68,7 +68,7 @@ Route::get('/go/{bioLink}', [FrontController::class, 'goBioLink'])->name('bio.go
 // Declarative Zero-PHP Form Submissions (CSRF + Honeypot + Rate-Limited)
 Route::post('/cms-forms/{slug}', [AddonFormController::class, 'submit'])
     ->where('slug', ExtensionSlug::PATTERN)
-    ->middleware('throttle:10,1,forms')
+    ->middleware(['throttle:10,1,forms', 'guest.input:128'])
     ->name('cms.forms.submit');
 
 // A fresh form token for pages left open longer than the session (cart, Page Builder)
@@ -94,12 +94,12 @@ Route::get('/order/{number}/{token}', [OrderStatusController::class, 'show'])
 $authLoginPath = $isCustomAdminPath ? '/'.$adminPrefix.'/login' : '/login';
 $auth2faPath = $isCustomAdminPath ? '/'.$adminPrefix.'/2fa' : '/2fa';
 
-Route::middleware('guest')->group(function () use ($authLoginPath, $auth2faPath) {
+Route::middleware(['guest', 'guest.input:16,text'])->group(function () use ($authLoginPath, $auth2faPath) {
     Route::get($authLoginPath, [AuthController::class, 'showLogin'])->name('login');
-    Route::post($authLoginPath, [AuthController::class, 'login'])->name('login.attempt');
+    Route::post($authLoginPath, [AuthController::class, 'login'])->middleware('throttle:30,1,login')->name('login.attempt');
     Route::get($auth2faPath, [AuthController::class, 'showTwoFactorChallenge'])->name('2fa.challenge');
-    Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->name('2fa.verify');
-    Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->name('2fa.resend');
+    Route::post($auth2faPath, [AuthController::class, 'verifyTwoFactorChallenge'])->middleware('throttle:30,1,2fa')->name('2fa.verify');
+    Route::post($auth2faPath.'/resend', [AuthController::class, 'resendTwoFactorOtp'])->middleware('throttle:10,1,2fa-resend')->name('2fa.resend');
 
     // Forgot password (only when site email is on; otherwise 404 and the CLI command cms:reset-password)
     Route::get($authLoginPath.'/forgot', [PasswordResetController::class, 'showRequest'])->name('password.request');

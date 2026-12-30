@@ -409,7 +409,7 @@ class FrontController extends Controller
         return [
             'id' => $post->id,
             'title' => $post->title,
-            'initial' => strtoupper(substr($post->title, 0, 1)),
+            'initial' => mb_strtoupper(mb_substr($post->title, 0, 1)),
             'slug' => $post->slug,
             'category' => (string) ($post->category ?? ''),
             'url' => $post->publicUrl(),

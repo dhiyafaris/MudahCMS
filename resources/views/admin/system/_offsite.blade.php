@@ -16,7 +16,7 @@
             <section style="border-top:1px solid var(--border);padding:16px 0;">
                 <h3 style="margin:0 0 8px;font-size:1rem;">
                     {{ $place }}
-                    <span class="badge {{ $backup->isOn() ? 'badge-success' : 'badge-neutral' }}">{{ $backup->isOn() ? __('cms.status.active') : __('cms.status.inactive') }}</span>
+                    <span class="badge {{ $backup->isOnHere() ? 'badge-success' : 'badge-neutral' }}">{{ $backup->isOnHere() ? __('cms.status.active') : __('cms.status.inactive') }}</span>
                 </h3>
                 <p style="margin:0 0 12px;color:var(--text-muted);">{{ __('cms.offsite.about_'.$key) }}</p>
 
@@ -24,7 +24,7 @@
                     <div class="alert alert-warning" role="status">{{ $problem }}</div>
                 @endif
 
-                @if($backup->isOn())
+                @if($backup->isOnHere())
                     <p style="margin:0 0 12px;">
                         {{ $state['sent'] > 0
                             ? __('cms.offsite.last_sent', ['time' => \App\Support\Cms::localTimestamp($state['sent'])->format('d M Y, H:i')])
@@ -82,6 +82,7 @@
                         <label class="form-label" for="offsite_code_pw">{{ __('cms.security.confirm_password_label') }}</label>
                         <input id="offsite_code_pw" type="password" name="current_password" class="form-control" autocomplete="current-password" required>
                     </div>
+                    <input type="hidden" name="code_version" value="{{ \App\Support\Backup\OffsiteBackup::codeVersion() }}">
                     <label class="form-check" style="margin:0;">
                         <input type="checkbox" name="new_code" value="1">
                         <span>{{ __('cms.offsite.new_code') }}</span>

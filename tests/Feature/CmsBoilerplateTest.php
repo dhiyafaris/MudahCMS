@@ -188,8 +188,16 @@ class CmsBoilerplateTest extends TestCase
         $zipPath = storage_path('app/test-cpanel-package.zip');
         @unlink($zipPath);
 
-        $this->artisan('cms:package-cpanel', ['--output' => $zipPath])
-            ->assertSuccessful();
+        // Left behind on the computer that builds the ZIP.
+        $private = ['auth.json', 'zip-test.pem', 'zip-test.key', 'zip-test.sql', 'database/zip-test.sqlite', 'database/zip-test.sqlite-wal', 'public/uploads/zip-test.jpg'];
+        $mine = array_filter($private, fn (string $file) => ! file_exists(base_path($file)));
+        array_map(fn (string $file) => file_put_contents(base_path($file), 'x'), $mine);
+        try {
+            $this->artisan('cms:package-cpanel', ['--output' => $zipPath])
+                ->assertSuccessful();
+        } finally {
+            array_map(fn (string $file) => unlink(base_path($file)), $mine);
+        }
 
         $this->assertFileExists($zipPath);
 
@@ -198,6 +206,12 @@ class CmsBoilerplateTest extends TestCase
         $this->assertNotFalse($zip->locateName('.htaccess'));
         $this->assertNotFalse($zip->locateName('themes/starter/theme.json'));
         $this->assertFalse($zip->locateName('tests/Feature/CmsBoilerplateTest.php'));
+        foreach ($private as $file) {
+            $this->assertFalse($zip->locateName($file), $file);
+        }
+        foreach (['resources/update-key.pem', 'public/uploads/.htaccess', 'vendor/autoload.php', '.env'] as $file) {
+            $this->assertNotFalse($zip->locateName($file), $file);
+        }
         $zip->close();
 
         @unlink($zipPath);

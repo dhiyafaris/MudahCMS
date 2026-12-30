@@ -210,7 +210,7 @@ class OffsiteBackupTest extends TestCase
 
         // Asking again shows the same code; only the tick makes a new one.
         $this->post(route('admin.system.offsite.code'), ['current_password' => 'password'])->assertSee($code);
-        $this->post(route('admin.system.offsite.code'), ['current_password' => 'password', 'new_code' => '1'])->assertDontSee($code);
+        $this->post(route('admin.system.offsite.code'), ['current_password' => 'password', 'new_code' => '1', 'code_version' => OffsiteBackup::codeVersion()])->assertDontSee($code);
         $this->assertNotSame($code, OffsiteBackup::code());
 
         $this->post(route('admin.system.offsite.off', 'telegram'))->assertSessionHas('success');

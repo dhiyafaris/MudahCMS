@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Trash;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,7 @@ trait HasEditVersion
     public function saveUnlessChanged(Request $request, callable $save): bool
     {
         $saved = DB::transaction(function () use ($request, $save): bool {
-            $current = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $current = static::query()->lockForUpdate()->find($this->getKey()) ?? Trash::refuseSave($request, $this);
             if ($current->changedSinceOpened($request)) {
                 return false;
             }

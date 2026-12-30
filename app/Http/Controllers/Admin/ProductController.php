@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Support\Cms;
 use App\Support\HtmlSanitizer;
+use App\Support\Trash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -60,9 +62,8 @@ class ProductController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validateProduct($request);
-        $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name']);
-
-        $product = Product::create($data);
+        // The address is chosen and used in one go, so two products saved at once can't get the same one.
+        $product = DB::transaction(fn (): Product => Product::create(['slug' => Product::generateUniqueSlug($data['slug'] ?: $data['name'])] + $data), 3);
 
         return redirect()
             ->route('admin.products.edit', $product)
@@ -81,8 +82,10 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): RedirectResponse
     {
+        if ($product->trashed_at) {
+            Trash::refuseSave($request, $product);
+        }
         $data = $this->validateProduct($request, $product);
-        $data['slug'] = Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id);
 
         $saved = $product->saveUnlessChanged($request, fn (Product $current) => $this->saveChanges($request, $current, $data));
         if (! $saved) {
@@ -120,7 +123,7 @@ class ProductController extends Controller
             unset($data['stock_status']);
         }
 
-        $product->update($data);
+        $product->update(['slug' => Product::generateUniqueSlug($data['slug'] ?: $data['name'], $product->id)] + $data);
     }
 
     public function toggle(Product $product): RedirectResponse

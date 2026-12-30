@@ -691,7 +691,7 @@ CSS;
         }
 
         $slug = (string) $addon['slug'];
-        $oldInput = session()->getOldInput();
+        $oldInput = array_filter(session()->getOldInput(), is_scalar(...));
         $errorBag = session('errors');
         $formBag = $errorBag ? $errorBag->getBag('addon_form_'.$slug) : null;
 

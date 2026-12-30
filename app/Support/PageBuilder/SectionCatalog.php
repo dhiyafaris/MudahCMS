@@ -522,12 +522,12 @@ class SectionCatalog
                 continue;
             }
 
-            $type = (string) ($raw['type'] ?? '');
+            $type = self::text($raw['type'] ?? '');
             if (! isset($defs[$type])) {
                 continue;
             }
 
-            $id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($raw['id'] ?? '')) ?: ('sec_'.Str::lower(Str::random(8)));
+            $id = preg_replace('/[^a-zA-Z0-9_-]/', '', self::text($raw['id'] ?? '')) ?: ('sec_'.Str::lower(Str::random(8)));
             $rawData = is_array($raw['data'] ?? null) ? $raw['data'] : [];
             $data = self::sanitizeSectionData($type, array_merge($defs[$type]['defaults'], $rawData));
 
@@ -624,28 +624,28 @@ class SectionCatalog
         $plainTextKeys = ['eyebrow', 'title', 'name', 'badge', 'button_label', 'secondary_label', 'label', 'caption', 'anchor'];
         foreach ($plainTextKeys as $key) {
             if (array_key_exists($key, $data)) {
-                $out[$key] = trim(strip_tags((string) $data[$key]));
+                $out[$key] = trim(strip_tags(self::text($data[$key])));
             }
         }
 
         $richTextKeys = ['body', 'subtitle', 'bio'];
         foreach ($richTextKeys as $key) {
             if (array_key_exists($key, $data)) {
-                $out[$key] = HtmlSanitizer::sanitize((string) $data[$key]);
+                $out[$key] = HtmlSanitizer::sanitize(self::text($data[$key]));
             }
         }
 
         $imageKeys = ['image', 'avatar'];
         foreach ($imageKeys as $key) {
             if (array_key_exists($key, $data)) {
-                $out[$key] = HtmlSanitizer::sanitizeImageUrl((string) $data[$key]);
+                $out[$key] = HtmlSanitizer::sanitizeImageUrl(self::text($data[$key]));
             }
         }
 
         $urlKeys = ['button_url', 'secondary_url', 'url', 'link_url', 'video_url'];
         foreach ($urlKeys as $key) {
             if (array_key_exists($key, $data)) {
-                $out[$key] = self::sanitizeUrl((string) $data[$key]);
+                $out[$key] = self::sanitizeUrl(self::text($data[$key]));
             }
         }
 
@@ -699,47 +699,47 @@ class SectionCatalog
             }
             $row = match ($type) {
                 'columns' => [
-                    'icon' => mb_substr(trim(strip_tags((string) ($item['icon'] ?? ''))), 0, 12),
-                    'title' => trim(strip_tags((string) ($item['title'] ?? ''))),
-                    'text' => HtmlSanitizer::sanitize((string) ($item['text'] ?? '')),
+                    'icon' => mb_substr(trim(strip_tags(self::text($item['icon'] ?? ''))), 0, 12),
+                    'title' => trim(strip_tags(self::text($item['title'] ?? ''))),
+                    'text' => HtmlSanitizer::sanitize(self::text($item['text'] ?? '')),
                 ],
                 'pricing' => [
-                    'name' => trim(strip_tags((string) ($item['name'] ?? ''))),
-                    'price' => trim(strip_tags((string) ($item['price'] ?? ''))),
-                    'badge' => trim(strip_tags((string) ($item['badge'] ?? ''))),
-                    'features' => HtmlSanitizer::sanitize((string) ($item['features'] ?? '')),
-                    'button_label' => trim(strip_tags((string) ($item['button_label'] ?? 'Choose Plan'))),
-                    'button_url' => self::sanitizeUrl((string) ($item['button_url'] ?? '#contact')),
+                    'name' => trim(strip_tags(self::text($item['name'] ?? ''))),
+                    'price' => trim(strip_tags(self::text($item['price'] ?? ''))),
+                    'badge' => trim(strip_tags(self::text($item['badge'] ?? ''))),
+                    'features' => HtmlSanitizer::sanitize(self::text($item['features'] ?? '')),
+                    'button_label' => trim(strip_tags(self::text($item['button_label'] ?? 'Choose Plan'))),
+                    'button_url' => self::sanitizeUrl(self::text($item['button_url'] ?? '#contact')),
                     'featured' => (bool) ($item['featured'] ?? false),
                 ],
                 'steps' => [
-                    'title' => trim(strip_tags((string) ($item['title'] ?? ''))),
-                    'text' => HtmlSanitizer::sanitize((string) ($item['text'] ?? '')),
+                    'title' => trim(strip_tags(self::text($item['title'] ?? ''))),
+                    'text' => HtmlSanitizer::sanitize(self::text($item['text'] ?? '')),
                 ],
                 'numbers' => [
-                    'value' => mb_substr(trim(strip_tags((string) ($item['value'] ?? ''))), 0, 24),
-                    'label' => trim(strip_tags((string) ($item['label'] ?? ''))),
+                    'value' => mb_substr(trim(strip_tags(self::text($item['value'] ?? ''))), 0, 24),
+                    'label' => trim(strip_tags(self::text($item['label'] ?? ''))),
                 ],
                 'quote' => [
-                    'quote' => trim(strip_tags((string) ($item['quote'] ?? ''))),
-                    'author' => trim(strip_tags((string) ($item['author'] ?? ''))),
-                    'role' => trim(strip_tags((string) ($item['role'] ?? ''))),
+                    'quote' => trim(strip_tags(self::text($item['quote'] ?? ''))),
+                    'author' => trim(strip_tags(self::text($item['author'] ?? ''))),
+                    'role' => trim(strip_tags(self::text($item['role'] ?? ''))),
                 ],
                 'faq' => [
-                    'question' => trim(strip_tags((string) ($item['question'] ?? ''))),
-                    'answer' => HtmlSanitizer::sanitize((string) ($item['answer'] ?? '')),
+                    'question' => trim(strip_tags(self::text($item['question'] ?? ''))),
+                    'answer' => HtmlSanitizer::sanitize(self::text($item['answer'] ?? '')),
                 ],
                 'gallery' => [
-                    'image' => HtmlSanitizer::sanitizeImageUrl((string) ($item['image'] ?? '')),
-                    'title' => trim(strip_tags((string) ($item['title'] ?? ''))),
-                    'category' => trim(strip_tags((string) ($item['category'] ?? 'General'))),
-                    'caption' => trim(strip_tags((string) ($item['caption'] ?? ''))),
+                    'image' => HtmlSanitizer::sanitizeImageUrl(self::text($item['image'] ?? '')),
+                    'title' => trim(strip_tags(self::text($item['title'] ?? ''))),
+                    'category' => trim(strip_tags(self::text($item['category'] ?? 'General'))),
+                    'caption' => trim(strip_tags(self::text($item['caption'] ?? ''))),
                 ],
                 'link_list' => [
-                    'icon' => mb_substr(trim(strip_tags((string) ($item['icon'] ?? ''))), 0, 12),
-                    'title' => trim(strip_tags((string) ($item['title'] ?? ''))),
-                    'subtitle' => trim(strip_tags((string) ($item['subtitle'] ?? ''))),
-                    'url' => self::sanitizeUrl((string) ($item['url'] ?? '')),
+                    'icon' => mb_substr(trim(strip_tags(self::text($item['icon'] ?? ''))), 0, 12),
+                    'title' => trim(strip_tags(self::text($item['title'] ?? ''))),
+                    'subtitle' => trim(strip_tags(self::text($item['subtitle'] ?? ''))),
+                    'url' => self::sanitizeUrl(self::text($item['url'] ?? '')),
                     'highlight' => (bool) ($item['highlight'] ?? false),
                 ],
                 default => [],
@@ -750,6 +750,12 @@ class SectionCatalog
         }
 
         return $clean;
+    }
+
+    /** A list or object where text belongs was not sent by the builder: it counts as empty. */
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 
     public static function sanitizeUrl(string $url): string

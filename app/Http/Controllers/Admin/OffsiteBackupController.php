@@ -26,8 +26,9 @@ class OffsiteBackupController extends Controller
             return $this->back()->withErrors(['offsite' => $error]);
         }
 
-        $isNew = $request->boolean('new_code') || OffsiteBackup::code() === null;
-        $code = $isNew ? OffsiteBackup::makeCode() : OffsiteBackup::code();
+        $before = OffsiteBackup::code();
+        $code = OffsiteBackup::makeCode($request->boolean('new_code') ? (string) $request->string('code_version') : null);
+        $isNew = $code !== $before;
         SecurityLog::record('backup_code_shown', 'warning', $request->user(), $request->user()->email, $isNew ? 'Made a new backup recovery code.' : 'Viewed the backup recovery code.');
 
         return response()
@@ -64,7 +65,7 @@ class OffsiteBackupController extends Controller
     public function send(string $place): RedirectResponse
     {
         $backup = $this->find($place);
-        abort_unless($backup->isOn(), 404);
+        abort_unless($backup->isOnHere(), 404);
 
         try {
             $backup->sendNow();

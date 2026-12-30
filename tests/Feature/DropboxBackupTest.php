@@ -258,7 +258,7 @@ class DropboxBackupTest extends TestCase
         $this->visit();
         $this->assertCount(1, $this->stored('Backups'));
         $this->assertEqualsCanonicalizing(['2026/12/a.gif', '2026/12/b.gif'], $this->stored('Photos'));
-        $this->assertSame(['at' => now()->getTimestamp(), 'total' => 2, 'left' => 0, 'error' => ''], OffsitePhotos::state());
+        $this->assertSame(['at' => now()->getTimestamp(), 'total' => 2, 'left' => 0, 'error' => '', 'last' => '2026/12/b.gif'], OffsitePhotos::state());
 
         $before = count($this->calls);
         $this->visit();
@@ -506,5 +506,104 @@ class DropboxBackupTest extends TestCase
             $this->assertSame(__('cms.offsite.dropbox_unreachable'), $e->getMessage());
         }
         $this->assertFileDoesNotExist($this->dir.'/got');
+    }
+
+    public function test_many_refused_photos_do_not_hold_up_the_others(): void
+    {
+        $this->turnOn();
+        array_map($this->photo(...), ['bad1.gif', 'bad2.gif', 'bad3.gif', 'bad4.gif', 'good.gif']);
+        $this->broken = ['files/upload' => 'only:bad'];
+        $this->visit();
+        $this->assertSame(['good.gif'], $this->stored('Photos'));
+        $this->assertSame(4, OffsitePhotos::state()['left']);
+
+        // A run that ended early goes on with the next photo, not with the refused ones again.
+        $this->photo('c.gif');
+        Cms::setSetting('offsite_photos_state', json_encode(['last' => 'bad4.gif'] + OffsitePhotos::state()), 'technical');
+        $this->broken = ['files/upload' => 500];
+        $this->calls = [];
+        $this->travel(1)->days();
+        $this->visit();
+        $this->assertSame('bad2.gif', OffsitePhotos::state()['last']);
+        $this->assertSame(['good.gif'], $this->stored('Photos'));
+        $this->broken = [];
+        $this->travel(1)->days();
+        $this->visit();
+        $this->assertCount(6, $this->stored('Photos'));
+        $this->assertSame('', OffsitePhotos::state()['error']);
+    }
+
+    public function test_a_copy_of_the_site_at_another_address_sends_nothing_and_leaves_the_connection_alone(): void
+    {
+        $this->app->instance('request', \Illuminate\Http\Request::create('http://kedai.example.com/admin'));
+        $this->turnOn();
+        $this->get('http://kedai.example.com/')->assertOk();
+        $folder = DropboxPlace::folder();
+        $before = $this->files;
+        $this->assertNotSame([], $before);
+        $this->travel(2)->days();
+
+        // A copy of all files and the database, opened at a test address. A made-up address must not turn anything off.
+        Cms::flushMemoryCache();
+        $this->get('http://test.example.com/')->assertOk();
+        $this->assertSame($before, $this->files);
+        $this->actingAs($this->admin->fresh())->get('http://test.example.com/admin/system')->assertSee(__('cms.offsite.moved', ['place' => 'Dropbox']));
+        $this->post('http://test.example.com/admin/system/offsite/dropbox/send')->assertNotFound();
+        $this->assertTrue(OffsiteBackup::all()['dropbox']->isOn());
+
+        // Visits at the real address still send.
+        Cms::flushMemoryCache();
+        $this->get('http://www.kedai.example.com/')->assertOk();
+        $this->assertGreaterThan(count($before), count($this->files));
+        $before = $this->files;
+
+        // Turned on at the test address: a folder of its own. Disconnecting there must not end the real site's connection.
+        $this->post('http://test.example.com/admin/system/offsite/dropbox/on', ['code_saved' => '1'])->assertSessionHas('success');
+        $this->assertNotSame($folder, DropboxPlace::folder());
+        $this->assertSame($before, array_intersect_key($this->files, $before));
+        $this->calls = [];
+        $this->post('http://test.example.com/admin/system/dropbox/disconnect')->assertSessionHas('success');
+        $this->assertNotContains('auth/token/revoke', $this->calls);
+        $this->assertFalse((new DropboxPlace)->connected());
+
+        DropboxPlace::connect('lasting');
+        $this->post('http://test.example.com/admin/system/dropbox/disconnect');
+        $this->assertContains('auth/token/revoke', $this->calls);
+    }
+
+    public function test_a_dropbox_that_came_with_a_backup_is_not_ended_by_disconnecting(): void
+    {
+        $this->turnOn();
+        OffsiteBackup::all()['dropbox']->turn(false);
+        OffsiteBackup::whileRestoring(function (): void {
+            // The site had none of its own when the restore began.
+        });
+        $this->assertSame('0', Cms::setting(DropboxPlace::SHARED));
+        $token = Cms::setting(DropboxPlace::TOKEN);
+        Cms::setSetting(DropboxPlace::TOKEN, '', 'technical');
+        OffsiteBackup::whileRestoring(fn () => Cms::setSetting(DropboxPlace::TOKEN, $token, 'technical'));
+        $this->calls = [];
+        (new DropboxPlace)->disconnect();
+        $this->assertNotContains('auth/token/revoke', $this->calls);
+    }
+
+    public function test_restoring_an_older_backup_keeps_the_copies_and_the_code_in_use(): void
+    {
+        // From before copies were on, with another recovery code.
+        OffsiteBackup::makeCode();
+        $old = BackupManager::create('manual');
+        $code = OffsiteBackup::makeCode(OffsiteBackup::codeVersion());
+        DropboxPlace::connect('lasting');
+        OffsiteBackup::all()['dropbox']->turn(true);
+        $this->visit();
+        $folder = DropboxPlace::folder();
+        $sent = OffsiteBackup::all()['dropbox']->state()['sent'];
+
+        $this->actingAs($this->admin)->post(route('admin.system.backups.restore'), ['saved_backup' => $old, 'current_password' => 'password'])->assertSessionHasNoErrors();
+        Cms::flushMemoryCache();
+        $dropbox = OffsiteBackup::all()['dropbox'];
+        $this->assertTrue($dropbox->isOnHere());
+        $this->assertNull($dropbox->problem());
+        $this->assertSame([$code, $folder, $sent], [OffsiteBackup::code(), DropboxPlace::folder(), $dropbox->state()['sent']]);
     }
 }

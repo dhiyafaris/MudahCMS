@@ -12,10 +12,12 @@ use App\Support\PageBuilder\SectionRenderer;
 use App\Support\Security\Csp;
 use App\Support\SiteMode;
 use App\Support\ThemeManager;
+use App\Support\Trash;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -106,7 +108,6 @@ class PageBuilderController extends Controller
 
         $createData = [
             'title' => $validated['title'],
-            'slug' => Page::generateUniqueSlug($validated['title']),
             'body' => '',
             'sections_json' => json_encode($sections, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             // Starter text is not for visitors yet: the owner switches the page to Live when it is ready.
@@ -122,7 +123,8 @@ class PageBuilderController extends Controller
             $createData['hide_footer'] = $hideChrome;
         }
 
-        $page = Page::create($createData);
+        // The address is chosen and used in one go, so two pages made at once can't get the same one.
+        $page = DB::transaction(fn (): Page => Page::create(['slug' => Page::generateUniqueSlug($validated['title'])] + $createData), 3);
 
         return redirect()->route('admin.builder.edit', ['page' => $page, 'starter' => $blueprint]);
     }
@@ -168,6 +170,10 @@ class PageBuilderController extends Controller
                 'ok' => false,
                 'message' => __('cms.builder.db_update_required'),
             ], 409);
+        }
+
+        if ($page->trashed_at) {
+            Trash::refuseSave($request, $page);
         }
 
         $reserved = Page::reservedSlugs($page->slug);
@@ -224,14 +230,11 @@ class PageBuilderController extends Controller
         }
 
         if (! $isHome && ! $structureLocked) {
-            $updateData['slug'] = ! empty($validated['slug'])
-                ? Page::generateUniqueSlug($validated['slug'], $page->id)
-                : $page->slug;
             $updateData['show_in_nav'] = (bool) ($validated['show_in_nav'] ?? $page->show_in_nav);
             $updateData['nav_order'] = (int) ($validated['nav_order'] ?? $page->nav_order);
         }
 
-        $saved = $page->saveUnlessChanged($request, function (Page $current) use ($request, $updateData): void {
+        $saved = $page->saveUnlessChanged($request, function (Page $current) use ($request, $updateData, $validated): void {
             // Keep the version that is about to be replaced.
             Revision::record(
                 Revision::TYPE_PAGE,
@@ -241,6 +244,9 @@ class PageBuilderController extends Controller
                 $request->user()?->id,
                 (int) config('cms.max_revisions', 20)
             );
+            if (! empty($validated['slug'])) {
+                $updateData['slug'] = Page::generateUniqueSlug($validated['slug'], $current->id);
+            }
             $current->update($updateData);
         });
         if (! $saved) {

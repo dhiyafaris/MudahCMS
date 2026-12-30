@@ -50,6 +50,14 @@ trait GoesToTrash
         return once(fn (): bool => Schema::hasColumn($table, 'trashed_at'));
     }
 
+    /** Saving reaches items in the Trash too, so the person can be told instead of losing what they typed. */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        $saving = request()->routeIs('admin.*.update', 'admin.builder.save');
+
+        return parent::resolveRouteBindingQuery($saving ? static::withTrash() : $query, $value, $field);
+    }
+
     public static function withTrash(): Builder
     {
         return static::query()->withoutGlobalScope('trash');
@@ -65,7 +73,8 @@ trait GoesToTrash
     {
         return $this->onlyTrashable(static::query())->whereKey($this->getKey())->update([
             ...$this->hiddenValues(),
-            'slug' => $this->slug.'~'.$this->getKey(),
+            // The address it has now, not the one it had when this request read it.
+            'slug' => DB::raw("slug || '~' || id"),
             'trashed_at' => now(),
         ]) === 1;
     }
@@ -83,6 +92,8 @@ trait GoesToTrash
             if (! $item) {
                 return null;
             }
+            // Again: a save at the moment it was moved to the Trash may have undone this.
+            $item->forceFill($item->hiddenValues());
             $item->slug = static::generateUniqueSlug($item->addressBeforeTrash());
             $item->trashed_at = null;
             $item->save();

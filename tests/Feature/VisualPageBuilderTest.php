@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Page;
+use App\Models\Post;
 use App\Models\Revision;
 use App\Models\User;
 use App\Support\Cms;
 use App\Support\PageBuilder\SectionCatalog;
+use App\Support\PageBuilder\SectionRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -384,5 +386,28 @@ class VisualPageBuilderTest extends TestCase
             ->assertOk()
             ->assertDontSee('<header class="site-header">', false)
             ->assertDontSee('<footer class="site-footer">', false);
+    }
+
+    public function test_lists_where_text_belongs_count_as_empty(): void
+    {
+        $bad = [['x']];
+        $sections = [['type' => $bad, 'id' => 'a', 'data' => []]];
+        foreach (array_keys(SectionCatalog::definitions()) as $type) {
+            $item = array_fill_keys(['icon', 'title', 'text', 'name', 'price', 'badge', 'features', 'button_label', 'button_url', 'value', 'label', 'quote', 'author', 'role', 'question', 'answer', 'image', 'category', 'caption', 'subtitle', 'url'], $bad);
+            $sections[] = ['type' => $type, 'id' => $bad, 'data' => ['items' => [$item], 'bg' => $bad, 'cols' => $bad, 'limit' => $bad] + array_fill_keys(['eyebrow', 'title', 'body', 'subtitle', 'image', 'button_url', 'video_url', 'layout'], $bad)];
+        }
+        $clean = SectionCatalog::sanitizeSections($sections);
+        $this->assertCount(count($sections) - 1, $clean);
+        $this->assertSame('', $clean[0]['data']['title']);
+        $this->assertStringNotContainsString('Array', json_encode($clean));
+        $this->assertNotSame('', SectionRenderer::render($clean));
+    }
+
+    public function test_articles_without_a_photo_show_the_first_letter_in_any_script(): void
+    {
+        Post::query()->delete();
+        Post::create(['title' => '新年快乐', 'slug' => 'cny', 'body' => 'x', 'status' => 'published', 'published_at' => now()->subHour()]);
+        $html = SectionRenderer::render([['id' => 'n', 'type' => 'latest_news', 'data' => ['title' => 'News', 'limit' => 3]]]);
+        $this->assertStringContainsString('<div class="mc-news-fallback">新</div>', $html);
     }
 }

@@ -1189,6 +1189,7 @@ return [
         'req_php' => 'PHP 8.3 or newer (this server runs :version).',
         'req_extension' => 'The PHP extension ":name".',
         'req_writable' => 'Write permission on ":folder".',
+        'req_database' => 'The database could not be prepared. Check that the "database" folder is writable and the hosting has free space, then reload this page. If this is a new website with nothing in it yet and the message stays, upload database/database.sqlite from the Mudah CMS ZIP again, over the one on your hosting, and reload.',
         'shared_key_title' => 'Security key needs replacing',
         'shared_key_body' => 'This website still uses the security key that came inside the download package, so it is not unique to your site. Ask your developer to run "php artisan cms:rotate-key" from the website folder. Everyone will need to log in again afterwards.',
     ],
@@ -1760,6 +1761,7 @@ return [
         'deleted' => 'Deleted forever.',
         'gone' => 'That item is no longer in the Trash.',
         'needs_update' => 'The Trash needs a database update first. Ask your Super Admin to click "Run Database Updates" in System & Backup. Nothing was deleted.',
+        'cannot_save' => 'Someone moved this to the Trash while you had it open. What you typed is still here, but not saved. Open the Trash in another tab, click Put back, then save here again.',
     ],
 
     'jump' => [
@@ -1939,7 +1941,7 @@ return [
         'extensions_missing' => 'These themes or add-ons could not be put back: :names.',
         'dashboard_problem' => 'Backup copies need attention:',
         'open_link' => 'Open System & Backup',
-        'moved' => 'This site was restored at a new address, so copies to :place are paused. If this is now your real site, turn them on again. On a test site, leave them off.',
+        'moved' => 'Copies to :place were turned on at another address of this site, so they are paused here. If this is now your real address, turn them on again. On a test site, leave them off.',
         'about_telegram' => 'Sent to the chat that gets your alerts. Photos are not included.',
         'about_dropbox' => 'Goes to a folder in your own Dropbox, with your photos. The last 30 copies are kept.',
         'dropbox_intro' => 'Your backups go to a folder of their own in your Dropbox. This website can’t see anything else there.',

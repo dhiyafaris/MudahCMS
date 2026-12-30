@@ -33,10 +33,10 @@ final class OffsitePhotos
 
     public function __construct(private readonly DropboxPlace $place) {}
 
-    /** @return array{at: int, total: int, left: int, error: string} */
+    /** @return array{at: int, total: int, left: int, error: string, last: string} last: the photo tried last */
     public static function state(): array
     {
-        return OffsiteBackup::readState(self::STATE, ['at' => 0, 'total' => 0, 'left' => 0, 'error' => '']);
+        return OffsiteBackup::readState(self::STATE, ['at' => 0, 'total' => 0, 'left' => 0, 'error' => '', 'last' => '']);
     }
 
     /** After turning copies on or off: no old errors, and the first photos go with the next visit. */
@@ -70,14 +70,19 @@ final class OffsitePhotos
 
                 return $copy === null || $copy['size'] !== (int) @filesize($path) || $copy['time'] < (int) @filemtime($path);
             }, ARRAY_FILTER_USE_BOTH);
-            $state = ['at' => now()->getTimestamp(), 'total' => count($local), 'left' => count($waiting), 'error' => ''];
+            // Go on after the photo tried last, so ones Dropbox won't take are not the first every time.
+            ksort($waiting, SORT_STRING);
+            $next = array_filter($waiting, fn (string $name): bool => strcmp($name, $state['last']) > 0, ARRAY_FILTER_USE_KEY);
+            $waiting = $next + $waiting;
+            $state = ['at' => now()->getTimestamp(), 'total' => count($local), 'left' => count($waiting), 'error' => ''] + $state;
 
             $until = microtime(true) + $seconds;
-            $failedInARow = 0;
+            $failedInARow = $failed = 0;
             foreach ($waiting as $name => $path) {
                 if (microtime(true) > $until || $failedInARow === 3) {
                     break;
                 }
+                $state['last'] = (string) $name;
                 try {
                     // Deleted on the site a moment ago: nothing to send.
                     if (File::isFile($path)) {
@@ -88,12 +93,13 @@ final class OffsitePhotos
                 } catch (RuntimeException $e) {
                     // One photo Dropbox won't take must not hold up the others.
                     $state['error'] = $e->getMessage();
-                    $failedInARow++;
+                    $failed++;
+                    $failedInARow += $e->getCode() === DropboxClient::REFUSED ? 0 : 1;
                 }
             }
             TimedJob::runAgainIn(self::NEXT, match (true) {
-                $state['error'] !== '' => self::RETRY,
-                $state['left'] > 0 => self::MORE_LEFT,
+                $failedInARow < 3 && $state['left'] > $failed => self::MORE_LEFT,
+                $state['left'] > 0 => self::RETRY,
                 default => self::DAY,
             });
         } catch (RuntimeException $e) {
@@ -124,7 +130,8 @@ final class OffsitePhotos
                 $failedInARow = 0;
             } catch (RuntimeException $e) {
                 // One that Dropbox won't give must not hold up the others.
-                if (++$failedInARow === 3) {
+                $failedInARow += $e->getCode() === DropboxClient::REFUSED ? 0 : 1;
+                if ($failedInARow === 3) {
                     throw $e;
                 }
             }

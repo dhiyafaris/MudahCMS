@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Backup\OffsiteBackup;
 use App\Support\Cms;
 use App\Support\SettingsVersion;
 use Illuminate\Support\Facades\DB;
@@ -158,5 +159,47 @@ class SavesAtTheSameMomentTest extends TestCase
                 proc_close($process);
             }
         }
+    }
+
+    public function test_items_with_the_same_title_made_at_the_same_moment_get_their_own_address(): void
+    {
+        $page = ['POST', route('admin.pages.store'), ['title' => 'Hari Raya', 'status' => 'published']];
+        $post = ['POST', route('admin.posts.store'), ['title' => 'Hari Raya', 'status' => 'draft']];
+        $product = ['POST', route('admin.products.store'), ['name' => 'Hari Raya', 'price' => '5', 'stock_status' => 'in_stock']];
+        $answers = $this->sendTogether([$page, $page, $post, $post, $product, $product, ['POST', route('admin.builder.create-page'), ['title' => 'Hari Raya']]]);
+
+        $this->assertSame(array_fill(0, 7, [302, [], null]), $answers);
+        $this->assertEqualsCanonicalizing(['hari-raya', 'hari-raya-2', 'hari-raya-3'], Page::query()->where('title', 'Hari Raya')->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(['hari-raya', 'hari-raya-2'], Post::query()->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(['hari-raya', 'hari-raya-2'], Product::query()->pluck('slug')->all());
+    }
+
+    public function test_the_recovery_code_on_the_page_is_the_one_in_use(): void
+    {
+        $show = fn (array $more = []): array => ['POST', route('admin.system.offsite.code'), ['current_password' => 'password', ...$more], '/id="recovery-code"[^>]*>([^<]+)</'];
+        $first = $this->sendTogether([$show(), $show(), $show()]);
+        Cms::flushMemoryCache();
+        $code = OffsiteBackup::code();
+        $this->assertNotNull($code);
+        $this->assertSame(array_fill(0, 3, [200, [], $code]), $first);
+
+        $new = ['new_code' => '1', 'code_version' => OffsiteBackup::codeVersion()];
+        $second = $this->sendTogether([$show($new), $show($new), $show($new)]);
+        Cms::flushMemoryCache();
+        $this->assertNotSame($code, OffsiteBackup::code());
+        $this->assertSame(array_fill(0, 3, [200, [], OffsiteBackup::code()]), $second);
+    }
+
+    public function test_guesses_at_the_same_moment_do_not_get_past_the_login_limit(): void
+    {
+        $email = User::query()->value('email');
+        $wrong = ['POST', route('login.attempt'), ['email' => $email, 'password' => 'wrong']];
+        $this->sendTogether([$wrong, $wrong, $wrong]);
+        $this->sendTogether(array_fill(0, 6, $wrong));
+
+        // Five were checked, and the rest were refused without looking at the password.
+        $this->assertSame(5, DB::table('security_logs')->whereIn('event', ['login_failed', 'login_locked'])->count());
+        $right = ['POST', route('login.attempt'), ['email' => $email, 'password' => 'password']];
+        $this->assertSame([[302, ['email'], null]], $this->sendTogether([$right]));
     }
 }

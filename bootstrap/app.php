@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureAppKey;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiteInstalled;
 use App\Http\Middleware\EnsureTwoFactorSetup;
+use App\Http\Middleware\LimitGuestInput;
 use App\Http\Middleware\RunDueChores;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustConfiguredProxies;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'ai.token' => AuthenticateAiToken::class,
             '2fa.setup' => EnsureTwoFactorSetup::class,
+            'guest.input' => LimitGuestInput::class,
         ]);
 
         // The one-click updater hands the admin's browser Laravel's maintenance bypass cookie,

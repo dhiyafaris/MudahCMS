@@ -17,7 +17,7 @@
             </div>
             <div class="alert alert-warning">{{ __('cms.offsite.code_warning') }}</div>
 
-            @if($backup && ! $backup->isOn())
+            @if($backup && ! $backup->isOnHere())
                 <form method="POST" action="{{ route('admin.system.offsite.on', $backup->place->key()) }}">
                     @csrf
                     <label class="form-check" style="margin:0 0 14px;">

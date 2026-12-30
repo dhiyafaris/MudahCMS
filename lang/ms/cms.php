@@ -1189,6 +1189,7 @@ return [
         'req_php' => 'PHP 8.3 atau lebih baharu (pelayan ini menjalankan :version).',
         'req_extension' => 'Sambungan PHP ":name".',
         'req_writable' => 'Kebenaran menulis pada ":folder".',
+        'req_database' => 'Pangkalan data tidak dapat disediakan. Pastikan folder "database" boleh ditulis dan hosting masih ada ruang, kemudian muat semula halaman ini. Jika ini laman baharu yang masih kosong dan mesej ini kekal, muat naik semula database/database.sqlite daripada ZIP Mudah CMS, menggantikan yang ada di hosting anda, dan muat semula.',
         'shared_key_title' => 'Kunci keselamatan perlu diganti',
         'shared_key_body' => 'Laman web ini masih menggunakan kunci keselamatan yang disertakan dalam pakej muat turun, jadi ia tidak unik untuk laman anda. Minta pembangun anda menjalankan "php artisan cms:rotate-key" dari folder laman web. Semua pengguna perlu log masuk semula selepas itu.',
     ],
@@ -1760,6 +1761,7 @@ return [
         'deleted' => 'Item telah dipadam terus.',
         'gone' => 'Item itu tiada lagi dalam Tong Sampah.',
         'needs_update' => 'Tong Sampah memerlukan kemas kini pangkalan data dahulu. Minta Super Admin klik "Jalankan Kemas Kini Pangkalan Data" di Sistem & Sandaran. Tiada apa-apa yang dipadam.',
+        'cannot_save' => 'Orang lain telah mengalihkan item ini ke Tong Sampah semasa anda membukanya. Apa yang anda taip masih ada di sini, tetapi belum disimpan. Buka Tong Sampah di tab lain, klik Kembalikan, kemudian simpan semula di sini.',
     ],
 
     'jump' => [
@@ -1939,7 +1941,7 @@ return [
         'extensions_missing' => 'Tema atau add-on ini tidak dapat dikembalikan: :names.',
         'dashboard_problem' => 'Salinan sandaran perlu perhatian:',
         'open_link' => 'Buka Sistem & Sandaran',
-        'moved' => 'Laman ini dipulihkan di alamat baharu, jadi salinan ke :place dijeda. Jika ini laman sebenar anda sekarang, hidupkan semula. Pada laman ujian, biarkan ia tidak aktif.',
+        'moved' => 'Salinan ke :place dihidupkan di alamat lain bagi laman ini, jadi ia dijeda di sini. Jika ini alamat sebenar anda sekarang, hidupkan semula. Pada laman ujian, biarkan ia tidak aktif.',
         'about_telegram' => 'Dihantar ke chat yang menerima makluman anda. Gambar tidak disertakan.',
         'about_dropbox' => 'Disimpan dalam folder di Dropbox anda sendiri, bersama gambar. 30 salinan terakhir disimpan.',
         'dropbox_intro' => 'Sandaran anda disimpan dalam folder khas di Dropbox anda. Laman web ini tidak boleh melihat apa-apa yang lain di situ.',

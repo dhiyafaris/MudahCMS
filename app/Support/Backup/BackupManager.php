@@ -6,6 +6,7 @@ use App\Models\SecurityLog;
 use App\Support\Cms;
 use App\Support\LongTask;
 use App\Support\TimedJob;
+use App\Support\Trash;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -321,7 +322,7 @@ final class BackupManager
         // The backup being restored can be the oldest one, which this new copy would push out.
         $safety = self::create('safety', basename($source));
         try {
-            self::replaceLiveDatabase($source);
+            self::replaceLiveDatabase($source, Trash::startOver(...));
         } catch (RuntimeException $e) {
             report($e);
             throw new RuntimeException(__('cms.system.restore_failed'), 0, $e);
@@ -353,8 +354,10 @@ final class BackupManager
     /**
      * Puts a copy of $source in place of the live database file with one atomic rename, so the
      * live file is never half written. Throws (and changes nothing) when the file is in use.
+     *
+     * @param  (callable(string): void)|null  $prepare  changes the copy before it goes live
      */
-    public static function replaceLiveDatabase(string $source): void
+    public static function replaceLiveDatabase(string $source, ?callable $prepare = null): void
     {
         $target = self::databasePath();
         if ($target === null || ! File::isFile($target)) {
@@ -367,6 +370,14 @@ final class BackupManager
             // A full disk leaves half a copy, which must never become the live database.
             File::delete($staging);
             throw new RuntimeException('The database could not be copied. Check the free disk space. Nothing was changed.');
+        }
+        if ($prepare) {
+            try {
+                $prepare($staging);
+            } catch (Throwable $e) {
+                File::delete($staging);
+                throw new RuntimeException('The backup could not be prepared. Nothing was changed.', 0, $e);
+            }
         }
 
         DB::disconnect();

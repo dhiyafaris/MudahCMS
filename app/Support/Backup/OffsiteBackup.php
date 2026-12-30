@@ -9,6 +9,7 @@ use App\Support\NotificationService;
 use App\Support\TimedJob;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -40,10 +41,16 @@ final class OffsiteBackup
         return ['telegram' => new self(new TelegramPlace)] + (DropboxClient::available() ? ['dropbox' => new self(new DropboxPlace)] : []);
     }
 
-    /** Called after a page was sent and by the scheduler. Never disturbs the visitor. */
-    public static function runDue(): void
+    /**
+     * Called after a page was sent, and by the scheduler, which has no address to check. Never disturbs
+     * the visitor.
+     */
+    public static function runDue(bool $anyAddress = false): void
     {
         foreach (self::all() as $backup) {
+            if (! $anyAddress && ! $backup->isOnHere()) {
+                continue;
+            }
             rescue(fn () => $backup->runIfDue());
             if ($backup->place instanceof DropboxPlace && $backup->isOn() && $backup->place->connected()) {
                 rescue(fn () => (new OffsitePhotos($backup->place))->runIfDue());
@@ -61,13 +68,30 @@ final class OffsiteBackup
         return $saved === '' ? null : rescue(fn () => Crypt::decryptString($saved), null, false);
     }
 
-    /** Older copies still need the code they were made with. */
-    public static function makeCode(): string
+    /** Tells one saved code from another without showing it. */
+    public static function codeVersion(): string
     {
-        $code = LockedFile::newCode();
-        Cms::setSetting(self::CODE, Crypt::encryptString($code), 'technical');
+        return sha1((string) Cms::setting(self::CODE, ''));
+    }
 
-        return $code;
+    /**
+     * Makes a code when there is none, or in place of the one with the version $replaces, and returns the
+     * code that is saved. Two clicks at once get the same one: a code that was shown must be the code in
+     * use. Older copies still need the code they were made with.
+     */
+    public static function makeCode(?string $replaces = null): string
+    {
+        return DB::transaction(function () use ($replaces): string {
+            Cms::flushMemoryCache();
+            $saved = self::code();
+            if ($saved !== null && $replaces !== self::codeVersion()) {
+                return $saved;
+            }
+            $code = LockedFile::newCode();
+            Cms::setSetting(self::CODE, Crypt::encryptString($code), 'technical');
+
+            return $code;
+        }, 3);
     }
 
     // ---- One place ----
@@ -77,8 +101,23 @@ final class OffsiteBackup
         return Cms::setting('offsite_'.$this->place->key(), '0') === '1';
     }
 
+    /** False on a copy of the site at another address. Its copies would push the real site's out. */
+    public function isOnHere(): bool
+    {
+        return $this->isOn() && ! $this->isElsewhere();
+    }
+
+    /** Turned on at another address than the one this page was opened at. */
+    private function isElsewhere(): bool
+    {
+        return ! in_array(Cms::setting($this->addressSetting(), ''), ['', self::address()], true);
+    }
+
     public function turn(bool $on): void
     {
+        if ($this->place instanceof DropboxPlace && $this->isElsewhere()) {
+            DropboxPlace::startNewFolder();
+        }
         Cms::setSetting('offsite_'.$this->place->key(), $on ? '1' : '0', 'technical');
         Cms::setSetting($this->addressSetting(), $on ? self::address() : '', 'technical');
         $this->save(['started' => 0, 'error' => '', 'failures' => 0, 'moved' => false]);
@@ -100,25 +139,39 @@ final class OffsiteBackup
 
     /**
      * Runs $restore. A backup is a picture of the site while it was being sent, so the restored site would
-     * think that send never ended. The Dropbox connected now stays: the one in the backup may be gone.
+     * think that send never ended. The recovery code and the Dropbox in use now stay, and so do copies that
+     * are on: the backup may be older than all of them.
      *
      * A site restored at another address, such as a test site, stops sending until the owner turns it on
      * there. Otherwise its copies would push the real site's out of the last ones kept.
      */
     public static function whileRestoring(callable $restore): mixed
     {
-        $dropbox = (string) Cms::setting(DropboxPlace::TOKEN, '');
+        $code = self::code() === null ? [] : [self::CODE];
+        $dropbox = Cms::setting(DropboxPlace::TOKEN, '') === '' ? [] : [DropboxPlace::TOKEN, DropboxPlace::SHARED];
+        $on = array_filter(self::all(), fn (self $backup) => $backup->isOnHere());
+        $keep = [...$code, ...$dropbox];
+        foreach ($on as $backup) {
+            array_push($keep, 'offsite_'.$backup->place->key(), $backup->addressSetting(), $backup->stateSetting());
+            if ($backup->place instanceof DropboxPlace) {
+                $keep[] = DropboxPlace::FOLDER;
+            }
+        }
+        $kept = array_map(fn (string $setting) => (string) Cms::setting($setting, ''), array_combine($keep, $keep));
+
         $result = $restore();
-        if ($dropbox !== '') {
-            Cms::setSetting(DropboxPlace::TOKEN, $dropbox, 'technical');
+
+        foreach ($kept as $setting => $value) {
+            Cms::setSetting($setting, $value, 'technical');
+        }
+        if ($dropbox === [] && Cms::setting(DropboxPlace::TOKEN, '') !== '') {
+            // It came with the backup, so another site may still use it.
+            Cms::setSetting(DropboxPlace::SHARED, '1', 'technical');
         }
         foreach (self::all() as $backup) {
-            if ($backup->isOn() && Cms::setting($backup->addressSetting(), '') !== self::address()) {
+            if ($backup->isOn() && ! $backup->isOnHere()) {
                 $backup->turn(false);
                 $backup->save(['moved' => true]);
-                if ($backup->place instanceof DropboxPlace) {
-                    DropboxPlace::startNewFolder();
-                }
             } elseif ($backup->state()['started'] > 0) {
                 $backup->save(['started' => 0]);
             }
@@ -130,7 +183,7 @@ final class OffsiteBackup
     /** @return array{sent: int, started: int, error: string, failed: int, failures: int, reminded: string, moved: bool} */
     public function state(): array
     {
-        return self::readState('offsite_'.$this->place->key().'_state', ['sent' => 0, 'started' => 0, 'error' => '', 'failed' => 0, 'failures' => 0, 'reminded' => '', 'moved' => false]);
+        return self::readState($this->stateSetting(), ['sent' => 0, 'started' => 0, 'error' => '', 'failed' => 0, 'failures' => 0, 'reminded' => '', 'moved' => false]);
     }
 
     /**
@@ -156,8 +209,8 @@ final class OffsiteBackup
     public function problem(): ?string
     {
         $state = $this->state();
-        if (! $this->isOn()) {
-            return $state['moved'] ? __('cms.offsite.moved', ['place' => $this->place->label()]) : null;
+        if (! $this->isOnHere()) {
+            return $state['moved'] || $this->isOn() ? __('cms.offsite.moved', ['place' => $this->place->label()]) : null;
         }
 
         return match (true) {
@@ -249,8 +302,13 @@ final class OffsiteBackup
         return 'offsite_'.$this->place->key().'_next';
     }
 
+    private function stateSetting(): string
+    {
+        return 'offsite_'.$this->place->key().'_state';
+    }
+
     private function save(array $changes): void
     {
-        Cms::setSetting('offsite_'.$this->place->key().'_state', json_encode($changes + $this->state()), 'technical');
+        Cms::setSetting($this->stateSetting(), json_encode($changes + $this->state()), 'technical');
     }
 }
