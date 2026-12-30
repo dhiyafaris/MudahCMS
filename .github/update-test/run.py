@@ -172,7 +172,10 @@ class Site:
             if os.name == 'nt':
                 server.kill()
             else:
-                os.killpg(server.pid, signal.SIGKILL)  # the workers too
+                try:
+                    os.killpg(server.pid, signal.SIGKILL)  # the workers too
+                except ProcessLookupError:
+                    pass  # they all crashed already
             server.wait()
 
     def artisan(self, *args):
